@@ -5,13 +5,13 @@ import {
 import { MAP } from '../shared/map.js';
 import { viewDir, yawToward, movePlayer } from '../shared/physics.js';
 import { WEAPONS } from '../shared/weapons.js';
-import { addMoney } from './economy.js';
+import { addMoney, roundPayout, tryBuy } from './economy.js';
 import { explosionDamage, fireHitscan, fireMelee, stepDynamite } from './combat.js';
-import { isFull, pickTeam, sanitizeName, uniqueName } from './lobby.js';
+import { canSwitch, isFull, pickTeam, sanitizeName, uniqueName } from './lobby.js';
 import {
   consumeAmmo, createPlayer, finishReload, refillAmmo, resetLoadout, startReload, switchToSlot,
 } from './player.js';
-import { createRoundState, startMatch as roundsStart, tickRound } from './rounds.js';
+import { createRoundState, startMatch as roundsStart, stopMatch as roundsStop, tickRound } from './rounds.js';
 
 const ZERO_KEYS = Object.freeze({ f: false, b: false, l: false, r: false, j: false });
 
@@ -45,7 +45,9 @@ export class Game {
     return { ok: true, player: p };
   }
   removePlayer(id) {
-    if (this.players.delete(id)) this.rosterDirty = true;
+    if (!this.players.delete(id)) return;
+    this.rosterDirty = true;
+    if (this.players.size === 0 && this.phase !== 'lobby') this.applyRoundEvents(roundsStop(this.rounds));
   }
   spawn(p) {
     const list = this.map.spawns[p.team];
@@ -69,10 +71,59 @@ export class Game {
     this.applyRoundEvents(roundsStart(this.rounds));
     return { ok: true };
   }
+  stopMatch() {
+    if (this.phase !== 'lobby') this.applyRoundEvents(roundsStop(this.rounds));
+  }
+  setRoundsToWin(n) {
+    if (!Number.isInteger(n) || n < 1 || n > 30) return { ok: false, reason: 'invalid' };
+    this.cfg.roundsToWin = n; return { ok: true };
+  }
+  buy(id, item) {
+    const p = this.players.get(id);
+    return p ? tryBuy(p, item, this.phase) : { ok: false, reason: 'unknown-player' };
+  }
+  switchTeam(id, team) {
+    const p = this.players.get(id);
+    if (!p) return { ok: false, reason: 'unknown-player' };
+    if (this.phase !== 'lobby') return { ok: false, reason: 'not-in-lobby' };
+    if (!canSwitch(this.teamCounts(), p.team, team)) return { ok: false, reason: 'unbalanced' };
+    p.team = team; this.spawn(p); this.rosterDirty = true;
+    return { ok: true };
+  }
+  drainEvents() { const e = this.events; this.events = []; return e; }
+  roster() {
+    this.rosterDirty = false;
+    return [...this.players.values()].map(p => ({ id: p.id, name: p.name, team: p.team, kills: p.kills, deaths: p.deaths, alive: p.alive }));
+  }
+  snapshotFor(id) {
+    const me = this.players.get(id);
+    if (!me) return null;
+    const r = this.rounds;
+    return {
+      t: 'snap', tick: this.tickCount, time: this.time, ack: me.lastSeq,
+      phase: r.phase, timeLeft: Math.max(0, r.timeLeft), round: r.round, score: r.score, roundsToWin: this.cfg.roundsToWin,
+      players: [...this.players.values()].map(p => ({
+        id: p.id, team: p.team, alive: p.alive, x: p.x, y: p.y, z: p.z, yaw: p.yaw, pitch: p.pitch, weapon: p.current,
+        moving: p.alive && p.onGround && (p.vx !== 0 || p.vz !== 0),
+      })),
+      dyn: [...this.dynamites.values()].map(d => ({ id: d.id, x: d.x, y: d.y, z: d.z })),
+      me: {
+        id: me.id, alive: me.alive, hp: me.hp, money: me.money, current: me.current,
+        weapons: JSON.parse(JSON.stringify(me.weapons)), reloading: me.reloadUntil > 0,
+        x: me.x, y: me.y, z: me.z, vx: me.vx, vy: me.vy, vz: me.vz, onGround: me.onGround,
+      },
+    };
+  }
   applyRoundEvents(events) {
     for (const e of events) {
       if (e.type === 'matchStart') {
         for (const p of this.players.values()) { p.money = START_MONEY; p.kills = 0; p.deaths = 0; resetLoadout(p); }
+        this.rosterDirty = true;
+      } else if (e.type === 'roundWon') {
+        for (const p of this.players.values()) addMoney(p, roundPayout(p.team === e.team, this.rounds.lossStreak[p.team]));
+      } else if (e.type === 'phase' && e.phase === 'lobby') {
+        this.dynamites.clear();
+        for (const p of this.players.values()) { resetLoadout(p); this.spawn(p); }
         this.rosterDirty = true;
       } else if (e.type === 'phase' && e.phase === 'freeze') {
         this.dynamites.clear();

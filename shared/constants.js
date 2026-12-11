@@ -1,0 +1,47 @@
+export const TICK_RATE = 30;
+export const TICK_DT = 1 / 30;
+export const MAX_PLAYERS = 16;
+export const NAME_MAX_LEN = 16;
+export const DEFAULT_NAME = 'Cowboy';
+
+export const PLAYER_HALF_WIDTH = 0.3;
+export const PLAYER_HEIGHT = 1.8;
+export const EYE_HEIGHT = 1.6;
+export const HEAD_BOTTOM = 1.45;
+export const HEAD_HALF_WIDTH = 0.2;
+export const WALK_SPEED = 5.5;
+export const JUMP_VELOCITY = 7.0;
+export const GRAVITY = 20;
+export const PITCH_LIMIT = 1.5;
+export const MAX_HP = 100;
+export const HEADSHOT_MULTIPLIER = 2;
+
+export const FREEZE_TIME = 12;
+export const ROUND_TIME = 120;
+export const ROUND_END_TIME = 5;
+export const MATCH_END_TIME = 10;
+export const ROUNDS_TO_WIN = 8;
+
+export const START_MONEY = 800;
+export const MAX_MONEY = 16000;
+export const WIN_REWARD = 3250;
+export const LOSS_BASE = 1400;
+export const LOSS_STEP = 500;
+export const LOSS_MAX = 3400;
+
+export const INPUT_QUEUE_MAX = 8;
+export const MAX_INPUTS_PER_TICK = 3;
+export const INTERP_DELAY_MS = 70;
+export const DEFAULT_PORT = 3000;
+export const MAX_MESSAGE_BYTES = 2048;
+
+export const TEAMS = ['outlaws', 'lawmen'];
+export const TEAM_NAMES = { outlaws: 'Outlaws', lawmen: 'Lawmen' };
+
+export const PHASE_RULES = {
+  lobby: { move: true, fire: false, buy: false },
+  freeze: { move: false, fire: false, buy: true },
+  live: { move: true, fire: true, buy: false },
+  roundEnd: { move: true, fire: true, buy: false },
+  matchEnd: { move: false, fire: false, buy: false },
+};

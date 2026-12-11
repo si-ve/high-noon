@@ -1,0 +1,65 @@
+import { WebSocketServer } from 'ws';
+import { parseClientMessage } from '../shared/protocol.js';
+
+const JOIN_TIMEOUT_MS = 10000;
+const MAX_BUFFERED = 256 * 1024;
+
+export function attachNet(httpServer, game) {
+  const wss = new WebSocketServer({ server: httpServer, maxPayload: 64 * 1024 });
+  const sessions = new Map();               // ws -> { id: number|null, timer }
+  const byId = new Map();                   // player id -> ws
+  const sendJson = (ws, obj) => { if (ws.readyState === 1) ws.send(JSON.stringify(obj)); };
+
+  wss.on('connection', ws => {
+    const s = { id: null, timer: setTimeout(() => { if (s.id === null) ws.close(); }, JOIN_TIMEOUT_MS) };
+    sessions.set(ws, s);
+    ws.on('message', data => {
+      try {
+        const m = parseClientMessage(data);
+        if (!m) return;
+        if (s.id === null) {
+          if (m.t !== 'join') return;
+          const r = game.addPlayer(m.name);
+          if (!r.ok) { sendJson(ws, { t: 'reject', reason: r.reason }); ws.close(); return; }
+          s.id = r.player.id; byId.set(s.id, ws); clearTimeout(s.timer);
+          sendJson(ws, { t: 'welcome', id: s.id, team: r.player.team, name: r.player.name, roundsToWin: game.cfg.roundsToWin });
+          return;
+        }
+        if (m.t === 'input') game.queueInput(s.id, m);
+        else if (m.t === 'buy') sendJson(ws, { t: 'buyResult', item: m.item, ...game.buy(s.id, m.item) });
+        else if (m.t === 'team') {
+          const r = game.switchTeam(s.id, m.team);
+          sendJson(ws, { t: 'teamResult', team: game.players.get(s.id)?.team, ...r });
+        }
+      } catch (err) { console.error('net message error', err); }
+    });
+    ws.on('close', () => {
+      clearTimeout(s.timer); sessions.delete(ws);
+      if (s.id !== null) { byId.delete(s.id); game.removePlayer(s.id); }
+    });
+    ws.on('error', () => {});
+  });
+
+  return {
+    broadcastTick() {
+      try {
+        const ev = game.drainEvents();
+        if (game.rosterDirty) {
+          const roster = { t: 'roster', players: game.roster() };
+          for (const [ws, s] of sessions) if (s.id !== null) sendJson(ws, roster);
+        }
+        for (const [ws, s] of sessions) {
+          if (s.id === null || ws.bufferedAmount > MAX_BUFFERED) continue;
+          const snap = game.snapshotFor(s.id);
+          if (snap) { snap.ev = ev; sendJson(ws, snap); }
+        }
+      } catch (err) { console.error('broadcast error', err); }
+    },
+    kick(id) {
+      const ws = byId.get(id);
+      if (!ws) return false;
+      game.removePlayer(id); ws.close(4000, 'kicked'); return true;
+    },
+    close() { for (const ws of wss.clients) ws.terminate(); wss.close(); },
+  };
+}

@@ -1,0 +1,55 @@
+import http from 'node:http';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { performance } from 'node:perf_hooks';
+import { DEFAULT_PORT, TICK_DT, TICK_RATE } from '../shared/constants.js';
+import { Game } from './game.js';
+import { createHttpHandler } from './http.js';
+import { attachNet } from './net.js';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+
+export function lanUrls(port) {
+  const urls = [];
+  for (const list of Object.values(os.networkInterfaces()))
+    for (const i of list ?? []) if (i.family === 'IPv4' && !i.internal) urls.push(`http://${i.address}:${port}`);
+  return urls;
+}
+
+export async function startServer({ port = DEFAULT_PORT, host = '0.0.0.0', config, log = console.log } = {}) {
+  const game = new Game({ config });
+  let net, boundPort = port;
+  const handler = createHttpHandler({ game, net: { kick: id => net.kick(id) }, rootDir: ROOT, getPort: () => boundPort });
+  const server = http.createServer(handler);
+  net = attachNet(server, game);
+  await new Promise((resolve, reject) => { server.once('error', reject); server.listen(port, host, resolve); });
+  boundPort = server.address().port;
+
+  let last = performance.now(), acc = 0;
+  const timer = setInterval(() => {
+    const now = performance.now(); acc += (now - last) / 1000; last = now;
+    let steps = 0;
+    while (acc >= TICK_DT && steps < 5) {
+      try { game.tick(TICK_DT); net.broadcastTick(); } catch (err) { console.error('tick error', err); }
+      acc -= TICK_DT; steps++;
+    }
+    if (steps === 5) acc = 0;
+  }, 1000 / TICK_RATE / 2);
+
+  log(`High Noon server listening on port ${boundPort}`);
+  return {
+    port: boundPort, game, net,
+    close: () => new Promise(resolve => { clearInterval(timer); net.close(); server.close(() => resolve()); server.closeAllConnections?.(); }),
+  };
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const port = Number(process.env.PORT) || DEFAULT_PORT;
+  startServer({ port, log: () => {} }).then(s => {
+    console.log('High Noon server running. Players join at:');
+    const urls = lanUrls(s.port);
+    for (const u of urls.length ? urls : [`http://localhost:${s.port}`]) console.log('  ' + u);
+    console.log(`Admin: http://localhost:${s.port}/admin`);
+  }).catch(err => { console.error('Could not start server:', err.message); process.exit(1); });
+}

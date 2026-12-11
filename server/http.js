@@ -1,0 +1,67 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { lanUrls } from './index.js';
+
+export const isLoopback = addr => addr === '127.0.0.1' || addr === '::1' || addr === '::ffff:127.0.0.1';
+
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.svg': 'image/svg+xml', '.json': 'application/json' };
+
+export function createHttpHandler({ game, net, rootDir, getPort = () => 0 }) {
+  const mounts = [
+    ['/shared/', path.join(rootDir, 'shared')],
+    ['/vendor/three/', path.join(rootDir, 'node_modules', 'three', 'build')],
+    ['/js/', path.join(rootDir, 'public', 'js')],
+    ['/css/', path.join(rootDir, 'public', 'css')],
+  ];
+  const pub = path.join(rootDir, 'public');
+  const send = (res, status, body, type = 'application/json') => {
+    res.writeHead(status, { 'content-type': type, 'cache-control': 'no-cache' });
+    res.end(typeof body === 'string' || Buffer.isBuffer(body) ? body : JSON.stringify(body));
+  };
+  const sendFile = (res, file) => {
+    fs.readFile(file, (err, data) => err ? send(res, 404, 'Not found', 'text/plain') : send(res, 200, data, TYPES[path.extname(file)] ?? 'application/octet-stream'));
+  };
+  const readBody = req => new Promise(resolve => {
+    let n = 0; const chunks = [];
+    req.on('data', c => { n += c.length; if (n > 4096) { req.destroy(); resolve(null); } else chunks.push(c); });
+    req.on('end', () => { try { resolve(JSON.parse(Buffer.concat(chunks).toString() || '{}')); } catch { resolve(null); } });
+    req.on('error', () => resolve(null));
+  });
+
+  async function admin(req, res, route) {
+    if (route === 'state' && req.method === 'GET') {
+      const r = game.rounds;
+      return send(res, 200, {
+        phase: r.phase, round: r.round, score: r.score, roundsToWin: game.cfg.roundsToWin, urls: lanUrls(getPort()),
+        players: [...game.players.values()].map(p => ({ id: p.id, name: p.name, team: p.team, kills: p.kills, deaths: p.deaths, money: p.money, alive: p.alive })),
+      });
+    }
+    if (req.method !== 'POST') return send(res, 404, 'Not found', 'text/plain');
+    const body = await readBody(req);
+    if (body === null) return send(res, 400, { ok: false, reason: 'bad-request' });
+    if (route === 'start') return send(res, 200, game.startMatch());
+    if (route === 'stop') { game.stopMatch(); return send(res, 200, { ok: true }); }
+    if (route === 'kick') return send(res, 200, { ok: net.kick(body.id) });
+    if (route === 'config') return send(res, 200, game.setRoundsToWin(body.roundsToWin));
+    return send(res, 404, 'Not found', 'text/plain');
+  }
+
+  return (req, res) => {
+    try {
+      let pathname;
+      try { pathname = decodeURIComponent(new URL(req.url, 'http://x').pathname); } catch { return send(res, 404, 'Not found', 'text/plain'); }
+      const isAdmin = pathname === '/admin' || pathname.startsWith('/api/admin/');
+      if (isAdmin && !isLoopback(req.socket.remoteAddress)) return send(res, 403, 'Admin is only available on the server machine', 'text/plain');
+      if (pathname === '/') return sendFile(res, path.join(pub, 'index.html'));
+      if (pathname === '/admin') return sendFile(res, path.join(pub, 'admin.html'));
+      if (pathname.startsWith('/api/admin/')) return void admin(req, res, pathname.slice('/api/admin/'.length)).catch(() => send(res, 500, 'error', 'text/plain'));
+      for (const [prefix, dir] of mounts) {
+        if (!pathname.startsWith(prefix)) continue;
+        const file = path.resolve(dir, '.' + path.sep + pathname.slice(prefix.length));
+        if (!file.startsWith(dir + path.sep)) return send(res, 404, 'Not found', 'text/plain');
+        return sendFile(res, file);
+      }
+      return send(res, 404, 'Not found', 'text/plain');
+    } catch (err) { console.error('http error', err); try { send(res, 500, 'error', 'text/plain'); } catch {} }
+  };
+}

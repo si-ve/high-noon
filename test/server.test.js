@@ -1,0 +1,74 @@
+import { test, after } from 'node:test'; import assert from 'node:assert/strict';
+import WebSocket from 'ws';
+import { startServer, lanUrls } from '../server/index.js';
+import { createHttpHandler, isLoopback } from '../server/http.js';
+
+const srv = await startServer({ port: 0, host: '127.0.0.1', config: { freezeTime: 0.2, roundTime: 30 }, log: () => {} });
+after(() => srv.close());
+const base = `http://127.0.0.1:${srv.port}`;
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+function client() {
+  return new Promise((resolve, reject) => {
+    const ws = new WebSocket(`ws://127.0.0.1:${srv.port}`); const msgs = [];
+    ws.on('message', d => msgs.push(JSON.parse(d.toString())));
+    ws.on('open', () => resolve({ ws, msgs, closed: new Promise(r => ws.on('close', r)), of: t => msgs.filter(m => m.t === t) }));
+    ws.on('error', reject);
+  });
+}
+const post = (path, body) => fetch(base + path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body ?? {}) }).then(r => r.json());
+
+test('isLoopback', () => {
+  for (const a of ['127.0.0.1', '::1', '::ffff:127.0.0.1']) assert.equal(isLoopback(a), true);
+  assert.equal(isLoopback('192.168.1.5'), false); assert.equal(isLoopback(undefined), false);
+});
+test('static: / has importmap, three module served as javascript', async () => {
+  const r = await fetch(base + '/'); assert.equal(r.status, 200); assert.match(await r.text(), /importmap/);
+  const t = await fetch(base + '/vendor/three/three.module.js'); assert.equal(t.status, 200); assert.match(t.headers.get('content-type'), /javascript/);
+});
+test('static: /shared works, traversal is blocked', async () => {
+  assert.equal((await fetch(base + '/shared/physics.js')).status, 200);
+  assert.equal((await fetch(base + '/js/..%2f..%2fpackage.json')).status, 404);
+  assert.equal((await fetch(base + '/shared/%2e%2e/package.json')).status, 404);
+  assert.equal((await fetch(base + '/nope')).status, 404);
+});
+test('admin routes reject non-loopback with 403', async () => {
+  const h = createHttpHandler({ game: srv.game, net: srv.net, rootDir: process.cwd() });
+  for (const [url, method] of [['/admin', 'GET'], ['/api/admin/state', 'GET'], ['/api/admin/start', 'POST']]) {
+    let status = 0; const res = { writeHead: s => { status = s; }, end() {}, setHeader() {} };
+    h({ url, method, socket: { remoteAddress: '192.168.1.5' }, headers: {}, on() {}, destroy() {} }, res); assert.equal(status, 403, url);
+  }
+});
+test('ws join → welcome, then ≥ 10 snaps within 600 ms', async () => {
+  const c = await client(); c.ws.send(JSON.stringify({ t: 'join', name: 'Alice' })); await sleep(600);
+  const w = c.of('welcome')[0]; assert.ok(w && Number.isInteger(w.id)); assert.equal(w.name, 'Alice'); assert.ok(['outlaws', 'lawmen'].includes(w.team));
+  assert.ok(c.of('snap').length >= 10, 'snaps ' + c.of('snap').length); assert.ok(c.of('roster').length >= 1);
+  c.ws.close();
+});
+test('garbage and 5 KB messages are ignored; client still receives snaps', async () => {
+  const c = await client(); c.ws.send(JSON.stringify({ t: 'join', name: 'G' }));
+  c.ws.send('not json'); c.ws.send('x'.repeat(5000)); c.ws.send(JSON.stringify({ t: 'input', seq: 1, yaw: 'NaN', pitch: 0 })); c.ws.send(JSON.stringify({ t: 'zzz' }));
+  await sleep(300); const n = c.of('snap').length; await sleep(300);
+  assert.ok(c.of('snap').length > n); assert.equal(c.ws.readyState, WebSocket.OPEN); c.ws.close();
+});
+test('input before join is ignored; join afterwards works', async () => {
+  const c = await client(); c.ws.send(JSON.stringify({ t: 'input', seq: 1, keys: { f: true }, yaw: 0, pitch: 0 })); c.ws.send(JSON.stringify({ t: 'buy', item: 'rifle' }));
+  await sleep(150); assert.equal(c.msgs.length, 0);
+  c.ws.send(JSON.stringify({ t: 'join', name: 'Late' })); await sleep(200); assert.equal(c.of('welcome').length, 1); c.ws.close();
+});
+test('admin: start match → freeze; buy works; kick closes socket; leaving removes player', async () => {
+  const c = await client(); c.ws.send(JSON.stringify({ t: 'join', name: 'K' })); await sleep(100);
+  let st = await (await fetch(base + '/api/admin/state')).json(); assert.equal(st.phase, 'lobby');
+  assert.equal((await post('/api/admin/config', { roundsToWin: 3 })).ok, true);
+  assert.equal((await post('/api/admin/start')).ok, true); await sleep(60);
+  c.ws.send(JSON.stringify({ t: 'buy', item: 'dynamite' })); await sleep(60);
+  assert.equal(c.of('buyResult')[0].ok, true);
+  st = await (await fetch(base + '/api/admin/state')).json(); assert.equal(st.roundsToWin, 3); assert.ok(st.players.length >= 1);
+  const me = st.players.find(p => p.name === 'K'); assert.equal((await post('/api/admin/kick', { id: me.id })).ok, true);
+  await c.closed; st = await (await fetch(base + '/api/admin/state')).json(); assert.equal(st.players.find(p => p.name === 'K'), undefined);
+  await post('/api/admin/stop');
+});
+test('closing the socket removes the player', async () => {
+  const c = await client(); c.ws.send(JSON.stringify({ t: 'join', name: 'Bye' })); await sleep(100);
+  c.ws.close(); await sleep(150); const st = await (await fetch(base + '/api/admin/state')).json(); assert.equal(st.players.find(p => p.name === 'Bye'), undefined);
+});
+test('lanUrls returns http URLs with port', () => { for (const u of lanUrls(3000)) assert.match(u, /^http:\/\/\d+\.\d+\.\d+\.\d+:3000$/); });

@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>High Noon – Admin</title>
+<link rel="stylesheet" href="/css/style.css">
+<style>
+  body { overflow: auto; padding: 24px; background: var(--dark); }
+  .panel { background: var(--paper); color: var(--dark); border: 4px double var(--dark); padding: 16px 20px; max-width: 780px; margin: 0 auto 16px; }
+  h1, h2 { margin: 0 0 8px; } button, input { font: inherit; padding: 6px 12px; border: 2px solid var(--dark); }
+  button { background: var(--red); color: var(--paper); cursor: pointer; } button.kick { padding: 2px 8px; }
+  table { width: 100%; border-collapse: collapse; } th, td { text-align: left; padding: 4px 8px; border-bottom: 1px solid #0003; }
+  .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; } #msg { color: var(--red); min-height: 1.3em; }
+</style></head>
+<body>
+<div class="panel"><h1>HIGH NOON &mdash; Admin</h1>
+  <div id="status">…</div><div id="urls"></div>
+  <div class="row" style="margin-top:10px">
+    <button id="start">Start match</button><button id="stop">Stop match</button>
+    <label>Rounds to win <input id="rtw" type="number" min="1" max="30" style="width:70px"></label><button id="save">Save</button>
+  </div><div id="msg"></div>
+</div>
+<div class="panel"><h2>Players</h2>
+  <table><thead><tr><th>Name</th><th>Team</th><th>K</th><th>D</th><th>$</th><th>Alive</th><th></th></tr></thead><tbody id="players"></tbody></table>
+</div>
+<script type="module" src="/js/admin.js"></script>
+</body></html>

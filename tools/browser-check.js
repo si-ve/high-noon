@@ -1,0 +1,62 @@
+// End-to-end browser check: starts a server, drives two real Chromium pages, saves screenshots to test-output/.
+import fs from 'node:fs';
+import { chromium } from 'playwright';
+import { startServer } from '../server/index.js';
+
+const OUT = 'test-output';
+fs.mkdirSync(OUT, { recursive: true });
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const errors = [];
+let stage = 'setup';
+const fail = reason => { console.log(`BROWSER FAIL: ${stage}: ${reason}`); process.exitCode = 1; };
+const check = (cond, msg) => { if (!cond) throw new Error(msg); };
+async function until(fn, timeout = 8000, what = 'condition') {
+  const end = Date.now() + timeout; let v;
+  while (Date.now() < end) { v = await fn(); if (v) return v; await sleep(50); }
+  throw new Error('timeout waiting for ' + what);
+}
+const st = page => page.evaluate(() => window.__shoot.state());
+
+const srv = await startServer({ port: 0, host: '127.0.0.1', log: () => {}, config: { freezeTime: 3, roundTime: 60, roundsToWin: 2 } });
+const url = `http://127.0.0.1:${srv.port}`;
+const admin = async (path, body) => (await fetch(`${url}/api/admin/${path}`, body === undefined ? {} : { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })).json();
+const browser = await chromium.launch({ headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--use-gl=angle', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
+async function newPage(name) {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+  const page = await ctx.newPage();
+  page.on('console', m => { if (m.type() === 'error') errors.push(`${name} console: ${m.text()}`); });
+  page.on('pageerror', e => errors.push(`${name} pageerror: ${e.message}`));
+  await page.goto(`${url}/?debug=1`);
+  return page;
+}
+
+try {
+  const stages = [];
+  const A = await newPage('A'), B = await newPage('B');
+  const ctx = { A, B, url, admin, until, st, sleep, check, OUT };
+
+  stages.push(['join', async () => {
+    await A.fill('#name', 'Alice'); await A.click('#join-btn');
+    await B.fill('#name', 'Bob'); await B.click('#join-btn');
+    await until(async () => (await st(A)).connected && (await st(B)).connected, 5000, 'both connected');
+    const a = await st(A), b = await st(B);
+    check(a.team !== b.team, `teams should differ: ${a.team} vs ${b.team}`);
+    const s = await admin('state'); check(s.players.length === 2, 'admin should list 2 players');
+    await A.keyboard.press('KeyM');
+    await sleep(400);
+    const a2 = await st(A); check(a2.team === a.team, 'unbalanced switch must be rejected');
+    check(/unbalanced/i.test(a2.hud.center), 'center should say unbalanced, got: ' + a2.hud.center);
+  }]);
+
+  // later tasks append stages here
+  for (const mod of ['./browser-stages.js']) {
+    try { const m = await import(mod); stages.push(...m.stages(ctx)); } catch (e) { if (e.code !== 'ERR_MODULE_NOT_FOUND') throw e; }
+  }
+  for (const [name, fn] of stages) {
+    stage = name; await fn(); console.log('  stage ok:', name);
+  }
+  stage = 'console-errors';
+  check(errors.length === 0, errors.join(' | '));
+  console.log('BROWSER PASS');
+} catch (e) { fail(e.message); }
+finally { await browser.close(); await srv.close(); process.exit(process.exitCode ?? 0); }

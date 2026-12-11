@@ -1,4 +1,42 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><title>High Noon</title>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>High Noon</title>
+<link rel="stylesheet" href="/css/style.css">
 <script type="importmap">{"imports":{"three":"/vendor/three/three.module.js"}}</script>
-</head><body><h1>High Noon</h1></body></html>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<div id="join">
+  <div class="card">
+    <h1>HIGH NOON</h1>
+    <p class="sub">Outlaws vs Lawmen &mdash; Dusty Gulch</p>
+    <input id="name" maxlength="16" placeholder="Your name" autocomplete="off" autofocus>
+    <button id="join-btn">Ride in</button>
+    <div id="join-error"></div>
+  </div>
+</div>
+
+<div id="hud" hidden>
+  <div id="crosshair"></div>
+  <div id="hitmarker"></div>
+  <div id="timer"></div>
+  <div id="score"></div>
+  <div id="hp"></div>
+  <div id="ammo"></div>
+  <div id="money"></div>
+  <div id="killfeed"></div>
+  <div id="center"></div>
+  <div id="spectating"></div>
+  <div id="scoreboard" hidden></div>
+  <div id="buymenu" hidden></div>
+  <button id="team-switch" hidden></button>
+  <div id="help">WASD move &middot; Mouse aim &middot; Click fire &middot; R reload &middot; 1-4 weapons &middot; B buy &middot; Tab scores</div>
+</div>
+
+<script type="module" src="/js/main.js"></script>
+</body>
+</html>

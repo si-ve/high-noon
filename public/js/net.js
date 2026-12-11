@@ -1,0 +1,26 @@
+// WebSocket client. connect(name) resolves after the server's welcome; rejects on reject/close/error.
+export function connect(name) {
+  return new Promise((resolve, reject) => {
+    const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}`);
+    const handlers = new Map();
+    let welcomed = false;
+    const conn = {
+      id: null, team: null, name: null, roundsToWin: 8,
+      send: obj => { if (ws.readyState === 1) ws.send(JSON.stringify(obj)); },
+      on: (type, fn) => { if (!handlers.has(type)) handlers.set(type, []); handlers.get(type).push(fn); },
+      close: () => ws.close(),
+    };
+    ws.onopen = () => ws.send(JSON.stringify({ t: 'join', name }));
+    ws.onmessage = ev => {
+      let m; try { m = JSON.parse(ev.data); } catch { return; }
+      if (!welcomed) {
+        if (m.t === 'welcome') { welcomed = true; Object.assign(conn, { id: m.id, team: m.team, name: m.name, roundsToWin: m.roundsToWin }); resolve(conn); }
+        else if (m.t === 'reject') reject(new Error(m.reason === 'server-full' ? 'The server is full (16 players).' : 'Could not join: ' + m.reason));
+        return;
+      }
+      for (const fn of handlers.get(m.t) ?? []) fn(m);
+    };
+    ws.onerror = () => { if (!welcomed) reject(new Error('Could not reach the server.')); };
+    ws.onclose = () => { if (!welcomed) reject(new Error('Connection closed.')); else for (const fn of handlers.get('close') ?? []) fn({ t: 'close' }); };
+  });
+}

@@ -1,0 +1,36 @@
+import { BUYABLE } from './weapons.js';
+import { MAX_MESSAGE_BYTES, PITCH_LIMIT, TEAMS } from './constants.js';
+
+export const MSG = {
+  JOIN: 'join', INPUT: 'input', BUY: 'buy', TEAM: 'team',
+  WELCOME: 'welcome', REJECT: 'reject', SNAP: 'snap', ROSTER: 'roster', BUY_RESULT: 'buyResult', TEAM_RESULT: 'teamResult',
+};
+
+const wrapYaw = y => { const t = 2 * Math.PI; let r = ((y % t) + t) % t; if (r > Math.PI) r -= t; return r; };
+
+export function parseClientMessage(raw) {
+  try {
+    const size = typeof raw === 'string' ? Buffer.byteLength(raw) : raw.length;
+    if (size > MAX_MESSAGE_BYTES) return null;
+    const m = JSON.parse(typeof raw === 'string' ? raw : raw.toString('utf8'));
+    if (!m || typeof m !== 'object' || Array.isArray(m)) return null;
+    switch (m.t) {
+      case MSG.JOIN: return { t: 'join', name: typeof m.name === 'string' ? m.name : '' };
+      case MSG.BUY: return BUYABLE.includes(m.item) ? { t: 'buy', item: m.item } : null;
+      case MSG.TEAM: return TEAMS.includes(m.team) ? { t: 'team', team: m.team } : null;
+      case MSG.INPUT: {
+        if (!Number.isInteger(m.seq) || m.seq < 0) return null;
+        if (typeof m.yaw !== 'number' || typeof m.pitch !== 'number' || !Number.isFinite(m.yaw) || !Number.isFinite(m.pitch)) return null;
+        const k = m.keys && typeof m.keys === 'object' ? m.keys : {};
+        const slot = Number.isInteger(m.slot) && m.slot >= 0 && m.slot <= 4 ? m.slot : 0;
+        return {
+          t: 'input', seq: m.seq,
+          keys: { f: k.f === true, b: k.b === true, l: k.l === true, r: k.r === true, j: k.j === true },
+          yaw: wrapYaw(m.yaw), pitch: Math.max(-PITCH_LIMIT, Math.min(PITCH_LIMIT, m.pitch)),
+          fire: m.fire === true, reload: m.reload === true, slot,
+        };
+      }
+      default: return null;
+    }
+  } catch { return null; }
+}

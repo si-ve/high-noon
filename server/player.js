@@ -1,0 +1,52 @@
+import { START_MONEY } from '../shared/constants.js';
+import { WEAPONS } from '../shared/weapons.js';
+
+export function createPlayer(id, name, team) {
+  return {
+    id, name, team, alive: false, hp: 0,
+    x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, onGround: true, yaw: 0, pitch: 0,
+    money: START_MONEY, weapons: {}, current: 'revolver', reloadUntil: 0, nextFireAt: 0,
+    kills: 0, deaths: 0, inputQueue: [], lastSeq: 0,
+    keys: { f: false, b: false, l: false, r: false, j: false },
+  };
+}
+const fresh = id => {
+  const w = WEAPONS[id];
+  if (w.kind === 'hitscan') return { mag: w.mag, reserve: w.reserve };
+  if (w.kind === 'throw') return { count: 1 };
+  return {};
+};
+export function resetLoadout(p) {
+  p.weapons = { knife: fresh('knife'), revolver: fresh('revolver') };
+  p.current = 'revolver'; p.reloadUntil = 0;
+}
+export function refillAmmo(p) {
+  for (const id of Object.keys(p.weapons)) if (WEAPONS[id].kind === 'hitscan') p.weapons[id] = fresh(id);
+  p.reloadUntil = 0;
+}
+export function giveWeapon(p, id) {
+  const slot = WEAPONS[id].slot;
+  for (const o of Object.keys(p.weapons)) if (WEAPONS[o].slot === slot) delete p.weapons[o];
+  p.weapons[id] = fresh(id); p.current = id; p.reloadUntil = 0;
+}
+export function switchToSlot(p, slot) {
+  const id = Object.keys(p.weapons).find(o => WEAPONS[o].slot === slot);
+  if (!id) return false;
+  p.current = id; p.reloadUntil = 0; return true;
+}
+export function startReload(p, now) {
+  const w = WEAPONS[p.current], st = p.weapons[p.current];
+  if (!w || w.kind !== 'hitscan' || !st || st.mag >= w.mag || st.reserve <= 0 || p.reloadUntil > 0) return false;
+  p.reloadUntil = now + w.reloadTime; return true;
+}
+export function finishReload(p, now) {
+  if (p.reloadUntil <= 0 || now < p.reloadUntil) return;
+  const w = WEAPONS[p.current], st = p.weapons[p.current]; p.reloadUntil = 0;
+  if (!w || !st || w.kind !== 'hitscan') return;
+  const n = Math.min(w.mag - st.mag, st.reserve); st.mag += n; st.reserve -= n;
+}
+export function consumeAmmo(p) {
+  const st = p.weapons[p.current];
+  if (!st || st.mag === undefined || st.mag <= 0) return false;
+  st.mag--; return true;
+}

@@ -4,8 +4,12 @@ import { createRenderer } from './renderer.js';
 import { createInterpolator } from './interpolation.js';
 import { createInput } from './input.js';
 import { createPredictor } from './prediction.js';
+import { createHud } from './hud.js';
+import { createBuyMenu } from './buymenu.js';
+import { chooseSpectateTarget, nextTarget } from './spectate.js';
 import { MAP } from '../../shared/map.js';
-import { EYE_HEIGHT, PHASE_RULES, TICK_DT } from '../../shared/constants.js';
+import { EYE_HEIGHT, PHASE_RULES, TEAM_NAMES, TICK_DT } from '../../shared/constants.js';
+import { WEAPONS } from '../../shared/weapons.js';
 
 const $ = id => document.getElementById(id);
 const renderer = createRenderer($('game'));
@@ -13,16 +17,18 @@ renderer.buildMap(MAP);
 const interp = createInterpolator();
 const input = createInput($('game'));
 const predictor = createPredictor();
+const hud = createHud();
+const buyMenu = createBuyMenu($('buymenu'), { onBuy: item => S.conn?.send({ t: 'buy', item }) });
 addEventListener('resize', () => renderer.resize());
 
-const S = { conn: null, id: null, team: null, name: null, snap: null, roster: [], phase: 'lobby', connected: false, centerTimer: 0, lastAlive: false, prevPos: null };
+const S = { conn: null, id: null, team: null, name: null, snap: null, roster: [], phase: 'lobby', connected: false, lastAlive: false, prevPos: null, spectateId: null, tabDown: false };
 
-function say(text, seconds = 0) {
-  $('center').textContent = text;
-  clearTimeout(S.centerTimer);
-  if (seconds) S.centerTimer = setTimeout(refreshCenter, seconds * 1000);
-}
-function refreshCenter() { say(S.phase === 'lobby' ? 'Waiting for the host to start the match' : ''); }
+const BUY_ERRORS = {
+  'no-money': 'Not enough money', 'already-owned': 'You already carry that', 'not-buy-time': 'Buying is only possible during freeze time',
+  'not-alive': 'You are dead', 'unknown-item': 'Unknown item',
+};
+const nameOf = id => S.roster.find(p => p.id === id)?.name ?? '?';
+
 function updateTeamButton() {
   const b = $('team-switch'), other = S.team === 'outlaws' ? 'Lawmen' : 'Outlaws';
   b.hidden = S.phase !== 'lobby'; b.textContent = `Switch to ${other} (M)`;
@@ -33,6 +39,24 @@ function requestTeamSwitch() {
 }
 const canMove = () => !!S.snap?.me.alive && PHASE_RULES[S.phase].move;
 
+function handleEvent(e) {
+  switch (e.type) {
+    case 'phase':
+      if (e.phase === 'freeze') hud.center('Buy time! Press B', 3);
+      else if (e.phase === 'live') hud.center('Draw!', 1.5);
+      break;
+    case 'roundWon':
+      hud.center(`${TEAM_NAMES[e.team]} win the round!${e.reason === 'timeout' ? ' (time ran out)' : ''}`, 4); break;
+    case 'matchWon':
+      hud.center(`${TEAM_NAMES[e.team].toUpperCase()} WIN THE MATCH`, 8); break;
+    case 'kill':
+      hud.addKill(`${nameOf(e.killer)} [${WEAPONS[e.weapon]?.name ?? e.weapon}] ${nameOf(e.victim)}${e.headshot ? ' ✶' : ''}`);
+      if (e.victim === S.id) hud.center('You are dead – next round soon', 3);
+      break;
+    default: break;
+  }
+}
+
 function onSnap(snap) {
   const prevPhase = S.phase, wasAlive = S.lastAlive;
   S.snap = snap; S.phase = snap.phase; S.lastAlive = snap.me.alive;
@@ -40,11 +64,16 @@ function onSnap(snap) {
   renderer.syncDynamites(snap.dyn);
   predictor.reconcile(snap.me, snap.ack, { boxes: MAP.boxes, canMove: canMove() });
   S.prevPos = { x: predictor.body.x, y: predictor.body.y, z: predictor.body.z };
-  // (re)spawned: look toward the middle of the map
   if (snap.me.alive && (!wasAlive || (prevPhase !== 'freeze' && snap.phase === 'freeze'))) {
-    const mine = snap.players.find(p => p.id === S.id); if (mine) input.setLook(mine.yaw, 0);
+    const mine = snap.players.find(p => p.id === S.id); if (mine) input.setLook(mine.yaw, 0);   // face the middle of the map
   }
-  if (prevPhase !== snap.phase) { refreshCenter(); updateTeamButton(); }
+  if (prevPhase !== snap.phase) {
+    hud.setBaseMessage(snap.phase === 'lobby' ? 'Waiting for the host to start the match' : '');
+    updateTeamButton();
+    if (snap.phase === 'freeze' && snap.me.alive) buyMenu.open();
+  }
+  buyMenu.update(snap.me.money, snap.phase, Object.keys(snap.me.weapons));
+  for (const e of snap.ev) handleEvent(e);
 }
 
 async function join(name) {
@@ -58,16 +87,28 @@ async function join(name) {
   c.on('roster', m => { S.roster = m.players; });
   c.on('teamResult', m => {
     if (m.ok) { S.team = m.team; updateTeamButton(); }
-    else say(m.reason === 'unbalanced' ? 'Teams would be unbalanced' : 'Cannot switch teams now', 2);
+    else hud.center(m.reason === 'unbalanced' ? 'Teams would be unbalanced' : 'Cannot switch teams now', 2);
   });
-  c.on('close', () => { S.connected = false; say('Disconnected from the server'); });
-  refreshCenter(); updateTeamButton();
+  c.on('buyResult', m => { if (!m.ok) hud.center(BUY_ERRORS[m.reason] ?? 'Cannot buy that', 2); });
+  c.on('close', () => { S.connected = false; hud.center('Disconnected from the server'); });
+  hud.setBaseMessage('Waiting for the host to start the match'); updateTeamButton();
 }
 
 input.onKey((code, isDown) => {
-  if (!isDown || !S.connected) return false;
+  if (!S.connected) return false;
+  if (code === 'Tab') { S.tabDown = isDown; return isDown; }
+  if (!isDown) return false;
+  const digit = /^Digit(\d)$/.exec(code);
+  if (digit && buyMenu.handleDigit(Number(digit[1]))) return true;
   if (code === 'KeyM') { requestTeamSwitch(); return true; }
+  if (code === 'KeyB') {
+    if (S.phase === 'freeze' && S.snap?.me.alive) buyMenu.toggle(); else hud.center('Buying is only possible during freeze time', 2);
+    return true;
+  }
   return false;
+});
+$('game').addEventListener('click', () => {
+  if (S.snap && !S.snap.me.alive && S.phase !== 'lobby') S.spectateId = nextTarget(S.snap.players, S.team, S.id, S.spectateId);
 });
 
 // ---- main loop: fixed 30 Hz input/prediction steps, render every animation frame ----
@@ -86,15 +127,30 @@ function frame(now) {
     while (acc >= TICK_DT && steps < 5) { step(); acc -= TICK_DT; steps++; }
     if (steps === 5) acc = 0;
   }
-  renderer.syncPlayers(interp.sample(now), S.id);
+  const others = interp.sample(now);
+  renderer.syncPlayers(others, S.id);
   const me = S.snap?.me;
-  if (me) {
+  let spectating = '';
+  if (me && me.alive) {
     const b = predictor.body, p = S.prevPos ?? b, f = acc / TICK_DT, look = input.look();
-    const alive = me.alive;
-    const x = alive ? p.x + (b.x - p.x) * f : me.x, y = alive ? p.y + (b.y - p.y) * f : me.y, z = alive ? p.z + (b.z - p.z) * f : me.z;
-    renderer.setCamera(x, y + EYE_HEIGHT, z, alive ? look.yaw : (S.snap.players.find(q => q.id === S.id)?.yaw ?? 0), alive ? look.pitch : 0);
-    renderer.setViewModel(alive ? me.current : null);
-  } else { const o = MAP.overview; renderer.setCamera(o.pos[0], o.pos[1], o.pos[2], o.yaw, o.pitch); renderer.setViewModel(null); }
+    renderer.setCamera(p.x + (b.x - p.x) * f, p.y + (b.y - p.y) * f + EYE_HEIGHT, p.z + (b.z - p.z) * f, look.yaw, look.pitch);
+    renderer.setViewModel(me.current);
+  } else {
+    renderer.setViewModel(null);
+    const target = me && S.phase !== 'lobby' ? chooseSpectateTarget(S.snap.players, S.team, S.id, S.spectateId) : null;
+    S.spectateId = target;
+    const t = target != null ? others.get(target) : null;
+    if (t) { renderer.setCamera(t.x, t.y + EYE_HEIGHT, t.z, t.yaw, t.pitch); spectating = `Spectating ${nameOf(target)} – click for next`; }
+    else {
+      const o = MAP.overview; renderer.setCamera(o.pos[0], o.pos[1], o.pos[2], o.yaw, o.pitch);
+      if (me && S.phase !== 'lobby') spectating = 'Waiting for the next round';
+    }
+  }
+  if (me) {
+    hud.update({ alive: me.alive, hp: me.hp, current: me.current, weapons: me.weapons, money: me.money, phase: S.phase, timeLeft: S.snap.timeLeft, score: S.snap.score, reloading: me.reloading });
+    hud.setSpectating(spectating);
+    hud.showScoreboard(S.tabDown, S.roster, S.snap.score);
+  }
   renderer.render(dt);
 }
 requestAnimationFrame(frame);
@@ -111,8 +167,8 @@ if (new URLSearchParams(location.search).has('debug')) {
       predicted: { x: predictor.body.x, y: predictor.body.y, z: predictor.body.z },
       render: renderer.stats(),
       hud: { health: $('hp').textContent, money: $('money').textContent, ammo: $('ammo').textContent, timer: $('timer').textContent, score: $('score').textContent, center: $('center').textContent },
-      buyMenuOpen: false, killFeed: [],
+      buyMenuOpen: buyMenu.isOpen(), killFeed: hud.killFeedLines(),
     }),
-    join: name => join(name), setOverride: o => input.setOverride(o), key: code => input.press(code), feed: () => {},
+    join: name => join(name), setOverride: o => input.setOverride(o), key: code => input.press(code), feed: events => events.forEach(handleEvent),
   });
 }

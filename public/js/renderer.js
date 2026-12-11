@@ -35,7 +35,7 @@ function makeViewModels() {
   mk('shotgun', [[0.1, 0.07, 0.85, '#222', 0, 0.02, -0.1], [0.1, 0.08, 0.3, '#7a4a25', 0, -0.04, 0.4]]);
   mk('knife', [[0.03, 0.05, 0.4, '#cfd3d6', 0, 0, -0.1], [0.05, 0.07, 0.18, '#4a3320', 0, 0, 0.18]]);
   mk('dynamite', [[0.08, 0.08, 0.3, '#b3262a', 0, 0, 0], [0.01, 0.01, 0.12, '#222', 0, 0.06, -0.2]]);
-  root.position.set(0.28, -0.24, -0.5);
+  root.position.set(0.3, -0.27, -0.75); root.scale.setScalar(0.8);
   return { root, models };
 }
 
@@ -117,7 +117,7 @@ export function createRenderer(canvas) {
     }
     if (clock > flashUntil) flash.intensity = 0;
     recoil = Math.max(0, recoil - dt * 8);
-    vm.root.position.set(0.28, -0.24 + recoil * 0.02, -0.5 + recoil * 0.12);
+    vm.root.position.set(0.3, -0.27 + recoil * 0.02, -0.75 + recoil * 0.12);
     vm.root.rotation.x = recoil * 0.12;
     renderer.render(scene, camera);
   }

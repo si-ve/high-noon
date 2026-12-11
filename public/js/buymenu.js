@@ -1,0 +1,33 @@
+import { BUYABLE, WEAPONS } from '../../shared/weapons.js';
+
+// CS-1.6-style number-key buy menu.
+export function createBuyMenu(root, { onBuy }) {
+  let open = false, money = 0, owned = [];
+  const render = () => {
+    root.replaceChildren();
+    const h = document.createElement('h3'); h.textContent = 'BUY – freeze time'; root.append(h);
+    BUYABLE.forEach((id, i) => {
+      const w = WEAPONS[id], d = document.createElement('div');
+      d.className = 'item' + (money < w.price || owned.includes(id) ? ' off' : '');
+      d.textContent = `${i + 1}  ${w.name}  $${w.price}`; root.append(d);
+    });
+    const c = document.createElement('div'); c.className = 'item'; c.textContent = '0  Close'; root.append(c);
+  };
+  const api = {
+    open() { open = true; root.hidden = false; render(); },
+    close() { open = false; root.hidden = true; },
+    toggle() { open ? api.close() : api.open(); },
+    isOpen: () => open,
+    update(m, phase, ownedIds = []) {
+      if (phase !== 'freeze') { if (open) api.close(); return; }
+      if (m !== money || ownedIds.join() !== owned.join()) { money = m; owned = ownedIds; if (open) render(); }
+    },
+    handleDigit(n) {
+      if (!open) return false;
+      if (n === 0) { api.close(); return true; }
+      const item = BUYABLE[n - 1]; if (!item) return false;
+      onBuy(item); return true;
+    },
+  };
+  return api;
+}

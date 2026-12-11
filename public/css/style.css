@@ -39,3 +39,5 @@ canvas#game { position: fixed; inset: 0; width: 100%; height: 100%; display: blo
 #buymenu h3 { margin: 0 0 8px; color: var(--tan); }
 #buymenu .item.off { opacity: .4; }
 #team-switch { left: 50%; bottom: 24px; transform: translateX(-50%); pointer-events: auto; font: inherit; font-size: 16px; padding: 6px 14px; background: var(--dark); color: var(--paper); border: 2px solid var(--tan); cursor: pointer; }
+
+#spectating:empty, #center:empty, #timer:empty { display: none; }

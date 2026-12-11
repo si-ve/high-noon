@@ -8,8 +8,15 @@ export function stages(ctx) {
       check(a.render.remotePlayers === 1, 'A should render 1 remote player, got ' + a.render.remotePlayers);
       await A.screenshot({ path: `${OUT}/lobby-A.png` });
     }],
-    ['move', async () => {
+    ['buy', async () => {
       check((await admin('start', {})).ok, 'start match');
+      await until(async () => (await st(A)).phase === 'freeze' && (await st(A)).buyMenuOpen, 3000, 'buy menu opens on freeze');
+      const before = await st(A); check(before.hud.money === '$800', 'money before buy: ' + before.hud.money);
+      await A.evaluate(() => window.__shoot.key('Digit3'));
+      await until(async () => (await st(A)).hud.money === '$500', 1500, 'money $500 after buying dynamite');
+      await A.screenshot({ path: `${OUT}/freeze-A.png` });
+    }],
+    ['move', async () => {
       await until(async () => (await st(A)).phase === 'live' && (await st(B)).phase === 'live', 8000, 'live phase');
       const start = (await st(A)).me;
       await A.evaluate(() => window.__shoot.input({ keys: { f: true } }));
@@ -20,6 +27,14 @@ export function stages(ctx) {
       const moved = Math.hypot(a.me.x - start.x, a.me.z - start.z);
       check(moved >= 3, 'A should have moved >= 3 m, moved ' + moved.toFixed(2));
       check(Math.abs(a.predicted.x - a.me.x) < 0.3 && Math.abs(a.predicted.z - a.me.z) < 0.3, `prediction drifted: predicted (${a.predicted.x.toFixed(2)},${a.predicted.z.toFixed(2)}) server (${a.me.x.toFixed(2)},${a.me.z.toFixed(2)})`);
+    }],
+    ['feed', async () => {
+      const a = await st(A), b = await st(B);
+      await A.evaluate(([k, v]) => window.__shoot.feed([{ type: 'kill', killer: k, victim: v, weapon: 'revolver', headshot: true }]), [a.id, b.id]);
+      const s = await st(A);
+      check(s.killFeed.length === 1, 'kill feed should have 1 entry, has ' + s.killFeed.length);
+      check(s.killFeed[0].includes('Alice') && s.killFeed[0].includes('Bob'), 'kill feed text: ' + s.killFeed[0]);
+      await A.screenshot({ path: `${OUT}/live-A.png` });
     }],
   ];
 }

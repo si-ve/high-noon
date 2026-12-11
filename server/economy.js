@@ -13,6 +13,7 @@ export function tryBuy(p, itemId, phase) {
   const w = WEAPONS[itemId];
   const owned = w.kind === 'throw' ? (p.weapons[itemId]?.count ?? 0) >= w.maxCarry : !!p.weapons[itemId];
   if (owned) return { ok: false, reason: 'already-owned' };
+  if (Object.keys(p.weapons).some(o => o !== itemId && WEAPONS[o].slot === w.slot)) return { ok: false, reason: 'slot-taken' };
   if (p.money < w.price) return { ok: false, reason: 'no-money' };
   p.money -= w.price; giveWeapon(p, itemId);
   return { ok: true };

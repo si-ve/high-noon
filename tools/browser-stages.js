@@ -48,5 +48,17 @@ export function stages(ctx) {
       check(Number.isInteger(mag) && mag <= 5 && ammo.includes('/'), `ammo should drop to <= 5 after firing (before ${ammo0}, after ${ammo})`);
       check(sawEffect, 'no effect (tracer/flash) was rendered while firing');
     }],
+    ['keys', async () => {
+      // Holding Tab (scoreboard) auto-repeats keydown; every repeat must be swallowed or focus escapes the page.
+      const prevented = await A.evaluate(() => [false, true, true].map(repeat => {
+        const e = new KeyboardEvent('keydown', { code: 'Tab', key: 'Tab', repeat, cancelable: true, bubbles: true });
+        window.dispatchEvent(e); return e.defaultPrevented;
+      }));
+      check(prevented.every(Boolean), 'Tab keydown (incl. auto-repeat) must be preventDefault-ed, got ' + JSON.stringify(prevented));
+      check(await A.evaluate(() => document.getElementById('team-switch').tabIndex === -1), 'team-switch button must not be tab-focusable');
+      // Accidental Ctrl+W / reload while connected should ask for confirmation.
+      const guarded = await A.evaluate(() => { const e = new Event('beforeunload', { cancelable: true }); window.dispatchEvent(e); return e.defaultPrevented; });
+      check(guarded, 'beforeunload must be guarded while connected');
+    }],
   ];
 }

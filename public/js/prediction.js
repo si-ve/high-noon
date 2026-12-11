@@ -15,9 +15,11 @@ export function createPredictor() {
       movePlayer(body, canMove ? cmd.keys : ZERO, cmd.yaw, TICK_DT, boxes);
     },
     reconcile(me, ack, { boxes, canMove }) {
+      const before = { x: body.x, y: body.y, z: body.z };
       while (pending.length && pending[0].seq <= ack) pending.shift();
       Object.assign(body, { x: me.x, y: me.y, z: me.z, vx: me.vx, vy: me.vy, vz: me.vz, onGround: me.onGround });
       for (const cmd of pending) movePlayer(body, canMove ? cmd.keys : ZERO, cmd.yaw, TICK_DT, boxes);
+      return { dx: body.x - before.x, dy: body.y - before.y, dz: body.z - before.z };
     },
   };
 }

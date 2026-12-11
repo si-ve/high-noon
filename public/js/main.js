@@ -26,7 +26,7 @@ addEventListener('resize', () => renderer.resize());
 const S = { conn: null, id: null, team: null, name: null, snap: null, roster: [], phase: 'lobby', connected: false, lastAlive: false, prevPos: null, spectateId: null, tabDown: false, cam: [0, 0, 0], stepTimers: new Map() };
 
 const BUY_ERRORS = {
-  'no-money': 'Not enough money', 'already-owned': 'You already carry that', 'not-buy-time': 'Buying is only possible during freeze time',
+  'no-money': 'Not enough money', 'slot-taken': 'You already carry a primary weapon', 'already-owned': 'You already carry that', 'not-buy-time': 'Buying is only possible during freeze time',
   'not-alive': 'You are dead', 'unknown-item': 'Unknown item',
 };
 const nameOf = id => S.roster.find(p => p.id === id)?.name ?? '?';
@@ -84,8 +84,10 @@ function onSnap(snap) {
   S.snap = snap; S.phase = snap.phase; S.lastAlive = snap.me.alive;
   interp.push(snap.time * 1000, snap.players, performance.now());
   renderer.syncDynamites(snap.dyn);
-  predictor.reconcile(snap.me, snap.ack, { boxes: MAP.boxes, canMove: canMove() });
-  S.prevPos = { x: predictor.body.x, y: predictor.body.y, z: predictor.body.z };
+  const corr = predictor.reconcile(snap.me, snap.ack, { boxes: MAP.boxes, canMove: canMove() });
+  // Keep the camera interpolation continuous: shift the previous position by the correction; only snap on teleports (respawn, big error).
+  if (S.prevPos && Math.hypot(corr.dx, corr.dy, corr.dz) < 1 && snap.me.alive && wasAlive) { S.prevPos.x += corr.dx; S.prevPos.y += corr.dy; S.prevPos.z += corr.dz; }
+  else S.prevPos = { x: predictor.body.x, y: predictor.body.y, z: predictor.body.z };
   if (snap.me.alive && (!wasAlive || (prevPhase !== 'freeze' && snap.phase === 'freeze'))) {
     const mine = snap.players.find(p => p.id === S.id); if (mine) input.setLook(mine.yaw, 0);   // face the middle of the map
   }
@@ -187,6 +189,7 @@ function frame(now) {
 requestAnimationFrame(frame);
 
 $('team-switch').addEventListener('click', requestTeamSwitch);
+addEventListener('beforeunload', e => { if (S.connected) { e.preventDefault(); e.returnValue = ''; } });   // Ctrl+W / reload mid-match asks first
 $('join-btn').addEventListener('click', () => join($('name').value).catch(() => {}));
 $('name').addEventListener('keydown', e => { if (e.key === 'Enter') $('join-btn').click(); });
 try { $('name').value = localStorage.getItem('highnoon-name') ?? ''; } catch {}

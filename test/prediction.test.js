@@ -37,3 +37,11 @@ test('canMove false → body only falls, no horizontal motion', () => {
   assert.equal(p.body.x, 0); assert.equal(p.body.z, 0); assert.ok(p.body.y < 2);
 });
 test('pending is bounded', () => { const p = createPredictor(); for (let i = 1; i <= 500; i++) p.apply(mk(i), opts()); assert.ok(p.pending.length <= 120); });
+test('reconcile returns the correction applied to the body (for camera smoothing)', () => {
+  const p = createPredictor(), server = fresh();
+  for (let i = 1; i <= 10; i++) p.apply(mk(i), opts());
+  for (let i = 1; i <= 5; i++) movePlayer(server, K({ f: true }), 0.3, TICK_DT, []);
+  const before = { x: p.body.x, y: p.body.y, z: p.body.z };
+  const d = p.reconcile({ ...server, x: server.x + 1 }, 5, opts());
+  near(d.dx, p.body.x - before.x); near(d.dz, p.body.z - before.z); near(d.dx, 1);
+});

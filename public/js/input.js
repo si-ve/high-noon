@@ -19,8 +19,8 @@ export function createInput(canvas) {
   addEventListener('blur', () => { down.clear(); firing = false; });
   document.addEventListener('pointerlockchange', () => { if (!locked()) firing = false; });
   addEventListener('keydown', e => {
+    if (e.code === 'Tab') e.preventDefault();   // also for auto-repeat, or focus escapes the page while the scoreboard is held
     if (e.repeat) return;
-    if (e.code === 'Tab') e.preventDefault();
     if (handleKey(e.code)) return;
     down.add(e.code);
     if (e.code === 'KeyR') reloadEdge = true;

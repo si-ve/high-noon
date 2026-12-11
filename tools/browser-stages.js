@@ -36,5 +36,17 @@ export function stages(ctx) {
       check(s.killFeed[0].includes('Alice') && s.killFeed[0].includes('Bob'), 'kill feed text: ' + s.killFeed[0]);
       await A.screenshot({ path: `${OUT}/live-A.png` });
     }],
+    ['fire', async () => {
+      const ammo0 = (await st(A)).hud.ammo;
+      let sawEffect = false;
+      await A.evaluate(() => window.__shoot.input({ fire: true, slot: 2 }));
+      const end = Date.now() + 450;
+      while (Date.now() < end) { if ((await st(A)).render.effects >= 1) sawEffect = true; await sleep(30); }
+      await A.evaluate(() => window.__shoot.input(null));
+      await sleep(500);
+      const ammo = (await st(A)).hud.ammo, mag = parseInt(ammo, 10);
+      check(Number.isInteger(mag) && mag <= 5 && ammo.includes('/'), `ammo should drop to <= 5 after firing (before ${ammo0}, after ${ammo})`);
+      check(sawEffect, 'no effect (tracer/flash) was rendered while firing');
+    }],
   ];
 }

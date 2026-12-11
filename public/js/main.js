@@ -6,6 +6,7 @@ import { createInput } from './input.js';
 import { createPredictor } from './prediction.js';
 import { createHud } from './hud.js';
 import { createBuyMenu } from './buymenu.js';
+import { createAudio } from './audio.js';
 import { chooseSpectateTarget, nextTarget } from './spectate.js';
 import { MAP } from '../../shared/map.js';
 import { EYE_HEIGHT, PHASE_RULES, TEAM_NAMES, TICK_DT } from '../../shared/constants.js';
@@ -18,10 +19,11 @@ const interp = createInterpolator();
 const input = createInput($('game'));
 const predictor = createPredictor();
 const hud = createHud();
+const audio = createAudio();
 const buyMenu = createBuyMenu($('buymenu'), { onBuy: item => S.conn?.send({ t: 'buy', item }) });
 addEventListener('resize', () => renderer.resize());
 
-const S = { conn: null, id: null, team: null, name: null, snap: null, roster: [], phase: 'lobby', connected: false, lastAlive: false, prevPos: null, spectateId: null, tabDown: false };
+const S = { conn: null, id: null, team: null, name: null, snap: null, roster: [], phase: 'lobby', connected: false, lastAlive: false, prevPos: null, spectateId: null, tabDown: false, cam: [0, 0, 0], stepTimers: new Map() };
 
 const BUY_ERRORS = {
   'no-money': 'Not enough money', 'already-owned': 'You already carry that', 'not-buy-time': 'Buying is only possible during freeze time',
@@ -39,14 +41,34 @@ function requestTeamSwitch() {
 }
 const canMove = () => !!S.snap?.me.alive && PHASE_RULES[S.phase].move;
 
+const dist = p => Math.hypot(p[0] - S.cam[0], p[1] - S.cam[1], p[2] - S.cam[2]);
 function handleEvent(e) {
   switch (e.type) {
     case 'phase':
       if (e.phase === 'freeze') hud.center('Buy time! Press B', 3);
-      else if (e.phase === 'live') hud.center('Draw!', 1.5);
+      else if (e.phase === 'live') { hud.center('Draw!', 1.5); audio.roundStart(); }
       break;
     case 'roundWon':
-      hud.center(`${TEAM_NAMES[e.team]} win the round!${e.reason === 'timeout' ? ' (time ran out)' : ''}`, 4); break;
+      hud.center(`${TEAM_NAMES[e.team]} win the round!${e.reason === 'timeout' ? ' (time ran out)' : ''}`, 4);
+      audio.roundEnd(e.team === S.team); break;
+    case 'shot': {
+      const mine = e.id === S.id;
+      let from = e.from;
+      if (mine) {
+        const yaw = input.look().yaw;     // start own tracers at the gun, lower right of the view
+        from = [e.from[0] + Math.cos(yaw) * 0.22, e.from[1] - 0.18, e.from[2] - Math.sin(yaw) * 0.22];
+        renderer.muzzleFlash();
+      }
+      for (const end of e.ends) renderer.tracer(from, end);
+      audio.shot(e.weapon, mine ? 0 : dist(e.from));
+      break;
+    }
+    case 'throw': audio.shot('dynamite', 0); break;
+    case 'hit':
+      if (e.attacker === S.id) { hud.hitMarker(); audio.hit(e.headshot); }
+      break;
+    case 'explode': renderer.explosion(e.pos); audio.explosion(dist(e.pos)); break;
+    case 'reload': if (e.id === S.id) audio.reload(); break;
     case 'matchWon':
       hud.center(`${TEAM_NAMES[e.team].toUpperCase()} WIN THE MATCH`, 8); break;
     case 'kill':
@@ -77,6 +99,7 @@ function onSnap(snap) {
 }
 
 async function join(name) {
+  audio.unlock();
   $('join-error').textContent = '';
   try { S.conn = await connect(name); } catch (err) { $('join-error').textContent = err.message; throw err; }
   const c = S.conn;
@@ -133,20 +156,28 @@ function frame(now) {
   let spectating = '';
   if (me && me.alive) {
     const b = predictor.body, p = S.prevPos ?? b, f = acc / TICK_DT, look = input.look();
-    renderer.setCamera(p.x + (b.x - p.x) * f, p.y + (b.y - p.y) * f + EYE_HEIGHT, p.z + (b.z - p.z) * f, look.yaw, look.pitch);
+    S.cam = [p.x + (b.x - p.x) * f, p.y + (b.y - p.y) * f + EYE_HEIGHT, p.z + (b.z - p.z) * f];
+    renderer.setCamera(S.cam[0], S.cam[1], S.cam[2], look.yaw, look.pitch);
     renderer.setViewModel(me.current);
   } else {
     renderer.setViewModel(null);
     const target = me && S.phase !== 'lobby' ? chooseSpectateTarget(S.snap.players, S.team, S.id, S.spectateId) : null;
     S.spectateId = target;
     const t = target != null ? others.get(target) : null;
-    if (t) { renderer.setCamera(t.x, t.y + EYE_HEIGHT, t.z, t.yaw, t.pitch); spectating = `Spectating ${nameOf(target)} – click for next`; }
+    if (t) { S.cam = [t.x, t.y + EYE_HEIGHT, t.z]; renderer.setCamera(t.x, t.y + EYE_HEIGHT, t.z, t.yaw, t.pitch); spectating = `Spectating ${nameOf(target)} – click for next`; }
     else {
       const o = MAP.overview; renderer.setCamera(o.pos[0], o.pos[1], o.pos[2], o.yaw, o.pitch);
       if (me && S.phase !== 'lobby') spectating = 'Waiting for the next round';
     }
   }
   if (me) {
+    // footsteps: remote players that are walking, plus ourselves
+    const walkers = [...others].filter(([id, q]) => id !== S.id && q.alive && q.moving).map(([id, q]) => [id, dist([q.x, q.y + 1, q.z])]);
+    if (me.alive && predictor.body.onGround && Math.hypot(predictor.body.vx, predictor.body.vz) > 0.5) walkers.push([S.id, 0]);
+    for (const [id, d] of walkers) {
+      const left = (S.stepTimers.get(id) ?? 0) - dt;
+      if (left <= 0) { audio.footstep(d); S.stepTimers.set(id, 0.4); } else S.stepTimers.set(id, left);
+    }
     hud.update({ alive: me.alive, hp: me.hp, current: me.current, weapons: me.weapons, money: me.money, phase: S.phase, timeLeft: S.snap.timeLeft, score: S.snap.score, reloading: me.reloading });
     hud.setSpectating(spectating);
     hud.showScoreboard(S.tabDown, S.roster, S.snap.score);

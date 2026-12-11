@@ -1,7 +1,15 @@
 import { connect } from './net.js';
 import { installDebug } from './debug.js';
+import { createRenderer } from './renderer.js';
+import { createInterpolator } from './interpolation.js';
+import { MAP } from '../../shared/map.js';
+import { EYE_HEIGHT } from '../../shared/constants.js';
 
 const $ = id => document.getElementById(id);
+const renderer = createRenderer($('game'));
+renderer.buildMap(MAP);
+const interp = createInterpolator();
+addEventListener('resize', () => renderer.resize());
 const S = { conn: null, id: null, team: null, name: null, snap: null, roster: [], phase: 'lobby', connected: false, centerTimer: 0, override: null };
 
 function say(text, seconds = 0) {
@@ -30,7 +38,7 @@ async function join(name) {
   Object.assign(S, { id: c.id, team: c.team, name: c.name, connected: true });
   try { localStorage.setItem('highnoon-name', c.name); } catch {}
   $('join').hidden = true; $('hud').hidden = false;
-  c.on('snap', snap => { S.snap = snap; S.phase = snap.phase; });
+  c.on('snap', snap => { S.snap = snap; S.phase = snap.phase; interp.push(snap.time * 1000, snap.players, performance.now()); renderer.syncDynamites(snap.dyn); });
   c.on('roster', m => { S.roster = m.players; });
   c.on('teamResult', m => {
     if (m.ok) { S.team = m.team; updateTeamButton(); }
@@ -40,6 +48,19 @@ async function join(name) {
   refreshCenter(); updateTeamButton();
   setInterval(() => { updateTeamButton(); }, 500);
 }
+
+let lastFrame = performance.now();
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.1, (now - lastFrame) / 1000); lastFrame = now;
+  const list = interp.sample(now);
+  renderer.syncPlayers(list, S.id);
+  const mine = S.snap?.players.find(p => p.id === S.id), m = S.snap?.me;
+  if (m) renderer.setCamera(m.x, m.y + EYE_HEIGHT, m.z, mine?.yaw ?? 0, mine?.pitch ?? 0);
+  else { const o = MAP.overview; renderer.setCamera(o.pos[0], o.pos[1], o.pos[2], o.yaw, o.pitch); }
+  renderer.render(dt);
+}
+requestAnimationFrame(frame);
 
 function onKey(code) {
   if (code === 'KeyM') requestTeamSwitch();
@@ -54,7 +75,7 @@ if (new URLSearchParams(location.search).has('debug')) {
   installDebug({
     state: () => ({
       connected: S.connected, id: S.id, team: S.team, phase: S.phase, me: S.snap?.me ?? null,
-      predicted: null, render: { remotePlayers: 0, effects: 0 },
+      predicted: null, render: renderer.stats(),
       hud: { health: $('hp').textContent, money: $('money').textContent, ammo: $('ammo').textContent, timer: $('timer').textContent, score: $('score').textContent, center: $('center').textContent },
       buyMenuOpen: false, killFeed: [],
     }),

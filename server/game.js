@@ -1,0 +1,156 @@
+import {
+  EYE_HEIGHT, FREEZE_TIME, INPUT_QUEUE_MAX, MATCH_END_TIME, MAX_HP, MAX_INPUTS_PER_TICK,
+  PHASE_RULES, ROUND_END_TIME, ROUND_TIME, ROUNDS_TO_WIN, START_MONEY, TICK_DT,
+} from '../shared/constants.js';
+import { MAP } from '../shared/map.js';
+import { viewDir, yawToward, movePlayer } from '../shared/physics.js';
+import { WEAPONS } from '../shared/weapons.js';
+import { addMoney } from './economy.js';
+import { explosionDamage, fireHitscan, fireMelee, stepDynamite } from './combat.js';
+import { isFull, pickTeam, sanitizeName, uniqueName } from './lobby.js';
+import {
+  consumeAmmo, createPlayer, finishReload, refillAmmo, resetLoadout, startReload, switchToSlot,
+} from './player.js';
+import { createRoundState, startMatch as roundsStart, tickRound } from './rounds.js';
+
+const ZERO_KEYS = Object.freeze({ f: false, b: false, l: false, r: false, j: false });
+
+export class Game {
+  constructor({ config = {}, map = MAP, rng = Math.random } = {}) {
+    this.cfg = { roundsToWin: ROUNDS_TO_WIN, freezeTime: FREEZE_TIME, roundTime: ROUND_TIME, roundEndTime: ROUND_END_TIME, matchEndTime: MATCH_END_TIME, ...config };
+    this.map = map; this.rng = rng;
+    this.time = 0; this.tickCount = 0;
+    this.rounds = createRoundState(this.cfg);
+    this.players = new Map(); this.dynamites = new Map();
+    this.events = []; this.rosterDirty = false;
+    this.nextPlayerId = 1; this.nextDynId = 1;
+  }
+  get phase() { return this.rounds.phase; }
+
+  // ---- players ----
+  teamCounts() {
+    const c = { outlaws: 0, lawmen: 0 };
+    for (const p of this.players.values()) c[p.team]++;
+    return c;
+  }
+  addPlayer(name) {
+    if (isFull(this.players.size)) return { ok: false, reason: 'server-full' };
+    const taken = [...this.players.values()].map(p => p.name);
+    const p = createPlayer(this.nextPlayerId++, uniqueName(sanitizeName(name), taken), pickTeam(this.teamCounts()));
+    resetLoadout(p);
+    this.players.set(p.id, p);
+    // Joining in the lobby or during freeze time means you can play (and buy) right away; later joiners wait for the next freeze.
+    if (this.phase === 'lobby' || this.phase === 'freeze') this.spawn(p);
+    this.rosterDirty = true;
+    return { ok: true, player: p };
+  }
+  removePlayer(id) {
+    if (this.players.delete(id)) this.rosterDirty = true;
+  }
+  spawn(p) {
+    const list = this.map.spawns[p.team];
+    const mates = [...this.players.values()].filter(q => q.team === p.team);
+    const s = list[mates.indexOf(p) % list.length];
+    Object.assign(p, { x: s[0], y: s[1], z: s[2], vx: 0, vy: 0, vz: 0, onGround: true, alive: true, hp: MAX_HP, pitch: 0, nextFireAt: 0, reloadUntil: 0 });
+    p.yaw = yawToward(s[0], s[2], 0, 0);
+    p.inputQueue.length = 0;
+  }
+  queueInput(id, cmd) {
+    const p = this.players.get(id);
+    if (!p) return;
+    p.inputQueue.push(cmd);
+    while (p.inputQueue.length > INPUT_QUEUE_MAX) p.inputQueue.shift();
+  }
+
+  // ---- match ----
+  startMatch() {
+    if (this.phase !== 'lobby') return { ok: false, reason: 'not-in-lobby' };
+    if (this.players.size === 0) return { ok: false, reason: 'no-players' };
+    this.applyRoundEvents(roundsStart(this.rounds));
+    return { ok: true };
+  }
+  applyRoundEvents(events) {
+    for (const e of events) {
+      if (e.type === 'matchStart') {
+        for (const p of this.players.values()) { p.money = START_MONEY; p.kills = 0; p.deaths = 0; resetLoadout(p); }
+        this.rosterDirty = true;
+      } else if (e.type === 'phase' && e.phase === 'freeze') {
+        this.dynamites.clear();
+        for (const p of this.players.values()) {
+          if (!p.alive) resetLoadout(p);
+          refillAmmo(p);
+          this.spawn(p);
+        }
+      }
+      this.events.push(e);
+    }
+  }
+
+  // ---- simulation ----
+  tick(dt = TICK_DT) {
+    const rules = PHASE_RULES[this.phase];
+    for (const p of this.players.values()) {
+      let n = 0;
+      while (n < MAX_INPUTS_PER_TICK && p.inputQueue.length) { this.applyInput(p, p.inputQueue.shift(), rules); n++; }
+      if (n === 0 && p.alive) movePlayer(p, ZERO_KEYS, p.yaw, TICK_DT, this.map.boxes);
+    }
+    for (const p of this.players.values()) finishReload(p, this.time);
+    for (const [id, d] of this.dynamites) {
+      stepDynamite(d, dt, this.map.boxes);
+      if (this.time >= d.explodeAt) this.explode(id, d);
+    }
+    const alive = { outlaws: 0, lawmen: 0 };
+    for (const p of this.players.values()) if (p.alive) alive[p.team]++;
+    this.applyRoundEvents(tickRound(this.rounds, dt, alive));
+    this.time += dt; this.tickCount++;
+  }
+  applyInput(p, cmd, rules) {
+    p.yaw = cmd.yaw; p.pitch = cmd.pitch; p.lastSeq = cmd.seq;
+    if (!p.alive) return;
+    if (cmd.slot > 0 && switchToSlot(p, cmd.slot)) { /* weapon switched */ }
+    movePlayer(p, rules.move ? cmd.keys : ZERO_KEYS, p.yaw, TICK_DT, this.map.boxes);
+    if (cmd.reload && startReload(p, this.time)) this.events.push({ type: 'reload', id: p.id });
+    if (cmd.fire && rules.fire) this.tryFire(p);
+  }
+  eye(p) { return [p.x, p.y + EYE_HEIGHT, p.z]; }
+  tryFire(p) {
+    const w = WEAPONS[p.current];
+    if (!w || this.time < p.nextFireAt || p.reloadUntil > 0) return;
+    const args = { origin: this.eye(p), yaw: p.yaw, pitch: p.pitch, weapon: w, shooter: p, players: [...this.players.values()], boxes: this.map.boxes, rng: this.rng };
+    if (w.kind === 'throw') {
+      const st = p.weapons[w.id]; if (!st || st.count <= 0) return;
+      st.count--; if (st.count <= 0) { delete p.weapons[w.id]; switchToSlot(p, 2); }
+      p.nextFireAt = this.time + w.interval;
+      const dir = viewDir(p.yaw, p.pitch), o = args.origin, id = this.nextDynId++;
+      this.dynamites.set(id, { id, owner: p.id, team: p.team, x: o[0], y: o[1], z: o[2], vx: dir[0] * w.throwSpeed, vy: dir[1] * w.throwSpeed, vz: dir[2] * w.throwSpeed, stuck: false, explodeAt: this.time + w.fuse });
+      this.events.push({ type: 'throw', id: p.id });
+      return;
+    }
+    if (w.kind === 'hitscan') {
+      if (!consumeAmmo(p)) { if (startReload(p, this.time)) this.events.push({ type: 'reload', id: p.id }); return; }
+    }
+    p.nextFireAt = this.time + w.interval;
+    const r = w.kind === 'melee' ? fireMelee(args) : fireHitscan(args);
+    this.events.push({ type: 'shot', id: p.id, weapon: w.id, from: args.origin, ends: r.ends });
+    for (const h of r.hits) this.applyDamage(p, this.players.get(h.targetId), h.damage, h.headshot, w.id);
+  }
+  applyDamage(attacker, target, damage, headshot, weaponId) {
+    if (!target || !target.alive) return;
+    target.hp -= damage;
+    this.events.push({ type: 'hit', attacker: attacker.id, target: target.id, damage, headshot });
+    if (target.hp > 0) return;
+    target.hp = 0; target.alive = false; target.deaths++; attacker.kills++;
+    addMoney(attacker, WEAPONS[weaponId].killReward);
+    this.rosterDirty = true;
+    this.events.push({ type: 'kill', killer: attacker.id, victim: target.id, weapon: weaponId, headshot });
+  }
+  explode(id, d) {
+    this.dynamites.delete(id);
+    const pos = [d.x, d.y, d.z];
+    this.events.push({ type: 'explode', pos });
+    const owner = this.players.get(d.owner) ?? { id: d.owner, team: d.team, kills: 0, money: 0 };
+    for (const hit of explosionDamage(pos, WEAPONS.dynamite, [...this.players.values()], d.team)) {
+      this.applyDamage(owner, this.players.get(hit.targetId), hit.damage, false, 'dynamite');
+    }
+  }
+}

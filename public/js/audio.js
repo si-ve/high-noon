@@ -6,9 +6,13 @@ const SHOTS = {
   shotgun: { gain: 1.3, crack: 3000, body: { dur: 0.45, f0: 2000, f1: 150 }, thump: { f0: 120, f1: 30, dur: 0.45 }, echo: 0.3 },
 };
 const attenuate = d => 1 / (1 + Math.max(0, d) / 15);
+const SALOON = [-20, -17], HORSES = [[-38.8, -18], [-38.8, 18], [38.8, -18], [38.8, 18]];
+// A little saloon rag: bass note, chord, bass note, chord, with a melody on top.
+const RAG = [[131, 659], [330, 392, 523], [98, 587], [294, 392, 494], [131, 523], [330, 392, 440], [98, 392], [294, 349, 494],
+  [175, 698], [349, 440, 523], [131, 659], [330, 392, 523], [98, 587], [294, 392, 494], [131, 523], [330, 392, 523]];
 
 export function createAudio() {
-  let ctx = null, master = null, noise = null, drive = null, volume = 0.8;
+  let ctx = null, master = null, noise = null, drive = null, volume = 0.8, wind = null, beat = 0, beatIn = 0, gustIn = 0, neighIn = 10;
 
   function unlock() {
     try {
@@ -42,6 +46,13 @@ export function createAudio() {
     let node = o; if (lp) { const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = lp; o.connect(f); node = f; }
     node.connect(g); g.connect(master); o.start(t); o.stop(t + dur + 0.02);
   }
+  function startWind() {
+    const src = ctx.createBufferSource(); src.buffer = noise; src.loop = true;
+    const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 420; f.Q.value = 0.6;
+    const g = ctx.createGain(); g.gain.value = 0.02;
+    src.connect(f); f.connect(g); g.connect(master); src.start();
+    wind = { f, g };
+  }
   const safe = fn => (...a) => { if (!ready()) return; try { fn(...a); } catch { /* never let audio break the game */ } };
 
   return {
@@ -69,7 +80,33 @@ export function createAudio() {
     reload: safe(() => {
       [0, 0.28, 0.5].forEach((delay, i) => burst({ dur: 0.045, type: 'bandpass', f0: 2600 - i * 500, q: 3, gain: 0.7, delay }));
     }),
-    footstep: safe((distance = 0) => burst({ dur: 0.08, f0: 520, f1: 180, gain: 0.3 * attenuate(distance) })),
+    footstep: safe((distance = 0, wooden = false) => {
+      burst({ dur: 0.08, f0: wooden ? 1100 : 520, f1: wooden ? 300 : 180, gain: 0.3 * attenuate(distance) });
+      if (wooden) tone({ freq: 140, freq2: 90, dur: 0.07, gain: 0.22 * attenuate(distance), wave: 'triangle' });
+    }),
+    spur: safe(() => { tone({ freq: 4700, dur: 0.07, gain: 0.035, delay: 0.03 }); tone({ freq: 6100, dur: 0.05, gain: 0.025, delay: 0.06 }); }),
+    ding: safe(() => { tone({ freq: 1760, dur: 0.5, gain: 0.35 }); tone({ freq: 2637, dur: 0.35, gain: 0.2 }); }),
+    fanfare: safe(() => { [392, 523, 659, 784].forEach((f, i) => tone({ freq: f, dur: 0.16, gain: 0.25, wave: 'square', lp: 2200, delay: i * 0.07 })); }),
+    // Wind, the piano in the saloon and the horses; call every frame with the camera position.
+    ambient: safe((dt, at) => {
+      if (!wind) startWind();
+      if ((gustIn -= dt) <= 0) {
+        gustIn = 1.5 + Math.random() * 3;
+        wind.g.gain.linearRampToValueAtTime(0.012 + Math.random() * 0.035, ctx.currentTime + gustIn);
+        wind.f.frequency.linearRampToValueAtTime(300 + Math.random() * 400, ctx.currentTime + gustIn);
+      }
+      const piano = Math.hypot(at[0] - SALOON[0], at[2] - SALOON[1]);
+      if ((beatIn -= dt) <= 0) {
+        beatIn = 0.24;
+        if (piano < 30) RAG[beat % RAG.length].forEach(freq => tone({ freq: freq * (1 + Math.random() * 0.006), dur: 0.3, gain: 0.09 * (1 - piano / 30), wave: 'triangle' }));
+        beat++;
+      }
+      const horse = Math.min(...HORSES.map(h => Math.hypot(at[0] - h[0], at[2] - h[1])));
+      if ((neighIn -= dt) <= 0) {
+        neighIn = 14 + Math.random() * 20;
+        if (horse < 35) for (let i = 0; i < 6; i++) tone({ freq: 950 - i * 90 + (i % 2) * 160, freq2: 700 - i * 80, dur: 0.14, gain: 0.12 * (1 - horse / 40), wave: 'sawtooth', lp: 2200, delay: i * 0.11 });
+      }
+    }),
     explosion: safe((distance = 0) => {
       const v = attenuate(distance);
       burst({ dur: 0.05, type: 'highpass', f0: 2500, gain: 0.8 * v });

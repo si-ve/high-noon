@@ -1,6 +1,12 @@
 // Stages appended after "join". Each is [name, async fn]; ctx comes from browser-check.js.
 export function stages(ctx) {
   const { A, B, until, st, sleep, check, OUT, admin } = ctx;
+  // A new match with everyone alive; stages that need a running round must not count on the previous one.
+  const freshRound = async () => {
+    await admin('stop', {}); check((await admin('start', {})).ok, 'start a fresh match');
+    await until(async () => (await st(A)).phase === 'freeze', 5000, 'freeze of the new match');   // the old round may still be showing
+    await until(async () => (await st(A)).phase === 'live' && (await st(A)).me.alive, 12000, 'live round');
+  };
   return [
     ['render', async () => {
       await sleep(1000);
@@ -30,7 +36,8 @@ export function stages(ctx) {
       await until(async () => (await st(A)).phase === 'live' && (await st(B)).phase === 'live', 8000, 'live phase');
       const start = (await st(A)).me;
       await A.evaluate(() => window.__shoot.input({ keys: { f: true } }));
-      await sleep(1000);
+      const far = async () => { const me = (await st(A)).me; return Math.hypot(me.x - start.x, me.z - start.z) >= 3; };
+      await until(far, 6000, 'A walking 3 m');
       await A.evaluate(() => window.__shoot.input(null));
       await sleep(500);
       const a = await st(A);
@@ -113,6 +120,24 @@ export function stages(ctx) {
       await until(async () => (await st(B)).bomb.state === 'defused', 7000, 'defused');
       await B.evaluate(() => window.__shoot.input(null));
     }],
+    ['match-end', async () => {
+      await until(async () => (await st(A)).endScreenOpen && (await st(B)).endScreenOpen, 8000, 'end screen');
+      await sleep(600);
+      const a = await st(A), b = await st(B);
+      check(a.music.track === 'failure' && b.music.track === 'cowboys', `result music: A ${a.music.track}, B ${b.music.track}`);
+      await A.screenshot({ path: `${OUT}/end-A.png` });
+      await until(async () => (await st(A)).phase === 'lobby', 15000, 'back in lobby');
+      await sleep(300);
+      check((await st(A)).music.track === 'cowboys', 'lobby music');
+      // The settings lie on top of the result screen, so Esc must close them first.
+      check((await st(A)).endScreenOpen, 'result screen stays open in the lobby');
+      await A.evaluate(() => window.__shoot.key('KeyO')); await sleep(350);
+      await A.evaluate(() => window.__shoot.key('Escape'));
+      const open = await st(A);
+      check(!open.settingsOpen && open.endScreenOpen, `Esc closes the settings first (settings ${open.settingsOpen}, result ${open.endScreenOpen})`);
+      await A.evaluate(() => window.__shoot.key('Escape'));
+      check(!(await st(A)).endScreenOpen, 'a second Esc closes the result screen');
+    }],
     ['settings', async () => {
       await A.evaluate(() => window.__shoot.key('KeyO'));
       await sleep(300);
@@ -137,11 +162,26 @@ export function stages(ctx) {
       const flood = await A.evaluate(() => { window.__shoot.feed(Array.from({ length: 400 }, () => ({ type: 'explode', pos: [0, 1, 0] }))); return window.__shoot.state().render.effects; });
       check(flood <= 200, 'effects must be capped, got ' + flood);
     }],
+    ['explosion', async () => {
+      const game = ctx.game, id = (await st(A)).id;
+      check((await admin('start', {})).ok, 'start second match');
+      await until(async () => (await st(A)).phase === 'live', 10000, 'live');
+      const p = game.players.get(id);
+      Object.assign(p, { x: -16, y: 0, z: 1, vx: 0, vz: 0 });
+      Object.assign(game.bomb, { state: 'planted', carrier: null, x: 0, y: 0, z: -3, explodeAt: game.time + 1.2 });
+      await A.evaluate(() => window.__shoot.input({ yaw: -1.82, pitch: 0.12 }));
+      await until(async () => (await st(A)).bomb.state === 'exploded', 4000, 'explosion');
+      await sleep(250); await A.screenshot({ path: `${OUT}/explosion-A.png` });
+      check((await st(A)).render.effects > 20, 'big explosion effects');
+      await A.evaluate(() => window.__shoot.input(null));
+    }],
     ['western', async () => {
       const game = ctx.game, ids = { a: (await st(A)).id, b: (await st(B)).id };
+      await freshRound();
       const a = game.players.get(ids.a);
-      a.whiskey = 1; a.hp = 40; await A.evaluate(() => window.__shoot.input({ drink: true })); await sleep(120); await A.evaluate(() => window.__shoot.input(null));
-      await until(async () => (await st(A)).me.drinking, 2000, 'drinking');
+      a.whiskey = 1; a.hp = 40; await A.evaluate(() => window.__shoot.input({ drink: true }));      // held: a short tap can fall between two slow frames
+      await until(async () => (await st(A)).me.drinking, 3000, 'drinking');
+      await A.evaluate(() => window.__shoot.input(null));
       await A.screenshot({ path: `${OUT}/whiskey-A.png` });
       await until(async () => (await st(A)).me.hp === 90, 3000, 'healed by whiskey');
       game.players.get(ids.b).wanted = true; await sleep(300);
@@ -156,28 +196,22 @@ export function stages(ctx) {
       await A.evaluate(() => window.__shoot.input(null));
       game.players.get(ids.b).wanted = false; game.blownKegs.clear();
     }],
-    ['match-end', async () => {
-      await until(async () => (await st(A)).endScreenOpen && (await st(B)).endScreenOpen, 8000, 'end screen');
-      await sleep(600);
-      const a = await st(A), b = await st(B);
-      check(a.music.track === 'failure' && b.music.track === 'cowboys', `result music: A ${a.music.track}, B ${b.music.track}`);
-      await A.screenshot({ path: `${OUT}/end-A.png` });
-      await until(async () => (await st(A)).phase === 'lobby', 15000, 'back in lobby');
-      await sleep(300);
-      check((await st(A)).music.track === 'cowboys', 'lobby music');
-    }],
-    ['explosion', async () => {
-      const game = ctx.game, id = (await st(A)).id;
-      check((await admin('start', {})).ok, 'start second match');
-      await until(async () => (await st(A)).phase === 'live', 10000, 'live');
-      const p = game.players.get(id);
-      Object.assign(p, { x: -16, y: 0, z: 1, vx: 0, vz: 0 });
-      Object.assign(game.bomb, { state: 'planted', carrier: null, x: 0, y: 0, z: -3, explodeAt: game.time + 1.2 });
-      await A.evaluate(() => window.__shoot.input({ yaw: -1.82, pitch: 0.12 }));
-      await until(async () => (await st(A)).bomb.state === 'exploded', 4000, 'explosion');
-      await sleep(250); await A.screenshot({ path: `${OUT}/explosion-A.png` });
-      check((await st(A)).render.effects > 20, 'big explosion effects');
+    ['vibe', async () => {
+      const game = ctx.game, ids = { a: (await st(A)).id, b: (await st(B)).id };
+      await freshRound();
+      const bob = game.players.get(ids.b), alice = game.players.get(ids.a);
+      Object.assign(alice, { x: -16, y: 0, z: 0.5, vx: 0, vz: 0 }); Object.assign(bob, { x: -12, y: 0, z: 0.5, vx: 0, vz: 0 });
+      await A.evaluate(() => window.__shoot.input({ yaw: 0.6, pitch: 0, fire: true })); await sleep(900);
+      await A.evaluate(() => window.__shoot.input({ yaw: 0.6, pitch: 0 })); await sleep(300);
+      check((await st(A)).render.decals > 0, 'bullet holes on the wall');
+      await A.screenshot({ path: `${OUT}/holes-A.png` });
+      await A.evaluate(() => window.__shoot.input({ yaw: -1.5708, pitch: -0.1 })); await sleep(600);
+      await A.screenshot({ path: `${OUT}/cowboy-A.png` });
+      game.applyDamage(alice, bob, 999, true, 'revolver');
+      await until(async () => (await st(A)).render.corpses >= 1, 2000, 'a body falls');
+      await sleep(700); await A.screenshot({ path: `${OUT}/fallen-A.png` });
       await A.evaluate(() => window.__shoot.input(null));
+      check((await st(A)).render.hour === 'morning', 'time of day in round 1: ' + (await st(A)).render.hour);
     }],
     ['hosting', async () => {
       const game = ctx.game, id = (await st(A)).id, me = () => game.players.get(id);

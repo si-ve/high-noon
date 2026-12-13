@@ -41,3 +41,19 @@ export function wheelStep(state, deltaY, now) {
   state.sum = 0; state.done = true; state.stepped = now;
   return dir;
 }
+
+// Which way the surface under a bullet hole faces, or null if the point is in thin air.
+export function surfaceNormal(point, boxes, eps = 0.02) {
+  for (const b of boxes) {
+    if (![0, 1, 2].every(i => point[i] >= b.min[i] - eps && point[i] <= b.max[i] + eps)) continue;
+    for (let i = 0; i < 3; i++) {
+      if (Math.abs(point[i] - b.min[i]) <= eps) return [0, 1, 2].map(k => (k === i ? -1 : 0));
+      if (Math.abs(point[i] - b.max[i]) <= eps) return [0, 1, 2].map(k => (k === i ? 1 : 0));
+    }
+  }
+  return point[1] <= eps ? [0, 1, 0] : null;
+}
+const STREAKS = ['', '', 'Double trouble!', 'Triple threat!', 'Gunslinger!', 'Legend of the West!'];
+export const streakText = n => STREAKS[Math.min(n, STREAKS.length - 1)];
+const HOURS = ['morning', 'noon', 'sunset', 'dusk'];
+export const timeOfDay = round => (round > 0 ? HOURS[(round - 1) % HOURS.length] : 'noon');

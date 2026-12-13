@@ -11,8 +11,9 @@ import { createMusic } from './music.js';
 import { createMinimap } from './minimap.js';
 import { createEndScreen, createSettings } from './overlays.js';
 import { createFreeCam } from './freecam.js';
+import { createLookPicker } from './lookpicker.js';
 import { chooseSpectateTarget, nextTarget } from './spectate.js';
-import { hitAngle, musicFor, nextSlot } from './logic.js';
+import { hitAngle, musicFor, nextSlot, streakText, surfaceNormal, timeOfDay } from './logic.js';
 import { MAP } from '../../shared/map.js';
 import { EYE_HEIGHT, PHASE_RULES, TEAM_NAMES, TICK_DT } from '../../shared/constants.js';
 import { moveSpread, WEAPONS } from '../../shared/weapons.js';
@@ -29,6 +30,7 @@ const music = createMusic();
 const minimap = createMinimap($('minimap'), MAP);
 const endScreen = createEndScreen($('endscreen'));
 const freecam = createFreeCam();
+const lookPicker = createLookPicker($('look'));
 const buyMenu = createBuyMenu($('buymenu'), { onBuy: item => S.conn?.send({ t: 'buy', item }) });
 const settings = createSettings($('settings'), {
   onChange: v => { input.setSensitivity(v.sensitivity); audio.setVolume(v.sfx); music.setVolume(v.music); },
@@ -38,7 +40,7 @@ addEventListener('resize', () => renderer.resize());
 
 const S = {
   conn: null, id: null, team: null, name: null, snap: null, roster: [], phase: 'lobby', connected: false, lastAlive: false,
-  prevPos: null, spectateId: null, tabDown: false, cam: [0, 0, 0], stepTimers: new Map(), fuseTimer: 0, lastSnapAt: 0, matchWinner: null,
+  prevPos: null, spectateId: null, tabDown: false, cam: [0, 0, 0], stepTimers: new Map(), fuseTimer: 0, lastSnapAt: 0, matchWinner: null, streak: 0, lastKillAt: -1e9,
 };
 
 const WARMUP_TEXT = 'Warm-up – waiting for the host (B: free guns)';
@@ -94,7 +96,10 @@ function handleEvent(e) {
       } else if (e.weapon !== 'knife') {
         renderer.flashAt([0, 1, 2].map(i => e.from[i] + (first[i] - e.from[i]) / len * 0.7 - (i === 1 ? 0.35 : 0)));
       }
-      if (e.weapon !== 'knife') for (const end of e.ends) renderer.tracer(from, end);
+      if (e.weapon !== 'knife') for (const end of e.ends) {
+        renderer.tracer(from, end);
+        const normal = surfaceNormal(end, MAP.boxes); if (normal) renderer.bulletHole(end, normal);
+      }
       audio.shot(e.weapon, mine ? 0 : dist(e.from));
       break;
     }
@@ -109,6 +114,12 @@ function handleEvent(e) {
     case 'explode': renderer.explosion(e.pos); audio.explosion(dist(e.pos)); renderer.shake(Math.max(0, 0.8 - dist(e.pos) / 20)); break;
     case 'reload': if (e.id === S.id) audio.reload(); break;
     case 'kill': {
+      if (e.headshot) { renderer.noteHeadshot(e.victim); if (e.killer === S.id) audio.ding(); }
+      if (e.killer === S.id && e.victim !== S.id) {
+        const now = performance.now();
+        S.streak = now - S.lastKillAt < 6000 ? S.streak + 1 : 1; S.lastKillAt = now;
+        hud.killMark(streakText(S.streak)); if (S.streak > 1) audio.fanfare();
+      }
       const killer = e.killer === null ? '' : nameOf(e.killer);
       hud.addKill(`${killer} [${weaponName(e.weapon)}] ${nameOf(e.victim)}${e.headshot ? ' ✶' : ''}`.trim());
       if (e.victim === S.id) {
@@ -145,6 +156,8 @@ function onSnap(snap) {
   }
   buyMenu.update(snap.me.money, snap.phase, [...Object.keys(snap.me.weapons), ...(snap.me.whiskey ? ['whiskey'] : [])]);     // first, so the shop knows the phase before it opens
   if (prevPhase !== snap.phase) {
+    if (snap.phase === 'freeze' || snap.phase === 'lobby') renderer.clearRound();
+    renderer.setTimeOfDay(timeOfDay(snap.phase === 'lobby' ? 0 : snap.round));
     hud.setBaseMessage(snap.phase === 'lobby' ? WARMUP_TEXT : '');
     if (snap.phase === 'lobby') { hud.center(WARMUP_TEXT); hud.setDeathInfo(''); }     // drop any leftover round message
     updateTeamButton();
@@ -158,7 +171,7 @@ function onSnap(snap) {
 async function join(name) {
   audio.unlock(); music.unlock();
   $('join-error').textContent = '';
-  try { S.conn = await connect(name); } catch (err) { $('join-error').textContent = err.message; throw err; }
+  try { S.conn = await connect(name, lookPicker.value()); } catch (err) { $('join-error').textContent = err.message; throw err; }
   const c = S.conn;
   Object.assign(S, { id: c.id, team: c.team, name: c.name, connected: true, lastSnapAt: performance.now() });
   try { localStorage.setItem('highnoon-name', c.name); } catch {}
@@ -180,11 +193,11 @@ input.onKey((code, isDown) => {
   if (!isDown) return false;
   const digit = /^Digit(\d)$/.exec(code);
   if (digit && buyMenu.handleDigit(Number(digit[1]))) return true;
+  // The Esc that released the mouse opened the panel; only a later one closes it.
+  if (code === 'Escape' && settings.isOpen() && performance.now() - settingsOpenedAt > 250) { settings.close(); return true; }
   if (endScreen.isOpen() && (code === 'Enter' || code === 'Escape' || code === 'Space')) { endScreen.hide(); return true; }
   if (code === 'KeyM') { requestTeamSwitch(); return true; }
   if (code === 'KeyF' && canFly()) { freecam.toggle(S.cam); return true; }
-  // The Esc that released the mouse opened the panel; only a later one closes it.
-  if (code === 'Escape' && settings.isOpen() && performance.now() - settingsOpenedAt > 250) { settings.close(); return true; }
   if (code === 'KeyO') { settings.toggle(); if (settings.isOpen()) input.unlock(); else input.lock(); return true; }
   if (code === 'KeyB') {
     if ((S.phase === 'freeze' || S.phase === 'lobby') && S.snap?.me.alive) buyMenu.toggle(); else hud.center(BUY_ERRORS['not-buy-time'], 2);
@@ -240,13 +253,18 @@ function objectiveTexts(me, bomb) {
   return out;
 }
 
+const indoors = p => !!p && MAP.interiors.some(r => p.x >= r.min[0] && p.x <= r.max[0] && p.z >= r.min[2] && p.z <= r.max[2]);
 function playAmbientSounds(dt, me, others, bomb) {
+  audio.ambient(dt, S.cam);
   const walkers = [...others].filter(([id, q]) => id !== S.id && q.alive && q.moving).map(([id, q]) => [id, dist([q.x, q.y + 1, q.z])]);
   const b = predictor.body, speed = Math.hypot(b.vx, b.vz);
   if (me.alive && b.onGround && speed > 3.5) walkers.push([S.id, 0]);      // sneaking is silent
   for (const [id, d] of walkers) {
     const left = (S.stepTimers.get(id) ?? 0) - dt;
-    if (left <= 0) { audio.footstep(d); S.stepTimers.set(id, 0.4); } else S.stepTimers.set(id, left);
+    if (left <= 0) {
+      audio.footstep(d, indoors(id === S.id ? predictor.body : others.get(id))); if (id === S.id) audio.spur();
+      S.stepTimers.set(id, 0.4);
+    } else S.stepTimers.set(id, left);
   }
   if (bomb.state === 'planted') {
     S.fuseTimer -= dt;
@@ -329,7 +347,7 @@ if (new URLSearchParams(location.search).has('debug')) {
       predicted: { x: predictor.body.x, y: predictor.body.y, z: predictor.body.z },
       render: renderer.stats(),
       hud: Object.fromEntries([['health', 'hp'], ['money', 'money'], ['ammo', 'ammo'], ['timer', 'timer'], ['score', 'score'], ['center', 'center'], ['spectating', 'spectating'],
-        ['whiskey', 'whiskey'], ['poster', 'poster'], ['badge', 'team-badge'], ['round', 'round'], ['objective', 'objective'], ['prompt', 'prompt'], ['death', 'deathinfo']].map(([k, id]) => [k, $(id).textContent])),
+        ['streak', 'streak'], ['whiskey', 'whiskey'], ['poster', 'poster'], ['badge', 'team-badge'], ['round', 'round'], ['objective', 'objective'], ['prompt', 'prompt'], ['death', 'deathinfo']].map(([k, id]) => [k, $(id).textContent])),
       buyMenuOpen: buyMenu.isOpen(), killFeed: hud.killFeedLines(), endScreenOpen: endScreen.isOpen(), settingsOpen: settings.isOpen(), music: music.state(),
     }),
     join: name => join(name), setOverride: o => input.setOverride(o), key: code => input.press(code), feed: events => events.forEach(handleEvent),

@@ -44,3 +44,12 @@ export function brightenInside(geometry, rooms = [], factor = 1.6) {
     for (let v = i; v < i + 3; v++) color.setXYZ(v, color.getX(v) * factor, color.getY(v) * factor, color.getZ(v) * factor);
   }
 }
+
+// Small helpers to build a baked shape out of coloured parts.
+export const part = (geometry, color, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(geometry, new THREE.MeshLambertMaterial({ color })); m.position.set(x, y, z); return m; };
+export function bakeParts(parts) {
+  for (const m of parts) m.updateMatrixWorld(true);
+  const out = mergeColored(parts);
+  for (const m of parts) { m.geometry.dispose(); m.material.dispose(); }
+  return out;
+}

@@ -74,3 +74,5 @@ export const TIPSY_TIME = 4;
 export const KEG_DAMAGE = 80;
 export const KEG_RADIUS = 5;
 export const WARMUP_RESPAWN = 3;    // seconds until you are back in the lobby warm-up
+export const HATS = 3;
+export const SCARF_COLORS = ['#c0392b', '#2e86c1', '#27ae60', '#f1c40f', '#8e44ad'];

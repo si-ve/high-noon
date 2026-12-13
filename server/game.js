@@ -41,13 +41,14 @@ export class Game {
     for (const p of this.players.values()) c[p.team]++;
     return c;
   }
-  addPlayer(name, token) {
+  addPlayer(name, token, look) {
     if (isFull(this.players.size)) return { ok: false, reason: 'server-full' };
     const taken = [...this.players.values()].map(p => p.name);
     const before = this.phase === 'lobby' ? null : this.departed.get(token);
     const p = createPlayer(this.nextPlayerId++, uniqueName(before?.name ?? sanitizeName(name), taken), before?.team ?? pickTeam(this.teamCounts()));
     resetLoadout(p);
     p.token = token;
+    p.hat = look?.hat ?? p.id % 3; p.scarf = look?.scarf ?? p.id % 5;
     if (before) {                           // back after a dropped connection: same money, score and, for survivors, guns
       this.departed.delete(token);
       const { name: _, team: __, weapons, current, ...kept } = before;
@@ -161,7 +162,7 @@ export class Game {
       phase: r.phase, timeLeft: Math.max(0, r.timeLeft), round: r.round, score: r.score, roundsToWin: this.cfg.roundsToWin,
       players: [...this.players.values()].map(p => ({
         id: p.id, team: p.team, alive: p.alive, x: p.x, y: p.y, z: p.z, yaw: p.yaw, pitch: p.pitch, weapon: p.current,
-        wanted: p.wanted,
+        wanted: p.wanted, hat: p.hat, scarf: p.scarf,
         moving: p.alive && !p.sneaking && p.onGround && (p.vx !== 0 || p.vz !== 0),
       })),
       dyn: [...this.dynamites.values()].map(d => ({ id: d.id, x: d.x, y: d.y, z: d.z })),

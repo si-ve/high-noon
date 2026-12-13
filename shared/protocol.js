@@ -1,10 +1,13 @@
 import { BUYABLE } from './weapons.js';
-import { MAX_MESSAGE_BYTES, PITCH_LIMIT, TEAMS } from './constants.js';
+import { HATS, MAX_MESSAGE_BYTES, PITCH_LIMIT, SCARF_COLORS, TEAMS } from './constants.js';
 
 export const MSG = {
   JOIN: 'join', INPUT: 'input', BUY: 'buy', TEAM: 'team',
   WELCOME: 'welcome', REJECT: 'reject', SNAP: 'snap', ROSTER: 'roster', BUY_RESULT: 'buyResult', TEAM_RESULT: 'teamResult',
 };
+
+const index = (v, n) => Number.isInteger(v) && v >= 0 && v < n;
+const validLook = l => !!l && typeof l === 'object' && index(l.hat, HATS) && index(l.scarf, SCARF_COLORS.length);
 
 const wrapYaw = y => { const t = 2 * Math.PI; let r = ((y % t) + t) % t; if (r > Math.PI) r -= t; return r; };
 
@@ -15,7 +18,7 @@ export function parseClientMessage(raw) {
     const m = JSON.parse(typeof raw === 'string' ? raw : raw.toString('utf8'));
     if (!m || typeof m !== 'object' || Array.isArray(m)) return null;
     switch (m.t) {
-      case MSG.JOIN: return { t: 'join', name: typeof m.name === 'string' ? m.name : '', ...(typeof m.token === 'string' && /^[A-Za-z0-9-]{8,64}$/.test(m.token) && { token: m.token }) };
+      case MSG.JOIN: return { t: 'join', name: typeof m.name === 'string' ? m.name : '', ...(typeof m.token === 'string' && /^[A-Za-z0-9-]{8,64}$/.test(m.token) && { token: m.token }), ...(validLook(m.look) && { look: { hat: m.look.hat, scarf: m.look.scarf } }) };
       case MSG.BUY: return BUYABLE.includes(m.item) ? { t: 'buy', item: m.item } : null;
       case MSG.TEAM: return TEAMS.includes(m.team) ? { t: 'team', team: m.team } : null;
       case MSG.INPUT: {

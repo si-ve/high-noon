@@ -30,7 +30,7 @@ export function attachNet(httpServer, game, { heartbeatMs = 5000 } = {}) {
         if (!m) return;
         if (s.id === null) {
           if (m.t !== 'join') return;
-          const r = game.addPlayer(m.name, m.token);
+          const r = game.addPlayer(m.name, m.token, m.look);
           if (!r.ok) { sendJson(ws, { t: 'reject', reason: r.reason }); ws.close(); return; }
           s.id = r.player.id; byId.set(s.id, ws); clearTimeout(s.timer);
           sendJson(ws, { t: 'welcome', id: s.id, team: r.player.team, name: r.player.name, roundsToWin: game.cfg.roundsToWin });

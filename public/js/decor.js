@@ -70,9 +70,8 @@ function horse(g, x, z, color, facing = 0) {
   g.add(h);
 }
 
-function sky() {
-  const geo = new THREE.SphereGeometry(300, 24, 16);
-  const top = new THREE.Color('#5f93c9'), mid = new THREE.Color('#f2c48c'), low = new THREE.Color('#e8b27a'), colors = [];
+export function paintSky(geo, topColor, midColor, lowColor) {
+  const top = new THREE.Color(topColor), mid = new THREE.Color(midColor), low = new THREE.Color(lowColor), colors = [];
   const pos = geo.attributes.position;
   for (let i = 0; i < pos.count; i++) {
     const h = Math.max(0, pos.getY(i) / 300);
@@ -80,14 +79,19 @@ function sky() {
     colors.push(c.r, c.g, c.b);
   }
   geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
-  return new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false }));
+}
+function sky() {
+  const geo = new THREE.SphereGeometry(300, 24, 16);
+  paintSky(geo, '#5f93c9', '#f2c48c', '#e8b27a');
+  const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false }));
+  mesh.name = 'sky'; return mesh;
 }
 
 export function buildDecor(map) {
   const g = new THREE.Group();
   g.add(sky());
   const sun = new THREE.Mesh(new THREE.CircleGeometry(12, 24), new THREE.MeshBasicMaterial({ color: '#fff3c4', fog: false }));
-  sun.position.set(120, 110, 200); sun.lookAt(0, 0, 0); g.add(sun);
+  sun.name = 'sun'; sun.position.set(120, 110, 200); sun.lookAt(0, 0, 0); g.add(sun);
 
   // Mesas on the horizon
   [[-150, -60, 40, 34], [-110, -140, 30, 24], [20, -170, 60, 30], [130, -110, 34, 42], [165, 30, 46, 26], [90, 150, 36, 20], [-60, 165, 50, 28], [-160, 80, 30, 38]].forEach(([x, z, w, h], i) => {

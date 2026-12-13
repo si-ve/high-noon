@@ -25,17 +25,17 @@
 - [x] E4 Presets on the admin page: quick, standard, long.
 
 ## Phase 4 — cowboy vibe
-- [ ] C1 Cowboys with bandana, vest, holster, spurs; legs swing when walking.
-- [ ] C2 Tumbleweeds, drifting dust, circling vultures.
-- [ ] C3 Time of day by round: morning, high noon, sunset, dusk.
-- [ ] C4 Wood-and-leather HUD, revolver cylinder as ammo display.
-- [ ] C5 Wind, saloon piano, spur jingle, wooden floor steps, horse neigh (all synthesized).
-- [ ] A3 Bullet holes and splinters on walls (cleared each round).
-- [ ] A4 Bodies fall and stay until next round; hats fly off (farther on a headshot, with a ding).
-- [ ] A5 Kill marker and streak call-outs.
+- [x] C1 Cowboys with bandana, vest, holster, spurs; legs swing when walking.
+- [x] C2 Tumbleweeds, drifting dust, circling vultures.
+- [x] C3 Time of day by round: morning, high noon, sunset, dusk.
+- [x] C4 Wood-and-leather HUD, revolver cylinder as ammo display.
+- [x] C5 Wind, saloon piano, spur jingle, wooden floor steps, horse neigh (all synthesized).
+- [x] A3 Bullet holes and splinters on walls (cleared each round).
+- [x] A4 Bodies fall and stay until next round; hats fly off (farther on a headshot, with a ding).
+- [x] A5 Kill marker and streak call-outs.
 
 ## Phase 5 — comfort and teamwork
-- [ ] D1 Pick hat (3) and bandana colour (5) on the join screen.
+- [x] D1 Pick hat (3) and bandana colour (5) on the join screen.
 - [ ] D2 First-time tips (remembered in the browser).
 - [ ] D3 Ping (Z or middle click): team-only marker in the world and on the minimap.
 - [ ] D4 Shouts: V then 1–4, team only.
@@ -54,3 +54,15 @@
 
 ## Rulings made while building
 (add as `- <decision> — <why> — <cost if wrong>`)
+
+- Lag compensation rewinds at most 0.3 s — a larger rewind gets people shot long after reaching cover — very laggy players have to lead their shots.
+- Showdown needs at least two players per team at round start and nothing planted — otherwise every 1v1 game is a showdown — small games never see it.
+- A player holds one whiskey, $300 — one heal per round is enough — too weak or too strong is a number to tune.
+- Lobby shop is free and lobby kills pay no bounty — warm-up must not change the match — none known.
+- Rejoin is recognised by a token in the browser, not by name — a name is easy to take over — another PC or browser starts fresh.
+- Keg and other environment kills show no killer in the feed — there may be none — whoever set the keg off is not named there.
+- D1 (hat and bandana) was built with phase 4 — it belongs to the character models — none.
+- Spurs jingle for your own steps only — with 16 players it is just noise — others cannot be heard by their spurs.
+- The lobby is always at high noon — the hour follows the round number — none.
+- Esc closes the settings before the result screen — the panel lies on top — none.
+- The browser check's western and vibe stages start their own match — they depended on the previous one still running and failed on a slower machine — a longer check.

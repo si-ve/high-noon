@@ -1,41 +1,44 @@
-// All sounds are synthesized with WebAudio – no audio files. Every method is a safe no-op if audio is unavailable.
+// Sound effects are synthesized with WebAudio – no effect files. Every method is a safe no-op if audio is unavailable.
+// A gunshot is layered: crack (sharp attack) + driven noise body + low thump + canyon echoes.
 const SHOTS = {
-  revolver: { dur: 0.18, type: 'bandpass', f0: 1800, f1: 900, q: 0.8, gain: 0.6, thump: 140 },
-  rifle: { dur: 0.3, type: 'lowpass', f0: 3200, f1: 500, q: 0.7, gain: 0.7, thump: 90 },
-  shotgun: { dur: 0.38, type: 'lowpass', f0: 2400, f1: 250, q: 0.7, gain: 1.0, thump: 65 },
-  knife: { dur: 0.12, type: 'bandpass', f0: 3500, f1: 1500, q: 1.2, gain: 0.18, thump: 0 },
-  dynamite: { dur: 0.12, type: 'bandpass', f0: 3000, f1: 1200, q: 1.2, gain: 0.15, thump: 0 },
+  revolver: { gain: 0.9, crack: 4200, body: { dur: 0.2, f0: 2600, f1: 380 }, thump: { f0: 190, f1: 48, dur: 0.2 }, echo: 0.22 },
+  rifle: { gain: 1.0, crack: 5200, body: { dur: 0.32, f0: 3600, f1: 260 }, thump: { f0: 150, f1: 38, dur: 0.3 }, echo: 0.35 },
+  shotgun: { gain: 1.3, crack: 3000, body: { dur: 0.45, f0: 2000, f1: 150 }, thump: { f0: 120, f1: 30, dur: 0.45 }, echo: 0.3 },
 };
 const attenuate = d => 1 / (1 + Math.max(0, d) / 15);
 
 export function createAudio() {
-  let ctx = null, master = null, noise = null;
+  let ctx = null, master = null, noise = null, drive = null, volume = 0.8;
 
   function unlock() {
     try {
       if (!ctx) {
         const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
-        ctx = new AC(); master = ctx.createGain(); master.gain.value = 0.5;
-        const comp = ctx.createDynamicsCompressor(); master.connect(comp); comp.connect(ctx.destination);
-        noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+        ctx = new AC(); master = ctx.createGain(); master.gain.value = volume * 0.6;
+        const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 6;
+        master.connect(comp); comp.connect(ctx.destination);
+        noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
         const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+        drive = ctx.createWaveShaper();                       // soft clipping gives the shots their grit
+        const curve = new Float32Array(1024); for (let i = 0; i < 1024; i++) { const x = i / 512 - 1; curve[i] = Math.tanh(x * 3.2); }
+        drive.curve = curve; drive.connect(master);
       }
       if (ctx.state === 'suspended') ctx.resume();
     } catch { ctx = null; }
   }
   const ready = () => ctx && ctx.state === 'running';
 
-  function burst({ dur, type = 'lowpass', f0, f1, q = 0.7, gain, delay = 0 }) {
+  function burst({ dur, type = 'lowpass', f0, f1 = f0, q = 0.7, gain, delay = 0, out = master }) {
     const t = ctx.currentTime + delay, src = ctx.createBufferSource(); src.buffer = noise;
     const f = ctx.createBiquadFilter(); f.type = type; f.Q.value = q;
     f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
-    const g = ctx.createGain(); g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-    src.connect(f); f.connect(g); g.connect(master); src.start(t, Math.random() * 0.5, dur + 0.05);
+    const g = ctx.createGain(); g.gain.setValueAtTime(Math.max(0.001, gain), t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    src.connect(f); f.connect(g); g.connect(out); src.start(t, Math.random(), dur + 0.05);
   }
   function tone({ freq, freq2, dur, gain, wave = 'sine', delay = 0, lp }) {
     const t = ctx.currentTime + delay, o = ctx.createOscillator(); o.type = wave;
     o.frequency.setValueAtTime(freq, t); if (freq2) o.frequency.exponentialRampToValueAtTime(freq2, t + dur);
-    const g = ctx.createGain(); g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    const g = ctx.createGain(); g.gain.setValueAtTime(Math.max(0.001, gain), t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
     let node = o; if (lp) { const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = lp; o.connect(f); node = f; }
     node.connect(g); g.connect(master); o.start(t); o.stop(t + dur + 0.02);
   }
@@ -43,29 +46,57 @@ export function createAudio() {
 
   return {
     unlock,
+    setVolume(v) { volume = v; if (master) master.gain.value = v * 0.6; },
     shot: safe((weaponId, distance = 0) => {
-      const s = SHOTS[weaponId] ?? SHOTS.revolver, v = attenuate(distance);
-      burst({ ...s, gain: s.gain * v });
-      if (s.thump) tone({ freq: s.thump, freq2: 35, dur: s.dur, gain: 0.7 * s.gain * v });
+      const s = SHOTS[weaponId];
+      if (!s) { burst({ dur: 0.14, type: 'bandpass', f0: 3500, f1: 1200, q: 1.2, gain: 0.25 * attenuate(distance) }); return; }  // knife / throw whoosh
+      const v = attenuate(distance) * s.gain, muffle = 1 / (1 + distance / 30);
+      burst({ dur: 0.018, type: 'highpass', f0: s.crack, gain: 1.1 * v * muffle });
+      burst({ ...s.body, f0: s.body.f0 * muffle + 200, gain: 1.2 * v, out: drive });
+      tone({ freq: s.thump.f0, freq2: s.thump.f1, dur: s.thump.dur, gain: 1.1 * v });
+      tone({ freq: s.thump.f1 * 1.5, freq2: 28, dur: s.thump.dur * 1.3, gain: 0.7 * v, wave: 'triangle' });
+      burst({ dur: 0.3, f0: 1100, f1: 200, gain: s.echo * v, delay: 0.13 });
+      burst({ dur: 0.45, f0: 700, f1: 120, gain: s.echo * 0.55 * v, delay: 0.29 });
     }),
     hit: safe(headshot => {
       tone({ freq: 1200, dur: 0.05, gain: 0.25, wave: 'square', lp: 3000 });
-      if (headshot) tone({ freq: 1900, dur: 0.18, gain: 0.25, delay: 0.04 });
+      if (headshot) tone({ freq: 1900, dur: 0.2, gain: 0.3, delay: 0.04 });
     }),
-    reload: safe(() => { burst({ dur: 0.04, type: 'bandpass', f0: 2500, f1: 2000, q: 2, gain: 0.35 }); burst({ dur: 0.05, type: 'bandpass', f0: 1800, f1: 1500, q: 2, gain: 0.4, delay: 0.25 }); }),
-    footstep: safe((distance = 0) => burst({ dur: 0.07, type: 'lowpass', f0: 500, f1: 200, gain: 0.25 * attenuate(distance) })),
+    pain: safe(() => {
+      tone({ freq: 210, freq2: 105, dur: 0.22, gain: 0.6, wave: 'sawtooth', lp: 900 });
+      burst({ dur: 0.08, f0: 900, f1: 200, gain: 0.6 });
+    }),
+    reload: safe(() => {
+      [0, 0.28, 0.5].forEach((delay, i) => burst({ dur: 0.045, type: 'bandpass', f0: 2600 - i * 500, q: 3, gain: 0.7, delay }));
+    }),
+    footstep: safe((distance = 0) => burst({ dur: 0.08, f0: 520, f1: 180, gain: 0.3 * attenuate(distance) })),
     explosion: safe((distance = 0) => {
       const v = attenuate(distance);
-      burst({ dur: 1.3, type: 'lowpass', f0: 900, f1: 60, q: 0.5, gain: 1.4 * v });
-      tone({ freq: 70, freq2: 25, dur: 1.0, gain: 1.0 * v });
+      burst({ dur: 0.05, type: 'highpass', f0: 2500, gain: 0.8 * v });
+      burst({ dur: 1.4, f0: 1200, f1: 60, q: 0.5, gain: 1.6 * v, out: drive });
+      tone({ freq: 80, freq2: 24, dur: 1.1, gain: 1.2 * v });
     }),
+    bigExplosion: safe(() => {                                 // heard everywhere at full force
+      burst({ dur: 0.08, type: 'highpass', f0: 2000, gain: 1.4 });
+      burst({ dur: 2.2, f0: 1600, f1: 45, q: 0.5, gain: 2.2, out: drive });
+      burst({ dur: 3.5, f0: 420, f1: 30, gain: 1.6, delay: 0.1 });
+      tone({ freq: 95, freq2: 20, dur: 2.6, gain: 1.8 });
+      tone({ freq: 55, freq2: 18, dur: 3.2, gain: 1.4, wave: 'triangle', delay: 0.05 });
+      for (let i = 0; i < 14; i++) burst({ dur: 0.05, type: 'bandpass', f0: 800 + Math.random() * 2500, q: 2, gain: 0.5 * Math.random(), delay: 0.4 + Math.random() * 1.8 });
+    }),
+    fuse: safe((urgent, distance = 0) => {
+      const v = 0.4 + 0.6 * attenuate(distance);
+      burst({ dur: urgent ? 0.1 : 0.18, type: 'highpass', f0: 3800, gain: 0.3 * v });
+      tone({ freq: urgent ? 1500 : 900, dur: 0.06, gain: 0.35 * v, wave: 'square', lp: 3000 });
+    }),
+    planted: safe(() => { [0, 0.12, 0.24].forEach(d => tone({ freq: 440, dur: 0.09, gain: 0.4, wave: 'square', lp: 2000, delay: d })); burst({ dur: 1.0, type: 'highpass', f0: 3200, gain: 0.35, delay: 0.3 }); }),
+    defused: safe(() => { [523, 659, 784].forEach((f, i) => tone({ freq: f, dur: 0.25, gain: 0.4, wave: 'triangle', delay: i * 0.12 })); }),
     roundStart: safe(() => {
       tone({ freq: 392, dur: 0.22, gain: 0.3, wave: 'square', lp: 1500 });
       tone({ freq: 523, dur: 0.4, gain: 0.3, wave: 'square', lp: 1500, delay: 0.25 });
     }),
     roundEnd: safe(won => {
-      const notes = won ? [392, 494, 587] : [440, 370, 294];
-      notes.forEach((f, i) => tone({ freq: f, dur: 0.3, gain: 0.3, wave: 'triangle', delay: i * 0.18 }));
+      (won ? [392, 494, 587] : [440, 370, 294]).forEach((f, i) => tone({ freq: f, dur: 0.3, gain: 0.3, wave: 'triangle', delay: i * 0.18 }));
     }),
   };
 }

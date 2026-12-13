@@ -17,10 +17,30 @@
     <input id="name" maxlength="16" placeholder="Your name" autocomplete="off" autofocus>
     <button id="join-btn">Ride in</button>
     <div id="join-error"></div>
+    <div id="howto">
+      <b>How to play</b><br>
+      <b>Outlaws</b> plant the dynamite in the red ring (hold <kbd>E</kbd>). <b>Lawmen</b> stop them, or defuse it (hold <kbd>E</kbd>).<br>
+      Wiping out the other team also wins the round. Buy better guns at the start of each round.<br>
+      <kbd>WASD</kbd> move &middot; mouse aim &middot; click shoot &middot; right-click zoom (rifle) &middot; <kbd>Shift</kbd> sneak &middot; <kbd>B</kbd> shop
+    </div>
+    <div class="credits">Music: "Wild West Music" by Umplix (CC0)</div>
   </div>
 </div>
 
 <div id="hud" hidden>
+  <div id="damage"></div>
+  <div id="scope" hidden></div>
+  <div id="hitdir"><span></span></div>
+  <canvas id="minimap" width="200" height="150"></canvas>
+  <div id="team-badge"></div>
+  <div id="round"></div>
+  <div id="objective"></div>
+  <div id="prompt"></div>
+  <div id="progress" hidden><div id="progress-fill"></div></div>
+  <div id="weapons"></div>
+  <div id="reloading"></div>
+  <div id="deathinfo"></div>
+  <div id="netwarn" hidden>Connection lost &ndash; press F5 to rejoin</div>
   <div id="crosshair"></div>
   <div id="hitmarker"></div>
   <div id="timer"></div>
@@ -33,8 +53,10 @@
   <div id="spectating"></div>
   <div id="scoreboard" hidden></div>
   <div id="buymenu" hidden></div>
+  <div id="endscreen" hidden></div>
+  <div id="settings" hidden></div>
   <button id="team-switch" tabindex="-1" hidden></button>
-  <div id="help">WASD move &middot; Mouse aim &middot; Click fire &middot; R reload &middot; 1-4 weapons &middot; B buy &middot; Tab scores</div>
+  <div id="help">E plant/defuse &middot; Shift sneak &middot; R reload &middot; B buy &middot; Tab scores &middot; O settings</div>
 </div>
 
 <script type="module" src="/js/main.js"></script>

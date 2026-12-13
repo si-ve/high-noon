@@ -14,7 +14,14 @@
   <div id="status">…</div><div id="urls"></div>
   <div class="row" style="margin-top:10px">
     <button id="start">Start match</button><button id="stop">Stop match</button>
-    <label>Rounds to win <input id="rtw" type="number" min="1" max="30" style="width:70px"></label><button id="save">Save</button>
+    <button id="shuffle">Shuffle teams</button>
+  </div>
+  <div class="row" style="margin-top:10px">
+    <label>Rounds to win <input id="roundsToWin" type="number" min="1" max="30" style="width:70px"></label>
+    <label>Round time (s) <input id="roundTime" type="number" min="30" max="600" style="width:80px"></label>
+    <label>Buy time (s) <input id="freezeTime" type="number" min="3" max="60" style="width:70px"></label>
+    <label>Fuse (s) <input id="bombTime" type="number" min="15" max="120" style="width:70px"></label>
+    <button id="save">Save</button>
   </div><div id="msg"></div>
 </div>
 <div class="panel"><h2>Players</h2>

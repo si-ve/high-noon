@@ -1,6 +1,6 @@
 import {
   BOMB_TIME, DEFUSE_TIME, EYE_HEIGHT, FREEZE_TIME, INPUT_QUEUE_MAX, MATCH_END_TIME, MAX_HP, MAX_INPUTS_PER_TICK,
-  PHASE_RULES, PLANT_TIME, ROUND_END_TIME, ROUND_TIME, ROUNDS_TO_WIN, SILENT_USE_TICKS, START_MONEY, TICK_DT,
+  PHASE_RULES, PLANT_TIME, ROUND_END_TIME, ROUND_TIME, ROUNDS_TO_WIN, SILENT_USE_TICKS, START_MONEY, TEAMS, TICK_DT,
 } from '../shared/constants.js';
 import { MAP } from '../shared/map.js';
 import { viewDir, yawToward, movePlayer } from '../shared/physics.js';
@@ -82,6 +82,31 @@ export class Game {
     if (!Number.isInteger(n) || n < 1 || n > 30) return { ok: false, reason: 'invalid' };
     this.cfg.roundsToWin = n; return { ok: true };
   }
+  // Host-only settings from the admin page. All values are checked before any is applied.
+  setConfig(changes) {
+    const RANGES = { roundsToWin: [1, 30], roundTime: [30, 600], freezeTime: [3, 60], bombTime: [15, 120] };
+    const wanted = Object.entries(RANGES).filter(([k]) => changes?.[k] !== undefined);
+    if (wanted.some(([k, [lo, hi]]) => !Number.isInteger(changes[k]) || changes[k] < lo || changes[k] > hi)) return { ok: false, reason: 'invalid' };
+    for (const [k] of wanted) this.cfg[k] = changes[k];
+    return { ok: true };
+  }
+  moveToTeam(id, team) {
+    const p = this.players.get(id);
+    if (!p) return { ok: false, reason: 'unknown-player' };
+    if (!TEAMS.includes(team)) return { ok: false, reason: 'invalid' };
+    if (this.phase !== 'lobby') return { ok: false, reason: 'not-in-lobby' };
+    p.team = team; this.spawn(p); this.rosterDirty = true;
+    return { ok: true };
+  }
+  shuffleTeams() {
+    if (this.phase !== 'lobby') return { ok: false, reason: 'not-in-lobby' };
+    const list = [...this.players.values()];
+    for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(this.rng() * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; }
+    list.forEach((p, i) => { p.team = TEAMS[i % 2]; });
+    for (const p of list) this.spawn(p);
+    this.rosterDirty = true;
+    return { ok: true };
+  }
   buy(id, item) {
     const p = this.players.get(id);
     return p ? tryBuy(p, item, this.phase) : { ok: false, reason: 'unknown-player' };
@@ -113,7 +138,7 @@ export class Game {
       dyn: [...this.dynamites.values()].map(d => ({ id: d.id, x: d.x, y: d.y, z: d.z })),
       bomb: bombView(this, me),
       me: {
-        id: me.id, alive: me.alive, hp: me.hp, money: me.money, current: me.current,
+        id: me.id, team: me.team, alive: me.alive, hp: me.hp, money: me.money, current: me.current,
         weapons: JSON.parse(JSON.stringify(me.weapons)), reloading: me.reloadUntil > 0,
         x: me.x, y: me.y, z: me.z, vx: me.vx, vy: me.vy, vz: me.vz, onGround: me.onGround,
       },

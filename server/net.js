@@ -4,16 +4,26 @@ import { parseClientMessage } from '../shared/protocol.js';
 const JOIN_TIMEOUT_MS = 10000;
 const MAX_BUFFERED = 256 * 1024;
 
-export function attachNet(httpServer, game) {
+export function attachNet(httpServer, game, { heartbeatMs = 5000 } = {}) {
   const wss = new WebSocketServer({ server: httpServer, maxPayload: 64 * 1024 });
   const sessions = new Map();               // ws -> { id: number|null, timer }
   const byId = new Map();                   // player id -> ws
   const sendJson = (ws, obj) => { if (ws.readyState === 1) ws.send(JSON.stringify(obj)); };
 
+  // Drop connections that stop answering (laptop asleep, Wi-Fi gone), so no ghost players stay in the game.
+  const heartbeat = setInterval(() => {
+    for (const ws of wss.clients) {
+      if (ws.isAlive === false) { ws.terminate(); continue; }
+      ws.isAlive = false; try { ws.ping(); } catch {}
+    }
+  }, heartbeatMs);
+
   wss.on('connection', ws => {
+    ws.isAlive = true; ws.on('pong', () => { ws.isAlive = true; });
     const s = { id: null, timer: setTimeout(() => { if (s.id === null) ws.close(); }, JOIN_TIMEOUT_MS) };
     sessions.set(ws, s);
     ws.on('message', data => {
+      ws.isAlive = true;
       try {
         const m = parseClientMessage(data);
         if (!m) return;
@@ -60,6 +70,6 @@ export function attachNet(httpServer, game) {
       if (!ws) return false;
       game.removePlayer(id); ws.close(4000, 'kicked'); return true;
     },
-    close() { for (const ws of wss.clients) ws.terminate(); wss.close(); },
+    close() { clearInterval(heartbeat); for (const ws of wss.clients) ws.terminate(); wss.close(); },
   };
 }

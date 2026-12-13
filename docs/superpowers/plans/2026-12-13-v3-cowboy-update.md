@@ -47,7 +47,7 @@
 - [x] E5 Leaderboard over all matches, saved to `data/leaderboard.json`, on `/screen` and admin, resettable.
 
 ## Phase 7 — bots
-- [ ] T3 Host adds/removes bots; they walk a waypoint graph, play the objective, shoot what they can see with human-like delay and error, make room for people when full.
+- [x] T3 Host adds/removes bots; they walk a waypoint graph, play the objective, shoot what they can see with human-like delay and error, make room for people when full.
 
 ## Phase 8 — finish
 - [ ] README, smoke, one fresh reviewer, one fix pass.
@@ -74,3 +74,9 @@
 - The big screen is silent — browsers need a click before sound and the players' laptops already play it — the room hears no gunfire from the projector.
 - The leaderboard is keyed by name, ignoring case — there are no accounts — two people using the same name on different days share a row.
 - The end screen's "best gunslinger" line became the awards list — "Gunslinger" says the same — none.
+- Bots walk on a half-metre grid built from the map boxes instead of hand-placed waypoints — nothing to author or to get wrong when the map changes — one grid of about 19,000 cells in memory.
+- A person gets the dynamite whenever an active one is on the outlaws; bots carry it only otherwise — the objective is the fun part — bots rarely plant when people play with them.
+- Bots do not fight in the warm-up — being shot while testing controls is annoying — the warm-up has no target practice against them.
+- Bots see only ahead (about 160°), close by, or whoever hit them, and react after 0.35–0.7 s with some aiming error — fair opponents — they may feel easy to practised players.
+- A joining person takes a bot's place when the town is full; the match stops when the last person leaves — bots are fillers — none.
+- Bots are left off the leaderboard but can win awards — the list is about people — an award may go to a bot.

@@ -76,7 +76,7 @@ export function attachNet(httpServer, game, { heartbeatMs = 5000 } = {}) {
     },
     kick(id) {
       const ws = byId.get(id);
-      if (!ws) return false;
+      if (!ws) return game.removeBot(id);
       game.removePlayer(id); ws.close(4000, 'kicked'); return true;
     },
     close() { clearInterval(heartbeat); for (const ws of wss.clients) ws.terminate(); wss.close(); },

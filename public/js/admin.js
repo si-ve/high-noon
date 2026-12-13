@@ -1,6 +1,6 @@
 const $ = id => document.getElementById(id);
 const post = (path, body) => fetch('/api/admin/' + path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body ?? {}) }).then(r => r.json());
-const REASONS = { 'not-in-lobby': 'Only possible in the lobby (stop the match first).', 'no-players': 'No players have joined yet.', invalid: 'Value out of range.' };
+const REASONS = { 'server-full': 'The town is full.', 'no-bots': 'There are no bots to remove.', 'not-in-lobby': 'Only possible in the lobby (stop the match first).', 'no-players': 'No players have joined yet.', invalid: 'Value out of range.' };
 const msg = r => { $('msg').textContent = r.ok ? '' : (REASONS[r.reason] ?? 'Failed: ' + r.reason); };
 const FIELDS = ['roundsToWin', 'roundTime', 'freezeTime', 'bombTime'];
 const TEAM = { outlaws: 'Outlaws', lawmen: 'Lawmen' };
@@ -43,5 +43,7 @@ for (const b of document.querySelectorAll('[data-preset]')) b.onclick = () => po
 $('shuffle').onclick = () => post('shuffle').then(r => { msg(r); refresh(); });
 $('save').onclick = () => post('config', Object.fromEntries(FIELDS.map(f => [f, Number($(f).value)]))).then(r => { msg(r); editing = false; refresh(); });
 $('reset-board').onclick = () => { if (confirm('Delete the all-time list?')) post('leaderboard-reset').then(refresh); };
+$('bot-add').onclick = () => post('bot-add').then(r => { msg(r); refresh(); });
+$('bot-remove').onclick = () => post('bot-remove').then(r => { msg(r); refresh(); });
 for (const f of FIELDS) $(f).oninput = () => { editing = true; };
 refresh(); setInterval(refresh, 1000);

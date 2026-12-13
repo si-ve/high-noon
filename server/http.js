@@ -35,7 +35,7 @@ export function createHttpHandler({ game, net, board, rootDir, getPort = () => 0
       return send(res, 200, {
         phase: r.phase, round: r.round, score: r.score, roundsToWin: game.cfg.roundsToWin, urls: lanUrls(getPort()),
         config: { roundsToWin: game.cfg.roundsToWin, roundTime: game.cfg.roundTime, freezeTime: game.cfg.freezeTime, bombTime: game.cfg.bombTime, deadCam: game.cfg.deadCam }, paused: game.paused,
-        players: [...game.players.values()].map(p => ({ id: p.id, name: p.name, team: p.team, kills: p.kills, deaths: p.deaths, money: p.money, alive: p.alive })),
+        players: [...game.players.values()].map(p => ({ id: p.id, name: p.name, team: p.team, kills: p.kills, deaths: p.deaths, money: p.money, alive: p.alive, bot: !!p.bot })),
       });
     }
     if (route === 'leaderboard' && req.method === 'GET') return send(res, 200, board.top());
@@ -49,6 +49,8 @@ export function createHttpHandler({ game, net, board, rootDir, getPort = () => 0
     if (route === 'team') return send(res, 200, game.moveToTeam(body.id, body.team));
     if (route === 'shuffle') return send(res, 200, game.shuffleTeams());
     if (route === 'pause') return send(res, 200, game.setPaused(body.on));
+    if (route === 'bot-add') { const r = game.addBot(body.team); return send(res, 200, r.ok ? { ok: true, id: r.player.id } : r); }
+    if (route === 'bot-remove') return send(res, 200, game.removeBot() ? { ok: true } : { ok: false, reason: 'no-bots' });
     if (route === 'leaderboard-reset') { board.reset(); return send(res, 200, { ok: true }); }
     return send(res, 404, 'Not found', 'text/plain');
   }

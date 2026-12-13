@@ -1,0 +1,110 @@
+import { test } from 'node:test'; import assert from 'node:assert/strict';
+import { Game } from '../server/game.js';
+import { createNav } from '../server/navmap.js';
+import { startServer } from '../server/index.js';
+import { MAP } from '../shared/map.js';
+import { MAX_PLAYERS, TICK_DT } from '../shared/constants.js';
+import { advance, newGame, place, FAST } from './helpers.js';
+
+const LONG = { ...FAST, roundTime: 120, bombTime: 60 };
+const town = () => new Game({ config: LONG, map: MAP, rng: () => 0.5 });
+const until = (game, seconds, done) => { for (let i = 0; i < seconds / TICK_DT; i++) { game.tick(TICK_DT); if (done()) return true; } return false; };
+
+test('there is a way from every spawn to the plant site and between the sides', () => {
+  const nav = createNav(MAP);
+  for (const team of ['outlaws', 'lawmen']) for (const [x, , z] of MAP.spawns[team]) {
+    for (const goal of [[0, -4], [0, 4], [-20, -17], [20, 17]]) {
+      const path = nav.path([x, z], goal);
+      assert.ok(path, `no path from ${x},${z} to ${goal}`);
+      let from = [x, z];
+      for (const step of path) { assert.ok(nav.clear(from, step), `path cuts through something ${from} -> ${step}`); from = step; }
+      assert.ok(Math.hypot(from[0] - goal[0], from[1] - goal[1]) < 1, 'ends at the goal');
+    }
+  }
+});
+test('the host can add bots: they balance the teams and give up their place to people', () => {
+  const game = newGame();
+  const human = game.addPlayer('Ann').player;
+  const bot = game.addBot().player;
+  assert.notEqual(bot.team, human.team); assert.match(bot.name, /\(bot\)$/);
+  assert.equal(game.roster().find(p => p.id === bot.id).bot, true);
+  while (game.players.size < MAX_PLAYERS) assert.equal(game.addBot().ok, true);
+  assert.equal(game.addBot().ok, false, 'full is full');
+  const late = game.addPlayer('Late');
+  assert.equal(late.ok, true, 'a person takes a bot’s place'); assert.equal(game.players.size, MAX_PLAYERS);
+  assert.equal([...game.players.values()].filter(p => p.bot).length, MAX_PLAYERS - 2);
+});
+test('an outlaw bot carries the dynamite to the middle and plants it', () => {
+  const game = town();
+  const sheriff = game.addPlayer('Sheriff').player;              // lawman? the first player is an outlaw
+  game.moveToTeam(sheriff.id, 'lawmen');
+  const bot = game.addBot('outlaws').player;
+  game.startMatch(); advance(game, 0.2);
+  place(sheriff, 24, 22);                                        // hiding indoors
+  assert.equal(game.bomb.carrier, bot.id);
+  assert.ok(until(game, 40, () => game.bomb.state === 'planted'), `not planted: bot at ${bot.x.toFixed(1)},${bot.z.toFixed(1)}`);
+});
+test('a lawman bot walks over and defuses', () => {
+  const game = town();
+  const robber = game.addPlayer('Robber').player;
+  const bot = game.addBot('lawmen').player;
+  game.startMatch(); advance(game, 0.2);
+  place(robber, -24, 22);
+  Object.assign(game.bomb, { state: 'planted', carrier: null, x: 0, y: 0, z: -3, explodeAt: game.time + 60 });
+  assert.ok(until(game, 45, () => game.bomb.state === 'defused'), `not defused: bot at ${bot.x.toFixed(1)},${bot.z.toFixed(1)}`);
+});
+test('bots shoot what they can see, after a moment, and never through walls', () => {
+  const game = newGame(LONG);
+  const target = game.addPlayer('Target').player;
+  const bot = game.addBot('lawmen').player;
+  const shots = () => game.drainEvents().filter(e => e.type === 'shot' && e.id === bot.id).length;
+  game.startMatch(); advance(game, 0.2);
+  place(target, 0, 8); place(bot, 0, 0, Math.PI); shots();        // the block at z=4..5 is between them
+  advance(game, 0.3); assert.equal(shots(), 0, 'saw through a wall');
+  // West is where this bot heads for its guard post, so the target is in front of it.
+  place(target, -15, 0); place(bot, 0, 0, Math.PI / 2);
+  advance(game, 0.3); assert.equal(shots(), 0, 'no reaction time');
+  let hit = false;
+  until(game, 3, () => { place(target, -15, 0); return (hit = target.hp < 100); });
+  assert.ok(hit, 'never hit a standing target in front of it');
+});
+test('bots keep the peace during the warm-up', () => {
+  const game = newGame();
+  const target = game.addPlayer('Target').player;
+  game.addBot('lawmen');
+  place(target, -10, 0);
+  advance(game, 4);
+  assert.equal(game.drainEvents().filter(e => e.type === 'shot').length, 0);
+});
+test('bots buy a rifle when they can afford one', () => {
+  const game = newGame({ ...FAST, freezeTime: 1 });
+  game.addPlayer('Ann'); const bot = game.addBot().player;
+  game.startMatch(); bot.money = 5000; advance(game, 0.5);
+  assert.ok(bot.weapons.rifle, 'no rifle bought');
+});
+test('the match ends when the last person leaves; bots are not on the leaderboard', () => {
+  const game = newGame();
+  const ann = game.addPlayer('Ann').player; const bot = game.addBot().player;
+  const reports = []; game.onMatchEnd = players => reports.push(players.map(p => p.name));
+  game.startMatch(); advance(game, 0.2);
+  game.rounds.score.outlaws = 5; game.rounds.lastWinner = 'outlaws'; game.rounds.phase = 'roundEnd'; game.rounds.timeLeft = 0;
+  advance(game, TICK_DT);
+  assert.deepEqual(reports, [['Ann']]);
+  game.stopMatch(); game.startMatch();
+  game.removePlayer(ann.id);
+  assert.equal(game.phase, 'lobby'); assert.ok(game.players.has(bot.id), 'bots stay for the next guest');
+});
+test('admin: add, remove and kick bots', async () => {
+  const srv = await startServer({ port: 0, host: '127.0.0.1', log: () => {} });
+  const base = `http://127.0.0.1:${srv.port}/api/admin/`;
+  const post = (route, body = {}) => fetch(base + route, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).then(r => r.json());
+  try {
+    const first = await post('bot-add'); await post('bot-add');
+    const listed = (await (await fetch(base + 'state')).json()).players;
+    assert.equal(listed.filter(p => p.bot).length, 2);
+    assert.equal((await post('kick', { id: first.id })).ok, true);
+    assert.equal((await post('bot-remove')).ok, true);
+    assert.equal(srv.game.players.size, 0);
+    assert.equal((await post('bot-remove')).ok, false);
+  } finally { await srv.close(); }
+});

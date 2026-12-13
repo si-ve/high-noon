@@ -11,6 +11,7 @@ import { armShowdown, createShowdown, holdFire, resetShowdown, rewardShowdown, s
 import { noteKill, resetWanted } from './wanted.js';
 import { ping, shout } from './teamwork.js';
 import { computeAwards } from './awards.js';
+import { BOT_NAMES, newBrain, thinkBot } from './bots.js';
 import { finishDrink, resetDrink, startDrink } from './whiskey.js';
 import { assignBomb, bombView, createBomb, dropIfCarrier, resetBomb, tickBomb } from './bomb.js';
 import { addMoney, roundPayout, tryBuy } from './economy.js';
@@ -27,6 +28,7 @@ export class Game {
   constructor({ config = {}, map = MAP, rng = Math.random } = {}) {
     this.cfg = { roundsToWin: ROUNDS_TO_WIN, freezeTime: FREEZE_TIME, roundTime: ROUND_TIME, roundEndTime: ROUND_END_TIME, matchEndTime: MATCH_END_TIME, plantTime: PLANT_TIME, defuseTime: DEFUSE_TIME, bombTime: BOMB_TIME, deadCam: true, ...config };
     this.map = map; this.rng = rng;
+    this.brainRandom = rng === Math.random ? Math.random : () => rng();
     this.time = 0; this.tickCount = 0;
     this.rounds = createRoundState(this.cfg);
     this.players = new Map(); this.dynamites = new Map(); this.bomb = createBomb();
@@ -45,7 +47,7 @@ export class Game {
     return c;
   }
   addPlayer(name, token, look) {
-    if (isFull(this.players.size)) return { ok: false, reason: 'server-full' };
+    if (isFull(this.players.size) && !this.removeBot()) return { ok: false, reason: 'server-full' };   // people before bots
     const taken = [...this.players.values()].map(p => p.name);
     const before = this.phase === 'lobby' ? null : this.departed.get(token);
     const p = createPlayer(this.nextPlayerId++, uniqueName(before?.name ?? sanitizeName(name), taken), before?.team ?? pickTeam(this.teamCounts()));
@@ -64,6 +66,24 @@ export class Game {
     this.rosterDirty = true;
     return { ok: true, player: p };
   }
+  addBot(team) {
+    if (isFull(this.players.size)) return { ok: false, reason: 'server-full' };
+    const taken = [...this.players.values()].map(p => p.name);
+    const name = BOT_NAMES.map(n => `${n} (bot)`).find(n => !taken.includes(n)) ?? uniqueName('Bot', taken);
+    const r = this.addPlayer(name, undefined, { hat: this.nextPlayerId % 3, scarf: this.nextPlayerId % 5 });
+    if (!r.ok) return r;
+    r.player.name = name; r.player.bot = true; r.player.brain = newBrain();
+    if (TEAMS.includes(team) && team !== r.player.team) { r.player.team = team; if (r.player.alive) this.spawn(r.player); }
+    return r;
+  }
+  // Without an id: the newest bot of the larger team. Returns false if there is none.
+  removeBot(id) {
+    const counts = this.teamCounts();
+    const bot = id !== undefined ? this.players.get(id) : [...this.players.values()].filter(p => p.bot).sort((a, b) => counts[b.team] - counts[a.team] || b.id - a.id)[0];
+    if (!bot?.bot) return false;
+    this.removePlayer(bot.id);
+    return true;
+  }
   removePlayer(id) {
     const leaving = this.players.get(id);
     if (!leaving) return;
@@ -74,7 +94,8 @@ export class Game {
     }
     this.players.delete(id);
     this.rosterDirty = true;
-    if (this.players.size === 0 && this.phase !== 'lobby') this.applyRoundEvents(roundsStop(this.rounds));
+    const nobody = this.players.size === 0 || (!leaving.bot && [...this.players.values()].every(p => p.bot));     // bots do not play on alone
+    if (nobody && this.phase !== 'lobby') this.applyRoundEvents(roundsStop(this.rounds));
   }
   spawn(p) {
     const list = this.map.spawns[p.team];
@@ -156,7 +177,7 @@ export class Game {
   drainEvents() { const e = this.events; this.events = []; return e; }
   roster() { this.rosterDirty = false; return this.rosterList(); }
   rosterList() {                                      // without marking the roster as sent
-    return [...this.players.values()].map(p => ({ id: p.id, name: p.name, team: p.team, kills: p.kills, deaths: p.deaths, alive: p.alive, money: p.money, plants: p.plants, defuses: p.defuses }));
+    return [...this.players.values()].map(p => ({ id: p.id, name: p.name, team: p.team, kills: p.kills, deaths: p.deaths, alive: p.alive, money: p.money, plants: p.plants, defuses: p.defuses, ...(p.bot && { bot: true }) }));
   }
   // What everyone may see; `viewer` decides what is known about the dynamite.
   publicSnapshot(viewer) {
@@ -198,7 +219,7 @@ export class Game {
       } else if (e.type === 'matchWon') {
         const gone = [...this.departed.values()].map(p => ({ headshots: 0, ...p }));
         e.awards = computeAwards([...this.players.values()]);
-        try { this.onMatchEnd?.([...this.players.values(), ...gone], e.team); } catch (err) { console.error('match report failed', err); }
+        try { this.onMatchEnd?.([...this.players.values()].filter(p => !p.bot).concat(gone), e.team); } catch (err) { console.error('match report failed', err); }
       } else if (e.type === 'roundWon') {
         rewardShowdown(this, e.team);
         for (const p of this.players.values()) addMoney(p, roundPayout(p.team === e.team, this.rounds.lossStreak[p.team]));
@@ -234,6 +255,7 @@ export class Game {
       return;
     }
     if (this.phase === 'lobby') this.tickWarmup();
+    for (const p of this.players.values()) if (p.bot) this.queueInput(p.id, thinkBot(this, p, dt));
     const rules = PHASE_RULES[this.phase];
     for (const p of this.players.values()) {
       p.idle += dt;
@@ -308,6 +330,7 @@ export class Game {
   applyDamage(attacker, target, damage, headshot, weaponId, from = attacker && [attacker.x, attacker.y, attacker.z]) {
     if (!target || !target.alive) return;
     target.hp -= damage;
+    if (target.brain && attacker) target.brain.attacker = attacker.id;       // a bot turns on whoever hit it
     this.events.push({ type: 'hit', attacker: attacker?.id ?? null, target: target.id, damage, headshot, from });
     if (target.hp > 0) return;
     dropIfCarrier(this, target);

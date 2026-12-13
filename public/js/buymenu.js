@@ -1,4 +1,6 @@
-import { BUYABLE, WEAPONS } from '../../shared/weapons.js';
+import { BUYABLE, ITEMS, WEAPONS } from '../../shared/weapons.js';
+
+const SHOP = { ...WEAPONS, ...ITEMS };
 
 // CS-1.6-style number-key buy menu.
 export function createBuyMenu(root, { onBuy }) {
@@ -7,8 +9,8 @@ export function createBuyMenu(root, { onBuy }) {
     root.replaceChildren();
     const h = document.createElement('h3'); h.textContent = 'BUY – freeze time'; root.append(h);
     BUYABLE.forEach((id, i) => {
-      const w = WEAPONS[id], d = document.createElement('div');
-      d.className = 'item' + (money < w.price || owned.includes(id) || owned.some(o => WEAPONS[o]?.slot === w.slot) ? ' off' : '');
+      const w = SHOP[id], d = document.createElement('div');
+      d.className = 'item' + (money < w.price || owned.includes(id) || (w.slot && owned.some(o => WEAPONS[o]?.slot === w.slot)) ? ' off' : '');
       d.textContent = `${i + 1}  ${w.name}  $${w.price}`; root.append(d);
     });
     const c = document.createElement('div'); c.className = 'item'; c.textContent = '0  Close'; root.append(c);

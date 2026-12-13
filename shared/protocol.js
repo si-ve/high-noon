@@ -27,7 +27,7 @@ export function parseClientMessage(raw) {
           t: 'input', seq: m.seq,
           keys: { f: k.f === true, b: k.b === true, l: k.l === true, r: k.r === true, j: k.j === true, walk: k.walk === true },
           yaw: wrapYaw(m.yaw), pitch: Math.max(-PITCH_LIMIT, Math.min(PITCH_LIMIT, m.pitch)),
-          fire: m.fire === true, alt: m.alt === true, reload: m.reload === true, slot, use: m.use === true,
+          fire: m.fire === true, alt: m.alt === true, reload: m.reload === true, slot, use: m.use === true, drink: m.drink === true,
           ...(Number.isFinite(m.at) && { at: m.at }),
         };
       }

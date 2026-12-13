@@ -137,6 +137,25 @@ export function stages(ctx) {
       const flood = await A.evaluate(() => { window.__shoot.feed(Array.from({ length: 400 }, () => ({ type: 'explode', pos: [0, 1, 0] }))); return window.__shoot.state().render.effects; });
       check(flood <= 200, 'effects must be capped, got ' + flood);
     }],
+    ['western', async () => {
+      const game = ctx.game, ids = { a: (await st(A)).id, b: (await st(B)).id };
+      const a = game.players.get(ids.a);
+      a.whiskey = 1; a.hp = 40; await A.evaluate(() => window.__shoot.input({ drink: true })); await sleep(120); await A.evaluate(() => window.__shoot.input(null));
+      await until(async () => (await st(A)).me.drinking, 2000, 'drinking');
+      await A.screenshot({ path: `${OUT}/whiskey-A.png` });
+      await until(async () => (await st(A)).me.hp === 90, 3000, 'healed by whiskey');
+      game.players.get(ids.b).wanted = true; await sleep(300);
+      check((await st(A)).render.stars === 1, 'the wanted player carries a star');
+      await A.evaluate(id => window.__shoot.feed([{ type: 'wanted', id, amount: 600 }]), ids.b);
+      check(/WANTED.*Bob/.test((await st(A)).hud.poster), 'poster: ' + (await st(A)).hud.poster);
+      game.blownKegs.add(0); await sleep(300);
+      check((await st(A)).render.blownKegs === 1, 'keg shown as blown');
+      Object.assign(a, { x: -16, y: 0, z: -1, vx: 0, vz: 0 });
+      await A.evaluate(() => window.__shoot.input({ yaw: -1.57, pitch: -0.08 })); await sleep(500);
+      await A.screenshot({ path: `${OUT}/western-A.png` });
+      await A.evaluate(() => window.__shoot.input(null));
+      game.players.get(ids.b).wanted = false; game.blownKegs.clear();
+    }],
     ['match-end', async () => {
       await until(async () => (await st(A)).endScreenOpen && (await st(B)).endScreenOpen, 8000, 'end screen');
       await sleep(600);

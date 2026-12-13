@@ -7,6 +7,7 @@ const fmtTime = s => `${Math.floor(Math.ceil(s) / 60)}:${String(Math.ceil(s) % 6
 export function createHud() {
   const cache = {};
   const set = (id, text) => { if (cache[id] !== text) { cache[id] = text; $(id).textContent = text; } };
+  let posterTimer = 0;
   let baseMsg = '', centerTimer = 0, damageAmount = 0, dirAmount = 0, weaponKey = '';
   const showBase = () => set('center', baseMsg);
 
@@ -37,6 +38,7 @@ export function createHud() {
       set('team-badge', `You ride with the ${TEAM_NAMES[v.team].toUpperCase()}`);
       $('team-badge').className = v.team;
       weaponBar(v);
+      set('whiskey', v.alive && v.whiskey ? (v.drinking ? '🥃 Drinking…' : '🥃 Q  Whiskey') : '');
       $('crosshair').style.display = v.alive && !v.zoomed ? '' : 'none';
       $('crosshair').style.transform = `scale(${(1 + v.spread * 22).toFixed(2)})`;    // wider while running or jumping
       $('scope').hidden = !v.zoomed;
@@ -57,6 +59,13 @@ export function createHud() {
       if (angle !== null) { dirAmount = 1.4; $('hitdir').style.transform = `rotate(${angle}rad)`; }
     },
     setDeathInfo(text) { set('deathinfo', text); },
+    // The wanted poster slides in when somebody earns a bounty.
+    poster(name, amount) {
+      const root = $('poster');
+      const line = (text, cls) => { const d = document.createElement('div'); d.textContent = text; d.className = cls; return d; };
+      root.replaceChildren(line('WANTED', 'title'), line('DEAD OR ALIVE', 'sub'), line(name, 'name'), line(`$${amount} REWARD`, 'reward'));
+      root.hidden = false; clearTimeout(posterTimer); posterTimer = setTimeout(() => { root.hidden = true; }, 3500);
+    },
     setBaseMessage(text) { baseMsg = text; if (!centerTimer) showBase(); },
     center(text, seconds = 0) {
       clearTimeout(centerTimer); centerTimer = 0; set('center', text);

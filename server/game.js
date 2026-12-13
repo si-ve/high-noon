@@ -6,6 +6,10 @@ import { MAP } from '../shared/map.js';
 import { viewDir, yawToward, movePlayer } from '../shared/physics.js';
 import { moveSpread, WEAPONS } from '../shared/weapons.js';
 import { recordPositions, rewound } from './lagcomp.js';
+import { blastKegs, shootKegs } from './kegs.js';
+import { armShowdown, createShowdown, holdFire, resetShowdown, rewardShowdown, showdownView, tickShowdown } from './showdown.js';
+import { noteKill, resetWanted } from './wanted.js';
+import { finishDrink, resetDrink, startDrink } from './whiskey.js';
 import { assignBomb, bombView, createBomb, dropIfCarrier, resetBomb, tickBomb } from './bomb.js';
 import { addMoney, roundPayout, tryBuy } from './economy.js';
 import { explosionDamage, fireHitscan, fireMelee, stepDynamite } from './combat.js';
@@ -24,6 +28,7 @@ export class Game {
     this.time = 0; this.tickCount = 0;
     this.rounds = createRoundState(this.cfg);
     this.players = new Map(); this.dynamites = new Map(); this.bomb = createBomb();
+    this.showdown = createShowdown(); this.blownKegs = new Set();
     this.events = []; this.rosterDirty = false;
     this.nextPlayerId = 1; this.nextDynId = 1;
   }
@@ -59,6 +64,7 @@ export class Game {
     const mates = [...this.players.values()].filter(q => q.team === p.team);
     const s = list[mates.indexOf(p) % list.length];
     Object.assign(p, { x: s[0], y: s[1], z: s[2], vx: 0, vy: 0, vz: 0, onGround: true, alive: true, hp: MAX_HP, pitch: 0, nextFireAt: 0, reloadUntil: 0, using: false, sneaking: false, fanning: false, history: [] });
+    resetDrink(p);
     p.yaw = yawToward(s[0], s[2], 0, 0);
     p.inputQueue.length = 0;
   }
@@ -136,13 +142,16 @@ export class Game {
       phase: r.phase, timeLeft: Math.max(0, r.timeLeft), round: r.round, score: r.score, roundsToWin: this.cfg.roundsToWin,
       players: [...this.players.values()].map(p => ({
         id: p.id, team: p.team, alive: p.alive, x: p.x, y: p.y, z: p.z, yaw: p.yaw, pitch: p.pitch, weapon: p.current,
+        wanted: p.wanted,
         moving: p.alive && !p.sneaking && p.onGround && (p.vx !== 0 || p.vz !== 0),
       })),
       dyn: [...this.dynamites.values()].map(d => ({ id: d.id, x: d.x, y: d.y, z: d.z })),
       bomb: bombView(this, me),
+      showdown: showdownView(this), kegs: [...this.blownKegs],
       me: {
         id: me.id, team: me.team, alive: me.alive, hp: me.hp, money: me.money, current: me.current,
         weapons: JSON.parse(JSON.stringify(me.weapons)), reloading: me.reloadUntil > 0,
+        whiskey: me.whiskey, drinking: me.drinkUntil > 0, tipsy: Math.max(0, me.tipsyUntil - this.time),
         x: me.x, y: me.y, z: me.z, vx: me.vx, vy: me.vy, vz: me.vz, onGround: me.onGround,
       },
     };
@@ -150,14 +159,15 @@ export class Game {
   applyRoundEvents(events) {
     for (const e of events) {
       if (e.type === 'matchStart') {
-        for (const p of this.players.values()) { p.money = START_MONEY; p.kills = 0; p.deaths = 0; p.plants = 0; p.defuses = 0; resetLoadout(p); }
+        for (const p of this.players.values()) { p.money = START_MONEY; p.kills = 0; p.deaths = 0; p.plants = 0; p.defuses = 0; resetLoadout(p); resetWanted(p); }
         this.rosterDirty = true;
       } else if (e.type === 'roundWon') {
+        rewardShowdown(this, e.team);
         for (const p of this.players.values()) addMoney(p, roundPayout(p.team === e.team, this.rounds.lossStreak[p.team]));
       } else if (e.type === 'phase' && e.phase === 'lobby') {
         this.dynamites.clear();
         for (const p of this.players.values()) { resetLoadout(p); this.spawn(p); }
-        resetBomb(this);
+        resetBomb(this); resetShowdown(this); this.blownKegs.clear();
         this.rosterDirty = true;
       } else if (e.type === 'phase' && e.phase === 'freeze') {
         this.dynamites.clear();
@@ -166,10 +176,11 @@ export class Game {
           refillAmmo(p);
           this.spawn(p);
         }
-        assignBomb(this);
+        assignBomb(this); resetShowdown(this); this.blownKegs.clear();
         this.rosterDirty = true;
       }
       this.events.push(e);
+      if (e.type === 'phase' && e.phase === 'live') armShowdown(this);
     }
   }
 
@@ -186,12 +197,13 @@ export class Game {
       } else p.silentTicks = 0;
     }
     for (const p of this.players.values()) if (p.fanning) this.fan(p, rules);
-    for (const p of this.players.values()) finishReload(p, this.time);
+    for (const p of this.players.values()) { finishReload(p, this.time); finishDrink(this, p); }
     for (const [id, d] of this.dynamites) {
       stepDynamite(d, dt, this.map.boxes);
       if (this.time >= d.explodeAt) this.explode(id, d);
     }
     tickBomb(this, dt);
+    tickShowdown(this);
     const alive = { outlaws: 0, lawmen: 0 };
     for (const p of this.players.values()) if (p.alive) alive[p.team]++;
     const objective = ['planted', 'exploded', 'defused'].includes(this.bomb.state) ? this.bomb.state : 'none';
@@ -206,7 +218,8 @@ export class Game {
     p.lastYaw = cmd.yaw; p.lastPitch = cmd.pitch;
     p.yaw = cmd.yaw; p.pitch = cmd.pitch; p.lastSeq = cmd.seq;
     if (!p.alive) return;
-    if (cmd.slot > 0 && switchToSlot(p, cmd.slot)) { /* weapon switched */ }
+    if (cmd.slot > 0 && switchToSlot(p, cmd.slot)) p.drinkUntil = 0;     // switching puts the bottle away
+    if (cmd.drink && rules.move) startDrink(this, p);
     p.using = cmd.use === true; p.sneaking = cmd.keys.walk === true;
     movePlayer(p, rules.move ? cmd.keys : ZERO_KEYS, p.yaw, TICK_DT, this.map.boxes);
     if (cmd.reload && startReload(p, this.time)) this.events.push({ type: 'reload', id: p.id });
@@ -223,7 +236,7 @@ export class Game {
   eye(p) { return [p.x, p.y + EYE_HEIGHT, p.z]; }
   tryFire(p, { extraSpread = 0, interval } = {}) {
     const w = WEAPONS[p.current];
-    if (!w || this.time < p.nextFireAt || p.reloadUntil > 0) return;
+    if (!w || this.time < p.nextFireAt || p.reloadUntil > 0 || p.drinkUntil > 0 || holdFire(this)) return;
     const args = { origin: this.eye(p), yaw: p.yaw, pitch: p.pitch, weapon: w, shooter: p, players: rewound(this, p.viewTime), boxes: this.map.boxes, rng: this.rng, extraSpread: extraSpread + moveSpread(Math.hypot(p.vx, p.vz), p.onGround) };
     if (w.kind === 'throw') {
       const st = p.weapons[w.id]; if (!st || st.count <= 0) return;
@@ -241,6 +254,7 @@ export class Game {
     const r = w.kind === 'melee' ? fireMelee(args) : fireHitscan(args);
     this.events.push({ type: 'shot', id: p.id, weapon: w.id, from: args.origin, ends: r.ends });
     for (const h of r.hits) this.applyDamage(p, this.players.get(h.targetId), h.damage, h.headshot, w.id);
+    if (w.kind === 'hitscan') shootKegs(this, p, r.ends);
   }
   // attacker is null for the big explosion; `from` is where the damage came from (for the hit-direction indicator).
   applyDamage(attacker, target, damage, headshot, weaponId, from = attacker && [attacker.x, attacker.y, attacker.z]) {
@@ -250,7 +264,8 @@ export class Game {
     if (target.hp > 0) return;
     dropIfCarrier(this, target);
     target.hp = 0; target.alive = false; target.deaths++;
-    if (attacker) { attacker.kills++; addMoney(attacker, WEAPONS[weaponId].killReward); }
+    if (attacker) { attacker.kills++; addMoney(attacker, WEAPONS[weaponId]?.killReward ?? 300); }
+    noteKill(this, attacker, target);
     this.rosterDirty = true;
     this.events.push({ type: 'kill', killer: attacker?.id ?? null, victim: target.id, weapon: weaponId, headshot });
   }
@@ -262,5 +277,6 @@ export class Game {
     for (const hit of explosionDamage(pos, WEAPONS.dynamite, [...this.players.values()], d.team)) {
       this.applyDamage(owner, this.players.get(hit.targetId), hit.damage, false, 'dynamite', pos);
     }
+    blastKegs(this, pos, WEAPONS.dynamite.radius, this.players.get(d.owner) ?? null);
   }
 }

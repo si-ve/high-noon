@@ -3,7 +3,7 @@ import { parseClientMessage as P, MSG } from '../shared/protocol.js';
 const j = o => JSON.stringify(o);
 test('valid input round-trips with coercion', () => {
   const m = P(j({ t: 'input', seq: 5, keys: { f: true, b: 'yes', l: false, r: 1 }, yaw: 1, pitch: 0.2, fire: true, reload: false, slot: 2 }));
-  assert.deepEqual(m, { t: 'input', seq: 5, keys: { f: true, b: false, l: false, r: false, j: false, walk: false }, yaw: 1, pitch: 0.2, fire: true, reload: false, slot: 2, use: false, alt: false });
+  assert.deepEqual(m, { t: 'input', seq: 5, keys: { f: true, b: false, l: false, r: false, j: false, walk: false }, yaw: 1, pitch: 0.2, fire: true, reload: false, slot: 2, use: false, drink: false, alt: false });
 });
 test('join, buy, team parse', () => {
   assert.deepEqual(P(j({ t: 'join', name: 'Doc' })), { t: 'join', name: 'Doc' });

@@ -44,7 +44,7 @@ const BUY_ERRORS = {
   'not-buy-time': 'Buying is only possible during freeze time', 'not-alive': 'You are dead', 'unknown-item': 'Unknown item',
 };
 const nameOf = id => S.roster.find(p => p.id === id)?.name ?? '?';
-const weaponName = id => (id === 'bomb' ? 'Dynamite bundle' : WEAPONS[id]?.name ?? id);
+const weaponName = id => ({ bomb: 'Dynamite bundle', keg: 'Powder keg' }[id] ?? WEAPONS[id]?.name ?? id);
 const dist = p => Math.hypot(p[0] - S.cam[0], p[1] - S.cam[1], p[2] - S.cam[2]);
 const updateMusic = () => music.play(musicFor(S.connected ? S.phase : 'menu', S.matchWinner === S.team));
 
@@ -105,14 +105,21 @@ function handleEvent(e) {
     case 'explode': renderer.explosion(e.pos); audio.explosion(dist(e.pos)); renderer.shake(Math.max(0, 0.8 - dist(e.pos) / 20)); break;
     case 'reload': if (e.id === S.id) audio.reload(); break;
     case 'kill': {
-      const killer = e.killer === null ? 'The dynamite' : nameOf(e.killer);
+      const killer = e.killer === null ? (e.weapon === 'keg' ? 'A powder keg' : 'The dynamite') : nameOf(e.killer);
       hud.addKill(`${killer} [${weaponName(e.weapon)}] ${nameOf(e.victim)}${e.headshot ? ' ✶' : ''}`);
       if (e.victim === S.id) {
         hud.center('You are dead – next round soon', 3);
-        hud.setDeathInfo(e.killer === null ? 'Blown up by the dynamite' : `Killed by ${killer} with ${weaponName(e.weapon)}${e.headshot ? ' (headshot)' : ''}`);
+        hud.setDeathInfo(e.killer === null ? (e.weapon === 'keg' ? 'Blown up by a powder keg' : 'Blown up by the dynamite') : `Killed by ${killer} with ${weaponName(e.weapon)}${e.headshot ? ' (headshot)' : ''}`);
       }
       break;
     }
+    case 'showdown':
+      hud.center(e.ids.includes(S.id) ? 'SHOWDOWN! Hold your fire…' : `SHOWDOWN: ${nameOf(e.ids[0])} vs ${nameOf(e.ids[1])}`, 3); audio.bell(); break;
+    case 'draw': hud.center('DRAW!', 1.5); audio.whistle(); break;
+    case 'wanted': hud.poster(e.id === S.id ? 'YOU' : nameOf(e.id), e.amount); audio.whistle(); break;
+    case 'bounty': hud.addKill(`★ ${nameOf(e.id)} collects the $${e.amount} bounty on ${nameOf(e.target)}`); if (e.id === S.id) audio.coins(); break;
+    case 'drink': if (e.id === S.id) audio.gulp(); break;
+    case 'keg': renderer.explosion(e.pos); audio.explosion(dist(e.pos)); renderer.shake(Math.max(0, 0.7 - dist(e.pos) / 20)); break;
     default: break;
   }
 }
@@ -122,6 +129,8 @@ function onSnap(snap) {
   S.snap = snap; S.phase = snap.phase; S.lastAlive = snap.me.alive; S.team = snap.me.team; S.lastSnapAt = performance.now();
   interp.push(snap.time * 1000, snap.players, performance.now());
   renderer.syncDynamites(snap.dyn);
+  renderer.setKegs(snap.kegs);
+  $('game').classList.toggle('showdown', !!snap.showdown);
   const corr = predictor.reconcile(snap.me, snap.ack, { boxes: MAP.boxes, canMove: canMove() });
   // Keep the camera interpolation continuous: shift the previous position by the correction; only snap on teleports (respawn, big error).
   if (S.prevPos && Math.hypot(corr.dx, corr.dy, corr.dz) < 1 && snap.me.alive && wasAlive) { S.prevPos.x += corr.dx; S.prevPos.y += corr.dy; S.prevPos.z += corr.dz; }
@@ -137,7 +146,7 @@ function onSnap(snap) {
     updateMusic();
   }
   if (prevTeam !== S.team) updateTeamButton();     // the host moved or shuffled us
-  buyMenu.update(snap.me.money, snap.phase, Object.keys(snap.me.weapons));
+  buyMenu.update(snap.me.money, snap.phase, [...Object.keys(snap.me.weapons), ...(snap.me.whiskey ? ['whiskey'] : [])]);
   for (const e of snap.ev) handleEvent(e);
 }
 
@@ -261,10 +270,11 @@ function frame(now) {
   if (me && me.alive) {
     const b = predictor.body, p = S.prevPos ?? b, f = acc / TICK_DT, look = input.look();
     S.cam = [p.x + (b.x - p.x) * f, p.y + (b.y - p.y) * f + EYE_HEIGHT, p.z + (b.z - p.z) * f];
+    renderer.setSway(Math.min(1, me.tipsy / 2));
     renderer.setCamera(S.cam[0], S.cam[1], S.cam[2], look.yaw, look.pitch);
-    renderer.setViewModel(me.current);
+    renderer.setViewModel(me.drinking ? 'bottle' : me.current);
   } else {
-    renderer.setViewModel(null);
+    renderer.setViewModel(null); renderer.setSway(0);
     const t = watching != null ? others.get(watching) : null;
     if (t) { S.cam = [t.x, t.y + EYE_HEIGHT, t.z]; renderer.setCamera(t.x, t.y + EYE_HEIGHT, t.z, t.yaw, t.pitch); spectating = `Spectating ${nameOf(watching)} – click for next`; }
     else {
@@ -281,11 +291,13 @@ function frame(now) {
       alive: me.alive, hp: me.hp, team: me.team, current: me.current, weapons: me.weapons, money: me.money, phase: S.phase,
       timeLeft: S.snap.timeLeft, fuse: bomb.state === 'planted' && S.phase === 'live' ? bomb.timeLeft : null, round: S.snap.round, roundsToWin: S.snap.roundsToWin,
       score: S.snap.score, reloading: me.reloading, zoomed, progress: me.alive ? bomb.progress : 0, ...objectiveTexts(me, bomb),
+      whiskey: me.whiskey, drinking: me.drinking,
     });
     hud.fade(dt);
     hud.setSpectating(endScreen.isOpen() ? '' : spectating);
     hud.showScoreboard(S.tabDown && !endScreen.isOpen(), S.roster, S.snap.score);
-    minimap.draw({ me: { ...predictor.body, alive: me.alive }, myYaw: input.look().yaw, myId: S.id, myTeam: S.team, others, bomb });
+    const duel = S.snap.showdown?.ids;
+    minimap.draw({ me: { ...predictor.body, alive: me.alive }, myYaw: input.look().yaw, myId: S.id, myTeam: S.team, others, bomb, kegs: S.snap.kegs, rival: duel?.includes(S.id) ? duel.find(id => id !== S.id) : null });
   }
   renderer.render(dt);
 }
@@ -305,7 +317,7 @@ if (new URLSearchParams(location.search).has('debug')) {
       predicted: { x: predictor.body.x, y: predictor.body.y, z: predictor.body.z },
       render: renderer.stats(),
       hud: Object.fromEntries([['health', 'hp'], ['money', 'money'], ['ammo', 'ammo'], ['timer', 'timer'], ['score', 'score'], ['center', 'center'], ['spectating', 'spectating'],
-        ['badge', 'team-badge'], ['round', 'round'], ['objective', 'objective'], ['prompt', 'prompt'], ['death', 'deathinfo']].map(([k, id]) => [k, $(id).textContent])),
+        ['whiskey', 'whiskey'], ['poster', 'poster'], ['badge', 'team-badge'], ['round', 'round'], ['objective', 'objective'], ['prompt', 'prompt'], ['death', 'deathinfo']].map(([k, id]) => [k, $(id).textContent])),
       buyMenuOpen: buyMenu.isOpen(), killFeed: hud.killFeedLines(), endScreenOpen: endScreen.isOpen(), settingsOpen: settings.isOpen(), music: music.state(),
     }),
     join: name => join(name), setOverride: o => input.setOverride(o), key: code => input.press(code), feed: events => events.forEach(handleEvent),

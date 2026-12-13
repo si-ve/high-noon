@@ -1,5 +1,5 @@
 import { LOSS_BASE, LOSS_MAX, LOSS_STEP, MAX_MONEY, WIN_REWARD } from '../shared/constants.js';
-import { WEAPONS, BUYABLE } from '../shared/weapons.js';
+import { WEAPONS, BUYABLE, ITEMS } from '../shared/weapons.js';
 import { PHASE_RULES } from '../shared/constants.js';
 import { giveWeapon } from './player.js';
 
@@ -10,6 +10,12 @@ export function tryBuy(p, itemId, phase) {
   if (!BUYABLE.includes(itemId)) return { ok: false, reason: 'unknown-item' };
   if (!PHASE_RULES[phase]?.buy) return { ok: false, reason: 'not-buy-time' };
   if (!p.alive) return { ok: false, reason: 'not-alive' };
+  if (itemId === 'whiskey') {
+    if (p.whiskey > 0) return { ok: false, reason: 'already-owned' };
+    if (p.money < ITEMS.whiskey.price) return { ok: false, reason: 'no-money' };
+    p.money -= ITEMS.whiskey.price; p.whiskey = 1;
+    return { ok: true };
+  }
   const w = WEAPONS[itemId];
   const owned = w.kind === 'throw' ? (p.weapons[itemId]?.count ?? 0) >= w.maxCarry : !!p.weapons[itemId];
   if (owned) return { ok: false, reason: 'already-owned' };

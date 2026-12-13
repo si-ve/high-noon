@@ -84,6 +84,12 @@ export function createAudio() {
       tone({ freq: 55, freq2: 18, dur: 3.2, gain: 1.4, wave: 'triangle', delay: 0.05 });
       for (let i = 0; i < 14; i++) burst({ dur: 0.05, type: 'bandpass', f0: 800 + Math.random() * 2500, q: 2, gain: 0.5 * Math.random(), delay: 0.4 + Math.random() * 1.8 });
     }),
+    bell: safe(() => {                                          // church bell for the showdown
+      [0, 1.1, 2.2].forEach(delay => [[196, 0.55], [392, 0.3], [523, 0.22], [787, 0.1]].forEach(([freq, gain]) => tone({ freq, dur: 1.6, gain, delay, wave: 'sine' })));
+    }),
+    whistle: safe(() => { tone({ freq: 900, freq2: 1500, dur: 0.18, gain: 0.35 }); tone({ freq: 1500, freq2: 700, dur: 0.45, gain: 0.35, delay: 0.18 }); }),
+    coins: safe(() => { [0, 0.07, 0.15, 0.24].forEach((delay, i) => tone({ freq: 2100 + i * 260, dur: 0.12, gain: 0.22, delay, wave: 'triangle' })); }),
+    gulp: safe(() => { [0, 0.3, 0.6].forEach(delay => tone({ freq: 340, freq2: 130, dur: 0.14, gain: 0.4, delay })); }),
     fuse: safe((urgent, distance = 0) => {
       const v = 0.4 + 0.6 * attenuate(distance);
       burst({ dur: urgent ? 0.1 : 0.18, type: 'highpass', f0: 3800, gain: 0.3 * v });

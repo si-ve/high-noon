@@ -71,6 +71,20 @@ function bundle() {
   return g;
 }
 
+const part = (geometry, color, y, x = 0, z = 0) => { const m = new THREE.Mesh(geometry, new THREE.MeshLambertMaterial({ color })); m.position.set(x, y, z); return m; };
+const baked = parts => { const g = new THREE.Group().add(...parts); g.updateMatrixWorld(true); const out = mergeColored(g.children); dispose(g); return out; };
+// A powder keg, whole and blown apart. Same footprint as its collision box.
+function kegGeometry(blown) {
+  if (blown) return baked([part(new THREE.CylinderGeometry(0.5, 0.46, 0.22, 10), '#241610', 0.11), ...[0, 1, 2, 3, 4].map(i => { const m = part(new THREE.BoxGeometry(0.12, 0.7, 0.05), '#35231a', 0.45, Math.cos(i * 1.3) * 0.4, Math.sin(i * 1.3) * 0.4); m.rotation.set(Math.sin(i) * 0.3, i, Math.cos(i * 2) * 0.3); return m; })]);
+  return baked([part(new THREE.CylinderGeometry(0.46, 0.46, 0.9, 12), '#8a5a2e', 0.45), part(new THREE.CylinderGeometry(0.52, 0.52, 0.42, 12), '#a82a1a', 0.45),
+    part(new THREE.CylinderGeometry(0.49, 0.49, 0.07, 12), '#2a2a2a', 0.1), part(new THREE.CylinderGeometry(0.49, 0.49, 0.07, 12), '#2a2a2a', 0.8), part(new THREE.CylinderGeometry(0.05, 0.05, 0.16, 6), '#111111', 0.98)]);
+}
+const starTexture = () => canvasTexture(64, 64, g => {
+  g.fillStyle = '#ffd21f'; g.strokeStyle = '#3a1a00'; g.lineWidth = 4; g.beginPath();
+  for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5 - Math.PI / 2, d = i % 2 ? 13 : 29; g.lineTo(32 + Math.cos(a) * d, 34 + Math.sin(a) * d); }
+  g.closePath(); g.fill(); g.stroke();
+});
+
 function makeViewModels(flashMap) {
   const root = new THREE.Group(), models = {}, muzzle = {};
   const mk = (id, tip, parts) => { const g = new THREE.Group(); for (const [w, h, d, c, x, y, z] of parts) { const m = box(w, h, d, c); m.position.set(x, y, z); g.add(m); } g.visible = false; root.add(g); models[id] = g; muzzle[id] = tip; };
@@ -78,6 +92,7 @@ function makeViewModels(flashMap) {
   mk('rifle', [0, 0.02, -0.66], [[0.05, 0.05, 0.62, '#3a3a3e', 0, 0.035, -0.3], [0.045, 0.045, 0.5, '#2b2b2b', 0, -0.02, -0.25], [0.09, 0.12, 0.24, '#8a6a35', 0, 0, 0.12], [0.09, 0.14, 0.36, '#7a4a25', 0, -0.05, 0.4], [0.04, 0.09, 0.14, '#2b2b2b', 0, -0.1, 0.16]]);
   mk('shotgun', [0, 0.03, -0.55], [[0.06, 0.06, 0.66, '#26262a', -0.033, 0.03, -0.2], [0.06, 0.06, 0.66, '#26262a', 0.033, 0.03, -0.2], [0.13, 0.08, 0.26, '#8a5a2e', 0, -0.03, -0.1], [0.11, 0.12, 0.2, '#3b3d42', 0, 0, 0.22], [0.1, 0.13, 0.34, '#7a4a25', 0, -0.05, 0.46]]);
   mk('knife', [0, 0, -0.3], [[0.018, 0.07, 0.34, '#dfe3e6', 0, 0.02, -0.1], [0.09, 0.09, 0.03, '#c9a227', 0, 0, 0.08], [0.05, 0.07, 0.18, '#4a3320', 0, -0.01, 0.18]]);
+  mk('bottle', [0, 0, -0.2], [[0.09, 0.22, 0.09, '#b5651d', -0.14, 0.08, 0], [0.035, 0.09, 0.035, '#d99a4e', -0.14, 0.23, 0], [0.092, 0.07, 0.092, '#f3e3c3', -0.14, 0.06, 0]]);
   mk('dynamite', [0, 0, -0.2], [[0.08, 0.08, 0.3, '#c0262a', 0, 0, 0], [0.012, 0.012, 0.14, '#222', 0, 0.06, -0.18], [0.085, 0.085, 0.04, '#2a1a0e', 0, 0, 0.02]]);
   const flash = new THREE.Sprite(new THREE.SpriteMaterial({ map: flashMap, blending: THREE.AdditiveBlending, depthTest: false, transparent: true }));
   flash.scale.set(0.42, 0.42, 1); flash.visible = false; root.add(flash);
@@ -99,7 +114,8 @@ export function createRenderer(canvas) {
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(700, 700), new THREE.MeshLambertMaterial({ map: groundTexture() }));
   ground.rotation.x = -Math.PI / 2; scene.add(ground);
 
-  const flashMap = flashTexture();
+  const flashMap = flashTexture(), starMap = starTexture(), kegWhole = kegGeometry(false), kegBlown = kegGeometry(true), kegs = [];
+  let sway = 0;
   const vm = makeViewModels(flashMap); camera.add(vm.root);
   vm.root.position.set(0.3, -0.27, -0.75); vm.root.scale.setScalar(0.8);
   const light = new THREE.PointLight('#ffb040', 0, 9); scene.add(light);   // the only point light: muzzle flash or big explosion
@@ -113,6 +129,9 @@ export function createRenderer(canvas) {
     mapGroup.clear();
     const outline = [];
     for (const b of map.boxes) {
+      if (b.kind === 'keg') {
+        const keg = new THREE.Mesh(kegWhole, modelMaterial); keg.position.set((b.min[0] + b.max[0]) / 2, b.min[1], (b.min[2] + b.max[2]) / 2); scene.add(keg); kegs.push(keg); continue;
+      }
       const size = b.max.map((v, i) => v - b.min[i]);
       if (!matCache.has(b.color)) matCache.set(b.color, new THREE.MeshLambertMaterial({ color: b.color }));
       const m = new THREE.Mesh(new THREE.BoxGeometry(size[0], size[1], size[2]), matCache.get(b.color));
@@ -128,6 +147,7 @@ export function createRenderer(canvas) {
     mapGroup.add(new THREE.LineSegments(lines, new THREE.LineBasicMaterial({ color: '#2a170b', transparent: true, opacity: 0.35 })));
     scene.add(bakeStatic(buildDecor(map)));
   }
+  const setKegs = blown => kegs.forEach((keg, i) => { keg.geometry = blown.includes(i) ? kegBlown : kegWhole; });
   // nameOf(id) is used to label teammates; enemies never get a tag.
   function syncPlayers(list, localId, watchedId = null, { myTeam = null, nameOf = () => '' } = {}) {
     const seen = new Set();
@@ -144,6 +164,10 @@ export function createRenderer(canvas) {
         if (m.userData.tag) { m.remove(m.userData.tag); dispose(m.userData.tag); m.userData.tag = null; }
         if (label) { m.userData.tag = nameTag(label, TEAM_LOOK[p.team].tag); m.add(m.userData.tag); }
         m.userData.label = label;
+      }
+      if (!!p.wanted !== !!m.userData.star) {                      // everyone can see who has a price on their head
+        if (p.wanted) { m.userData.star = new THREE.Sprite(new THREE.SpriteMaterial({ map: starMap })); m.userData.star.scale.set(0.45, 0.45, 1); m.userData.star.position.y = 2.75; m.userData.star.userData.shared = true; m.add(m.userData.star); }
+        else { m.remove(m.userData.star); m.userData.star.material.dispose(); m.userData.star = null; }
       }
       m.visible = p.alive && id !== watchedId;   // never draw the player whose eyes we are looking through
       m.position.set(p.x, p.y, p.z); m.rotation.y = p.yaw;
@@ -171,10 +195,11 @@ export function createRenderer(canvas) {
   function setCamera(x, y, z, yaw, pitch) {
     const s = shakeAmount * 0.12;
     camera.position.set(x + (Math.random() - 0.5) * s, y + (Math.random() - 0.5) * s, z + (Math.random() - 0.5) * s);
-    camera.rotation.set(pitch + (Math.random() - 0.5) * shakeAmount * 0.03, yaw, 0);
+    camera.rotation.set(pitch + (Math.random() - 0.5) * shakeAmount * 0.03 + Math.sin(clock * 1.7) * 0.02 * sway, yaw + Math.sin(clock * 1.1) * 0.03 * sway, Math.sin(clock * 2.3) * 0.06 * sway);
   }
   const setViewModel = id => { if (id === viewId) return; viewId = id; for (const [k, g] of Object.entries(vm.models)) g.visible = k === id; };
   const setZoom = on => { zoomed = on; };
+  const setSway = amount => { sway = amount; };     // tipsy from whiskey
   const setReloading = on => { reloading = on; };
   const shake = amount => { shakeAmount = Math.max(shakeAmount, amount); };
 
@@ -261,8 +286,8 @@ export function createRenderer(canvas) {
   const countPointLights = () => { let n = 0; scene.traverse(o => { if (o.isPointLight) n++; }); return n; };
   const stats = () => ({
     remotePlayers: [...players.values()].filter(m => m.visible).length, effects: effects.length,
-    nameTags: [...players.values()].filter(m => m.visible && m.userData.tag).length, bombVisible: bomb.visible, fov: camera.fov,
+    nameTags: [...players.values()].filter(m => m.visible && m.userData.tag).length, bombVisible: bomb.visible, fov: camera.fov, stars: [...players.values()].filter(m => m.visible && m.userData.star).length, blownKegs: kegs.filter(k => k.geometry === kegBlown).length,
     drawCalls: renderer.info.render.calls, pointLights: countPointLights(),
   });
-  return { buildMap, syncPlayers, syncDynamites, setBomb, setCamera, setViewModel, setZoom, setReloading, shake, tracer, muzzleFlash, flashAt, explosion, bigExplosion, render, resize, stats };
+  return { buildMap, syncPlayers, syncDynamites, setBomb, setCamera, setViewModel, setZoom, setReloading, setSway, setKegs, shake, tracer, muzzleFlash, flashAt, explosion, bigExplosion, render, resize, stats };
 }

@@ -3,6 +3,7 @@ import {
   BOMB_DAMAGE, BOMB_RADIUS, CARRIER_IDLE, DEFUSE_RANGE, DEFUSE_REWARD, PICKUP_RANGE, PLANT_REWARD,
 } from '../shared/constants.js';
 import { addMoney } from './economy.js';
+import { blastKegs } from './kegs.js';
 
 const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const still = p => p.vx === 0 && p.vz === 0 && p.onGround;
@@ -88,6 +89,7 @@ function explode(game) {
   const b = game.bomb;
   b.state = 'exploded'; b.progress = 0; b.actor = null;
   game.events.push({ type: 'bombExplode', pos: [b.x, b.y, b.z] });
+  blastKegs(game, [b.x, b.y, b.z], BOMB_RADIUS, null);
   for (const p of [...game.players.values()]) {
     if (!p.alive) continue;
     const d = Math.hypot(p.x - b.x, p.y + 0.9 - b.y, p.z - b.z);

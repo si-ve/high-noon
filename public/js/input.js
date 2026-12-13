@@ -7,7 +7,7 @@ const MOVE_KEYS = { KeyW: 'f', KeyS: 'b', KeyA: 'l', KeyD: 'r', Space: 'j', Shif
 export function createInput(canvas) {
   const down = new Set();
   const listeners = [], wheelListeners = [], wheel = {};
-  let yaw = 0, pitch = 0, firing = false, aiming = false, reloadEdge = false, slotEdge = 0, override = null, sens = 1, zoomFactor = 1;
+  let yaw = 0, pitch = 0, firing = false, aiming = false, reloadEdge = false, drinkEdge = false, slotEdge = 0, override = null, sens = 1, zoomFactor = 1;
   const locked = () => document.pointerLockElement === canvas;
 
   canvas.addEventListener('click', () => { if (!locked()) canvas.requestPointerLock?.(); });
@@ -34,6 +34,7 @@ export function createInput(canvas) {
     if (handleKey(e.code)) return;
     down.add(e.code);
     if (e.code === 'KeyR') reloadEdge = true;
+    if (e.code === 'KeyQ') drinkEdge = true;
   });
   addEventListener('keyup', e => { down.delete(e.code); listeners.forEach(fn => fn(e.code, false)); });
 
@@ -63,9 +64,9 @@ export function createInput(canvas) {
       if (o?.keys) Object.assign(keys, o.keys);
       const s = {
         keys, yaw: o?.yaw ?? yaw, pitch: o?.pitch ?? pitch,
-        fire: firing || !!o?.fire, alt: aiming || !!o?.alt, reload: reloadEdge || !!o?.reload, slot: o?.slot || slotEdge, use: down.has('KeyE') || !!o?.use,
+        fire: firing || !!o?.fire, alt: aiming || !!o?.alt, reload: reloadEdge || !!o?.reload, slot: o?.slot || slotEdge, use: down.has('KeyE') || !!o?.use, drink: drinkEdge || !!o?.drink,
       };
-      reloadEdge = false; slotEdge = 0;
+      reloadEdge = false; drinkEdge = false; slotEdge = 0;
       return s;
     },
   };

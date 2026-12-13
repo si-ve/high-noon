@@ -12,10 +12,10 @@
 - [x] T5 End screen can be closed (button, Enter, Esc); wheel has a cooldown and steps from a local slot.
 
 ## Phase 2 — western features
-- [ ] B1 Showdown: one against one (both teams started with >= 2, nothing planted): bell, 3 s no firing, "DRAW!", survivor's team gets +$500 each duellist win; opponent shown on the minimap.
-- [ ] B2 Wanted: 3 kills without dying puts a bounty on a player: banner, star over the head for everyone, +$600 to whoever kills them.
-- [ ] B3 Whiskey: buy $300 (hold one), Q drinks (1.5 s, no shooting), +50 HP, then 4 s of swaying view.
-- [ ] B4 Powder kegs: solid barrels at fixed spots; one hit or an explosion nearby blows them (radius 5, up to 80, both teams, credit to who set it off); back next round.
+- [x] B1 Showdown: one against one (both teams started with >= 2, nothing planted): bell, 3 s no firing, "DRAW!", survivor's team gets +$500 each duellist win; opponent shown on the minimap.
+- [x] B2 Wanted: 3 kills without dying puts a bounty on a player: banner, star over the head for everyone, +$600 to whoever kills them.
+- [x] B3 Whiskey: buy $300 (hold one), Q drinks (1.5 s, no shooting), +50 HP, then 4 s of swaying view.
+- [x] B4 Powder kegs: solid barrels at fixed spots; one hit or an explosion nearby blows them (radius 5, up to 80, both teams, credit to who set it off); back next round.
 
 ## Phase 3 — waiting and hosting
 - [ ] T2 Lobby warm-up: shooting allowed, free buying, respawn after 3 s; nothing counts.

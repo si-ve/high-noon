@@ -62,3 +62,14 @@ export const CARRIER_IDLE = 15;       // seconds without any key or mouse moveme
 export const MAX_REWIND = 0.3;       // lag compensation: how far back a shot may look
 export const FAN_INTERVAL = 0.12;    // fanning the hammer: seconds between shots
 export const FAN_SPREAD = 0.075;
+
+// Western features
+export const SHOWDOWN_HOLD = 3;      // seconds of no firing before "DRAW!"
+export const SHOWDOWN_BONUS = 500;
+export const WANTED_STREAK = 3;
+export const BOUNTY = 600;
+export const DRINK_TIME = 1.5;
+export const WHISKEY_HEAL = 50;
+export const TIPSY_TIME = 4;
+export const KEG_DAMAGE = 80;
+export const KEG_RADIUS = 5;

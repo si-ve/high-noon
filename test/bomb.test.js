@@ -78,3 +78,8 @@ test('quiet walk is slower and silent (moving=false)', () => {
   assert.ok(c.x - x > 0.5 && c.x - x < 1.6, 'walked ' + (c.x - x));
   assert.equal(g.snapshotFor(c.id).players.find(p => p.id === c.id).moving, false);
 });
+test('roster counts plants and defuses for the match-end stats', () => {
+  const { g, a, b } = setup(); plant(g, a); place(a, -20, 0); place(b, 0, -3); hold(g, b, 1.1, { use: true });
+  const r = g.roster(); assert.equal(r.find(p => p.id === a.id).plants, 1); assert.equal(r.find(p => p.id === b.id).defuses, 1);
+  assert.equal(typeof r[0].money, 'number');
+});

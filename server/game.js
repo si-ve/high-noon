@@ -122,7 +122,7 @@ export class Game {
   drainEvents() { const e = this.events; this.events = []; return e; }
   roster() {
     this.rosterDirty = false;
-    return [...this.players.values()].map(p => ({ id: p.id, name: p.name, team: p.team, kills: p.kills, deaths: p.deaths, alive: p.alive }));
+    return [...this.players.values()].map(p => ({ id: p.id, name: p.name, team: p.team, kills: p.kills, deaths: p.deaths, alive: p.alive, money: p.money, plants: p.plants, defuses: p.defuses }));
   }
   snapshotFor(id) {
     const me = this.players.get(id);
@@ -147,7 +147,7 @@ export class Game {
   applyRoundEvents(events) {
     for (const e of events) {
       if (e.type === 'matchStart') {
-        for (const p of this.players.values()) { p.money = START_MONEY; p.kills = 0; p.deaths = 0; resetLoadout(p); }
+        for (const p of this.players.values()) { p.money = START_MONEY; p.kills = 0; p.deaths = 0; p.plants = 0; p.defuses = 0; resetLoadout(p); }
         this.rosterDirty = true;
       } else if (e.type === 'roundWon') {
         for (const p of this.players.values()) addMoney(p, roundPayout(p.team === e.team, this.rounds.lossStreak[p.team]));

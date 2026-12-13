@@ -51,7 +51,7 @@ export function tickBomb(game, dt) {
     const planting = p && p.alive && p.using && still(p) && inSite(game, p) ? p : null;
     if (channel(b, planting, game.cfg.plantTime, dt)) {
       Object.assign(b, { state: 'planted', carrier: null, x: p.x, y: p.y, z: p.z, explodeAt: game.time + game.cfg.bombTime, progress: 0, actor: null });
-      addMoney(p, PLANT_REWARD);
+      addMoney(p, PLANT_REWARD); p.plants++; game.rosterDirty = true;
       game.events.push({ type: 'planted', id: p.id, pos: [b.x, b.y, b.z] });
     }
     return;
@@ -63,7 +63,7 @@ export function tickBomb(game, dt) {
     const defuser = can(current) ? current : [...game.players.values()].find(can);
     if (channel(b, defuser, game.cfg.defuseTime, dt)) {
       b.state = 'defused'; b.progress = 0; b.actor = null;
-      addMoney(defuser, DEFUSE_REWARD);
+      addMoney(defuser, DEFUSE_REWARD); defuser.defuses++; game.rosterDirty = true;
       game.events.push({ type: 'defused', id: defuser.id });
       return;
     }

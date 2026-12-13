@@ -4,7 +4,7 @@ import { lanUrls } from './index.js';
 
 export const isLoopback = addr => addr === '127.0.0.1' || addr === '::1' || addr === '::ffff:127.0.0.1';
 
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.svg': 'image/svg+xml', '.json': 'application/json' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.svg': 'image/svg+xml', '.json': 'application/json', '.mp3': 'audio/mpeg' };
 
 export function createHttpHandler({ game, net, rootDir, getPort = () => 0 }) {
   const mounts = [
@@ -12,6 +12,7 @@ export function createHttpHandler({ game, net, rootDir, getPort = () => 0 }) {
     ['/vendor/three/', path.join(rootDir, 'node_modules', 'three', 'build')],
     ['/js/', path.join(rootDir, 'public', 'js')],
     ['/css/', path.join(rootDir, 'public', 'css')],
+    ['/music/', path.join(rootDir, 'public', 'music')],
   ];
   const pub = path.join(rootDir, 'public');
   const send = (res, status, body, type = 'application/json') => {

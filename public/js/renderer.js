@@ -70,14 +70,15 @@ export function createRenderer(canvas) {
       mapGroup.add(m);
     }
   }
-  function syncPlayers(list, localId) {
+  function syncPlayers(list, localId, watchedId = null) {
     const seen = new Set();
     for (const [id, p] of list) {
       if (id === localId) continue;
       seen.add(id);
       let m = players.get(id);
       if (!m || m.userData.team !== p.team) { if (m) scene.remove(m); m = makePlayerModel(p.team); m.userData.team = p.team; scene.add(m); players.set(id, m); }
-      m.visible = p.alive; m.position.set(p.x, p.y, p.z); m.rotation.y = p.yaw;
+      m.visible = p.alive && id !== watchedId;   // never draw the player whose eyes we are looking through
+      m.position.set(p.x, p.y, p.z); m.rotation.y = p.yaw;
     }
     for (const [id, m] of players) if (!seen.has(id)) { scene.remove(m); players.delete(id); }
   }

@@ -33,7 +33,7 @@ async function newPage(name) {
 try {
   const stages = [];
   const A = await newPage('A'), B = await newPage('B');
-  const ctx = { A, B, url, admin, until, st, sleep, check, OUT };
+  const ctx = { A, B, url, admin, until, st, sleep, check, OUT, game: srv.game };
 
   stages.push(['join', async () => {
     await A.fill('#name', 'Alice'); await A.click('#join-btn');

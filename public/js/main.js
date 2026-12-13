@@ -153,8 +153,10 @@ function frame(now) {
     if (steps === 5) acc = 0;
   }
   const others = interp.sample(now);
-  renderer.syncPlayers(others, S.id);
   const me = S.snap?.me;
+  const watching = me && !me.alive && S.phase !== 'lobby' ? chooseSpectateTarget(S.snap.players, S.team, S.id, S.spectateId) : null;
+  S.spectateId = watching;
+  renderer.syncPlayers(others, S.id, watching);
   let spectating = '';
   if (me && me.alive) {
     const b = predictor.body, p = S.prevPos ?? b, f = acc / TICK_DT, look = input.look();
@@ -163,10 +165,8 @@ function frame(now) {
     renderer.setViewModel(me.current);
   } else {
     renderer.setViewModel(null);
-    const target = me && S.phase !== 'lobby' ? chooseSpectateTarget(S.snap.players, S.team, S.id, S.spectateId) : null;
-    S.spectateId = target;
-    const t = target != null ? others.get(target) : null;
-    if (t) { S.cam = [t.x, t.y + EYE_HEIGHT, t.z]; renderer.setCamera(t.x, t.y + EYE_HEIGHT, t.z, t.yaw, t.pitch); spectating = `Spectating ${nameOf(target)} – click for next`; }
+    const t = watching != null ? others.get(watching) : null;
+    if (t) { S.cam = [t.x, t.y + EYE_HEIGHT, t.z]; renderer.setCamera(t.x, t.y + EYE_HEIGHT, t.z, t.yaw, t.pitch); spectating = `Spectating ${nameOf(watching)} – click for next`; }
     else {
       const o = MAP.overview; renderer.setCamera(o.pos[0], o.pos[1], o.pos[2], o.yaw, o.pitch);
       if (me && S.phase !== 'lobby') spectating = 'Waiting for the next round';
@@ -200,7 +200,7 @@ if (new URLSearchParams(location.search).has('debug')) {
       connected: S.connected, id: S.id, team: S.team, phase: S.phase, me: S.snap?.me ?? null,
       predicted: { x: predictor.body.x, y: predictor.body.y, z: predictor.body.z },
       render: renderer.stats(),
-      hud: { health: $('hp').textContent, money: $('money').textContent, ammo: $('ammo').textContent, timer: $('timer').textContent, score: $('score').textContent, center: $('center').textContent },
+      hud: { health: $('hp').textContent, money: $('money').textContent, ammo: $('ammo').textContent, timer: $('timer').textContent, score: $('score').textContent, center: $('center').textContent, spectating: $('spectating').textContent },
       buyMenuOpen: buyMenu.isOpen(), killFeed: hud.killFeedLines(),
     }),
     join: name => join(name), setOverride: o => input.setOverride(o), key: code => input.press(code), feed: events => events.forEach(handleEvent),

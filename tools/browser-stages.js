@@ -60,5 +60,17 @@ export function stages(ctx) {
       const guarded = await A.evaluate(() => { const e = new Event('beforeunload', { cancelable: true }); window.dispatchEvent(e); return e.defaultPrevented; });
       check(guarded, 'beforeunload must be guarded while connected');
     }],
+    ['dead-view', async () => {
+      const a = await st(A), b = await st(B);
+      const game = ctx.game, victim = game.players.get(a.id), killer = game.players.get(b.id);
+      check(victim.alive && killer.alive, 'both must be alive before the staged kill');
+      game.applyDamage(killer, victim, 999, false, 'revolver');
+      await until(async () => (await st(A)).me.alive === false, 2000, 'A dead');
+      await sleep(400);
+      const d = await st(A);
+      check(/Spectating Bob/.test(d.hud.spectating ?? ''), 'A should spectate Bob, got: ' + d.hud.spectating);
+      check(d.render.remotePlayers === 0, 'the watched player must not be drawn in front of the camera, visible models: ' + d.render.remotePlayers);
+      await A.screenshot({ path: `${OUT}/dead-A.png` });
+    }],
   ];
 }

@@ -9,6 +9,7 @@ import { recordPositions, rewound } from './lagcomp.js';
 import { blastKegs, shootKegs } from './kegs.js';
 import { armShowdown, createShowdown, holdFire, resetShowdown, rewardShowdown, showdownView, tickShowdown } from './showdown.js';
 import { noteKill, resetWanted } from './wanted.js';
+import { ping, shout } from './teamwork.js';
 import { finishDrink, resetDrink, startDrink } from './whiskey.js';
 import { assignBomb, bombView, createBomb, dropIfCarrier, resetBomb, tickBomb } from './bomb.js';
 import { addMoney, roundPayout, tryBuy } from './economy.js';
@@ -77,7 +78,7 @@ export class Game {
     const list = this.map.spawns[p.team];
     const mates = [...this.players.values()].filter(q => q.team === p.team);
     const s = list[mates.indexOf(p) % list.length];
-    Object.assign(p, { x: s[0], y: s[1], z: s[2], vx: 0, vy: 0, vz: 0, onGround: true, alive: true, hp: MAX_HP, pitch: 0, nextFireAt: 0, reloadUntil: 0, using: false, sneaking: false, fanning: false, history: [] });
+    Object.assign(p, { nextPingAt: 0, nextShoutAt: 0, x: s[0], y: s[1], z: s[2], vx: 0, vy: 0, vz: 0, onGround: true, alive: true, hp: MAX_HP, pitch: 0, nextFireAt: 0, reloadUntil: 0, using: false, sneaking: false, fanning: false, history: [] });
     resetDrink(p);
     p.yaw = yawToward(s[0], s[2], 0, 0);
     p.inputQueue.length = 0;
@@ -148,6 +149,8 @@ export class Game {
     p.team = team; this.spawn(p); this.rosterDirty = true;
     return { ok: true };
   }
+  ping(id) { ping(this, id); }
+  shout(id, n) { shout(this, id, n); }
   drainEvents() { const e = this.events; this.events = []; return e; }
   roster() {
     this.rosterDirty = false;

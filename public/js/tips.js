@@ -1,0 +1,38 @@
+// First-time tips: each appears once, when it is useful. The browser remembers which ones were shown.
+export const TIPS = {
+  welcome: 'WASD walks, the mouse looks. B opens the free shop, H explains the western tricks.',
+  shop: 'Buy time: press a number in the shop. Whiskey heals you, dynamite clears rooms.',
+  carry: 'You carry the dynamite: stand in the red ring and hold E.',
+  defuse: 'The dynamite is planted: stand next to it and hold E.',
+  whiskey: 'Hurt? Press Q to drink your whiskey (+50 health).',
+  fan: 'Right-click with the revolver to fan the hammer: fast, but wild.',
+  team: 'Z (or middle click) marks a spot for your team. V shouts to them.',
+  dead: "You're down. Click to watch another teammate, F to fly around.",
+};
+// The first tip that fits the situation and has not been shown.
+const WHEN = [
+  ['dead', c => c.phase === 'live' && !c.alive && c.deadCam],
+  ['welcome', c => c.phase === 'lobby'],
+  ['shop', c => c.phase === 'freeze'],
+  ['carry', c => c.phase === 'live' && c.alive && c.carrier],
+  ['defuse', c => c.phase === 'live' && c.alive && c.planted && c.team === 'lawmen'],
+  ['whiskey', c => c.phase === 'live' && c.alive && c.whiskey > 0 && c.hp < 100],
+  ['fan', c => c.phase === 'live' && c.alive && c.current === 'revolver'],
+  ['team', c => c.phase === 'live' && c.alive],
+];
+export const pickTip = (seen, context) => WHEN.find(([id, fits]) => !seen.has(id) && fits(context))?.[0] ?? null;
+
+export function createTips(element) {
+  let seen = new Set(), timer = 0;
+  try { seen = new Set(JSON.parse(localStorage.getItem('highnoon-tips')) ?? []); } catch {}
+  return {
+    // Call once per frame; one tip at a time, with a pause between two.
+    update(dt, context) {
+      if ((timer -= dt) > 0) { if (timer < 4) element.hidden = true; return; }
+      element.hidden = true;
+      const id = pickTip(seen, context); if (!id) return;
+      seen.add(id); try { localStorage.setItem('highnoon-tips', JSON.stringify([...seen])); } catch {}
+      element.textContent = TIPS[id]; element.hidden = false; timer = 11;      // 7 s shown, 4 s quiet
+    },
+  };
+}

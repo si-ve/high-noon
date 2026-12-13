@@ -38,6 +38,8 @@ export function attachNet(httpServer, game, { heartbeatMs = 5000 } = {}) {
         }
         if (m.t === 'input') game.queueInput(s.id, m);
         else if (m.t === 'buy') sendJson(ws, { t: 'buyResult', item: m.item, ...game.buy(s.id, m.item) });
+        else if (m.t === 'ping') game.ping(s.id);
+        else if (m.t === 'shout') game.shout(s.id, m.n);
         else if (m.t === 'team') {
           const r = game.switchTeam(s.id, m.team);
           sendJson(ws, { t: 'teamResult', team: game.players.get(s.id)?.team, ...r });
@@ -62,7 +64,8 @@ export function attachNet(httpServer, game, { heartbeatMs = 5000 } = {}) {
         for (const [ws, s] of sessions) {
           if (s.id === null || ws.bufferedAmount > MAX_BUFFERED) continue;
           const snap = game.snapshotFor(s.id);
-          if (snap) { snap.ev = ev; sendJson(ws, snap); }
+          // Team calls (`only`) go to that team alone.
+          if (snap) { snap.ev = ev.filter(e => !e.only || e.only === snap.me.team); sendJson(ws, snap); }
         }
       } catch (err) { console.error('broadcast error', err); }
     },

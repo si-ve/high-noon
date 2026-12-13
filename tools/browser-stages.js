@@ -213,6 +213,32 @@ export function stages(ctx) {
       await A.evaluate(() => window.__shoot.input(null));
       check((await st(A)).render.hour === 'morning', 'time of day in round 1: ' + (await st(A)).render.hour);
     }],
+    ['calls', async () => {
+      const game = ctx.game, ids = { a: (await st(A)).id, b: (await st(B)).id };
+      const mate = [...game.players.values()].find(p => p.name === 'Carol');
+      await freshRound();
+      check(game.players.get(ids.a).team === mate.team, 'Carol is on the same team as Alice');
+      Object.assign(game.players.get(ids.a), { x: -16, y: 0, z: 0.5, vx: 0, vz: 0 }); Object.assign(mate, { x: -12, y: 0, z: 0.5, vx: 0, vz: 0, yaw: 1.5708 });
+      await A.evaluate(() => window.__shoot.input({ yaw: -1.5708, pitch: -0.12 })); await sleep(600);
+      await A.evaluate(() => window.__shoot.key('KeyZ'));
+      await until(async () => (await st(A)).render.marks === 1, 2000, 'ping marker');
+      game.shout(mate.id, 1);
+      await until(async () => /Carol: Cover me!/.test((await st(A)).hud.chat), 2000, 'teammate shout on screen');
+      check((await st(A)).render.bubbles === 1, 'speech bubble over the teammate');
+      check((await st(B)).hud.chat === '' && (await st(B)).render.marks === 0, 'the enemy gets neither');
+      await A.evaluate(() => window.__shoot.key('KeyV'));
+      check((await st(A)).shoutsOpen, 'V opens the shout menu');
+      await sleep(300); await A.screenshot({ path: `${OUT}/calls-A.png` });
+      await A.evaluate(() => window.__shoot.key('Digit4'));
+      await until(async () => /You: Yee-haw!/.test((await st(A)).hud.chat), 2000, 'own shout');
+      check(!(await st(A)).shoutsOpen, 'choosing closes the menu');
+      await A.evaluate(() => window.__shoot.key('KeyH'));
+      check((await st(A)).guideOpen, 'H opens the guide');
+      await sleep(300); await A.screenshot({ path: `${OUT}/guide-A.png` });
+      await A.evaluate(() => window.__shoot.key('Escape'));
+      check(!(await st(A)).guideOpen, 'Esc closes the guide');
+      await A.evaluate(() => window.__shoot.input(null));
+    }],
     ['hosting', async () => {
       const game = ctx.game, id = (await st(A)).id, me = () => game.players.get(id);
       const shown = sel => A.evaluate(x => !document.querySelector(x).hidden, sel);

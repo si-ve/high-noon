@@ -36,10 +36,10 @@
 
 ## Phase 5 — comfort and teamwork
 - [x] D1 Pick hat (3) and bandana colour (5) on the join screen.
-- [ ] D2 First-time tips (remembered in the browser).
-- [ ] D3 Ping (Z or middle click): team-only marker in the world and on the minimap.
-- [ ] D4 Shouts: V then 1–4, team only.
-- [ ] B5 Guide card (H) explaining the western features and controls.
+- [x] D2 First-time tips (remembered in the browser).
+- [x] D3 Ping (Z or middle click): team-only marker in the world and on the minimap.
+- [x] D4 Shouts: V then 1–4, team only.
+- [x] B5 Guide card (H) explaining the western features and controls.
 
 ## Phase 6 — event tools
 - [ ] E2 Match-end awards.
@@ -66,3 +66,7 @@
 - The lobby is always at high noon — the hour follows the round number — none.
 - Esc closes the settings before the result screen — the panel lies on top — none.
 - The browser check's western and vibe stages start their own match — they depended on the previous one still running and failed on a slower machine — a longer check.
+- Ping also listens to the KeyY position — on a German keyboard the key labelled Z sits there — a US player's Y also pings.
+- The dead can neither ping nor shout — it would give away enemy positions — none.
+- A ping marks a wall or the ground, not a player — marking enemies through the crosshair would be too strong — you mark the spot behind them.
+- Tips show once per browser and there is no button to replay them — they are for first-timers — clearing the browser storage brings them back.

@@ -19,7 +19,7 @@ export function createMinimap(canvas, map) {
   b.strokeStyle = '#ff4a3a'; b.lineWidth = 1.5; b.beginPath(); b.arc(px(map.site.x), pz(map.site.z), map.site.radius * scale, 0, Math.PI * 2); b.stroke();
 
   return {
-    draw({ me, myYaw, myId, myTeam, others, bomb, kegs = [], rival = null }) {
+    draw({ me, myYaw, myId, myTeam, others, bomb, kegs = [], rival = null, pings = [] }) {
       g.clearRect(0, 0, canvas.width, canvas.height); g.drawImage(base, 0, 0);
       kegBoxes.forEach((k, i) => { g.fillStyle = kegs.includes(i) ? '#33221a' : '#d2452f'; g.fillRect(px(k.min[0]), pz(k.min[2]), 4, 4); });
       const foe = rival !== null ? others.get(rival) : null;                  // in a showdown you know where your rival is
@@ -33,6 +33,8 @@ export function createMinimap(canvas, map) {
         const on = bomb.state !== 'planted' || Math.floor(performance.now() / 300) % 2 === 0;
         g.fillStyle = on ? '#ffe36b' : '#c0262a'; g.fillRect(px(bomb.x) - 4, pz(bomb.z) - 4, 8, 8);
       }
+      const pulse = 4 + (performance.now() / 120) % 5;
+      for (const { pos } of pings) { g.strokeStyle = '#ffe36b'; g.lineWidth = 2; g.beginPath(); g.arc(px(pos[0]), pz(pos[2]), pulse, 0, Math.PI * 2); g.stroke(); }
       if (me?.alive) {
         g.save(); g.translate(px(me.x), pz(me.z)); g.rotate(-myYaw);
         g.fillStyle = bomb?.mine ? '#ffe36b' : '#ffffff'; g.beginPath(); g.moveTo(0, -7); g.lineTo(4.5, 5); g.lineTo(-4.5, 5); g.closePath(); g.fill(); g.restore();

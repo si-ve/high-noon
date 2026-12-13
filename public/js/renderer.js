@@ -37,6 +37,20 @@ function nameTag(name, color) {
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true })); s.scale.set(1.7, 0.425, 1); s.position.y = 2.3; return s;
 }
 
+// Words over a teammate's head, and the marker for a spot somebody pointed at (both seen through walls).
+function bubble(text, color) {
+  const map = canvasTexture(384, 80, g => {
+    g.fillStyle = 'rgba(245,230,196,0.95)'; g.strokeStyle = '#3a2212'; g.lineWidth = 5; g.beginPath(); g.roundRect(4, 4, 376, 72, 22); g.fill(); g.stroke();
+    g.font = 'bold 40px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = color; g.fillText(text, 192, 42);
+  });
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map, depthTest: false })); s.scale.set(1.5, 0.32, 1); s.position.y = 2.7; return s;
+}
+const markTexture = () => canvasTexture(64, 64, g => {
+  g.fillStyle = '#ffe36b'; g.strokeStyle = '#3a1a00'; g.lineWidth = 5; g.beginPath();
+  g.moveTo(32, 62); g.lineTo(12, 26); g.arc(32, 24, 20, Math.PI, 0); g.closePath(); g.fill(); g.stroke();
+  g.fillStyle = '#3a1a00'; g.beginPath(); g.arc(32, 24, 7, 0, Math.PI * 2); g.fill();
+});
+
 function bundle() {
   const g = new THREE.Group();
   for (const [x, y] of [[-0.09, 0.07], [0.09, 0.07], [0, 0.2]]) { const s = box(0.15, 0.15, 0.5, '#c0262a'); s.position.set(x, y, 0); g.add(s); }
@@ -101,6 +115,20 @@ export function createRenderer(canvas) {
   const bomb = bundle(); bomb.visible = false; scene.add(bomb);
   const decals = createDecals(scene), corpses = [], headshots = new Set();
   let ambience = null;
+  const markMap = markTexture(), marks = new Map(), bubbles = new Map();        // one of each per player
+  const removeMark = id => { const m = marks.get(id); if (m) { scene.remove(m.sprite); m.sprite.material.dispose(); marks.delete(id); } };
+  const removeBubble = id => { const b = bubbles.get(id); if (b) { b.sprite.removeFromParent(); dispose(b.sprite); bubbles.delete(id); } };
+  function ping(id, pos) {
+    removeMark(id);
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: markMap, depthTest: false, sizeAttenuation: false }));
+    sprite.scale.set(0.05, 0.05, 1); sprite.center.set(0.5, 0); sprite.position.set(...pos); sprite.renderOrder = 10;
+    scene.add(sprite); marks.set(id, { sprite, until: clock + 5 });
+  }
+  function say(id, text) {
+    removeBubble(id);
+    const model = players.get(id); if (!model) return;
+    const sprite = bubble(text, '#3a2212'); sprite.renderOrder = 11; model.add(sprite); bubbles.set(id, { sprite, until: clock + 2.5 });
+  }
 
   function buildMap(map) {
     mapGroup.clear();
@@ -170,7 +198,7 @@ export function createRenderer(canvas) {
     while (corpses.length > 16) removeCorpse(corpses.shift());
   }
   const removeCorpse = c => scene.remove(c.body, c.hat);
-  const clearRound = () => { corpses.splice(0).forEach(removeCorpse); decals.clear(); headshots.clear(); };
+  const clearRound = () => { corpses.splice(0).forEach(removeCorpse); decals.clear(); headshots.clear(); [...marks.keys()].forEach(removeMark); };
   function animateCorpses(dt) {
     for (const c of corpses) {
       c.age += dt;
@@ -285,6 +313,8 @@ export function createRenderer(canvas) {
       if (clock >= e.until) { drop(e); effects.splice(i, 1); continue; }
       e.update?.(e.obj, f);
     }
+    for (const [id, m] of marks) if (clock >= m.until) removeMark(id);
+    for (const [id, b] of bubbles) if (clock >= b.until) removeBubble(id);
     ambience?.update(dt);
     animateCorpses(dt);
     if (clock > flashUntil) { vm.flash.visible = false; if (!booming) light.intensity = 0; }
@@ -309,7 +339,7 @@ export function createRenderer(canvas) {
   const stats = () => ({
     remotePlayers: [...players.values()].filter(m => m.visible).length, effects: effects.length,
     nameTags: [...players.values()].filter(m => m.visible && m.userData.tag).length, bombVisible: bomb.visible, fov: camera.fov, stars: [...players.values()].filter(m => m.visible && m.userData.star).length, blownKegs: kegs.filter(k => k.geometry === kegBlown).length,
-    drawCalls: renderer.info.render.calls, decals: decals.count, corpses: corpses.length, hour: ambience?.hour, pointLights: countPointLights(),
+    drawCalls: renderer.info.render.calls, marks: marks.size, bubbles: bubbles.size, decals: decals.count, corpses: corpses.length, hour: ambience?.hour, pointLights: countPointLights(),
   });
-  return { buildMap, syncPlayers, syncDynamites, setBomb, setCamera, setViewModel, setZoom, setReloading, setSway, setKegs, setTimeOfDay, bulletHole, noteHeadshot, clearRound, shake, tracer, muzzleFlash, flashAt, explosion, bigExplosion, render, resize, stats };
+  return { buildMap, syncPlayers, syncDynamites, setBomb, setCamera, setViewModel, setZoom, setReloading, setSway, setKegs, setTimeOfDay, bulletHole, noteHeadshot, clearRound, ping, say, shake, tracer, muzzleFlash, flashAt, explosion, bigExplosion, render, resize, stats };
 }

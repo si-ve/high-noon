@@ -51,5 +51,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     const urls = lanUrls(s.port);
     for (const u of urls.length ? urls : [`http://localhost:${s.port}`]) console.log('  ' + u);
     console.log(`Admin: http://localhost:${s.port}/admin`);
-  }).catch(err => { console.error('Could not start server:', err.message); process.exit(1); });
+  }).catch(err => {
+    const why = err.code === 'EADDRINUSE' ? `port ${port} is already in use. Is the server already running in another window?` : err.message;
+    console.error('Could not start server:', why); process.exit(1);
+  });
 }

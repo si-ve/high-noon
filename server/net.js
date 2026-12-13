@@ -6,6 +6,7 @@ const MAX_BUFFERED = 256 * 1024;
 
 export function attachNet(httpServer, game, { heartbeatMs = 5000 } = {}) {
   const wss = new WebSocketServer({ server: httpServer, maxPayload: 64 * 1024 });
+  wss.on('error', () => {});                // ws repeats the http server's errors; the caller of listen() reports them
   const sessions = new Map();               // ws -> { id: number|null, timer }
   const byId = new Map();                   // player id -> ws
   const sendJson = (ws, obj) => { if (ws.readyState === 1) ws.send(JSON.stringify(obj)); };

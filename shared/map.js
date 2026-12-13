@@ -1,6 +1,7 @@
 // "Dusty Gulch" – a symmetric western town built from boxes.
 // West half is authored once and mirrored across x=0 with a different colour theme (saloon <-> bank).
 const boxes = [];
+const interiors = [];                 // rooms of the enterable buildings (the renderer lights them up)
 const add = (min, max, color, kind) => boxes.push({ min, max, color, kind });
 
 const THEMES = {
@@ -26,6 +27,8 @@ function half(sign, T) {
     box(x0, x0 + t, 0, H, z0 + t, z1 - t, T.trim, 'building');
     box(x1 - t, x1, 0, H, z0 + t, z1 - t, T.trim, 'building');
     box(x0, x1, H, H + 0.5, z0, z1, T.roof, 'roof');
+    const [a, b] = X(x0 + t, x1 - t);
+    interiors.push({ min: [a, 0, z0 + t], max: [b, H, z1 - t] });
   }
 
   // North row (z -24..-10): hollow saloon/bank with doors to the street (z=-10 side) and the back alley
@@ -75,6 +78,7 @@ export const MAP = {
   name: 'Dusty Gulch',
   size: { minX: -40, maxX: 40, minZ: -30, maxZ: 30 },
   boxes,
+  interiors,
   spawns: { outlaws, lawmen },
   overview: { pos: [0, 42, 38], yaw: 0, pitch: -0.95 },
   site: { x: 0, z: 0, radius: 7 },   // where the dynamite bundle can be planted (under the water tower)

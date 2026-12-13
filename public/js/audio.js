@@ -29,7 +29,7 @@ export function createAudio() {
   const ready = () => ctx && ctx.state === 'running';
 
   function burst({ dur, type = 'lowpass', f0, f1 = f0, q = 0.7, gain, delay = 0, out = master }) {
-    const t = ctx.currentTime + delay, src = ctx.createBufferSource(); src.buffer = noise;
+    const t = ctx.currentTime + delay, src = ctx.createBufferSource(); src.buffer = noise; src.loop = true;   // some bursts outlast the 2 s buffer
     const f = ctx.createBiquadFilter(); f.type = type; f.Q.value = q;
     f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
     const g = ctx.createGain(); g.gain.setValueAtTime(Math.max(0.001, gain), t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);

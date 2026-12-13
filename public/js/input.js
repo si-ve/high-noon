@@ -22,7 +22,7 @@ export function createInput(canvas) {
   addEventListener('blur', () => { down.clear(); firing = false; aiming = false; listeners.forEach(fn => fn('Tab', false)); });
   document.addEventListener('pointerlockchange', () => { if (!locked()) { firing = false; aiming = false; } });
   addEventListener('keydown', e => {
-    if (e.target instanceof HTMLInputElement) return;
+    if (e.target instanceof HTMLInputElement && e.target.type !== 'range') return;   // typing a name, not a focused slider
     if (e.code === 'Tab') e.preventDefault();   // also for auto-repeat, or focus escapes the page while the scoreboard is held
     if (e.repeat) return;
     if (handleKey(e.code)) return;

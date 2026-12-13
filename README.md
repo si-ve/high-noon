@@ -60,6 +60,8 @@ Open `http://localhost:3000/admin` **on the host machine**. Other devices get an
 - A planted bundle blows after **40 s**. A Lawman stands next to it and holds **E** for 6 s to defuse it.
 - **Explosion:** the Outlaws win the round, and everybody near the middle gets hurt or killed, both teams. **Defused:** the Lawmen win.
 - If the carrier dies, the bundle drops and another Outlaw picks it up by walking over it.
+- If the carrier does not touch mouse or keyboard for 15 s (walked off, other window), the bundle goes to another Outlaw.
+- If the Lawmen are all shot while it is planted, it still blows up before the next round starts, so run.
 - Planting and defusing each pay $300.
 
 ### Rounds and money

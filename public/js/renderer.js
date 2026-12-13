@@ -1,13 +1,16 @@
 import * as THREE from 'three';
 import { buildDecor } from './decor.js';
+import { bakeStatic, brightenInside, mergeColored } from './merge.js';
 
 const TEAM_LOOK = {
   outlaws: { body: '#c0392b', hat: '#161616', accent: '#1c1c1c', legs: '#2f241d', tag: '#ff9a8a' },
   lawmen: { body: '#3b7bd8', hat: '#e0bd7c', accent: '#ffd21f', legs: '#2b3648', tag: '#9cc4ff' },
 };
-const BASE_FOV = 75, ZOOM_FOV = 32;
+const BASE_FOV = 75, ZOOM_FOV = 32, MAX_EFFECTS = 180;
 const box = (w, h, d, color) => new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshLambertMaterial({ color }));
-const dispose = obj => obj.traverse(o => { o.geometry?.dispose(); o.material?.map?.dispose(); o.material?.dispose(); });
+// Sprites share one geometry inside three.js and player models share theirs per team: neither may be disposed with one object.
+const dispose = obj => obj.traverse(o => { if (o.userData.shared) return; if (!o.isSprite) o.geometry?.dispose(); o.material?.map?.dispose(); o.material?.dispose(); });
+const UNIT_SPHERE = new THREE.SphereGeometry(1, 16, 12), UNIT_BOX = new THREE.BoxGeometry(1, 1, 1);
 
 function canvasTexture(w, h, draw) {
   const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'));
@@ -35,7 +38,14 @@ function nameTag(name, color) {
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true })); s.scale.set(1.7, 0.425, 1); s.position.y = 2.3; return s;
 }
 
+const modelGeometry = new Map(), modelMaterial = new THREE.MeshLambertMaterial({ vertexColors: true });
+// One mesh per player (16 players of 15 boxes each would be 240 draw calls).
 function makePlayerModel(team) {
+  if (!modelGeometry.has(team)) { const parts = playerParts(team); parts.updateMatrixWorld(true); modelGeometry.set(team, mergeColored(parts.children)); dispose(parts); }
+  const mesh = new THREE.Mesh(modelGeometry.get(team), modelMaterial); mesh.userData.shared = true;
+  return new THREE.Group().add(mesh);
+}
+function playerParts(team) {
   const look = TEAM_LOOK[team] ?? TEAM_LOOK.outlaws, g = new THREE.Group();
   const add = (m, x, y, z) => { m.position.set(x, y, z); g.add(m); return m; };
   for (const x of [-0.12, 0.12]) { add(box(0.18, 0.78, 0.24, look.legs), x, 0.39, 0); add(box(0.2, 0.12, 0.34, '#24160c'), x, 0.06, -0.04); }
@@ -92,9 +102,8 @@ export function createRenderer(canvas) {
   const flashMap = flashTexture();
   const vm = makeViewModels(flashMap); camera.add(vm.root);
   vm.root.position.set(0.3, -0.27, -0.75); vm.root.scale.setScalar(0.8);
-  const flashLight = new THREE.PointLight('#ffb040', 0, 9); flashLight.position.set(0.3, -0.1, -1); camera.add(flashLight);
-  const boomLight = new THREE.PointLight('#ff7a20', 0, 80, 1.2); scene.add(boomLight);
-  let flashUntil = 0, recoil = 0, viewId = null, clock = 0, zoomed = false, reloading = false, reloadAmount = 0, shakeAmount = 0;
+  const light = new THREE.PointLight('#ffb040', 0, 9); scene.add(light);   // the only point light: muzzle flash or big explosion
+  let booming = false, flashUntil = 0, recoil = 0, viewId = null, clock = 0, zoomed = false, reloading = false, reloadAmount = 0, shakeAmount = 0;
 
   const matCache = new Map(), mapGroup = new THREE.Group(); scene.add(mapGroup);
   const players = new Map(), dynamites = new Map(), effects = [];
@@ -102,16 +111,22 @@ export function createRenderer(canvas) {
 
   function buildMap(map) {
     mapGroup.clear();
+    const outline = [];
     for (const b of map.boxes) {
       const size = b.max.map((v, i) => v - b.min[i]);
       if (!matCache.has(b.color)) matCache.set(b.color, new THREE.MeshLambertMaterial({ color: b.color }));
       const m = new THREE.Mesh(new THREE.BoxGeometry(size[0], size[1], size[2]), matCache.get(b.color));
       m.position.set(b.min[0] + size[0] / 2, b.min[1] + size[1] / 2, b.min[2] + size[2] / 2);
       mapGroup.add(m);
-      const edges = new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry), new THREE.LineBasicMaterial({ color: '#2a170b', transparent: true, opacity: 0.35 }));
-      edges.position.copy(m.position); mapGroup.add(edges);
+      const edges = new THREE.EdgesGeometry(m.geometry).translate(m.position.x, m.position.y, m.position.z);
+      for (const v of edges.attributes.position.array) outline.push(v);
+      edges.dispose();
     }
-    scene.add(buildDecor(map));
+    bakeStatic(mapGroup);
+    for (const m of mapGroup.children) brightenInside(m.geometry, map.interiors, 1.9);
+    const lines = new THREE.BufferGeometry(); lines.setAttribute('position', new THREE.Float32BufferAttribute(outline, 3));
+    mapGroup.add(new THREE.LineSegments(lines, new THREE.LineBasicMaterial({ color: '#2a170b', transparent: true, opacity: 0.35 })));
+    scene.add(bakeStatic(buildDecor(map)));
   }
   // nameOf(id) is used to label teammates; enemies never get a tag.
   function syncPlayers(list, localId, watchedId = null, { myTeam = null, nameOf = () => '' } = {}) {
@@ -163,42 +178,55 @@ export function createRenderer(canvas) {
   const setReloading = on => { reloading = on; };
   const shake = amount => { shakeAmount = Math.max(shakeAmount, amount); };
 
-  function addEffect(obj, life, update) { scene.add(obj); effects.push({ obj, until: clock + life, start: clock, life, update }); }
+  const drop = e => { if (!e.obj) return; scene.remove(e.obj); e.obj.material.dispose(); };   // effect geometry is shared
+  // Events keep arriving while a background tab draws nothing, so nothing may queue up there.
+  function addEffect(obj, life, update) {
+    if (document.hidden) { obj?.material.dispose(); return; }
+    if (obj) scene.add(obj);
+    effects.push({ obj, until: clock + life, start: clock, life, update });
+    while (effects.length > MAX_EFFECTS) drop(effects.shift());
+  }
   function sphere(pos, color, opacity) {
-    const m = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false }));
+    const m = new THREE.Mesh(UNIT_SPHERE, new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false }));
     m.position.set(...pos); return m;
   }
   function tracer(from, to) {
     const a = new THREE.Vector3(...from), b = new THREE.Vector3(...to), len = a.distanceTo(b);
     if (len < 0.01) return;
-    const m = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.025, len), new THREE.MeshBasicMaterial({ color: '#ffe9a8', transparent: true, opacity: 0.9 }));
-    m.position.copy(a).add(b).multiplyScalar(0.5); m.lookAt(b); addEffect(m, 0.09);
-    const puff = sphere(to, '#d8c39a', 0.7); addEffect(puff, 0.3, (o, f) => { o.scale.setScalar(0.04 + f * 0.22); o.material.opacity = 0.7 * (1 - f); });
+    const m = new THREE.Mesh(UNIT_BOX, new THREE.MeshBasicMaterial({ color: '#ffe9a8', transparent: true, opacity: 0.9 }));
+    m.position.copy(a).add(b).multiplyScalar(0.5); m.lookAt(b); m.scale.set(0.025, 0.025, len); addEffect(m, 0.09);
+    const puff = sphere(to, '#d8c39a', 0.7); puff.scale.setScalar(0.04);
+    addEffect(puff, 0.3, (o, f) => { o.scale.setScalar(0.04 + f * 0.22); o.material.opacity = 0.7 * (1 - f); });
   }
+  function setLight(color, intensity, distance, decay) { light.color.set(color); light.intensity = intensity; light.distance = distance; light.decay = decay; }
   function muzzleFlash() {
-    flashLight.intensity = 9; flashUntil = clock + 0.07; recoil = 1;
+    if (!booming) { setLight('#ffb040', 9, 9, 2); camera.updateMatrixWorld(); light.position.set(0.3, -0.1, -1).applyMatrix4(camera.matrixWorld); flashUntil = clock + 0.07; }
+    recoil = 1;
     const tip = vm.muzzle[viewId] ?? [0, 0, -0.4];
     vm.flash.position.set(...tip); vm.flash.material.rotation = Math.random() * Math.PI; vm.flash.visible = viewId !== 'knife' && viewId !== 'dynamite';
-    effects.push({ obj: null, until: clock + 0.07, start: clock, life: 0.07 });
+    addEffect(null, 0.07);
   }
   function flashAt(pos) {                     // muzzle flash of another player's gun
     const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: flashMap, blending: THREE.AdditiveBlending, transparent: true }));
-    s.position.set(...pos); s.scale.set(0.9, 0.9, 1); scene.add(s); effects.push({ obj: s, until: clock + 0.07, start: clock, life: 0.07, keepMap: true });
+    s.position.set(...pos); s.scale.set(0.9, 0.9, 1); addEffect(s, 0.07);
   }
   function explosion(pos) {
-    addEffect(sphere(pos, '#ff8a1c', 0.85), 0.6, (o, f) => { o.scale.setScalar(0.5 + f * 5.5); o.material.opacity = 0.85 * (1 - f); });
+    const m = sphere(pos, '#ff8a1c', 0.85); m.scale.setScalar(0.5);
+    addEffect(m, 0.6, (o, f) => { o.scale.setScalar(0.5 + f * 5.5); o.material.opacity = 0.85 * (1 - f); });
   }
   function bigExplosion(pos) {
-    boomLight.position.set(pos[0], pos[1] + 3, pos[2]); boomLight.intensity = 900;
+    setLight('#ff7a20', 900, 80, 1.2); light.position.set(pos[0], pos[1] + 3, pos[2]); booming = true;
     for (const [color, size, life] of [['#fff3b0', 7, 0.5], ['#ff8a1c', 13, 1.1], ['#c8361a', 17, 1.5]]) {
       addEffect(sphere(pos, color, 0.9), life, (o, f) => { o.scale.setScalar(1 + size * Math.sqrt(f)); o.material.opacity = 0.9 * (1 - f); });
     }
     for (let i = 0; i < 14; i++) {                                               // rising smoke
       const p = [pos[0] + (Math.random() - 0.5) * 6, pos[1] + 0.5, pos[2] + (Math.random() - 0.5) * 6], size = 1.5 + Math.random() * 2.5, rise = 4 + Math.random() * 8;
-      addEffect(sphere(p, i % 2 ? '#3d322b' : '#6b5a4a', 0.7), 3 + Math.random(), (o, f) => { o.position.y = p[1] + rise * f; o.scale.setScalar(size * (0.4 + f)); o.material.opacity = 0.7 * (1 - f); });
+      const puff = sphere(p, i % 2 ? '#3d322b' : '#6b5a4a', 0.7); puff.scale.setScalar(size * 0.4);
+      addEffect(puff, 3 + Math.random(), (o, f) => { o.position.y = p[1] + rise * f; o.scale.setScalar(size * (0.4 + f)); o.material.opacity = 0.7 * (1 - f); });
     }
     for (let i = 0; i < 70; i++) {                                               // flying debris
-      const m = box(0.12 + Math.random() * 0.25, 0.1, 0.12 + Math.random() * 0.3, i % 3 ? '#7a4a25' : '#2a1a0e');
+      const m = new THREE.Mesh(UNIT_BOX, new THREE.MeshLambertMaterial({ color: i % 3 ? '#7a4a25' : '#2a1a0e' }));
+      m.scale.set(0.12 + Math.random() * 0.25, 0.1, 0.12 + Math.random() * 0.3);
       const a = Math.random() * Math.PI * 2, v = 4 + Math.random() * 12, up = 6 + Math.random() * 12; m.position.set(...pos);
       const life = 1.8;
       addEffect(m, life, (o, f) => { const t = f * life; o.position.set(pos[0] + Math.cos(a) * v * t, Math.max(0.05, pos[1] + up * t - 10 * t * t), pos[2] + Math.sin(a) * v * t); o.rotation.set(t * 9, t * 7, 0); });
@@ -209,14 +237,11 @@ export function createRenderer(canvas) {
     clock += dt;
     for (let i = effects.length - 1; i >= 0; i--) {
       const e = effects[i], f = Math.min(1, (clock - e.start) / e.life);
-      if (clock >= e.until) {
-        if (e.obj) { scene.remove(e.obj); e.obj.geometry?.dispose(); e.obj.material?.dispose(); }
-        effects.splice(i, 1); continue;
-      }
+      if (clock >= e.until) { drop(e); effects.splice(i, 1); continue; }
       e.update?.(e.obj, f);
     }
-    if (clock > flashUntil) { flashLight.intensity = 0; vm.flash.visible = false; }
-    boomLight.intensity = Math.max(0, boomLight.intensity - dt * 700);
+    if (clock > flashUntil) { vm.flash.visible = false; if (!booming) light.intensity = 0; }
+    if (booming) { light.intensity = Math.max(0, light.intensity - dt * 700); booming = light.intensity > 0; }
     shakeAmount = Math.max(0, shakeAmount - dt * 2);
     const fov = zoomed ? ZOOM_FOV : BASE_FOV;
     if (Math.abs(camera.fov - fov) > 0.1) { camera.fov += (fov - camera.fov) * Math.min(1, dt * 14); camera.updateProjectionMatrix(); }
@@ -233,9 +258,11 @@ export function createRenderer(canvas) {
     renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
   }
   resize();
+  const countPointLights = () => { let n = 0; scene.traverse(o => { if (o.isPointLight) n++; }); return n; };
   const stats = () => ({
     remotePlayers: [...players.values()].filter(m => m.visible).length, effects: effects.length,
     nameTags: [...players.values()].filter(m => m.visible && m.userData.tag).length, bombVisible: bomb.visible, fov: camera.fov,
+    drawCalls: renderer.info.render.calls, pointLights: countPointLights(),
   });
   return { buildMap, syncPlayers, syncDynamites, setBomb, setCamera, setViewModel, setZoom, setReloading, shake, tracer, muzzleFlash, flashAt, explosion, bigExplosion, render, resize, stats };
 }

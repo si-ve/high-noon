@@ -7,6 +7,16 @@ export function stages(ctx) {
       const a = await st(A);
       check(a.render.remotePlayers === 1, 'A should render 1 remote player, got ' + a.render.remotePlayers);
       await A.screenshot({ path: `${OUT}/lobby-A.png` });
+      // Cheap enough for an ordinary laptop: few draw calls, and no per-pixel cost for a crowd of lights.
+      check(a.render.drawCalls <= 80, 'draw calls: ' + a.render.drawCalls);
+      check(a.render.pointLights <= 1, 'point lights: ' + a.render.pointLights);
+    }],
+    ['host-move', async () => {
+      const a = await st(A), b = await st(B), button = () => A.evaluate(() => document.getElementById('team-switch').textContent);
+      const name = t => t === 'outlaws' ? 'Outlaws' : 'Lawmen';
+      ctx.game.moveToTeam(a.id, b.team); await sleep(500);
+      check((await button()).includes(name(a.team)), 'after a host move the button must offer the old team, got: ' + await button());
+      ctx.game.moveToTeam(a.id, a.team); await sleep(500);
     }],
     ['buy', async () => {
       check((await admin('start', {})).ok, 'start match');
@@ -110,6 +120,22 @@ export function stages(ctx) {
       await A.screenshot({ path: `${OUT}/settings-A.png` });
       await A.evaluate(() => window.__shoot.key('KeyO'));
       check(!(await st(A)).settingsOpen, 'O closes the settings');
+      // With real keys, after touching a slider.
+      await A.evaluate(() => window.__shoot.key('KeyO'));
+      await A.click('#set-sfx'); await A.keyboard.press('o'); await sleep(200);
+      check(!(await st(A)).settingsOpen, 'O must still close the settings after using a slider');
+      await A.evaluate(() => window.__shoot.key('KeyO'));
+      await A.click('#set-music'); await sleep(350); await A.keyboard.press('Escape'); await sleep(200);
+      check(!(await st(A)).settingsOpen, 'Esc closes the settings');
+    }],
+    ['hidden-tab', async () => {
+      // Shots and explosions keep arriving while the tab is in the background and nothing is drawn.
+      const boom = n => A.evaluate(count => window.__shoot.feed(Array.from({ length: count }, () => ({ type: 'explode', pos: [0, 1, 0] }))), n);
+      await sleep(1000);
+      const hidden = await A.evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); window.__shoot.feed(Array.from({ length: 100 }, () => ({ type: 'explode', pos: [0, 1, 0] }))); const n = window.__shoot.state().render.effects; delete document.hidden; return n; });
+      check(hidden === 0, 'no effects may pile up in a hidden tab, got ' + hidden);
+      const flood = await A.evaluate(() => { window.__shoot.feed(Array.from({ length: 400 }, () => ({ type: 'explode', pos: [0, 1, 0] }))); return window.__shoot.state().render.effects; });
+      check(flood <= 200, 'effects must be capped, got ' + flood);
     }],
     ['match-end', async () => {
       await until(async () => (await st(A)).endScreenOpen && (await st(B)).endScreenOpen, 8000, 'end screen');

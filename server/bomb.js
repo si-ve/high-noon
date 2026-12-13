@@ -1,6 +1,6 @@
 // The dynamite bundle objective: one outlaw carries it, plants it at the map site, lawmen defuse it or it explodes.
 import {
-  BOMB_DAMAGE, BOMB_RADIUS, DEFUSE_RANGE, DEFUSE_REWARD, PICKUP_RANGE, PLANT_REWARD,
+  BOMB_DAMAGE, BOMB_RADIUS, CARRIER_IDLE, DEFUSE_RANGE, DEFUSE_REWARD, PICKUP_RANGE, PLANT_REWARD,
 } from '../shared/constants.js';
 import { addMoney } from './economy.js';
 
@@ -18,7 +18,17 @@ export function assignBomb(game) {
   const b = game.bomb; clear(b);
   const outlaws = [...game.players.values()].filter(p => p.team === 'outlaws' && p.alive);
   if (!outlaws.length) return;
-  b.state = 'carried'; b.carrier = outlaws[Math.floor(game.rng() * outlaws.length)].id;
+  const active = outlaws.filter(p => p.idle < CARRIER_IDLE);
+  b.state = 'carried'; b.carrier = pick(game, active.length ? active : outlaws).id;
+}
+const pick = (game, list) => list[Math.floor(game.rng() * list.length)];
+
+// A carrier who has walked off (or left the tab in the background) must not take the objective out of the round.
+function handOverIfAbsent(game) {
+  const b = game.bomb, carrier = game.players.get(b.carrier);
+  if (!carrier || carrier.idle < CARRIER_IDLE) return;
+  const active = [...game.players.values()].filter(p => p.team === 'outlaws' && p.alive && p.idle < CARRIER_IDLE);
+  if (active.length) { b.carrier = pick(game, active).id; b.actor = null; b.progress = 0; }
 }
 
 // Call when a player dies or leaves (before the player object is discarded).
@@ -47,6 +57,7 @@ export function tickBomb(game, dt) {
     }
   }
   if (b.state === 'carried' && phase === 'live') {
+    handOverIfAbsent(game);
     const p = game.players.get(b.carrier);
     const planting = p && p.alive && p.using && still(p) && inSite(game, p) ? p : null;
     if (channel(b, planting, game.cfg.plantTime, dt)) {
@@ -68,7 +79,9 @@ export function tickBomb(game, dt) {
       return;
     }
   }
-  if ((phase === 'live' || phase === 'roundEnd') && game.time >= b.explodeAt) explode(game);
+  // The round is already decided: bring the explosion forward so it happens before everyone respawns.
+  if (phase === 'roundEnd' || phase === 'matchEnd') b.explodeAt = Math.min(b.explodeAt, game.time + game.cfg.roundEndTime * 0.6);
+  if (game.time >= b.explodeAt) explode(game);
 }
 
 function explode(game) {

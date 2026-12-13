@@ -110,8 +110,7 @@ export function buildDecor(map) {
   // Lanterns and shelves inside the enterable buildings
   for (const [x, z] of [[-20, -17], [20, -17], [-20, 17], [20, 17]]) {
     box(g, 0.05, 0.6, 0.05, '#222222', x, 3.2, z);
-    box(g, 0.34, 0.34, 0.34, '#ffd27a', x, 2.75, z, { emissive: '#ffb23c', emissiveIntensity: 1 });
-    const light = new THREE.PointLight('#ffc070', 22, 16, 1.6); light.position.set(x, 2.6, z); g.add(light);
+    box(g, 0.34, 0.34, 0.34, '#ffd27a', x, 2.75, z, { emissive: '#ffb23c', emissiveIntensity: 1 });   // glows; no real light (cost)
   }
   for (const x of [-20.5, 20.5]) {
     box(g, 6, 0.1, 0.3, '#3a2414', x, 1.9, -22.8); box(g, 6, 0.1, 0.3, '#3a2414', x, 2.5, -22.8);

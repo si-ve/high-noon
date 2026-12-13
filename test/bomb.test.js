@@ -83,3 +83,28 @@ test('roster counts plants and defuses for the match-end stats', () => {
   const r = g.roster(); assert.equal(r.find(p => p.id === a.id).plants, 1); assert.equal(r.find(p => p.id === b.id).defuses, 1);
   assert.equal(typeof r[0].money, 'number');
 });
+
+// An absent player (walked off, tab in the background) must not take the objective out of the round.
+function play(g, seconds, inputs) {                       // inputs: [[player, () => cmd options]]
+  for (let i = 0; i < Math.round(seconds / TICK_DT); i++) { for (const [p, o] of inputs) g.queueInput(p.id, cmd(++seq, o(i))); g.tick(); }
+}
+const lookingAround = i => ({ yaw: (i % 20) * 0.05 });
+const doingNothing = () => ({});
+test('a carrier who does nothing hands the bundle to an active outlaw', () => {
+  const { g, a, c } = setup(); play(g, 17, [[a, doingNothing], [c, lookingAround]]);
+  assert.equal(g.bomb.state, 'carried'); assert.equal(g.bomb.carrier, c.id);
+});
+test('a carrier who is only looking around keeps the bundle', () => {
+  const { g, a, c } = setup(); play(g, 17, [[a, lookingAround], [c, lookingAround]]);
+  assert.equal(g.bomb.carrier, a.id);
+});
+test('freeze hands the bundle to an outlaw who has been active', () => {
+  const g = newGame(CFG); const [a, , c] = ['A', 'B', 'C'].map(n => g.addPlayer(n).player);
+  c.idle = 60; g.startMatch(); assert.equal(g.bomb.carrier, a.id);
+});
+test('a bundle still planted when the round is over explodes before the next round, without scoring twice', () => {
+  const { g, a, b, d } = setup({ ...CFG, bombTime: 30 }); plant(g, a);
+  g.applyDamage(a, b, 999, false, 'revolver'); g.applyDamage(a, d, 999, false, 'revolver'); g.tick(); assert.equal(g.phase, 'roundEnd');
+  g.drainEvents(); toPhase(g, 'freeze');
+  assert.ok(g.events.some(e => e.type === 'bombExplode'), 'the big explosion must happen'); assert.equal(g.rounds.score.outlaws, 1);
+});

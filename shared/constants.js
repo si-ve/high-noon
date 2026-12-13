@@ -58,3 +58,4 @@ export const PHASE_RULES = {
   roundEnd: { move: true, fire: true, buy: false },
   matchEnd: { move: false, fire: false, buy: false },
 };
+export const CARRIER_IDLE = 15;       // seconds without any key or mouse movement before the bundle moves to another outlaw

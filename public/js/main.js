@@ -118,7 +118,7 @@ function handleEvent(e) {
 }
 
 function onSnap(snap) {
-  const prevPhase = S.phase, wasAlive = S.lastAlive;
+  const prevPhase = S.phase, wasAlive = S.lastAlive, prevTeam = S.team;
   S.snap = snap; S.phase = snap.phase; S.lastAlive = snap.me.alive; S.team = snap.me.team; S.lastSnapAt = performance.now();
   interp.push(snap.time * 1000, snap.players, performance.now());
   renderer.syncDynamites(snap.dyn);
@@ -136,6 +136,7 @@ function onSnap(snap) {
     if (snap.phase === 'freeze' && snap.me.alive) buyMenu.open();
     updateMusic();
   }
+  if (prevTeam !== S.team) updateTeamButton();     // the host moved or shuffled us
   buyMenu.update(snap.me.money, snap.phase, Object.keys(snap.me.weapons));
   for (const e of snap.ev) handleEvent(e);
 }
@@ -166,6 +167,8 @@ input.onKey((code, isDown) => {
   const digit = /^Digit(\d)$/.exec(code);
   if (digit && buyMenu.handleDigit(Number(digit[1]))) return true;
   if (code === 'KeyM') { requestTeamSwitch(); return true; }
+  // The Esc that released the mouse opened the panel; only a later one closes it.
+  if (code === 'Escape' && settings.isOpen() && performance.now() - settingsOpenedAt > 250) { settings.close(); return true; }
   if (code === 'KeyO') { settings.toggle(); if (settings.isOpen()) input.unlock(); else input.lock(); return true; }
   if (code === 'KeyB') {
     if (S.phase === 'freeze' && S.snap?.me.alive) buyMenu.toggle(); else hud.center('Buying is only possible during freeze time', 2);
@@ -175,9 +178,9 @@ input.onKey((code, isDown) => {
 });
 input.onWheel(dir => { const me = S.snap?.me; if (me?.alive) input.selectSlot(nextSlot(me.weapons, me.current, dir)); });
 // Releasing the mouse with Esc opens the settings; capturing it again closes them.
-let wasLocked = false;
+let wasLocked = false, settingsOpenedAt = 0;
 document.addEventListener('pointerlockchange', () => {
-  if (input.locked()) settings.close(); else if (wasLocked && S.connected && !endScreen.isOpen()) settings.open();
+  if (input.locked()) settings.close(); else if (wasLocked && S.connected && !endScreen.isOpen()) { settings.open(); settingsOpenedAt = performance.now(); }
   wasLocked = input.locked();
 });
 $('game').addEventListener('click', () => {

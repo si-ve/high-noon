@@ -37,3 +37,9 @@ Decorations have no collision. No bots, no new maps, no lag compensation.
 10. One fresh reviewer, one fix pass.
 
 Each server task is test-first (`npm test`); gates: `npm test`, `npm run smoke`, `npm run check:browser`, screenshot review.
+
+## Added after the final review
+
+- A carrier without any key or mouse input for 15 s hands the bundle to another active Outlaw; the round start also prefers active Outlaws.
+- A bundle still planted when the round is already decided explodes during the round-end pause.
+- Static scenery and player models are baked into single meshes and there is one point light, so ordinary laptops keep up. Room brightness is baked into the surfaces instead of coming from lantern lights.

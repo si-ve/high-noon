@@ -109,7 +109,9 @@ export class Game {
   }
   buy(id, item) {
     const p = this.players.get(id);
-    return p ? tryBuy(p, item, this.phase) : { ok: false, reason: 'unknown-player' };
+    if (!p) return { ok: false, reason: 'unknown-player' };
+    p.idle = 0;
+    return tryBuy(p, item, this.phase);
   }
   switchTeam(id, team) {
     const p = this.players.get(id);
@@ -174,6 +176,7 @@ export class Game {
   tick(dt = TICK_DT) {
     const rules = PHASE_RULES[this.phase];
     for (const p of this.players.values()) {
+      p.idle += dt;
       let n = 0;
       while (n < MAX_INPUTS_PER_TICK && p.inputQueue.length) { this.applyInput(p, p.inputQueue.shift(), rules); n++; }
       if (n === 0) {
@@ -194,6 +197,10 @@ export class Game {
     this.time += dt; this.tickCount++;
   }
   applyInput(p, cmd, rules) {
+    // Compared with the previous command, not with p.yaw: respawning turns the player without them doing anything.
+    const touched = Object.values(cmd.keys).some(Boolean) || cmd.fire || cmd.reload || cmd.use || cmd.slot > 0 || cmd.yaw !== p.lastYaw || cmd.pitch !== p.lastPitch;
+    if (touched) p.idle = 0;
+    p.lastYaw = cmd.yaw; p.lastPitch = cmd.pitch;
     p.yaw = cmd.yaw; p.pitch = cmd.pitch; p.lastSeq = cmd.seq;
     if (!p.alive) return;
     if (cmd.slot > 0 && switchToSlot(p, cmd.slot)) { /* weapon switched */ }

@@ -7,7 +7,7 @@ export function createPlayer(id, name, team) {
     x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, onGround: true, yaw: 0, pitch: 0,
     money: START_MONEY, weapons: {}, current: 'revolver', reloadUntil: 0, nextFireAt: 0,
     kills: 0, deaths: 0, plants: 0, defuses: 0, inputQueue: [], lastSeq: 0,
-    keys: { f: false, b: false, l: false, r: false, j: false }, using: false, sneaking: false, silentTicks: 0,
+    keys: { f: false, b: false, l: false, r: false, j: false }, using: false, sneaking: false, silentTicks: 0, idle: 0, lastYaw: 0, lastPitch: 0,
   };
 }
 const fresh = id => {

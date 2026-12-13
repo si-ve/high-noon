@@ -4,6 +4,16 @@ import { isLoopback } from './http.js';
 
 const JOIN_TIMEOUT_MS = 10000;
 const MAX_BUFFERED = 256 * 1024;
+const TAKEOVER_WAIT_MS = 1000;
+
+// Does the other end still answer? A browser replies to a ping even from a background tab.
+const answers = ws => new Promise(resolve => {
+  const done = alive => { clearTimeout(timer); ws.off('pong', pong); resolve(alive); };
+  const pong = () => done(true);
+  const timer = setTimeout(() => done(false), TAKEOVER_WAIT_MS);
+  ws.once('pong', pong);
+  try { ws.ping(); } catch { done(false); }
+});
 
 export function attachNet(httpServer, game, { heartbeatMs = 5000 } = {}) {
   const wss = new WebSocketServer({ server: httpServer, maxPayload: 64 * 1024 });
@@ -22,23 +32,37 @@ export function attachNet(httpServer, game, { heartbeatMs = 5000 } = {}) {
 
   wss.on('connection', (ws, req) => {
     ws.isAlive = true; ws.on('pong', () => { ws.isAlive = true; });
-    const s = { id: null, watching: false, timer: setTimeout(() => { if (s.id === null && !s.watching) ws.close(); }, JOIN_TIMEOUT_MS) };
+    const s = { id: null, token: null, joining: false, watching: false, timer: setTimeout(() => { if (s.id === null && !s.watching) ws.close(); }, JOIN_TIMEOUT_MS) };
     sessions.set(ws, s);
+    const admit = m => {
+      const r = game.addPlayer(m.name, m.token, m.look);
+      if (!r.ok) { sendJson(ws, { t: 'reject', reason: r.reason }); ws.close(); return; }
+      s.id = r.player.id; s.token = m.token ?? null; byId.set(s.id, ws); clearTimeout(s.timer);
+      sendJson(ws, { t: 'welcome', id: s.id, team: r.player.team, name: r.player.name, roundsToWin: game.cfg.roundsToWin });
+    };
+    // The same browser is already playing: either a second window, or a connection that died without telling us.
+    const rejoin = async (m, other, held) => {
+      s.joining = true;
+      const alive = await answers(other);
+      s.joining = false;
+      if (ws.readyState !== 1) return;
+      if (!alive && held.id !== null) { byId.delete(held.id); game.removePlayer(held.id); held.id = null; other.terminate(); }
+      admit(m);
+    };
     ws.on('message', data => {
       ws.isAlive = true;
       try {
         const m = parseClientMessage(data);
         if (!m) return;
-        if (s.watching) return;                       // the big screen only listens
+        if (s.watching || s.joining) return;          // the big screen only listens
         if (s.id === null) {
           if (m.t === 'watch' && isLoopback(req.socket.remoteAddress)) {
             s.watching = true; clearTimeout(s.timer); sendJson(ws, { t: 'roster', players: game.rosterList() }); return;
           }
           if (m.t !== 'join') return;
-          const r = game.addPlayer(m.name, m.token, m.look);
-          if (!r.ok) { sendJson(ws, { t: 'reject', reason: r.reason }); ws.close(); return; }
-          s.id = r.player.id; byId.set(s.id, ws); clearTimeout(s.timer);
-          sendJson(ws, { t: 'welcome', id: s.id, team: r.player.team, name: r.player.name, roundsToWin: game.cfg.roundsToWin });
+          const holder = m.token && [...sessions].find(([other, o]) => other !== ws && o.id !== null && o.token === m.token);
+          if (holder) rejoin(m, ...holder).catch(err => console.error('rejoin error', err));
+          else admit(m);
           return;
         }
         if (m.t === 'input') game.queueInput(s.id, m);

@@ -50,7 +50,7 @@
 - [x] T3 Host adds/removes bots; they walk a waypoint graph, play the objective, shoot what they can see with human-like delay and error, make room for people when full.
 
 ## Phase 8 — finish
-- [ ] README, smoke, one fresh reviewer, one fix pass.
+- [x] README, smoke, one fresh reviewer, one fix pass.
 
 ## Rulings made while building
 (add as `- <decision> — <why> — <cost if wrong>`)
@@ -60,7 +60,7 @@
 - A player holds one whiskey, $300 — one heal per round is enough — too weak or too strong is a number to tune.
 - Lobby shop is free and lobby kills pay no bounty — warm-up must not change the match — none known.
 - Rejoin is recognised by a token in the browser, not by name — a name is easy to take over — another PC or browser starts fresh.
-- Keg and other environment kills show no killer in the feed — there may be none — whoever set the keg off is not named there.
+- The feed names whoever shot the keg; kills by the big explosion show no killer — there is none — none.
 - D1 (hat and bandana) was built with phase 4 — it belongs to the character models — none.
 - Spurs jingle for your own steps only — with 16 players it is just noise — others cannot be heard by their spurs.
 - The lobby is always at high noon — the hour follows the round number — none.
@@ -80,3 +80,18 @@
 - Bots see only ahead (about 160°), close by, or whoever hit them, and react after 0.35–0.7 s with some aiming error — fair opponents — they may feel easy to practised players.
 - A joining person takes a bot's place when the town is full; the match stops when the last person leaves — bots are fillers — none.
 - Bots are left off the leaderboard but can win awards — the list is about people — an award may go to a bot.
+
+## Final review (one fresh reviewer, one fix pass)
+
+No Critical findings. Fixed, each with a test that failed first (`test/review.test.js`, browser check `join`): snapshot buffer after a pause or server restart; double click on "Ride in"; match lost when everybody drops; rejoin while the old connection lingers; wanted star after the match; fanning firing by itself; guns kept after a buy-time rejoin; dynamite going to a bot after watching while dead; shuffle and team switch with bots; team button keeping the focus.
+
+- The match waits 90 s when every person has dropped, then ends — a Wi-Fi hiccup must not wipe the score — a host who wants it over presses Stop.
+- A rejoin takes over the old seat only if the old connection does not answer within 1 s — a second window of the same browser stays its own player — a rejoin is one second slower then.
+
+Deferred minors:
+- A kicked player sees "Connection lost – press F5" and can return with their score.
+- Esc does not close the buy menu (0 or B does).
+- Dying in the middle of a drink briefly shows 50 health on the dead player.
+
+Not judged, to check on real hardware: Wi-Fi load with 16 players (about 1.7 MB/s in total), frame rate on the players' laptops, mouse capture and Esc behaviour. In bot-only games the Lawmen win most rounds and bots rarely plant (tuning).
+

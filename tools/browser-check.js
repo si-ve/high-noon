@@ -37,7 +37,7 @@ try {
 
   stages.push(['join', async () => {
     await A.fill('#name', 'Alice'); await A.click('#join-btn');
-    await B.fill('#name', 'Bob'); await B.click('#join-btn');
+    await B.fill('#name', 'Bob'); await B.dblclick('#join-btn');       // people double-click
     await until(async () => (await st(A)).connected && (await st(B)).connected, 5000, 'both connected');
     const a = await st(A), b = await st(B);
     check(a.team !== b.team, `teams should differ: ${a.team} vs ${b.team}`);
@@ -46,6 +46,8 @@ try {
     await sleep(400);
     const a2 = await st(A); check(a2.team === a.team, 'unbalanced switch must be rejected');
     check(/unbalanced/i.test(a2.hud.center), 'center should say unbalanced, got: ' + a2.hud.center);
+    await A.click('#team-switch');                       // the button must not keep the focus: Space is jump
+    check(await A.evaluate(() => document.activeElement?.id !== 'team-switch'), 'the clicked team button keeps the focus');
   }]);
 
   // later tasks append stages here

@@ -173,13 +173,18 @@ function onSnap(snap) {
   for (const e of snap.ev) handleEvent(e);
 }
 
+let joining = false;
 async function join(name) {
+  if (joining || S.connected) return;           // a double click must not make two cowboys
+  joining = true;
   audio.unlock(); music.unlock();
   $('join-error').textContent = '';
-  try { S.conn = await connect(name, lookPicker.value()); } catch (err) { $('join-error').textContent = err.message; throw err; }
+  try { S.conn = await connect(name, lookPicker.value()); }
+  catch (err) { $('join-error').textContent = err.message; throw err; }
+  finally { joining = false; }
   const c = S.conn;
   Object.assign(S, { id: c.id, team: c.team, name: c.name, connected: true, lastSnapAt: performance.now() });
-  try { localStorage.setItem('highnoon-name', c.name); } catch {}
+  try { localStorage.setItem('highnoon-name', name.trim() || c.name); } catch {}     // what was typed, without any "(2)"
   $('join').hidden = true; $('hud').hidden = false;
   c.on('snap', onSnap);
   c.on('roster', m => { S.roster = m.players; });
@@ -350,6 +355,8 @@ function frame(now) {
 requestAnimationFrame(frame);
 
 $('team-switch').addEventListener('click', requestTeamSwitch);
+// A clicked button must not keep the focus, or Space (jump) would press it again.
+$('hud').addEventListener('mousedown', e => { if (e.target.closest('button')) e.preventDefault(); });
 addEventListener('beforeunload', e => { if (S.connected) { e.preventDefault(); e.returnValue = ''; } });   // Ctrl+W / reload mid-match asks first
 $('join-btn').addEventListener('click', () => join($('name').value).catch(() => {}));
 $('name').addEventListener('keydown', e => { if (e.key === 'Enter') $('join-btn').click(); });

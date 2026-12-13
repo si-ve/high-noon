@@ -12,11 +12,15 @@ export function createInterpolator(delayMs = INTERP_DELAY_MS) {
   const buf = []; let offset = null;
   return {
     push(serverTimeMs, players, clientNowMs) {
+      const last = buf[buf.length - 1], byId = new Map(players.map(p => [p.id, p]));
+      if (last && serverTimeMs < last.t - 500) { buf.length = 0; offset = null; }             // the server was restarted
+      else if (last && serverTimeMs <= last.t) { buf[buf.length - 1] = { t: last.t, players: byId }; return; }   // paused: its clock stands still
       const s = clientNowMs - serverTimeMs;
-      offset = offset === null ? s : offset + (s - offset) * 0.1;
-      buf.push({ t: serverTimeMs, players: new Map(players.map(p => [p.id, p])) });
-      while (buf.length > 2 && buf[0].t < serverTimeMs - 1000) buf.shift();
+      offset = offset === null || Math.abs(s - offset) > 1000 ? s : offset + (s - offset) * 0.1;    // after a pause, catch up at once
+      buf.push({ t: serverTimeMs, players: byId });
+      while (buf.length > 64 || (buf.length > 2 && buf[0].t < serverTimeMs - 1000)) buf.shift();
     },
+    get size() { return buf.length; },
     // Server time (seconds) of what sample() shows right now; sent with shots for lag compensation.
     renderTime(clientNowMs) {
       if (!buf.length) return undefined;

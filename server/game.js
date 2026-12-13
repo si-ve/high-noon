@@ -1,5 +1,5 @@
 import {
-  BOMB_TIME, DEFUSE_TIME, EYE_HEIGHT, FREEZE_TIME, INPUT_QUEUE_MAX, MATCH_END_TIME, MAX_HP, MAX_INPUTS_PER_TICK,
+  ABANDON_GRACE, BOMB_TIME, DEFUSE_TIME, EYE_HEIGHT, FREEZE_TIME, INPUT_QUEUE_MAX, MATCH_END_TIME, MAX_HP, MAX_INPUTS_PER_TICK,
   FAN_INTERVAL, FAN_SPREAD, PHASE_RULES, PLANT_TIME, ROUND_END_TIME, ROUND_TIME, ROUNDS_TO_WIN, SILENT_USE_TICKS, START_MONEY, TEAMS, TICK_DT, WARMUP_RESPAWN,
 } from '../shared/constants.js';
 import { MAP } from '../shared/map.js';
@@ -36,6 +36,7 @@ export class Game {
     this.departed = new Map(); this.paused = false;
     this.events = []; this.rosterDirty = false;
     this.onMatchEnd = null;                       // (everyone who played, winning team)
+    this.emptyFor = null;                         // seconds the match has been waiting for people to come back
     this.nextPlayerId = 1; this.nextDynId = 1;
   }
   get phase() { return this.rounds.phase; }
@@ -58,9 +59,10 @@ export class Game {
       this.departed.delete(token);
       const { name: _, team: __, weapons, current, ...kept } = before;
       Object.assign(p, kept);
-      if (weapons) Object.assign(p, { weapons, current, keepLoadout: true });
+      if (weapons) Object.assign(p, { weapons, current, keepLoadout: this.phase !== 'freeze' });
     }
     this.players.set(p.id, p);
+    this.emptyFor = null;                   // somebody is here: play on
     // Joining in the lobby or during freeze time means you can play (and buy) right away; later joiners wait for the next freeze.
     if (this.phase === 'lobby' || this.phase === 'freeze') this.spawn(p);
     this.rosterDirty = true;
@@ -70,8 +72,10 @@ export class Game {
     if (isFull(this.players.size)) return { ok: false, reason: 'server-full' };
     const taken = [...this.players.values()].map(p => p.name);
     const name = BOT_NAMES.map(n => `${n} (bot)`).find(n => !taken.includes(n)) ?? uniqueName('Bot', taken);
+    const waiting = this.emptyFor;
     const r = this.addPlayer(name, undefined, { hat: this.nextPlayerId % 3, scarf: this.nextPlayerId % 5 });
     if (!r.ok) return r;
+    this.emptyFor = waiting;                // a bot does not count as somebody coming back
     r.player.name = name; r.player.bot = true; r.player.brain = newBrain();
     if (TEAMS.includes(team) && team !== r.player.team) { r.player.team = team; if (r.player.alive) this.spawn(r.player); }
     return r;
@@ -95,7 +99,10 @@ export class Game {
     this.players.delete(id);
     this.rosterDirty = true;
     const nobody = this.players.size === 0 || (!leaving.bot && [...this.players.values()].every(p => p.bot));     // bots do not play on alone
-    if (nobody && this.phase !== 'lobby') this.applyRoundEvents(roundsStop(this.rounds));
+    if (nobody && this.phase !== 'lobby') {
+      if (this.departed.size) this.emptyFor = 0;      // a Wi-Fi hiccup: keep the score and money for a while
+      else this.applyRoundEvents(roundsStop(this.rounds));
+    }
   }
   spawn(p) {
     const list = this.map.spawns[p.team];
@@ -151,8 +158,9 @@ export class Game {
   }
   shuffleTeams() {
     if (this.phase !== 'lobby') return { ok: false, reason: 'not-in-lobby' };
-    const list = [...this.players.values()];
-    for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(this.rng() * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; }
+    const mix = list => { for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(this.rng() * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; } return list; };
+    const all = [...this.players.values()];
+    const list = [...mix(all.filter(p => !p.bot)), ...mix(all.filter(p => p.bot))];
     list.forEach((p, i) => { p.team = TEAMS[i % 2]; });
     for (const p of list) this.spawn(p);
     this.rosterDirty = true;
@@ -168,8 +176,13 @@ export class Game {
     const p = this.players.get(id);
     if (!p) return { ok: false, reason: 'unknown-player' };
     if (this.phase !== 'lobby') return { ok: false, reason: 'not-in-lobby' };
-    if (!canSwitch(this.teamCounts(), p.team, team)) return { ok: false, reason: 'unbalanced' };
-    p.team = team; this.spawn(p); this.rosterDirty = true;
+    let swap = null;                        // a bot makes room by changing sides the other way
+    if (!canSwitch(this.teamCounts(), p.team, team)) {
+      swap = p.team !== team && [...this.players.values()].find(q => q.bot && q.team === team);
+      if (!swap) return { ok: false, reason: 'unbalanced' };
+      swap.team = p.team;
+    }
+    p.team = team; this.spawn(p); if (swap) this.spawn(swap); this.rosterDirty = true;
     return { ok: true };
   }
   ping(id) { ping(this, id); }
@@ -212,7 +225,7 @@ export class Game {
   }
   applyRoundEvents(events) {
     for (const e of events) {
-      if (e.type === 'matchStart' || (e.type === 'phase' && e.phase === 'lobby')) { this.departed.clear(); this.paused = false; }
+      if (e.type === 'matchStart' || (e.type === 'phase' && e.phase === 'lobby')) { this.departed.clear(); this.paused = false; this.emptyFor = null; }
       if (e.type === 'matchStart') {
         for (const p of this.players.values()) { p.money = START_MONEY; p.kills = 0; p.deaths = 0; p.plants = 0; p.defuses = 0; p.headshots = 0; p.kegKills = 0; p.keepLoadout = false; resetLoadout(p); resetWanted(p); }
         this.rosterDirty = true;
@@ -225,7 +238,7 @@ export class Game {
         for (const p of this.players.values()) addMoney(p, roundPayout(p.team === e.team, this.rounds.lossStreak[p.team]));
       } else if (e.type === 'phase' && e.phase === 'lobby') {
         this.dynamites.clear();
-        for (const p of this.players.values()) { resetLoadout(p); this.spawn(p); }
+        for (const p of this.players.values()) { resetLoadout(p); resetWanted(p); this.spawn(p); }
         resetBomb(this); resetShowdown(this); this.blownKegs.clear();
         this.rosterDirty = true;
       } else if (e.type === 'phase' && e.phase === 'freeze') {
@@ -250,6 +263,10 @@ export class Game {
     if (this.blownKegs.size && this.time >= this.kegsBackAt) this.blownKegs.clear();
   }
   tick(dt = TICK_DT) {
+    if (this.emptyFor !== null) {                       // nobody to play: wait, then give up
+      if ((this.emptyFor += dt) >= ABANDON_GRACE) this.stopMatch();
+      return;
+    }
     if (this.paused) {                                  // time stands still; inputs are acknowledged and dropped
       for (const p of this.players.values()) { if (p.inputQueue.length) p.lastSeq = p.inputQueue.at(-1).seq; p.inputQueue.length = 0; }
       return;
@@ -258,7 +275,7 @@ export class Game {
     for (const p of this.players.values()) if (p.bot) this.queueInput(p.id, thinkBot(this, p, dt));
     const rules = PHASE_RULES[this.phase];
     for (const p of this.players.values()) {
-      p.idle += dt;
+      if (p.alive) p.idle += dt;                        // the dead are only watching
       let n = 0;
       while (n < MAX_INPUTS_PER_TICK && p.inputQueue.length) { this.applyInput(p, p.inputQueue.shift(), rules); n++; }
       if (n === 0) {
@@ -300,7 +317,8 @@ export class Game {
   }
   // Fanning the hammer: the rest of the cylinder, fast and wild, until empty or interrupted.
   fan(p, rules) {
-    if (!p.alive || !rules.fire || p.current !== 'revolver' || p.reloadUntil > 0 || !(p.weapons.revolver?.mag > 0)) { p.fanning = false; return; }
+    const blocked = p.drinkUntil > 0 || holdFire(this);    // forget the click, do not fire by itself later
+    if (!p.alive || !rules.fire || blocked || p.current !== 'revolver' || p.reloadUntil > 0 || !(p.weapons.revolver?.mag > 0)) { p.fanning = false; return; }
     this.tryFire(p, { extraSpread: FAN_SPREAD, interval: FAN_INTERVAL });
   }
   eye(p) { return [p.x, p.y + EYE_HEIGHT, p.z]; }

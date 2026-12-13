@@ -270,8 +270,8 @@ function frame(now) {
       score: S.snap.score, reloading: me.reloading, zoomed, progress: me.alive ? bomb.progress : 0, ...objectiveTexts(me, bomb),
     });
     hud.fade(dt);
-    hud.setSpectating(spectating);
-    hud.showScoreboard(S.tabDown, S.roster, S.snap.score);
+    hud.setSpectating(endScreen.isOpen() ? '' : spectating);
+    hud.showScoreboard(S.tabDown && !endScreen.isOpen(), S.roster, S.snap.score);
     minimap.draw({ me: { ...predictor.body, alive: me.alive }, myYaw: input.look().yaw, myId: S.id, myTeam: S.team, others, bomb });
   }
   renderer.render(dt);

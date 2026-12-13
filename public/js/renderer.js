@@ -55,8 +55,9 @@ function bundle() {
   const g = new THREE.Group();
   for (const [x, y] of [[-0.09, 0.07], [0.09, 0.07], [0, 0.2]]) { const s = box(0.15, 0.15, 0.5, '#c0262a'); s.position.set(x, y, 0); g.add(s); }
   const band = box(0.38, 0.3, 0.08, '#2a1a0e'); band.position.set(0, 0.13, 0); g.add(band);
-  const spark = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), new THREE.MeshBasicMaterial({ color: '#ffe36b' })); spark.position.set(0, 0.4, 0); g.add(spark);
+  const spark = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 6), new THREE.MeshBasicMaterial({ color: '#ffe36b' })); spark.position.set(0, 0.4, 0); g.add(spark);
   g.userData.spark = spark;
+  g.rotation.y = 0.75;            // show the sticks side-on from the street and from both spawns
   return g;
 }
 
@@ -150,7 +151,7 @@ export function createRenderer(canvas) {
     bomb.position.set(view.x, view.y, view.z);
     const rate = view.state === 'planted' ? (view.timeLeft < 10 ? 8 : 2) : 1;
     bomb.userData.spark.visible = Math.floor(clock * rate * 2) % 2 === 0;
-    bomb.userData.spark.scale.setScalar(view.state === 'planted' ? 1.6 : 1);
+    bomb.userData.spark.scale.setScalar(view.state === 'planted' ? 1.3 : 1);
   }
   function setCamera(x, y, z, yaw, pitch) {
     const s = shakeAmount * 0.12;

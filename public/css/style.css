@@ -28,7 +28,7 @@ canvas#game { position: fixed; inset: 0; width: 100%; height: 100%; display: blo
 #killfeed { right: 12px; top: 12px; text-align: right; font-size: 16px; }
 #killfeed div { background: #000a; margin-bottom: 3px; padding: 2px 8px; }
 #center { left: 50%; top: 22%; transform: translateX(-50%); font-size: 32px; text-align: center; white-space: nowrap; }
-#spectating { left: 50%; bottom: 70px; transform: translateX(-50%); font-size: 20px; background: #000a; padding: 4px 14px; }
+#spectating { left: 50%; bottom: 116px; white-space: nowrap; transform: translateX(-50%); font-size: 20px; background: #000a; padding: 4px 14px; }
 #help { left: 12px; top: 196px; font-size: 12px; opacity: .7; font-weight: normal; }
 #scoreboard { left: 50%; top: 50%; transform: translate(-50%, -50%); min-width: 440px; background: #000c; border: 3px double var(--tan); padding: 12px 18px; }
 #scoreboard table { width: 100%; border-collapse: collapse; }

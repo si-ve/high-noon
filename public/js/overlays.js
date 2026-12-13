@@ -8,7 +8,7 @@ export function createEndScreen(root) {
     show(winner, score, roster, myId) {
       root.replaceChildren(el('h2', `${TEAM_NAMES[winner].toUpperCase()} WIN THE MATCH`, winner), el('div', `Outlaws ${score.outlaws} – ${score.lawmen} Lawmen`, 'final'));
       const best = mvp(roster);
-      if (best) root.append(el('div', `★ Best gunslinger: ${best.name} — ${best.kills} kills`, 'mvp'));
+      if (best) root.append(el('div', `★ Best gunslinger: ${best.name} — ${best.kills} ${best.kills === 1 ? 'kill' : 'kills'}`, 'mvp'));
       const table = el('table');
       const head = el('tr'); for (const h of ['Name', 'Team', 'Kills', 'Deaths', 'Plants', 'Defuses']) head.append(el('th', h)); table.append(head);
       for (const p of [...roster].sort((a, b) => b.kills - a.kills || a.deaths - b.deaths)) {

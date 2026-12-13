@@ -123,6 +123,7 @@ export function stages(ctx) {
     ['match-end', async () => {
       await until(async () => (await st(A)).endScreenOpen && (await st(B)).endScreenOpen, 8000, 'end screen');
       await sleep(600);
+      check(/Gunslinger:|Demolition expert:/.test(await A.evaluate(() => document.getElementById('endscreen').textContent)), 'awards on the result screen');
       const a = await st(A), b = await st(B);
       check(a.music.track === 'failure' && b.music.track === 'cowboys', `result music: A ${a.music.track}, B ${b.music.track}`);
       await A.screenshot({ path: `${OUT}/end-A.png` });
@@ -238,6 +239,26 @@ export function stages(ctx) {
       await A.evaluate(() => window.__shoot.key('Escape'));
       check(!(await st(A)).guideOpen, 'Esc closes the guide');
       await A.evaluate(() => window.__shoot.input(null));
+    }],
+    ['big-screen', async () => {
+      const screen = await (await A.context().browser().newContext({ viewport: { width: 1280, height: 720 } })).newPage();
+      const problems = []; screen.on('pageerror', e => problems.push(e.message)); screen.on('console', m => { if (m.type() === 'error') problems.push(m.text()); });
+      const look = () => screen.evaluate(() => window.__screen?.());
+      await freshRound();
+      await screen.goto(`${ctx.url}/screen?debug=1`);
+      await until(async () => (await look())?.roster >= 2, 20000, 'screen has the roster');
+      await until(async () => (await look()).render.remotePlayers >= 2, 20000, 'screen draws the players');
+      check((await look()).render.nameTags >= 2, 'the big screen names everyone');
+      const [a, b] = await Promise.all([st(A), st(B)]);
+      ctx.game.applyDamage(ctx.game.players.get(a.id), ctx.game.players.get(b.id), 999, true, 'revolver');
+      await until(async () => (await look()).feed >= 1, 3000, 'kill on the big screen');
+      await sleep(500); await screen.screenshot({ path: `${OUT}/screen-live.png` });
+      await admin('stop', {});
+      await until(async () => (await look()).join, 3000, 'join address in the lobby');
+      check(/Hall of fame/.test((await look()).board), 'hall of fame after a finished match: ' + (await look()).board);
+      await sleep(400); await screen.screenshot({ path: `${OUT}/screen-lobby.png` });
+      check(problems.length === 0, 'screen errors: ' + problems.join(' | '));
+      await screen.context().close();
     }],
     ['hosting', async () => {
       const game = ctx.game, id = (await st(A)).id, me = () => game.players.get(id);

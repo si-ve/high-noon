@@ -10,6 +10,7 @@ import { blastKegs, shootKegs } from './kegs.js';
 import { armShowdown, createShowdown, holdFire, resetShowdown, rewardShowdown, showdownView, tickShowdown } from './showdown.js';
 import { noteKill, resetWanted } from './wanted.js';
 import { ping, shout } from './teamwork.js';
+import { computeAwards } from './awards.js';
 import { finishDrink, resetDrink, startDrink } from './whiskey.js';
 import { assignBomb, bombView, createBomb, dropIfCarrier, resetBomb, tickBomb } from './bomb.js';
 import { addMoney, roundPayout, tryBuy } from './economy.js';
@@ -32,6 +33,7 @@ export class Game {
     this.showdown = createShowdown(); this.blownKegs = new Set();
     this.departed = new Map(); this.paused = false;
     this.events = []; this.rosterDirty = false;
+    this.onMatchEnd = null;                       // (everyone who played, winning team)
     this.nextPlayerId = 1; this.nextDynId = 1;
   }
   get phase() { return this.rounds.phase; }
@@ -67,8 +69,8 @@ export class Game {
     if (!leaving) return;
     dropIfCarrier(this, leaving);
     if (leaving.token && this.phase !== 'lobby') {
-      const { name, team, money, kills, deaths, plants, defuses, whiskey, weapons, current, alive } = leaving;
-      this.departed.set(leaving.token, { name, team, money, kills, deaths, plants, defuses, ...(alive && { weapons, current, whiskey }) });
+      const { name, team, money, kills, deaths, plants, defuses, headshots, kegKills, whiskey, weapons, current, alive } = leaving;
+      this.departed.set(leaving.token, { name, team, money, kills, deaths, plants, defuses, headshots, kegKills, ...(alive && { weapons, current, whiskey }) });
     }
     this.players.delete(id);
     this.rosterDirty = true;
@@ -152,16 +154,15 @@ export class Game {
   ping(id) { ping(this, id); }
   shout(id, n) { shout(this, id, n); }
   drainEvents() { const e = this.events; this.events = []; return e; }
-  roster() {
-    this.rosterDirty = false;
+  roster() { this.rosterDirty = false; return this.rosterList(); }
+  rosterList() {                                      // without marking the roster as sent
     return [...this.players.values()].map(p => ({ id: p.id, name: p.name, team: p.team, kills: p.kills, deaths: p.deaths, alive: p.alive, money: p.money, plants: p.plants, defuses: p.defuses }));
   }
-  snapshotFor(id) {
-    const me = this.players.get(id);
-    if (!me) return null;
+  // What everyone may see; `viewer` decides what is known about the dynamite.
+  publicSnapshot(viewer) {
     const r = this.rounds;
     return {
-      t: 'snap', tick: this.tickCount, time: this.time, ack: me.lastSeq, paused: this.paused, deadCam: this.cfg.deadCam,
+      t: 'snap', tick: this.tickCount, time: this.time, paused: this.paused, deadCam: this.cfg.deadCam,
       phase: r.phase, timeLeft: Math.max(0, r.timeLeft), round: r.round, score: r.score, roundsToWin: this.cfg.roundsToWin,
       players: [...this.players.values()].map(p => ({
         id: p.id, team: p.team, alive: p.alive, x: p.x, y: p.y, z: p.z, yaw: p.yaw, pitch: p.pitch, weapon: p.current,
@@ -169,8 +170,17 @@ export class Game {
         moving: p.alive && !p.sneaking && p.onGround && (p.vx !== 0 || p.vz !== 0),
       })),
       dyn: [...this.dynamites.values()].map(d => ({ id: d.id, x: d.x, y: d.y, z: d.z })),
-      bomb: bombView(this, me),
+      bomb: bombView(this, viewer),
       showdown: showdownView(this), kegs: [...this.blownKegs],
+    };
+  }
+  // The big screen sees what the defenders see: never the carrier, never where the bundle was dropped.
+  spectatorSnapshot() { return this.publicSnapshot({ id: null, team: 'lawmen' }); }
+  snapshotFor(id) {
+    const me = this.players.get(id);
+    if (!me) return null;
+    return {
+      ...this.publicSnapshot(me), ack: me.lastSeq,
       me: {
         id: me.id, team: me.team, alive: me.alive, hp: me.hp, money: me.money, current: me.current,
         weapons: JSON.parse(JSON.stringify(me.weapons)), reloading: me.reloadUntil > 0,
@@ -183,8 +193,12 @@ export class Game {
     for (const e of events) {
       if (e.type === 'matchStart' || (e.type === 'phase' && e.phase === 'lobby')) { this.departed.clear(); this.paused = false; }
       if (e.type === 'matchStart') {
-        for (const p of this.players.values()) { p.money = START_MONEY; p.kills = 0; p.deaths = 0; p.plants = 0; p.defuses = 0; p.keepLoadout = false; resetLoadout(p); resetWanted(p); }
+        for (const p of this.players.values()) { p.money = START_MONEY; p.kills = 0; p.deaths = 0; p.plants = 0; p.defuses = 0; p.headshots = 0; p.kegKills = 0; p.keepLoadout = false; resetLoadout(p); resetWanted(p); }
         this.rosterDirty = true;
+      } else if (e.type === 'matchWon') {
+        const gone = [...this.departed.values()].map(p => ({ headshots: 0, ...p }));
+        e.awards = computeAwards([...this.players.values()]);
+        try { this.onMatchEnd?.([...this.players.values(), ...gone], e.team); } catch (err) { console.error('match report failed', err); }
       } else if (e.type === 'roundWon') {
         rewardShowdown(this, e.team);
         for (const p of this.players.values()) addMoney(p, roundPayout(p.team === e.team, this.rounds.lossStreak[p.team]));
@@ -299,7 +313,13 @@ export class Game {
     dropIfCarrier(this, target);
     target.hp = 0; target.alive = false; target.deaths++; target.respawnAt = this.time + WARMUP_RESPAWN;
     if (attacker) { attacker.kills++; addMoney(attacker, WEAPONS[weaponId]?.killReward ?? 300); }
-    if (this.phase !== 'lobby') noteKill(this, attacker, target);
+    if (this.phase !== 'lobby') {
+      noteKill(this, attacker, target);
+      if (attacker && attacker.team !== target.team) {       // for the awards
+        if (headshot) attacker.headshots++;
+        if (weaponId === 'keg') attacker.kegKills++;
+      }
+    }
     this.rosterDirty = true;
     this.events.push({ type: 'kill', killer: attacker?.id ?? null, victim: target.id, weapon: weaponId, headshot });
   }

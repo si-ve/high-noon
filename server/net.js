@@ -1,5 +1,6 @@
 import { WebSocketServer } from 'ws';
 import { parseClientMessage } from '../shared/protocol.js';
+import { isLoopback } from './http.js';
 
 const JOIN_TIMEOUT_MS = 10000;
 const MAX_BUFFERED = 256 * 1024;
@@ -19,16 +20,20 @@ export function attachNet(httpServer, game, { heartbeatMs = 5000 } = {}) {
     }
   }, heartbeatMs);
 
-  wss.on('connection', ws => {
+  wss.on('connection', (ws, req) => {
     ws.isAlive = true; ws.on('pong', () => { ws.isAlive = true; });
-    const s = { id: null, timer: setTimeout(() => { if (s.id === null) ws.close(); }, JOIN_TIMEOUT_MS) };
+    const s = { id: null, watching: false, timer: setTimeout(() => { if (s.id === null && !s.watching) ws.close(); }, JOIN_TIMEOUT_MS) };
     sessions.set(ws, s);
     ws.on('message', data => {
       ws.isAlive = true;
       try {
         const m = parseClientMessage(data);
         if (!m) return;
+        if (s.watching) return;                       // the big screen only listens
         if (s.id === null) {
+          if (m.t === 'watch' && isLoopback(req.socket.remoteAddress)) {
+            s.watching = true; clearTimeout(s.timer); sendJson(ws, { t: 'roster', players: game.rosterList() }); return;
+          }
           if (m.t !== 'join') return;
           const r = game.addPlayer(m.name, m.token, m.look);
           if (!r.ok) { sendJson(ws, { t: 'reject', reason: r.reason }); ws.close(); return; }
@@ -59,13 +64,13 @@ export function attachNet(httpServer, game, { heartbeatMs = 5000 } = {}) {
         const ev = game.drainEvents();
         if (game.rosterDirty) {
           const roster = { t: 'roster', players: game.roster() };
-          for (const [ws, s] of sessions) if (s.id !== null) sendJson(ws, roster);
+          for (const [ws, s] of sessions) if (s.id !== null || s.watching) sendJson(ws, roster);
         }
         for (const [ws, s] of sessions) {
-          if (s.id === null || ws.bufferedAmount > MAX_BUFFERED) continue;
-          const snap = game.snapshotFor(s.id);
+          if ((s.id === null && !s.watching) || ws.bufferedAmount > MAX_BUFFERED) continue;
+          const snap = s.watching ? game.spectatorSnapshot() : game.snapshotFor(s.id);
           // Team calls (`only`) go to that team alone.
-          if (snap) { snap.ev = ev.filter(e => !e.only || e.only === snap.me.team); sendJson(ws, snap); }
+          if (snap) { snap.ev = ev.filter(e => !e.only || e.only === snap.me?.team); sendJson(ws, snap); }
         }
       } catch (err) { console.error('broadcast error', err); }
     },

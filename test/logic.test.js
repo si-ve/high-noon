@@ -1,5 +1,5 @@
 import { test } from 'node:test'; import assert from 'node:assert/strict';
-import { nextSlot, hitAngle, musicFor, mvp } from '../public/js/logic.js';
+import { nextSlot, hitAngle, musicFor, awardText, roundText } from '../public/js/logic.js';
 const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} !≈ ${b}`);
 
 test('nextSlot cycles only owned weapons, both directions', () => {
@@ -17,10 +17,8 @@ test('musicFor: menu/lobby cowboys, buy time and round end desert, silent in the
   assert.equal(musicFor('freeze'), 'desert'); assert.equal(musicFor('roundEnd'), 'desert'); assert.equal(musicFor('live'), null);
   assert.equal(musicFor('matchEnd', true), 'cowboys'); assert.equal(musicFor('matchEnd', false), 'failure');
 });
-test('mvp: most kills, then plants+defuses, then fewest deaths; null when nobody did anything', () => {
-  const P = (name, kills, deaths, plants = 0, defuses = 0) => ({ name, kills, deaths, plants, defuses });
-  assert.equal(mvp([P('a', 2, 1), P('b', 3, 5)]).name, 'b');
-  assert.equal(mvp([P('a', 3, 1), P('b', 3, 1, 1)]).name, 'b');
-  assert.equal(mvp([P('a', 3, 4), P('b', 3, 1)]).name, 'b');
-  assert.equal(mvp([P('a', 0, 1), P('b', 0, 0)]), null); assert.equal(mvp([]), null);
+test('award and round lines read like sentences', () => {
+  assert.equal(awardText({ title: 'Gunslinger', name: 'Ann', value: 1, unit: 'kill' }), 'Gunslinger: Ann — 1 kill');
+  assert.equal(awardText({ title: 'Powder monkey', name: 'Ben', value: 2, unit: 'keg kill' }), 'Powder monkey: Ben — 2 keg kills');
+  assert.equal(roundText('timeout', 'lawmen'), 'Lawmen win the round! (time ran out)');
 });

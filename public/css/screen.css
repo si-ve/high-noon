@@ -1,0 +1,20 @@
+/* The big screen for a projector: large type, readable from the back of a room. */
+#screen > * { position: fixed; }
+#screen .wood { background: var(--wood); border: 3px solid var(--tan); box-shadow: inset 0 0 14px #0007, 0 3px 12px #0008; color: var(--paper); }
+#sc-top { left: 50%; top: 14px; transform: translateX(-50%); display: flex; gap: 34px; align-items: center; padding: 8px 30px; font-size: 34px; white-space: nowrap; }
+#sc-timer { font-size: 46px; min-width: 130px; text-align: center; }
+#sc-outlaws { color: #ff9a8a; } #sc-lawmen { color: #9cc4ff; }
+#sc-banner { left: 0; right: 0; top: 110px; text-align: center; font-size: 40px; color: #ffd27a; text-shadow: 0 3px 8px #000; }
+#sc-feed { right: 16px; top: 16px; display: flex; flex-direction: column; gap: 6px; align-items: flex-end; font-size: 20px; }
+#sc-feed div { background: #1b0f08cc; border: 2px solid var(--tan); padding: 4px 12px; color: var(--paper); }
+.sc-team { bottom: 16px; padding: 8px 18px; font-size: 21px; min-width: 210px; max-height: 45vh; overflow: hidden; }
+.sc-team b { display: block; margin-bottom: 4px; }
+.sc-team div { display: flex; justify-content: space-between; gap: 18px; }
+.sc-team .dead { opacity: 0.45; text-decoration: line-through; }
+#sc-team-outlaws { left: 16px; } #sc-team-lawmen { right: 16px; }
+#sc-card { left: 50%; top: 56%; transform: translate(-50%, -50%); display: flex; gap: 18px; align-items: flex-start; }
+.sc-panel { background: #f4e4bcf2; color: var(--dark); border: 6px double var(--dark); padding: 14px 26px; font-size: 20px; text-align: center; max-height: 56vh; overflow: hidden; }
+.sc-panel h2 { margin: 0 0 8px; font-size: 27px; }
+.sc-panel .url { font-size: 30px; font-weight: bold; }
+.sc-panel table { border-collapse: collapse; text-align: left; margin: 0 auto; }
+.sc-panel td, .sc-panel th { padding: 2px 10px; }

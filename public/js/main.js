@@ -15,7 +15,7 @@ import { createLookPicker } from './lookpicker.js';
 import { createCalls, SHOUTS } from './calls.js';
 import { createTips } from './tips.js';
 import { chooseSpectateTarget, nextTarget } from './spectate.js';
-import { hitAngle, musicFor, nextSlot, streakText, surfaceNormal, timeOfDay } from './logic.js';
+import { hitAngle, musicFor, nextSlot, roundText, streakText, surfaceNormal, timeOfDay } from './logic.js';
 import { MAP } from '../../shared/map.js';
 import { EYE_HEIGHT, PHASE_RULES, TEAM_NAMES, TICK_DT } from '../../shared/constants.js';
 import { moveSpread, WEAPONS } from '../../shared/weapons.js';
@@ -68,11 +68,6 @@ function requestTeamSwitch() {
 const canMove = () => !!S.snap?.me.alive && !S.snap.paused && PHASE_RULES[S.phase].move;
 const canFly = () => !!S.snap && !S.snap.me.alive && S.phase !== 'lobby' && S.snap.deadCam;
 
-const ROUND_TEXT = {
-  elimination: t => `${TEAM_NAMES[t]} win the round!`, timeout: t => `${TEAM_NAMES[t]} win the round! (time ran out)`,
-  explosion: () => 'KABOOM! Outlaws win the round', defused: () => 'Dynamite defused – Lawmen win the round',
-};
-
 function handleEvent(e) {
   switch (e.type) {
     case 'matchStart': endScreen.hide(); break;
@@ -87,11 +82,11 @@ function handleEvent(e) {
       else if (e.phase === 'live') { hud.center('Draw!', 1.5); audio.roundStart(); }
       break;
     case 'roundWon':
-      hud.center(ROUND_TEXT[e.reason](e.team), 4);
+      hud.center(roundText(e.reason, e.team), 4);
       audio.roundEnd(e.team === S.team); break;
     case 'matchWon':
       S.matchWinner = e.team; hud.center('', 0);
-      endScreen.show(e.team, S.snap.score, S.roster, S.id); input.unlock(); updateMusic(); break;
+      endScreen.show(e.team, S.snap.score, S.roster, S.id, e.awards); input.unlock(); updateMusic(); break;
     case 'planted': hud.center('The dynamite is planted!', 3); audio.planted(); S.fuseTimer = 1; break;
     case 'defused': hud.center('Dynamite defused!', 3); audio.defused(); break;
     case 'bombExplode': renderer.bigExplosion(e.pos); audio.bigExplosion(); break;

@@ -1,3 +1,4 @@
+import { TEAM_NAMES } from '../../shared/constants.js';
 // Small pure helpers for the client (unit-tested in Node).
 import { WEAPONS } from '../../shared/weapons.js';
 
@@ -21,12 +22,6 @@ export function musicFor(screen, iWon = false) {
     case 'matchEnd': return iWon ? 'cowboys' : 'failure';
     default: return null;            // silent while fighting, so shots and footsteps stay audible
   }
-}
-
-export function mvp(roster) {
-  const obj = p => (p.plants ?? 0) + (p.defuses ?? 0);
-  const best = [...roster].sort((a, b) => b.kills - a.kills || obj(b) - obj(a) || a.deaths - b.deaths)[0];
-  return best && (best.kills > 0 || obj(best) > 0) ? best : null;
 }
 
 // Mouse wheel and trackpad: every mouse notch is one step, one trackpad swipe (many small events) is one step.
@@ -57,3 +52,10 @@ const STREAKS = ['', '', 'Double trouble!', 'Triple threat!', 'Gunslinger!', 'Le
 export const streakText = n => STREAKS[Math.min(n, STREAKS.length - 1)];
 const HOURS = ['morning', 'noon', 'sunset', 'dusk'];
 export const timeOfDay = round => (round > 0 ? HOURS[(round - 1) % HOURS.length] : 'noon');
+
+export const awardText = a => `${a.title}: ${a.name} — ${a.value} ${a.unit}${a.value === 1 ? '' : 's'}`;
+const ROUND_TEXT = {
+  elimination: t => `${TEAM_NAMES[t]} win the round!`, timeout: t => `${TEAM_NAMES[t]} win the round! (time ran out)`,
+  explosion: () => 'KABOOM! Outlaws win the round', defused: () => 'Dynamite defused – Lawmen win the round',
+};
+export const roundText = (reason, team) => ROUND_TEXT[reason](team);

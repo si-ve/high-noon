@@ -28,6 +28,11 @@ async function refresh() {
       if (s.phase === 'lobby') td.append(button(`→ ${TEAM[other]}`, 'kick', () => post('team', { id: p.id, team: other }).then(r => { msg(r); refresh(); })), ' ');
       td.append(button('Kick', 'kick', () => post('kick', { id: p.id }).then(refresh))); tr.append(td); return tr;
     }));
+    $('board').replaceChildren(...(await (await fetch('/api/admin/leaderboard')).json()).map(e => {
+      const tr = document.createElement('tr');
+      for (const v of [e.name, e.matches, e.wins, e.kills, e.deaths, e.headshots]) { const td = document.createElement('td'); td.textContent = v; tr.append(td); }
+      return tr;
+    }));
   } catch { $('status').textContent = 'Server unreachable'; }
 }
 $('start').onclick = () => post('start').then(r => { msg(r); refresh(); });
@@ -37,5 +42,6 @@ $('deadCam').onchange = () => post('config', { deadCam: $('deadCam').checked }).
 for (const b of document.querySelectorAll('[data-preset]')) b.onclick = () => post('config', PRESETS[b.dataset.preset]).then(r => { msg(r); editing = false; refresh(); });
 $('shuffle').onclick = () => post('shuffle').then(r => { msg(r); refresh(); });
 $('save').onclick = () => post('config', Object.fromEntries(FIELDS.map(f => [f, Number($(f).value)]))).then(r => { msg(r); editing = false; refresh(); });
+$('reset-board').onclick = () => { if (confirm('Delete the all-time list?')) post('leaderboard-reset').then(refresh); };
 for (const f of FIELDS) $(f).oninput = () => { editing = true; };
 refresh(); setInterval(refresh, 1000);

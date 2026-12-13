@@ -1,14 +1,15 @@
 import { TEAM_NAMES } from '../../shared/constants.js';
-import { mvp } from './logic.js';
+import { awardText } from './logic.js';
 
 const el = (tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; };
 
 export function createEndScreen(root) {
   const api = {
-    show(winner, score, roster, myId) {
+    show(winner, score, roster, myId, awards = []) {
       root.replaceChildren(el('h2', `${TEAM_NAMES[winner].toUpperCase()} WIN THE MATCH`, winner), el('div', `Outlaws ${score.outlaws} – ${score.lawmen} Lawmen`, 'final'));
-      const best = mvp(roster);
-      if (best) root.append(el('div', `★ Best gunslinger: ${best.name} — ${best.kills} ${best.kills === 1 ? 'kill' : 'kills'}`, 'mvp'));
+      const list = el('div', undefined, 'awards');
+      for (const a of awards) list.append(el('div', `★ ${awardText(a)}`, a.id === myId ? 'me' : ''));
+      root.append(list);
       const table = el('table');
       const head = el('tr'); for (const h of ['Name', 'Team', 'Kills', 'Deaths', 'Plants', 'Defuses']) head.append(el('th', h)); table.append(head);
       for (const p of [...roster].sort((a, b) => b.kills - a.kills || a.deaths - b.deaths)) {

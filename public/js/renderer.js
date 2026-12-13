@@ -154,8 +154,8 @@ export function createRenderer(canvas) {
     ambience = createAmbience(scene, { hemisphere, sunLight: sun, skyMesh: decor.getObjectByName('sky'), sunDisc: decor.getObjectByName('sun'), map });
   }
   const setKegs = blown => kegs.forEach((keg, i) => { keg.geometry = blown.includes(i) ? kegBlown : kegWhole; });
-  // nameOf(id) is used to label teammates; enemies never get a tag.
-  function syncPlayers(list, localId, watchedId = null, { myTeam = null, nameOf = () => '' } = {}) {
+  // nameOf(id) is used to label teammates; enemies never get a tag. The big screen labels everyone.
+  function syncPlayers(list, localId, watchedId = null, { myTeam = null, allTags = false, nameOf = () => '' } = {}) {
     const seen = new Set();
     for (const [id, p] of list) {
       if (id === localId) continue;
@@ -168,10 +168,13 @@ export function createRenderer(canvas) {
       if (m.userData.wasAlive && !p.alive) fall(m, id);
       m.userData.wasAlive = p.alive;
       walk(m, p.moving, clock);
-      const label = p.team === myTeam ? nameOf(id) : '';
+      const label = allTags || p.team === myTeam ? nameOf(id) : '';
       if (m.userData.label !== label) {
         if (m.userData.tag) { m.remove(m.userData.tag); dispose(m.userData.tag); m.userData.tag = null; }
-        if (label) { m.userData.tag = nameTag(label, TEAM_LOOK[p.team].tag); m.add(m.userData.tag); }
+        if (label) {
+          m.userData.tag = nameTag(label, TEAM_LOOK[p.team].tag); m.add(m.userData.tag);
+          if (allTags) { m.userData.tag.material.sizeAttenuation = false; m.userData.tag.material.depthTest = false; m.userData.tag.scale.set(0.15, 0.0375, 1); }   // readable across a room
+        }
         m.userData.label = label;
       }
       if (!!p.wanted !== !!m.userData.star) {                      // everyone can see who has a price on their head

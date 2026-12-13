@@ -70,10 +70,10 @@ canvas#game { position: fixed; inset: 0; width: 100%; height: 100%; display: blo
 #scope::before, #scope::after { content: ''; position: absolute; background: #000c; }
 #scope::before { left: 50%; top: 14vh; bottom: 14vh; width: 1px; }
 #scope::after { top: 50%; left: calc(50% - 36vh); right: calc(50% - 36vh); height: 1px; }
-#endscreen { left: 50%; top: 50%; transform: translate(-50%, -50%); background: #1b0f08ee; border: 4px double var(--tan); padding: 18px 30px; text-align: center; min-width: 560px; max-height: 80vh; overflow: hidden; z-index: 4; }
+#endscreen { left: 50%; top: 50%; transform: translate(-50%, -50%); background: #1b0f08ee; border: 4px double var(--tan); padding: 18px 30px; text-align: center; min-width: 560px; max-height: 80vh; overflow: auto; z-index: 4; }
 #endscreen h2 { margin: 0 0 4px; font-size: 34px; letter-spacing: 2px; }
 #endscreen h2.outlaws { color: #ff8a7a; } #endscreen h2.lawmen { color: #9cc4ff; }
-#endscreen .mvp { color: #ffe36b; font-size: 20px; margin: 10px 0; }
+#endscreen .awards { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 18px; color: #ffe36b; font-size: 16px; margin: 10px 0; } #endscreen .awards .me { text-decoration: underline; }
 #endscreen table { width: 100%; border-collapse: collapse; text-align: left; font-size: 15px; }
 #endscreen th, #endscreen td { padding: 2px 8px; } #endscreen tr.me { background: #c8a16533; }
 #settings { left: 50%; top: 50%; transform: translate(-50%, -50%); background: #1b0f08f2; border: 4px double var(--tan); padding: 16px 28px; pointer-events: auto; min-width: 340px; z-index: 6; }

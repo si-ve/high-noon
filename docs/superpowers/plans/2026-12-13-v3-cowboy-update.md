@@ -42,9 +42,9 @@
 - [x] B5 Guide card (H) explaining the western features and controls.
 
 ## Phase 6 — event tools
-- [ ] E2 Match-end awards.
-- [ ] E3 Big screen at `/screen` (host machine only): orbiting camera, scores, kill feed; never learns who carries the dynamite.
-- [ ] E5 Leaderboard over all matches, saved to `data/leaderboard.json`, on `/screen` and admin, resettable.
+- [x] E2 Match-end awards.
+- [x] E3 Big screen at `/screen` (host machine only): orbiting camera, scores, kill feed; never learns who carries the dynamite.
+- [x] E5 Leaderboard over all matches, saved to `data/leaderboard.json`, on `/screen` and admin, resettable.
 
 ## Phase 7 — bots
 - [ ] T3 Host adds/removes bots; they walk a waypoint graph, play the objective, shoot what they can see with human-like delay and error, make room for people when full.
@@ -70,3 +70,7 @@
 - The dead can neither ping nor shout — it would give away enemy positions — none.
 - A ping marks a wall or the ground, not a player — marking enemies through the crosshair would be too strong — you mark the spot behind them.
 - Tips show once per browser and there is no button to replay them — they are for first-timers — clearing the browser storage brings them back.
+- The big screen shows every player's position, like a spectator stream — that is what an audience screen is for — players who can see the projector learn where the enemy is, so it should face the audience.
+- The big screen is silent — browsers need a click before sound and the players' laptops already play it — the room hears no gunfire from the projector.
+- The leaderboard is keyed by name, ignoring case — there are no accounts — two people using the same name on different days share a row.
+- The end screen's "best gunslinger" line became the awards list — "Gunslinger" says the same — none.

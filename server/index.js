@@ -7,6 +7,7 @@ import { DEFAULT_PORT, TICK_DT, TICK_RATE } from '../shared/constants.js';
 import { Game } from './game.js';
 import { createHttpHandler } from './http.js';
 import { attachNet } from './net.js';
+import { createLeaderboard } from './leaderboard.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -17,10 +18,12 @@ export function lanUrls(port) {
   return urls;
 }
 
-export async function startServer({ port = DEFAULT_PORT, host = '0.0.0.0', config, heartbeatMs, log = console.log } = {}) {
+export async function startServer({ port = DEFAULT_PORT, host = '0.0.0.0', config, heartbeatMs, leaderboardFile = null, log = console.log } = {}) {
   const game = new Game({ config });
+  const board = createLeaderboard(leaderboardFile);      // tests keep it in memory
+  game.onMatchEnd = (players, winner) => board.record(players, winner);
   let net, boundPort = port;
-  const handler = createHttpHandler({ game, net: { kick: id => net.kick(id) }, rootDir: ROOT, getPort: () => boundPort });
+  const handler = createHttpHandler({ game, board, net: { kick: id => net.kick(id) }, rootDir: ROOT, getPort: () => boundPort });
   const server = http.createServer(handler);
   net = attachNet(server, game, { heartbeatMs });
   await new Promise((resolve, reject) => { server.once('error', reject); server.listen(port, host, resolve); });
@@ -46,11 +49,12 @@ export async function startServer({ port = DEFAULT_PORT, host = '0.0.0.0', confi
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const port = Number(process.env.PORT) || DEFAULT_PORT;
-  startServer({ port, log: () => {} }).then(s => {
+  startServer({ port, leaderboardFile: path.join(ROOT, 'data', 'leaderboard.json'), log: () => {} }).then(s => {
     console.log('High Noon server running. Players join at:');
     const urls = lanUrls(s.port);
     for (const u of urls.length ? urls : [`http://localhost:${s.port}`]) console.log('  ' + u);
     console.log(`Admin: http://localhost:${s.port}/admin`);
+    console.log(`Big screen: http://localhost:${s.port}/screen`);
   }).catch(err => {
     const why = err.code === 'EADDRINUSE' ? `port ${port} is already in use. Is the server already running in another window?` : err.message;
     console.error('Could not start server:', why); process.exit(1);

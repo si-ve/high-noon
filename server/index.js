@@ -17,12 +17,12 @@ export function lanUrls(port) {
   return urls;
 }
 
-export async function startServer({ port = DEFAULT_PORT, host = '0.0.0.0', config, log = console.log } = {}) {
+export async function startServer({ port = DEFAULT_PORT, host = '0.0.0.0', config, heartbeatMs, log = console.log } = {}) {
   const game = new Game({ config });
   let net, boundPort = port;
   const handler = createHttpHandler({ game, net: { kick: id => net.kick(id) }, rootDir: ROOT, getPort: () => boundPort });
   const server = http.createServer(handler);
-  net = attachNet(server, game);
+  net = attachNet(server, game, { heartbeatMs });
   await new Promise((resolve, reject) => { server.once('error', reject); server.listen(port, host, resolve); });
   boundPort = server.address().port;
 

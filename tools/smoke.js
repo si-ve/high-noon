@@ -5,7 +5,7 @@ const fail = reason => { console.log('SMOKE FAIL: ' + reason); process.exit(1); 
 process.on('uncaughtException', e => fail('uncaught exception: ' + (e.stack || e)));
 process.on('unhandledRejection', e => fail('unhandled rejection: ' + (e.stack || e)));
 
-const srv = await startServer({ port: 0, host: '127.0.0.1', log: () => {}, config: { roundsToWin: 2, freezeTime: 1, roundTime: 25, roundEndTime: 1, matchEndTime: 2 } });
+const srv = await startServer({ port: 0, host: '127.0.0.1', log: () => {}, config: { roundsToWin: 2, freezeTime: 1, roundTime: 25, roundEndTime: 1, matchEndTime: 2, bombTime: 18 } });
 const url = `http://127.0.0.1:${srv.port}`;
 const bots = [];
 for (let i = 0; i < 6; i++) bots.push(await createBot(url, 'Bot' + (i + 1)));
@@ -33,5 +33,22 @@ const minSnaps = 30 * elapsed * 0.8;
 for (const b of bots) if (b.snaps < minSnaps) fail(`bot ${b.id} got ${b.snaps} snaps < ${Math.round(minSnaps)} in ${elapsed.toFixed(1)}s (tick rate not holding)`);
 if (kills === 0) console.log('WARN: no kills happened (bots may be blocked by map geometry)');
 console.log(JSON.stringify({ rounds: finalScore.outlaws + finalScore.lawmen, finalScore, kills, buys, seconds: +elapsed.toFixed(1), snapsPerBot: bots.map(b => b.snaps) }));
+
+// Second match, nobody shoots: the carrier has to walk in and plant; first the Lawmen defuse, then they let it blow.
+const seen = type => bots[0].events.some(e => e.type === type);
+const until = async (cond, label) => {
+  const end = Date.now() + 60000;
+  while (!cond()) { if (Date.now() > end) fail('timeout waiting for ' + label + ' (bomb ' + JSON.stringify(bots[0].last?.bomb) + ')'); await new Promise(r => setTimeout(r, 100)); }
+};
+bots.forEach(b => { b.peaceful = true; });
+bots[0].events.length = 0;
+const again = await (await fetch(url + '/api/admin/start', { method: 'POST', body: '{}' })).json();
+if (!again.ok) fail('second start refused: ' + JSON.stringify(again));
+await until(() => seen('planted'), 'the plant');
+await until(() => seen('defused'), 'the defuse');
+bots.forEach(b => { b.noDefuse = true; });
+await until(() => seen('bombExplode'), 'the explosion');
+await until(() => bots[0].events.some(e => e.type === 'roundWon' && e.reason === 'explosion'), 'the explosion round result');
+console.log('objective: planted, defused and exploded over the network');
 bots.forEach(b => b.close()); await srv.close();
 console.log('SMOKE PASS'); process.exit(0);

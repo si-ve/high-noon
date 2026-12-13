@@ -15,6 +15,7 @@ export const TEST_MAP = {
     lawmen: Array.from({ length: 8 }, (_, i) => [10, 0, -7 + i * 2]),
   },
   overview: { pos: [0, 40, 30], yaw: 0, pitch: -1 },
+  site: { x: 0, z: 0, radius: 7 },
 };
 export const cmd = (seq, o = {}) => ({ seq, keys: { f: false, b: false, l: false, r: false, j: false }, yaw: 0, pitch: 0, fire: false, reload: false, slot: 0, ...o });
 export function place(p, x, z, yaw = 0, pitch = 0) { Object.assign(p, { x, y: 0, z, vx: 0, vy: 0, vz: 0, onGround: true, yaw, pitch }); }

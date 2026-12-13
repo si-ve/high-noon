@@ -6,7 +6,7 @@ export function yawToward(fromX, fromZ, toX, toZ) {
   return Math.atan2(-(toX - fromX), -(toZ - fromZ));
 }
 
-import { GRAVITY, JUMP_VELOCITY, PLAYER_HALF_WIDTH, PLAYER_HEIGHT, WALK_SPEED } from './constants.js';
+import { GRAVITY, JUMP_VELOCITY, PLAYER_HALF_WIDTH, PLAYER_HEIGHT, SNEAK_FACTOR, WALK_SPEED } from './constants.js';
 
 const EPS = 1e-4;
 
@@ -33,7 +33,8 @@ export function movePlayer(body, keys, yaw, dt, boxes) {
   let wx = -Math.sin(yaw) * fwd + Math.cos(yaw) * side;
   let wz = -Math.cos(yaw) * fwd - Math.sin(yaw) * side;
   const len = Math.hypot(wx, wz);
-  if (len > 0) { wx = wx / len * WALK_SPEED; wz = wz / len * WALK_SPEED; }
+  const speed = keys.walk ? WALK_SPEED * SNEAK_FACTOR : WALK_SPEED;
+  if (len > 0) { wx = wx / len * speed; wz = wz / len * speed; }
   body.vx = wx; body.vz = wz;
   if (keys.j && body.onGround) body.vy = JUMP_VELOCITY;
   body.vy -= GRAVITY * dt;

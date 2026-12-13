@@ -4,7 +4,7 @@ import { lanUrls } from './index.js';
 
 export const isLoopback = addr => addr === '127.0.0.1' || addr === '::1' || addr === '::ffff:127.0.0.1';
 
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.svg': 'image/svg+xml', '.json': 'application/json' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.svg': 'image/svg+xml', '.json': 'application/json', '.mp3': 'audio/mpeg' };
 
 export function createHttpHandler({ game, net, rootDir, getPort = () => 0 }) {
   const mounts = [
@@ -12,6 +12,7 @@ export function createHttpHandler({ game, net, rootDir, getPort = () => 0 }) {
     ['/vendor/three/', path.join(rootDir, 'node_modules', 'three', 'build')],
     ['/js/', path.join(rootDir, 'public', 'js')],
     ['/css/', path.join(rootDir, 'public', 'css')],
+    ['/music/', path.join(rootDir, 'public', 'music')],
   ];
   const pub = path.join(rootDir, 'public');
   const send = (res, status, body, type = 'application/json') => {
@@ -33,6 +34,7 @@ export function createHttpHandler({ game, net, rootDir, getPort = () => 0 }) {
       const r = game.rounds;
       return send(res, 200, {
         phase: r.phase, round: r.round, score: r.score, roundsToWin: game.cfg.roundsToWin, urls: lanUrls(getPort()),
+        config: { roundsToWin: game.cfg.roundsToWin, roundTime: game.cfg.roundTime, freezeTime: game.cfg.freezeTime, bombTime: game.cfg.bombTime },
         players: [...game.players.values()].map(p => ({ id: p.id, name: p.name, team: p.team, kills: p.kills, deaths: p.deaths, money: p.money, alive: p.alive })),
       });
     }
@@ -42,7 +44,9 @@ export function createHttpHandler({ game, net, rootDir, getPort = () => 0 }) {
     if (route === 'start') return send(res, 200, game.startMatch());
     if (route === 'stop') { game.stopMatch(); return send(res, 200, { ok: true }); }
     if (route === 'kick') return send(res, 200, { ok: net.kick(body.id) });
-    if (route === 'config') return send(res, 200, game.setRoundsToWin(body.roundsToWin));
+    if (route === 'config') return send(res, 200, game.setConfig(body));
+    if (route === 'team') return send(res, 200, game.moveToTeam(body.id, body.team));
+    if (route === 'shuffle') return send(res, 200, game.shuffleTeams());
     return send(res, 404, 'Not found', 'text/plain');
   }
 

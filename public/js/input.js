@@ -1,24 +1,28 @@
 const SENSITIVITY = 0.0022;
 const PITCH_LIMIT = 1.5;
-const MOVE_KEYS = { KeyW: 'f', KeyS: 'b', KeyA: 'l', KeyD: 'r', Space: 'j' };
+const MOVE_KEYS = { KeyW: 'f', KeyS: 'b', KeyA: 'l', KeyD: 'r', Space: 'j', ShiftLeft: 'walk', ShiftRight: 'walk' };
 
 export function createInput(canvas) {
   const down = new Set();
-  const listeners = [];
-  let yaw = 0, pitch = 0, firing = false, reloadEdge = false, slotEdge = 0, override = null;
+  const listeners = [], wheelListeners = [];
+  let yaw = 0, pitch = 0, firing = false, aiming = false, reloadEdge = false, slotEdge = 0, override = null, sens = 1, zoomFactor = 1;
   const locked = () => document.pointerLockElement === canvas;
 
   canvas.addEventListener('click', () => { if (!locked()) canvas.requestPointerLock?.(); });
   document.addEventListener('mousemove', e => {
     if (!locked()) return;
-    yaw -= e.movementX * SENSITIVITY;
-    pitch = Math.max(-PITCH_LIMIT, Math.min(PITCH_LIMIT, pitch - e.movementY * SENSITIVITY));
+    const k = SENSITIVITY * sens * zoomFactor;
+    yaw -= e.movementX * k;
+    pitch = Math.max(-PITCH_LIMIT, Math.min(PITCH_LIMIT, pitch - e.movementY * k));
   });
-  document.addEventListener('mousedown', e => { if (e.button === 0 && locked()) firing = true; });
-  document.addEventListener('mouseup', e => { if (e.button === 0) firing = false; });
-  addEventListener('blur', () => { down.clear(); firing = false; });
-  document.addEventListener('pointerlockchange', () => { if (!locked()) firing = false; });
+  document.addEventListener('mousedown', e => { if (!locked()) return; if (e.button === 0) firing = true; if (e.button === 2) aiming = true; });
+  document.addEventListener('mouseup', e => { if (e.button === 0) firing = false; if (e.button === 2) aiming = false; });
+  document.addEventListener('contextmenu', e => e.preventDefault());
+  document.addEventListener('wheel', e => { if (locked() && e.deltaY) wheelListeners.forEach(fn => fn(Math.sign(e.deltaY))); }, { passive: true });
+  addEventListener('blur', () => { down.clear(); firing = false; aiming = false; listeners.forEach(fn => fn('Tab', false)); });
+  document.addEventListener('pointerlockchange', () => { if (!locked()) { firing = false; aiming = false; } });
   addEventListener('keydown', e => {
+    if (e.target instanceof HTMLInputElement && e.target.type !== 'range') return;   // typing a name, not a focused slider
     if (e.code === 'Tab') e.preventDefault();   // also for auto-repeat, or focus escapes the page while the scoreboard is held
     if (e.repeat) return;
     if (handleKey(e.code)) return;
@@ -38,16 +42,22 @@ export function createInput(canvas) {
   return {
     look: () => ({ yaw: override?.yaw ?? yaw, pitch: override?.pitch ?? pitch }),
     setLook(y, p) { yaw = y; pitch = p; },
-    locked, onKey: fn => listeners.push(fn), press: handleKey,
+    locked, lock: () => canvas.requestPointerLock?.(), unlock: () => document.exitPointerLock?.(),
+    onKey: fn => listeners.push(fn), onWheel: fn => wheelListeners.push(fn), press: handleKey,
+    selectSlot: n => { slotEdge = n; },
     setOverride: o => { override = o; },
+    setSensitivity: v => { sens = v; },
+    setZoomFactor: v => { zoomFactor = v; },
+    aiming: () => aiming || !!override?.zoom,
+    using: () => down.has('KeyE') || !!override?.use,
     sample() {
-      const keys = { f: false, b: false, l: false, r: false, j: false };
+      const keys = { f: false, b: false, l: false, r: false, j: false, walk: false };
       for (const [code, k] of Object.entries(MOVE_KEYS)) if (down.has(code)) keys[k] = true;
       const o = override;
       if (o?.keys) Object.assign(keys, o.keys);
       const s = {
         keys, yaw: o?.yaw ?? yaw, pitch: o?.pitch ?? pitch,
-        fire: firing || !!o?.fire, reload: reloadEdge || !!o?.reload, slot: o?.slot || slotEdge,
+        fire: firing || !!o?.fire, reload: reloadEdge || !!o?.reload, slot: o?.slot || slotEdge, use: down.has('KeyE') || !!o?.use,
       };
       reloadEdge = false; slotEdge = 0;
       return s;

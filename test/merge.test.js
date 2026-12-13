@@ -1,0 +1,28 @@
+import { test } from 'node:test'; import assert from 'node:assert/strict';
+import * as THREE from 'three';
+import { bakeStatic, brightenInside, mergeColored } from '../public/js/merge.js';
+import { MAP } from '../shared/map.js';
+
+const box = (color, x, extra) => { const m = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial({ color, ...extra })); m.position.x = x; return m; };
+
+test('plain coloured boxes are baked into one mesh that keeps their places and colours', () => {
+  const g = new THREE.Group(), sub = new THREE.Group(); sub.position.z = 10;
+  sub.add(box('#0000ff', 5)); g.add(box('#ff0000', -5), sub, box('#ffd27a', 0, { emissive: '#ffb23c' }));
+  bakeStatic(g);
+  const meshes = []; g.traverse(o => { if (o.isMesh) meshes.push(o); });
+  assert.equal(meshes.length, 2, 'one baked mesh plus the glowing lantern');
+  const baked = meshes.find(m => m.material.vertexColors), geo = baked.geometry;
+  geo.computeBoundingBox();
+  assert.deepEqual([geo.boundingBox.min.x, geo.boundingBox.max.x, geo.boundingBox.max.z], [-5.5, 5.5, 10.5]);
+  const pos = geo.attributes.position, col = geo.attributes.color;
+  for (let i = 0; i < pos.count; i++) assert.equal(pos.getX(i) < 0 ? col.getX(i) : col.getZ(i), 1, 'red on the left, blue on the right');
+});
+
+test('surfaces facing into a room are brightened, the outside of the same wall is not', () => {
+  const wall = box('#808080', 0); wall.scale.set(1, 3, 12); wall.position.set(-25.5, 1.5, -17); wall.updateMatrixWorld(true);   // saloon side wall
+  const geo = mergeColored([wall]), before = geo.attributes.color.getX(0);
+  brightenInside(geo, MAP.interiors, 1.6);
+  const n = geo.attributes.normal, c = geo.attributes.color;
+  for (let i = 0; i < c.count; i++) if (n.getX(i) !== 0) assert.ok(Math.abs(c.getX(i) - before * (n.getX(i) > 0 ? 1.6 : 1)) < 1e-6, `normal ${n.getX(i)} colour ${c.getX(i)}`);
+  assert.equal(MAP.interiors.length, 4);
+});

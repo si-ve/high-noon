@@ -4,7 +4,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #1b120c; col
 canvas#game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
 #join { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: radial-gradient(ellipse at center, #8a5a33 0%, #2b1a10 100%); z-index: 20; }
 #join[hidden], #hud[hidden], [hidden] { display: none !important; }
-.card { background: var(--paper); color: var(--dark); border: 6px double var(--dark); padding: 28px 36px; text-align: center; box-shadow: 0 8px 30px #000a; min-width: 320px; }
+.card { background: var(--paper); color: var(--dark); border: 6px double var(--dark); max-width: 560px; max-height: 96vh; overflow: auto; padding: 20px 36px; text-align: center; box-shadow: 0 8px 30px #000a; min-width: 320px; }
 .card h1 { margin: 0; font-size: 52px; letter-spacing: 6px; color: var(--red); text-shadow: 2px 2px 0 var(--tan); }
 .card .sub { margin: 4px 0 18px; font-style: italic; }
 .card input { width: 100%; font: inherit; font-size: 20px; padding: 8px 10px; border: 3px solid var(--dark); background: #fff8e8; color: var(--dark); text-align: center; }
@@ -28,8 +28,8 @@ canvas#game { position: fixed; inset: 0; width: 100%; height: 100%; display: blo
 #killfeed { right: 12px; top: 12px; text-align: right; font-size: 16px; }
 #killfeed div { background: #000a; margin-bottom: 3px; padding: 2px 8px; }
 #center { left: 50%; top: 22%; transform: translateX(-50%); font-size: 32px; text-align: center; white-space: nowrap; }
-#spectating { left: 50%; bottom: 70px; transform: translateX(-50%); font-size: 20px; background: #000a; padding: 4px 14px; }
-#help { left: 12px; top: 12px; font-size: 12px; opacity: .7; font-weight: normal; }
+#spectating { left: 50%; bottom: 116px; white-space: nowrap; transform: translateX(-50%); font-size: 20px; background: #000a; padding: 4px 14px; }
+#help { left: 12px; top: 196px; font-size: 12px; opacity: .7; font-weight: normal; }
 #scoreboard { left: 50%; top: 50%; transform: translate(-50%, -50%); min-width: 440px; background: #000c; border: 3px double var(--tan); padding: 12px 18px; }
 #scoreboard table { width: 100%; border-collapse: collapse; }
 #scoreboard th, #scoreboard td { text-align: left; padding: 2px 8px; }
@@ -41,3 +41,44 @@ canvas#game { position: fixed; inset: 0; width: 100%; height: 100%; display: blo
 #team-switch { left: 50%; bottom: 24px; transform: translateX(-50%); pointer-events: auto; font: inherit; font-size: 16px; padding: 6px 14px; background: var(--dark); color: var(--paper); border: 2px solid var(--tan); cursor: pointer; }
 
 #spectating:empty, #center:empty, #timer:empty { display: none; }
+
+#howto { margin-top: 10px; font-size: 14px; font-weight: normal; line-height: 1.5; text-align: left; border-top: 2px dashed var(--tan); padding-top: 10px; }
+#howto kbd { font: inherit; font-weight: bold; border: 1px solid var(--dark); border-radius: 3px; padding: 0 4px; }
+.credits { font-size: 11px; font-weight: normal; opacity: .6; margin-top: 8px; }
+#minimap { left: 12px; top: 12px; width: 220px; border: 2px solid var(--tan); box-shadow: 0 0 8px #000a; }
+#help { top: 200px; }
+#team-badge { left: 20px; bottom: 72px; font-size: 18px; padding: 3px 12px; border: 2px solid; background: #000b; }
+#team-badge.outlaws { color: #ff8a7a; border-color: #c0392b; }
+#team-badge.lawmen { color: #9cc4ff; border-color: #3b7bd8; }
+#round { top: 84px; left: 50%; transform: translateX(-50%); font-size: 14px; white-space: nowrap; }
+#objective { top: 106px; left: 50%; transform: translateX(-50%); font-size: 17px; color: #ffe36b; white-space: nowrap; }
+#timer.fuse { color: #ff5a3a; border-color: #ff5a3a; animation: pulse .6s infinite alternate; }
+@keyframes pulse { from { box-shadow: 0 0 0 #f00; } to { box-shadow: 0 0 18px #f33; } }
+#prompt { left: 50%; top: 62%; transform: translateX(-50%); font-size: 22px; white-space: nowrap; }
+#progress { left: 50%; top: 68%; transform: translateX(-50%); width: 280px; height: 16px; border: 2px solid var(--paper); background: #000a; }
+#progress-fill { height: 100%; width: 0; background: #ffb43c; }
+#weapons { right: 20px; bottom: 100px; text-align: right; font-size: 15px; }
+#weapons div { padding: 2px 8px; margin-top: 2px; background: #0007; opacity: .65; white-space: pre; }
+#weapons div.current { opacity: 1; background: #000c; border-right: 4px solid var(--tan); }
+#reloading { left: 50%; top: 56%; transform: translateX(-50%); font-size: 18px; }
+#deathinfo { left: 50%; top: 30%; transform: translateX(-50%); font-size: 22px; color: #ff9a8a; white-space: nowrap; }
+#netwarn { left: 50%; top: 40%; transform: translateX(-50%); font-size: 24px; background: #8b1e1e; padding: 10px 18px; white-space: nowrap; z-index: 5; }
+#damage { inset: 0; opacity: 0; background: radial-gradient(ellipse at center, transparent 45%, rgba(190,10,0,.85) 100%); }
+#hitdir { left: 50%; top: 50%; width: 260px; height: 260px; margin: -130px 0 0 -130px; opacity: 0; }
+#hitdir span { position: absolute; left: 50%; top: 0; margin-left: -24px; border-left: 24px solid transparent; border-right: 24px solid transparent; border-bottom: 34px solid #ff2a1a; filter: drop-shadow(0 0 4px #000); }
+#scope { inset: 0; background: radial-gradient(circle at center, transparent 0, transparent 36vh, rgba(0,0,0,.93) 37vh); }
+#scope::before, #scope::after { content: ''; position: absolute; background: #000c; }
+#scope::before { left: 50%; top: 14vh; bottom: 14vh; width: 1px; }
+#scope::after { top: 50%; left: calc(50% - 36vh); right: calc(50% - 36vh); height: 1px; }
+#endscreen { left: 50%; top: 50%; transform: translate(-50%, -50%); background: #1b0f08ee; border: 4px double var(--tan); padding: 18px 30px; text-align: center; min-width: 560px; max-height: 80vh; overflow: hidden; z-index: 4; }
+#endscreen h2 { margin: 0 0 4px; font-size: 34px; letter-spacing: 2px; }
+#endscreen h2.outlaws { color: #ff8a7a; } #endscreen h2.lawmen { color: #9cc4ff; }
+#endscreen .mvp { color: #ffe36b; font-size: 20px; margin: 10px 0; }
+#endscreen table { width: 100%; border-collapse: collapse; text-align: left; font-size: 15px; }
+#endscreen th, #endscreen td { padding: 2px 8px; } #endscreen tr.me { background: #c8a16533; }
+#settings { left: 50%; top: 50%; transform: translate(-50%, -50%); background: #1b0f08f2; border: 4px double var(--tan); padding: 16px 28px; pointer-events: auto; min-width: 340px; z-index: 6; }
+#settings h3 { margin: 0 0 8px; color: var(--tan); }
+#settings label { display: flex; justify-content: space-between; gap: 16px; align-items: center; margin: 8px 0; }
+#settings button { width: 100%; margin-top: 10px; font: inherit; padding: 8px; background: var(--red); color: var(--paper); border: 2px solid var(--tan); cursor: pointer; }
+#center { z-index: 3; }
+#deathinfo:empty, #prompt:empty, #reloading:empty, #objective:empty, #team-badge:empty, #round:empty { display: none; }

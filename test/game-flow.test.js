@@ -86,5 +86,5 @@ test('drainEvents returns events once; roster() clears rosterDirty; kill sets it
   assert.ok(game.drainEvents().length > 0); assert.equal(game.drainEvents().length, 0);
   killB(game, a, b); assert.equal(game.rosterDirty, true);
   const r = game.roster(); assert.equal(game.rosterDirty, false);
-  assert.deepEqual(r.find(p => p.id === a.id), { id: a.id, name: 'A', team: 'outlaws', kills: 1, deaths: 0, alive: true });
+  assert.deepEqual(r.find(p => p.id === a.id), { id: a.id, name: 'A', team: 'outlaws', kills: 1, deaths: 0, alive: true, money: a.money, plants: 0, defuses: 0 });
 });

@@ -1,0 +1,30 @@
+// Small pure helpers for the client (unit-tested in Node).
+import { WEAPONS } from '../../shared/weapons.js';
+
+export function nextSlot(weapons, current, dir) {
+  const slots = Object.keys(weapons).map(id => WEAPONS[id].slot).sort((a, b) => a - b);
+  const i = slots.indexOf(WEAPONS[current]?.slot);
+  return slots[(i + dir + slots.length) % slots.length] ?? 0;
+}
+
+// Direction of incoming damage relative to where I look: 0 front, +PI/2 right, ±PI behind.
+export function hitAngle(myYaw, me, from) {
+  const toSource = Math.atan2(-(from[0] - me.x), -(from[2] - me.z));
+  const d = myYaw - toSource;
+  return Math.atan2(Math.sin(d), Math.cos(d));
+}
+
+export function musicFor(screen, iWon = false) {
+  switch (screen) {
+    case 'menu': case 'lobby': return 'cowboys';
+    case 'freeze': case 'roundEnd': return 'desert';
+    case 'matchEnd': return iWon ? 'cowboys' : 'failure';
+    default: return null;            // silent while fighting, so shots and footsteps stay audible
+  }
+}
+
+export function mvp(roster) {
+  const obj = p => (p.plants ?? 0) + (p.defuses ?? 0);
+  const best = [...roster].sort((a, b) => b.kills - a.kills || obj(b) - obj(a) || a.deaths - b.deaths)[0];
+  return best && (best.kills > 0 || obj(best) > 0) ? best : null;
+}

@@ -3,7 +3,7 @@
 A Counter-Strike-1.6-style team shooter in a western town, for team events. One laptop runs the game server; everyone else joins in the browser over the Wi-Fi. Nothing to install for players.
 
 - Two teams: **Outlaws** vs **Lawmen**, 3D first-person, low-poly town "Dusty Gulch".
-- Elimination rounds (no bomb), CS-style money and buy menu, up to 16 players.
+- Outlaws try to blow up the middle of town with dynamite, Lawmen try to stop them. CS-style money and buy menu, up to 16 players.
 
 ## Host quick start
 
@@ -29,23 +29,45 @@ Everyone on the **same Wi-Fi** opens the printed address (e.g. `http://192.168.1
 | Mouse | aim (click the game once to capture the mouse) |
 | Left click | fire / throw |
 | Space | jump |
+| Shift (hold) | sneak: slow, no footstep sound |
+| E (hold) | plant / defuse the dynamite (stand still) |
+| Right mouse (hold) | zoom with the rifle |
+| Mouse wheel | switch weapon |
 | R | reload |
 | 1–4 | weapon slots (1 rifle/shotgun, 2 revolver, 3 knife, 4 dynamite) |
 | B | buy menu (freeze time only), then 1–3 to buy, 0 to close |
 | Tab (hold) | scoreboard |
 | M | switch team (lobby only, if teams stay balanced) |
-| Esc | release the mouse |
+| O or Esc | settings: mouse sensitivity, effects and music volume (Esc also releases the mouse) |
 
 Dead players spectate their teammates until the next round; click to switch the watched player.
 
 ## Admin page (host only)
 
-Open `http://localhost:3000/admin` **on the host machine**. Other devices get an error. From there you can start or stop the match, set the number of rounds to win, see all players and kick someone.
+Open `http://localhost:3000/admin` **on the host machine**. Other devices get an error. From there you can:
+
+- start or stop the match,
+- set rounds to win, round time, buy time and the dynamite fuse,
+- shuffle the teams or move a single player to the other team (lobby only),
+- see all players and kick someone.
 
 ## Rules
 
+### The dynamite
+
+- At the start of each round one random Outlaw carries the dynamite bundle. Only the Outlaws know who.
+- The carrier stands still inside the **red ring** in the middle of town and holds **E** for 3 s to plant it.
+- A planted bundle blows after **40 s**. A Lawman stands next to it and holds **E** for 6 s to defuse it.
+- **Explosion:** the Outlaws win the round, and everybody near the middle gets hurt or killed, both teams. **Defused:** the Lawmen win.
+- If the carrier dies, the bundle drops and another Outlaw picks it up by walking over it.
+- If the carrier does not touch mouse or keyboard for 15 s (walked off, other window), the bundle goes to another Outlaw.
+- If the Lawmen are all shot while it is planted, it still blows up before the next round starts, so run.
+- Planting and defusing each pay $300.
+
+### Rounds and money
+
 - Round flow: lobby → host starts → **freeze (12 s, buy)** → **live (2 min)** → round end (5 s) → … First team to **8 round wins** takes the match (configurable in the admin page), then everyone returns to the lobby.
-- A round ends when a whole team is eliminated. If time runs out, the **Lawmen** win.
+- A round ends when a team is eliminated, or with the explosion or the defuse. If time runs out before the dynamite is planted, the **Lawmen** win. Once it is planted, killing all Outlaws is not enough: the Lawmen still have to defuse.
 - Money: start $800, max $16000. Round win +$3250. Round loss +$1400, rising by $500 per loss in a row (max $3400). Kill reward depends on the weapon used (below).
 - Survivors keep their weapons into the next round. If you die, you lose everything you bought.
 - Players who join mid-round watch until the next freeze time.
@@ -83,11 +105,17 @@ Headshots do double damage. No friendly fire.
 - [ ] Shots hit and kill, kill feed and money update.
 - [ ] Dead players spectate.
 - [ ] The round ends and the next one starts.
+- [ ] An Outlaw can plant the dynamite, a Lawman can defuse it, and it explodes if nobody does.
+- [ ] Menu music plays and is silent during the fight.
 - [ ] The match ends and everyone returns to the lobby.
 - [ ] Kicking a player works.
 - [ ] Sound plays.
 - [ ] Movement and aiming feel smooth.
 
-## Known limitations / ideas after the MVP
+## Music
 
-No lag compensation (fine on a LAN), no bots, one map, no objective mode (plant dynamite at the bank), no mobile controls.
+"Wild West Music" by Umplix, released into the public domain (CC0): <https://opengameart.org/node/134201>. See `public/music/CREDITS.md`. It plays on the join screen, in the lobby, during buy time and at round end, and is served by your own server, so no internet is needed.
+
+## Known limitations
+
+No lag compensation (fine on a LAN), no bots, one map, no crouching, decorations (porches, cacti, horses) can be walked through, no mobile controls.

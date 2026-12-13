@@ -41,3 +41,11 @@ test('stopMatch from live returns to lobby; tick in lobby emits nothing', () => 
   const s = live(); assert.deepEqual(stopMatch(s), [{ type: 'phase', phase: 'lobby', round: 0 }]);
   assert.deepEqual(tickRound(s, 5, both), []);
 });
+test('objective: explosion → outlaws, defused → lawmen', () => {
+  const x = live(); assert.deepEqual(tickRound(x, 0.1, both, 'exploded')[0], { type: 'roundWon', team: 'outlaws', reason: 'explosion' });
+  const y = live(); assert.deepEqual(tickRound(y, 0.1, both, 'defused')[0], { type: 'roundWon', team: 'lawmen', reason: 'defused' });
+});
+test('objective planted: no timeout, outlaw wipe ignored, lawman wipe wins', () => {
+  const x = live(); assert.deepEqual(tickRound(x, 100, { outlaws: 0, lawmen: 1 }, 'planted'), []);
+  assert.equal(tickRound(x, 0.1, { outlaws: 0, lawmen: 0 }, 'planted')[0].team, 'outlaws');
+});

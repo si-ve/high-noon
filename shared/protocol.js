@@ -25,9 +25,9 @@ export function parseClientMessage(raw) {
         const slot = Number.isInteger(m.slot) && m.slot >= 0 && m.slot <= 4 ? m.slot : 0;
         return {
           t: 'input', seq: m.seq,
-          keys: { f: k.f === true, b: k.b === true, l: k.l === true, r: k.r === true, j: k.j === true },
+          keys: { f: k.f === true, b: k.b === true, l: k.l === true, r: k.r === true, j: k.j === true, walk: k.walk === true },
           yaw: wrapYaw(m.yaw), pitch: Math.max(-PITCH_LIMIT, Math.min(PITCH_LIMIT, m.pitch)),
-          fire: m.fire === true, reload: m.reload === true, slot,
+          fire: m.fire === true, reload: m.reload === true, slot, use: m.use === true,
         };
       }
       default: return null;

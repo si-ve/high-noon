@@ -7,7 +7,7 @@ const fmtTime = s => `${Math.floor(Math.ceil(s) / 60)}:${String(Math.ceil(s) % 6
 export function createHud() {
   const cache = {};
   const set = (id, text) => { if (cache[id] !== text) { cache[id] = text; $(id).textContent = text; } };
-  let baseMsg = '', centerTimer = 0;
+  let baseMsg = '', centerTimer = 0, damageAmount = 0, dirAmount = 0, weaponKey = '';
   const showBase = () => set('center', baseMsg);
 
   function ammoText(v) {
@@ -17,16 +17,45 @@ export function createHud() {
     if (w.kind === 'throw') return `x${st.count}`;
     return '—';
   }
+  function weaponBar(v) {
+    const key = v.alive ? Object.keys(v.weapons).join() + v.current : '';
+    if (key === weaponKey) return; weaponKey = key;
+    const items = v.alive ? Object.keys(v.weapons).map(id => WEAPONS[id]).sort((a, b) => a.slot - b.slot).map(w => {
+      const d = document.createElement('div'); d.textContent = `${w.slot}  ${w.name}`; if (w.id === v.current) d.className = 'current'; return d;
+    }) : [];
+    $('weapons').replaceChildren(...items);
+  }
   return {
     update(v) {
       set('hp', v.alive ? `♥ ${v.hp}` : '☠ dead');
       set('ammo', v.alive ? ammoText(v) : '');
       set('money', `$${v.money}`);
-      set('timer', v.phase === 'lobby' ? '' : fmtTime(v.timeLeft));
+      set('timer', v.phase === 'lobby' ? '' : v.fuse !== null ? `🧨 ${fmtTime(v.fuse)}` : fmtTime(v.timeLeft));
+      $('timer').classList.toggle('fuse', v.fuse !== null);
       set('score', `${TEAM_NAMES.outlaws} ${v.score.outlaws} – ${v.score.lawmen} ${TEAM_NAMES.lawmen}`);
-      $('crosshair').style.display = v.alive ? '' : 'none';
+      set('round', v.phase === 'lobby' ? `First to ${v.roundsToWin} rounds` : `Round ${v.round} · first to ${v.roundsToWin}`);
+      set('team-badge', `You ride with the ${TEAM_NAMES[v.team].toUpperCase()}`);
+      $('team-badge').className = v.team;
+      weaponBar(v);
+      $('crosshair').style.display = v.alive && !v.zoomed ? '' : 'none';
+      $('scope').hidden = !v.zoomed;
       $('ammo').style.opacity = v.reloading ? '0.5' : '1';
+      set('reloading', v.alive && v.reloading ? 'Reloading…' : '');
+      set('objective', v.objective);
+      set('prompt', v.prompt);
+      $('progress').hidden = !(v.progress > 0);
+      if (v.progress > 0) $('progress-fill').style.width = `${Math.min(100, v.progress * 100)}%`;
     },
+    // fade the damage indicators; call every frame
+    fade(dt) {
+      damageAmount = Math.max(0, damageAmount - dt * 1.4); dirAmount = Math.max(0, dirAmount - dt * 0.8);
+      $('damage').style.opacity = damageAmount; $('hitdir').style.opacity = Math.min(1, dirAmount);
+    },
+    damaged(amount, angle) {
+      damageAmount = Math.min(0.9, damageAmount + 0.3 + amount / 100);
+      if (angle !== null) { dirAmount = 1.4; $('hitdir').style.transform = `rotate(${angle}rad)`; }
+    },
+    setDeathInfo(text) { set('deathinfo', text); },
     setBaseMessage(text) { baseMsg = text; if (!centerTimer) showBase(); },
     center(text, seconds = 0) {
       clearTimeout(centerTimer); centerTimer = 0; set('center', text);
@@ -48,10 +77,10 @@ export function createHud() {
         const sec = document.createElement('div'); sec.className = team;
         const h = document.createElement('h3'); h.textContent = `${TEAM_NAMES[team]} – ${score[team]}`; sec.append(h);
         const t = document.createElement('table');
-        t.innerHTML = '<tr><th>Name</th><th>Kills</th><th>Deaths</th></tr>';
+        t.innerHTML = '<tr><th>Name</th><th>Kills</th><th>Deaths</th><th>Money</th></tr>';
         for (const p of roster.filter(r => r.team === team).sort((a, b) => b.kills - a.kills)) {
           const tr = document.createElement('tr'); if (!p.alive) tr.className = 'dead';
-          for (const v of [(p.alive ? '' : '☠ ') + p.name, p.kills, p.deaths]) { const td = document.createElement('td'); td.textContent = v; tr.append(td); }
+          for (const v of [(p.alive ? '' : '☠ ') + p.name, p.kills, p.deaths, '$' + p.money]) { const td = document.createElement('td'); td.textContent = v; tr.append(td); }
           t.append(tr);
         }
         sec.append(t); el.append(sec);

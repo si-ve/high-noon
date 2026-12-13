@@ -1,0 +1,38 @@
+// Top-down radar: walls, plant site, me, teammates and (if known) the dynamite. Enemies are never shown.
+const DOT = { outlaws: '#ff6b5a', lawmen: '#6aa8ff' };
+
+export function createMinimap(canvas, map) {
+  const { minX, maxX, minZ, maxZ } = map.size;
+  const scale = canvas.width / (maxX - minX);
+  canvas.height = Math.round((maxZ - minZ) * scale);
+  const g = canvas.getContext('2d');
+  const px = x => (x - minX) * scale, pz = z => (z - minZ) * scale;
+  const base = document.createElement('canvas'); base.width = canvas.width; base.height = canvas.height;
+  const b = base.getContext('2d');
+  b.fillStyle = 'rgba(40,24,12,0.72)'; b.fillRect(0, 0, base.width, base.height);
+  for (const box of map.boxes) {
+    if (box.kind === 'roof' || box.min[1] > 2) continue;
+    b.fillStyle = box.kind === 'cover' || box.kind === 'prop' ? '#8a6a45' : '#d6b98a';
+    b.fillRect(px(box.min[0]), pz(box.min[2]), Math.max(1, (box.max[0] - box.min[0]) * scale), Math.max(1, (box.max[2] - box.min[2]) * scale));
+  }
+  b.strokeStyle = '#ff4a3a'; b.lineWidth = 1.5; b.beginPath(); b.arc(px(map.site.x), pz(map.site.z), map.site.radius * scale, 0, Math.PI * 2); b.stroke();
+
+  return {
+    draw({ me, myYaw, myId, myTeam, others, bomb }) {
+      g.clearRect(0, 0, canvas.width, canvas.height); g.drawImage(base, 0, 0);
+      for (const [id, p] of others) {
+        if (id === myId || p.team !== myTeam || !p.alive) continue;
+        g.fillStyle = DOT[p.team]; g.beginPath(); g.arc(px(p.x), pz(p.z), 3, 0, Math.PI * 2); g.fill();
+        if (bomb?.carrier === id) { g.strokeStyle = '#ffe36b'; g.lineWidth = 2; g.beginPath(); g.arc(px(p.x), pz(p.z), 5.5, 0, Math.PI * 2); g.stroke(); }
+      }
+      if (bomb && bomb.x !== undefined && (bomb.state === 'planted' || bomb.state === 'dropped')) {
+        const on = bomb.state !== 'planted' || Math.floor(performance.now() / 300) % 2 === 0;
+        g.fillStyle = on ? '#ffe36b' : '#c0262a'; g.fillRect(px(bomb.x) - 4, pz(bomb.z) - 4, 8, 8);
+      }
+      if (me?.alive) {
+        g.save(); g.translate(px(me.x), pz(me.z)); g.rotate(-myYaw);
+        g.fillStyle = bomb?.mine ? '#ffe36b' : '#ffffff'; g.beginPath(); g.moveTo(0, -7); g.lineTo(4.5, 5); g.lineTo(-4.5, 5); g.closePath(); g.fill(); g.restore();
+      }
+    },
+  };
+}

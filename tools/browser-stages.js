@@ -7,6 +7,16 @@ export function stages(ctx) {
       const a = await st(A);
       check(a.render.remotePlayers === 1, 'A should render 1 remote player, got ' + a.render.remotePlayers);
       await A.screenshot({ path: `${OUT}/lobby-A.png` });
+      // Cheap enough for an ordinary laptop: few draw calls, and no per-pixel cost for a crowd of lights.
+      check(a.render.drawCalls <= 80, 'draw calls: ' + a.render.drawCalls);
+      check(a.render.pointLights <= 1, 'point lights: ' + a.render.pointLights);
+    }],
+    ['host-move', async () => {
+      const a = await st(A), b = await st(B), button = () => A.evaluate(() => document.getElementById('team-switch').textContent);
+      const name = t => t === 'outlaws' ? 'Outlaws' : 'Lawmen';
+      ctx.game.moveToTeam(a.id, b.team); await sleep(500);
+      check((await button()).includes(name(a.team)), 'after a host move the button must offer the old team, got: ' + await button());
+      ctx.game.moveToTeam(a.id, a.team); await sleep(500);
     }],
     ['buy', async () => {
       check((await admin('start', {})).ok, 'start match');
@@ -55,10 +65,100 @@ export function stages(ctx) {
         window.dispatchEvent(e); return e.defaultPrevented;
       }));
       check(prevented.every(Boolean), 'Tab keydown (incl. auto-repeat) must be preventDefault-ed, got ' + JSON.stringify(prevented));
+      await A.evaluate(() => window.dispatchEvent(new KeyboardEvent('keyup', { code: 'Tab', key: 'Tab', bubbles: true })));
       check(await A.evaluate(() => document.getElementById('team-switch').tabIndex === -1), 'team-switch button must not be tab-focusable');
       // Accidental Ctrl+W / reload while connected should ask for confirmation.
       const guarded = await A.evaluate(() => { const e = new Event('beforeunload', { cancelable: true }); window.dispatchEvent(e); return e.defaultPrevented; });
       check(guarded, 'beforeunload must be guarded while connected');
+    }],
+    ['dead-view', async () => {
+      const a = await st(A), b = await st(B);
+      const game = ctx.game, victim = game.players.get(a.id), killer = game.players.get(b.id);
+      check(victim.alive && killer.alive, 'both must be alive before the staged kill');
+      game.applyDamage(killer, victim, 999, false, 'revolver');
+      await until(async () => (await st(A)).me.alive === false, 2000, 'A dead');
+      await sleep(400);
+      const d = await st(A);
+      check(/Spectating Bob/.test(d.hud.spectating ?? ''), 'A should spectate Bob, got: ' + d.hud.spectating);
+      check(d.render.remotePlayers === 0, 'the watched player must not be drawn in front of the camera, visible models: ' + d.render.remotePlayers);
+      await A.screenshot({ path: `${OUT}/dead-A.png` });
+    }],
+    ['objective', async () => {
+      const game = ctx.game, ids = { a: (await st(A)).id, b: (await st(B)).id };
+      const put = (id, x, z) => Object.assign(game.players.get(id), { x, y: 0, z, vx: 0, vy: 0, vz: 0, onGround: true });
+      const carol = game.addPlayer('Carol').player;                    // joins the outlaws, as A's teammate
+      await until(async () => (await st(A)).phase === 'live' && (await st(A)).me.alive, 15000, 'next round live');
+      game.bomb.state = 'carried'; game.bomb.carrier = ids.a;
+      put(ids.a, 0, -4.5); put(ids.b, 25, 20); put(carol.id, -6, -5);
+      await sleep(700);
+      let a = await st(A), b = await st(B);
+      check(a.render.nameTags === 1, 'A should see one teammate name tag, got ' + a.render.nameTags);
+      check(b.render.nameTags === 0, 'B must not see enemy name tags, got ' + b.render.nameTags);
+      check(/OUTLAWS/.test(a.hud.badge) && /LAWMEN/.test(b.hud.badge), 'team badges: ' + a.hud.badge + ' / ' + b.hud.badge);
+      check(/first to 2/.test(a.hud.round), 'round label: ' + a.hud.round);
+      check(/carry the dynamite/.test(a.hud.objective), 'carrier objective: ' + a.hud.objective);
+      check(/Hold E to plant/.test(a.hud.prompt), 'plant prompt: ' + a.hud.prompt);
+      check(a.music.track === null, 'music must be silent in the fight, got ' + a.music.track);
+      await A.evaluate(() => window.__shoot.input({ use: true, yaw: 0, pitch: -0.5 }));
+      await sleep(1500); await A.screenshot({ path: `${OUT}/planting-A.png` });
+      await until(async () => (await st(A)).bomb.state === 'planted', 5000, 'planted');
+      await A.evaluate(() => window.__shoot.input(null));
+      await sleep(400);
+      a = await st(A); b = await st(B);
+      check(a.render.bombVisible && b.render.bombVisible, 'both see the planted bundle');
+      check(/🧨/.test(b.hud.timer), 'fuse timer: ' + b.hud.timer);
+      put(ids.a, -20, 3); put(ids.b, 0, -3.2);
+      await B.evaluate(() => window.__shoot.input({ use: true, yaw: 0, pitch: -0.6 }));
+      await sleep(2500); await B.screenshot({ path: `${OUT}/defusing-B.png` });
+      await until(async () => (await st(B)).bomb.state === 'defused', 7000, 'defused');
+      await B.evaluate(() => window.__shoot.input(null));
+    }],
+    ['settings', async () => {
+      await A.evaluate(() => window.__shoot.key('KeyO'));
+      await sleep(300);
+      check((await st(A)).settingsOpen, 'O opens the settings');
+      await A.screenshot({ path: `${OUT}/settings-A.png` });
+      await A.evaluate(() => window.__shoot.key('KeyO'));
+      check(!(await st(A)).settingsOpen, 'O closes the settings');
+      // With real keys, after touching a slider.
+      await A.evaluate(() => window.__shoot.key('KeyO'));
+      await A.click('#set-sfx'); await A.keyboard.press('o'); await sleep(200);
+      check(!(await st(A)).settingsOpen, 'O must still close the settings after using a slider');
+      await A.evaluate(() => window.__shoot.key('KeyO'));
+      await A.click('#set-music'); await sleep(350); await A.keyboard.press('Escape'); await sleep(200);
+      check(!(await st(A)).settingsOpen, 'Esc closes the settings');
+    }],
+    ['hidden-tab', async () => {
+      // Shots and explosions keep arriving while the tab is in the background and nothing is drawn.
+      const boom = n => A.evaluate(count => window.__shoot.feed(Array.from({ length: count }, () => ({ type: 'explode', pos: [0, 1, 0] }))), n);
+      await sleep(1000);
+      const hidden = await A.evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); window.__shoot.feed(Array.from({ length: 100 }, () => ({ type: 'explode', pos: [0, 1, 0] }))); const n = window.__shoot.state().render.effects; delete document.hidden; return n; });
+      check(hidden === 0, 'no effects may pile up in a hidden tab, got ' + hidden);
+      const flood = await A.evaluate(() => { window.__shoot.feed(Array.from({ length: 400 }, () => ({ type: 'explode', pos: [0, 1, 0] }))); return window.__shoot.state().render.effects; });
+      check(flood <= 200, 'effects must be capped, got ' + flood);
+    }],
+    ['match-end', async () => {
+      await until(async () => (await st(A)).endScreenOpen && (await st(B)).endScreenOpen, 8000, 'end screen');
+      await sleep(600);
+      const a = await st(A), b = await st(B);
+      check(a.music.track === 'failure' && b.music.track === 'cowboys', `result music: A ${a.music.track}, B ${b.music.track}`);
+      await A.screenshot({ path: `${OUT}/end-A.png` });
+      await until(async () => (await st(A)).phase === 'lobby', 15000, 'back in lobby');
+      await sleep(300);
+      check((await st(A)).music.track === 'cowboys', 'lobby music');
+    }],
+    ['explosion', async () => {
+      const game = ctx.game, id = (await st(A)).id;
+      check((await admin('start', {})).ok, 'start second match');
+      await until(async () => (await st(A)).phase === 'live', 10000, 'live');
+      const p = game.players.get(id);
+      Object.assign(p, { x: -16, y: 0, z: 1, vx: 0, vz: 0 });
+      Object.assign(game.bomb, { state: 'planted', carrier: null, x: 0, y: 0, z: -3, explodeAt: game.time + 1.2 });
+      await A.evaluate(() => window.__shoot.input({ yaw: -1.82, pitch: 0.12 }));
+      await until(async () => (await st(A)).bomb.state === 'exploded', 4000, 'explosion');
+      await sleep(250); await A.screenshot({ path: `${OUT}/explosion-A.png` });
+      check((await st(A)).render.effects > 20, 'big explosion effects');
+      await A.evaluate(() => window.__shoot.input(null));
     }],
   ];
 }

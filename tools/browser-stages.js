@@ -179,5 +179,30 @@ export function stages(ctx) {
       check((await st(A)).render.effects > 20, 'big explosion effects');
       await A.evaluate(() => window.__shoot.input(null));
     }],
+    ['hosting', async () => {
+      const game = ctx.game, id = (await st(A)).id, me = () => game.players.get(id);
+      const shown = sel => A.evaluate(x => !document.querySelector(x).hidden, sel);
+      check((await admin('stop', {})).ok, 'stop'); check((await admin('start', {})).ok, 'start');
+      await until(async () => (await st(A)).phase === 'live', 10000, 'live');
+      check((await admin('pause', { on: true })).ok, 'pause'); await sleep(300);
+      check(await shown('#paused'), 'PAUSED banner');
+      await admin('pause', { on: false }); await sleep(300); check(!await shown('#paused'), 'banner gone');
+      game.applyDamage(null, me(), 999, false, 'keg');
+      await until(async () => (await st(A)).me.alive === false, 2000, 'dead');
+      await sleep(300); check(/F to fly/.test((await st(A)).hud.spectating), 'offer to fly: ' + (await st(A)).hud.spectating);
+      await A.evaluate(() => window.__shoot.key('KeyF'));
+      await A.evaluate(() => window.__shoot.input({ keys: { j: true }, yaw: -1.57, pitch: -0.5 })); await sleep(900);
+      check(/Free camera/.test((await st(A)).hud.spectating), 'free camera: ' + (await st(A)).hud.spectating);
+      await A.screenshot({ path: `${OUT}/freecam-A.png` });
+      await A.evaluate(() => window.__shoot.input(null));
+      await admin('stop', {}); await sleep(600);
+      check(/Warm-up/.test((await st(A)).hud.center), 'warm-up text: ' + (await st(A)).hud.center);
+      await A.evaluate(() => window.__shoot.key('KeyB')); await sleep(200);
+      check((await st(A)).buyMenuOpen, 'free shop in the warm-up');
+      await A.evaluate(() => window.__shoot.key('Digit1'));
+      await until(async () => !!(await st(A)).me.weapons.rifle, 2000, 'free rifle');
+      await A.screenshot({ path: `${OUT}/warmup-A.png` });
+      await A.evaluate(() => window.__shoot.key('KeyB'));
+    }],
   ];
 }

@@ -18,11 +18,11 @@
 - [x] B4 Powder kegs: solid barrels at fixed spots; one hit or an explosion nearby blows them (radius 5, up to 80, both teams, credit to who set it off); back next round.
 
 ## Phase 3 — waiting and hosting
-- [ ] T2 Lobby warm-up: shooting allowed, free buying, respawn after 3 s; nothing counts.
-- [ ] T4 Dead players can fly around (F); host switch `deadCam` (default on).
-- [ ] D5 Rejoin during a match restores team, money, kills, deaths (client token, not name).
-- [ ] E1 Host can pause and resume.
-- [ ] E4 Presets on the admin page: quick, standard, long.
+- [x] T2 Lobby warm-up: shooting allowed, free buying, respawn after 3 s; nothing counts.
+- [x] T4 Dead players can fly around (F); host switch `deadCam` (default on).
+- [x] D5 Rejoin during a match restores team, money, kills, deaths (client token, not name).
+- [x] E1 Host can pause and resume.
+- [x] E4 Presets on the admin page: quick, standard, long.
 
 ## Phase 4 — cowboy vibe
 - [ ] C1 Cowboys with bandana, vest, holster, spurs; legs swing when walking.

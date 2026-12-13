@@ -34,7 +34,7 @@ export function createHttpHandler({ game, net, rootDir, getPort = () => 0 }) {
       const r = game.rounds;
       return send(res, 200, {
         phase: r.phase, round: r.round, score: r.score, roundsToWin: game.cfg.roundsToWin, urls: lanUrls(getPort()),
-        config: { roundsToWin: game.cfg.roundsToWin, roundTime: game.cfg.roundTime, freezeTime: game.cfg.freezeTime, bombTime: game.cfg.bombTime },
+        config: { roundsToWin: game.cfg.roundsToWin, roundTime: game.cfg.roundTime, freezeTime: game.cfg.freezeTime, bombTime: game.cfg.bombTime, deadCam: game.cfg.deadCam }, paused: game.paused,
         players: [...game.players.values()].map(p => ({ id: p.id, name: p.name, team: p.team, kills: p.kills, deaths: p.deaths, money: p.money, alive: p.alive })),
       });
     }
@@ -47,6 +47,7 @@ export function createHttpHandler({ game, net, rootDir, getPort = () => 0 }) {
     if (route === 'config') return send(res, 200, game.setConfig(body));
     if (route === 'team') return send(res, 200, game.moveToTeam(body.id, body.team));
     if (route === 'shuffle') return send(res, 200, game.shuffleTeams());
+    if (route === 'pause') return send(res, 200, game.setPaused(body.on));
     return send(res, 404, 'Not found', 'text/plain');
   }
 

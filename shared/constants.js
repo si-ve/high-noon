@@ -52,7 +52,7 @@ export const TEAMS = ['outlaws', 'lawmen'];
 export const TEAM_NAMES = { outlaws: 'Outlaws', lawmen: 'Lawmen' };
 
 export const PHASE_RULES = {
-  lobby: { move: true, fire: false, buy: false },
+  lobby: { move: true, fire: true, buy: true },      // warm-up
   freeze: { move: false, fire: false, buy: true },
   live: { move: true, fire: true, buy: false },
   roundEnd: { move: true, fire: true, buy: false },
@@ -73,3 +73,4 @@ export const WHISKEY_HEAL = 50;
 export const TIPSY_TIME = 4;
 export const KEG_DAMAGE = 80;
 export const KEG_RADIUS = 5;
+export const WARMUP_RESPAWN = 3;    // seconds until you are back in the lobby warm-up

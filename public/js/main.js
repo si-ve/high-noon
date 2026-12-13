@@ -10,6 +10,7 @@ import { createAudio } from './audio.js';
 import { createMusic } from './music.js';
 import { createMinimap } from './minimap.js';
 import { createEndScreen, createSettings } from './overlays.js';
+import { createFreeCam } from './freecam.js';
 import { chooseSpectateTarget, nextTarget } from './spectate.js';
 import { hitAngle, musicFor, nextSlot } from './logic.js';
 import { MAP } from '../../shared/map.js';
@@ -27,6 +28,7 @@ const audio = createAudio();
 const music = createMusic();
 const minimap = createMinimap($('minimap'), MAP);
 const endScreen = createEndScreen($('endscreen'));
+const freecam = createFreeCam();
 const buyMenu = createBuyMenu($('buymenu'), { onBuy: item => S.conn?.send({ t: 'buy', item }) });
 const settings = createSettings($('settings'), {
   onChange: v => { input.setSensitivity(v.sensitivity); audio.setVolume(v.sfx); music.setVolume(v.music); },
@@ -39,9 +41,10 @@ const S = {
   prevPos: null, spectateId: null, tabDown: false, cam: [0, 0, 0], stepTimers: new Map(), fuseTimer: 0, lastSnapAt: 0, matchWinner: null,
 };
 
+const WARMUP_TEXT = 'Warm-up – waiting for the host (B: free guns)';
 const BUY_ERRORS = {
   'no-money': 'Not enough money', 'slot-taken': 'You already carry a primary weapon', 'already-owned': 'You already carry that',
-  'not-buy-time': 'Buying is only possible during freeze time', 'not-alive': 'You are dead', 'unknown-item': 'Unknown item',
+  'not-buy-time': 'Buying is only possible during buy time and warm-up', 'not-alive': 'You are dead', 'unknown-item': 'Unknown item',
 };
 const nameOf = id => S.roster.find(p => p.id === id)?.name ?? '?';
 const weaponName = id => ({ bomb: 'Dynamite bundle', keg: 'Powder keg' }[id] ?? WEAPONS[id]?.name ?? id);
@@ -56,7 +59,8 @@ function requestTeamSwitch() {
   if (S.phase !== 'lobby' || !S.conn) return;
   S.conn.send({ t: 'team', team: S.team === 'outlaws' ? 'lawmen' : 'outlaws' });
 }
-const canMove = () => !!S.snap?.me.alive && PHASE_RULES[S.phase].move;
+const canMove = () => !!S.snap?.me.alive && !S.snap.paused && PHASE_RULES[S.phase].move;
+const canFly = () => !!S.snap && !S.snap.me.alive && S.phase !== 'lobby' && S.snap.deadCam;
 
 const ROUND_TEXT = {
   elimination: t => `${TEAM_NAMES[t]} win the round!`, timeout: t => `${TEAM_NAMES[t]} win the round! (time ran out)`,
@@ -105,11 +109,11 @@ function handleEvent(e) {
     case 'explode': renderer.explosion(e.pos); audio.explosion(dist(e.pos)); renderer.shake(Math.max(0, 0.8 - dist(e.pos) / 20)); break;
     case 'reload': if (e.id === S.id) audio.reload(); break;
     case 'kill': {
-      const killer = e.killer === null ? (e.weapon === 'keg' ? 'A powder keg' : 'The dynamite') : nameOf(e.killer);
-      hud.addKill(`${killer} [${weaponName(e.weapon)}] ${nameOf(e.victim)}${e.headshot ? ' ✶' : ''}`);
+      const killer = e.killer === null ? '' : nameOf(e.killer);
+      hud.addKill(`${killer} [${weaponName(e.weapon)}] ${nameOf(e.victim)}${e.headshot ? ' ✶' : ''}`.trim());
       if (e.victim === S.id) {
-        hud.center('You are dead – next round soon', 3);
-        hud.setDeathInfo(e.killer === null ? (e.weapon === 'keg' ? 'Blown up by a powder keg' : 'Blown up by the dynamite') : `Killed by ${killer} with ${weaponName(e.weapon)}${e.headshot ? ' (headshot)' : ''}`);
+        hud.center(S.phase === 'lobby' ? 'You are down – back in a moment' : 'You are dead – next round soon', 3);
+        if (S.phase !== 'lobby') hud.setDeathInfo(e.killer === null ? (e.weapon === 'keg' ? 'Blown up by a powder keg' : 'Blown up by the dynamite') : `Killed by ${killer} with ${weaponName(e.weapon)}${e.headshot ? ' (headshot)' : ''}`);
       }
       break;
     }
@@ -139,14 +143,15 @@ function onSnap(snap) {
     const mine = snap.players.find(p => p.id === S.id); if (mine) input.setLook(mine.yaw, 0);   // face the middle of the map
     hud.setDeathInfo('');
   }
+  buyMenu.update(snap.me.money, snap.phase, [...Object.keys(snap.me.weapons), ...(snap.me.whiskey ? ['whiskey'] : [])]);     // first, so the shop knows the phase before it opens
   if (prevPhase !== snap.phase) {
-    hud.setBaseMessage(snap.phase === 'lobby' ? 'Waiting for the host to start the match' : '');
+    hud.setBaseMessage(snap.phase === 'lobby' ? WARMUP_TEXT : '');
+    if (snap.phase === 'lobby') { hud.center(WARMUP_TEXT); hud.setDeathInfo(''); }     // drop any leftover round message
     updateTeamButton();
     if (snap.phase === 'freeze' && snap.me.alive) buyMenu.open();
     updateMusic();
   }
   if (prevTeam !== S.team) updateTeamButton();     // the host moved or shuffled us
-  buyMenu.update(snap.me.money, snap.phase, [...Object.keys(snap.me.weapons), ...(snap.me.whiskey ? ['whiskey'] : [])]);
   for (const e of snap.ev) handleEvent(e);
 }
 
@@ -166,7 +171,7 @@ async function join(name) {
   });
   c.on('buyResult', m => { if (!m.ok) hud.center(BUY_ERRORS[m.reason] ?? 'Cannot buy that', 2); });
   c.on('close', () => { S.connected = false; $('netwarn').hidden = false; });
-  hud.setBaseMessage('Waiting for the host to start the match'); updateTeamButton(); updateMusic();
+  hud.setBaseMessage(WARMUP_TEXT); updateTeamButton(); updateMusic();
 }
 
 input.onKey((code, isDown) => {
@@ -177,11 +182,12 @@ input.onKey((code, isDown) => {
   if (digit && buyMenu.handleDigit(Number(digit[1]))) return true;
   if (endScreen.isOpen() && (code === 'Enter' || code === 'Escape' || code === 'Space')) { endScreen.hide(); return true; }
   if (code === 'KeyM') { requestTeamSwitch(); return true; }
+  if (code === 'KeyF' && canFly()) { freecam.toggle(S.cam); return true; }
   // The Esc that released the mouse opened the panel; only a later one closes it.
   if (code === 'Escape' && settings.isOpen() && performance.now() - settingsOpenedAt > 250) { settings.close(); return true; }
   if (code === 'KeyO') { settings.toggle(); if (settings.isOpen()) input.unlock(); else input.lock(); return true; }
   if (code === 'KeyB') {
-    if (S.phase === 'freeze' && S.snap?.me.alive) buyMenu.toggle(); else hud.center('Buying is only possible during freeze time', 2);
+    if ((S.phase === 'freeze' || S.phase === 'lobby') && S.snap?.me.alive) buyMenu.toggle(); else hud.center(BUY_ERRORS['not-buy-time'], 2);
     return true;
   }
   return false;
@@ -259,7 +265,8 @@ function frame(now) {
   }
   const others = interp.sample(now);
   const me = S.snap?.me;
-  const watching = me && !me.alive && S.phase !== 'lobby' ? chooseSpectateTarget(S.snap.players, S.team, S.id, S.spectateId) : null;
+  if (freecam.on && !canFly()) freecam.stop();
+  const watching = me && !me.alive && S.phase !== 'lobby' && !freecam.on ? chooseSpectateTarget(S.snap.players, S.team, S.id, S.spectateId) : null;
   S.spectateId = watching;
   renderer.syncPlayers(others, S.id, watching, { myTeam: S.team, nameOf });
   renderer.setBomb(S.snap?.bomb);
@@ -276,10 +283,14 @@ function frame(now) {
   } else {
     renderer.setViewModel(null); renderer.setSway(0);
     const t = watching != null ? others.get(watching) : null;
-    if (t) { S.cam = [t.x, t.y + EYE_HEIGHT, t.z]; renderer.setCamera(t.x, t.y + EYE_HEIGHT, t.z, t.yaw, t.pitch); spectating = `Spectating ${nameOf(watching)} – click for next`; }
+    if (freecam.on && canFly()) {
+      const look = input.look(); S.cam = freecam.move(input.moveKeys(), look.yaw, look.pitch, dt);
+      renderer.setCamera(S.cam[0], S.cam[1], S.cam[2], look.yaw, look.pitch); spectating = 'Free camera – F to follow your team again';
+    } else if (t) { S.cam = [t.x, t.y + EYE_HEIGHT, t.z]; renderer.setCamera(t.x, t.y + EYE_HEIGHT, t.z, t.yaw, t.pitch); spectating = `Spectating ${nameOf(watching)} – click for next${S.snap.deadCam && S.phase !== 'lobby' ? ', F to fly' : ''}`; }
     else {
       const o = MAP.overview; S.cam = o.pos; renderer.setCamera(o.pos[0], o.pos[1], o.pos[2], o.yaw, o.pitch);
       if (me && S.phase !== 'lobby') spectating = 'Waiting for the next round';
+      else if (me && !me.alive) spectating = 'Back in a moment…';
     }
   }
   if (me) {
@@ -295,6 +306,7 @@ function frame(now) {
     });
     hud.fade(dt);
     hud.setSpectating(endScreen.isOpen() ? '' : spectating);
+    $('paused').hidden = !S.snap.paused;
     hud.showScoreboard(S.tabDown && !endScreen.isOpen(), S.roster, S.snap.score);
     const duel = S.snap.showdown?.ids;
     minimap.draw({ me: { ...predictor.body, alive: me.alive }, myYaw: input.look().yaw, myId: S.id, myTeam: S.team, others, bomb, kegs: S.snap.kegs, rival: duel?.includes(S.id) ? duel.find(id => id !== S.id) : null });

@@ -15,7 +15,7 @@ export function blastKegs(game, pos, radius, by) {
 }
 export function blowKeg(game, i, by) {
   if (game.blownKegs.has(i)) return;
-  game.blownKegs.add(i);
+  game.blownKegs.add(i); game.kegsBackAt = game.time + 10;     // only the lobby warm-up restores them mid-phase
   const pos = centre(kegBoxes(game.map)[i]);
   game.events.push({ type: 'keg', i, pos });
   for (const p of [...game.players.values()]) {

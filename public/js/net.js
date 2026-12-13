@@ -1,4 +1,12 @@
 // WebSocket client. connect(name) resolves after the server's welcome; rejects on reject/close/error.
+function token() {       // lets the server recognise this browser after a dropped connection
+  try {
+    let t = localStorage.getItem('highnoon-token');
+    if (!t) { t = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join(''); localStorage.setItem('highnoon-token', t); }
+    return t;
+  } catch { return undefined; }
+}
+
 export function connect(name) {
   return new Promise((resolve, reject) => {
     const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}`);
@@ -10,7 +18,7 @@ export function connect(name) {
       on: (type, fn) => { if (!handlers.has(type)) handlers.set(type, []); handlers.get(type).push(fn); },
       close: () => ws.close(),
     };
-    ws.onopen = () => ws.send(JSON.stringify({ t: 'join', name }));
+    ws.onopen = () => ws.send(JSON.stringify({ t: 'join', name, token: token() }));
     ws.onmessage = ev => {
       let m; try { m = JSON.parse(ev.data); } catch { return; }
       if (!welcomed) {

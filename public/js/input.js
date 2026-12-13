@@ -57,6 +57,7 @@ export function createInput(canvas) {
     setZoomFactor: v => { zoomFactor = v; },
     aiming: () => aiming || !!override?.zoom,
     using: () => down.has('KeyE') || !!override?.use,
+    moveKeys() { const keys = {}; for (const [code, k] of Object.entries(MOVE_KEYS)) if (down.has(code)) keys[k] = true; return { ...keys, ...override?.keys }; },
     sample() {
       const keys = { f: false, b: false, l: false, r: false, j: false, walk: false };
       for (const [code, k] of Object.entries(MOVE_KEYS)) if (down.has(code)) keys[k] = true;

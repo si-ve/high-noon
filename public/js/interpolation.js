@@ -17,6 +17,11 @@ export function createInterpolator(delayMs = INTERP_DELAY_MS) {
       buf.push({ t: serverTimeMs, players: new Map(players.map(p => [p.id, p])) });
       while (buf.length > 2 && buf[0].t < serverTimeMs - 1000) buf.shift();
     },
+    // Server time (seconds) of what sample() shows right now; sent with shots for lag compensation.
+    renderTime(clientNowMs) {
+      if (!buf.length) return undefined;
+      return Math.max(buf[0].t, Math.min(buf[buf.length - 1].t, clientNowMs - offset - delayMs)) / 1000;
+    },
     sample(clientNowMs) {
       const out = new Map();
       if (!buf.length) return out;

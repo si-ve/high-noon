@@ -28,3 +28,16 @@ export function mvp(roster) {
   const best = [...roster].sort((a, b) => b.kills - a.kills || obj(b) - obj(a) || a.deaths - b.deaths)[0];
   return best && (best.kills > 0 || obj(best) > 0) ? best : null;
 }
+
+// Mouse wheel and trackpad: every mouse notch is one step, one trackpad swipe (many small events) is one step.
+export function wheelStep(state, deltaY, now) {
+  const quiet = now - (state.seen ?? -1e9) > 180;
+  state.seen = now;
+  if (quiet) { state.sum = 0; state.done = false; }
+  const notch = Math.abs(deltaY) >= 90;
+  state.sum = (state.sum ?? 0) + deltaY;
+  if (notch ? now - (state.stepped ?? -1e9) < 60 : state.done || Math.abs(state.sum) < 40) return 0;
+  const dir = Math.sign(notch ? deltaY : state.sum);
+  state.sum = 0; state.done = true; state.stepped = now;
+  return dir;
+}

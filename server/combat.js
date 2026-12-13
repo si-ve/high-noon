@@ -6,9 +6,9 @@ export function spreadDir(yaw, pitch, spread, rng) {
   return viewDir(yaw + (rng() * 2 - 1) * spread, pitch + (rng() * 2 - 1) * spread);
 }
 
-export function fireHitscan({ origin, yaw, pitch, weapon, shooter, players, boxes, rng }) {
+export function fireHitscan({ origin, yaw, pitch, weapon, shooter, players, boxes, rng, extraSpread = 0 }) {
   const perTarget = new Map(), ends = [];
-  const pellets = weapon.pellets ?? 1, spread = weapon.spread ?? 0;
+  const pellets = weapon.pellets ?? 1, spread = (weapon.spread ?? 0) + extraSpread;
   for (let i = 0; i < pellets; i++) {
     const dir = spread > 0 ? spreadDir(yaw, pitch, spread, rng) : viewDir(yaw, pitch);
     let best = rayWorld(origin, dir, boxes, weapon.range), hit = null;
@@ -28,7 +28,7 @@ export function fireHitscan({ origin, yaw, pitch, weapon, shooter, players, boxe
 }
 
 export function fireMelee(args) {
-  return fireHitscan({ ...args, weapon: { ...args.weapon, pellets: 1, spread: 0 } });
+  return fireHitscan({ ...args, extraSpread: 0, weapon: { ...args.weapon, pellets: 1, spread: 0 } });
 }
 
 export function explosionDamage(pos, weapon, players, throwerTeam) {

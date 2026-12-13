@@ -38,6 +38,7 @@ export function createHud() {
       $('team-badge').className = v.team;
       weaponBar(v);
       $('crosshair').style.display = v.alive && !v.zoomed ? '' : 'none';
+      $('crosshair').style.transform = `scale(${(1 + v.spread * 22).toFixed(2)})`;    // wider while running or jumping
       $('scope').hidden = !v.zoomed;
       $('ammo').style.opacity = v.reloading ? '0.5' : '1';
       set('reloading', v.alive && v.reloading ? 'Reloading…' : '');

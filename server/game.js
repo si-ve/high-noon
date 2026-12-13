@@ -1,10 +1,11 @@
 import {
   BOMB_TIME, DEFUSE_TIME, EYE_HEIGHT, FREEZE_TIME, INPUT_QUEUE_MAX, MATCH_END_TIME, MAX_HP, MAX_INPUTS_PER_TICK,
-  PHASE_RULES, PLANT_TIME, ROUND_END_TIME, ROUND_TIME, ROUNDS_TO_WIN, SILENT_USE_TICKS, START_MONEY, TEAMS, TICK_DT,
+  FAN_INTERVAL, FAN_SPREAD, PHASE_RULES, PLANT_TIME, ROUND_END_TIME, ROUND_TIME, ROUNDS_TO_WIN, SILENT_USE_TICKS, START_MONEY, TEAMS, TICK_DT,
 } from '../shared/constants.js';
 import { MAP } from '../shared/map.js';
 import { viewDir, yawToward, movePlayer } from '../shared/physics.js';
-import { WEAPONS } from '../shared/weapons.js';
+import { moveSpread, WEAPONS } from '../shared/weapons.js';
+import { recordPositions, rewound } from './lagcomp.js';
 import { assignBomb, bombView, createBomb, dropIfCarrier, resetBomb, tickBomb } from './bomb.js';
 import { addMoney, roundPayout, tryBuy } from './economy.js';
 import { explosionDamage, fireHitscan, fireMelee, stepDynamite } from './combat.js';
@@ -57,7 +58,7 @@ export class Game {
     const list = this.map.spawns[p.team];
     const mates = [...this.players.values()].filter(q => q.team === p.team);
     const s = list[mates.indexOf(p) % list.length];
-    Object.assign(p, { x: s[0], y: s[1], z: s[2], vx: 0, vy: 0, vz: 0, onGround: true, alive: true, hp: MAX_HP, pitch: 0, nextFireAt: 0, reloadUntil: 0, using: false, sneaking: false });
+    Object.assign(p, { x: s[0], y: s[1], z: s[2], vx: 0, vy: 0, vz: 0, onGround: true, alive: true, hp: MAX_HP, pitch: 0, nextFireAt: 0, reloadUntil: 0, using: false, sneaking: false, fanning: false, history: [] });
     p.yaw = yawToward(s[0], s[2], 0, 0);
     p.inputQueue.length = 0;
   }
@@ -184,6 +185,7 @@ export class Game {
         if (p.alive) movePlayer(p, ZERO_KEYS, p.yaw, TICK_DT, this.map.boxes);
       } else p.silentTicks = 0;
     }
+    for (const p of this.players.values()) if (p.fanning) this.fan(p, rules);
     for (const p of this.players.values()) finishReload(p, this.time);
     for (const [id, d] of this.dynamites) {
       stepDynamite(d, dt, this.map.boxes);
@@ -195,6 +197,7 @@ export class Game {
     const objective = ['planted', 'exploded', 'defused'].includes(this.bomb.state) ? this.bomb.state : 'none';
     this.applyRoundEvents(tickRound(this.rounds, dt, alive, objective));
     this.time += dt; this.tickCount++;
+    recordPositions(this);
   }
   applyInput(p, cmd, rules) {
     // Compared with the previous command, not with p.yaw: respawning turns the player without them doing anything.
@@ -207,13 +210,21 @@ export class Game {
     p.using = cmd.use === true; p.sneaking = cmd.keys.walk === true;
     movePlayer(p, rules.move ? cmd.keys : ZERO_KEYS, p.yaw, TICK_DT, this.map.boxes);
     if (cmd.reload && startReload(p, this.time)) this.events.push({ type: 'reload', id: p.id });
-    if (cmd.fire && rules.fire) this.tryFire(p);
+    p.viewTime = cmd.at;
+    if (cmd.alt && !p.altHeld && rules.fire && p.current === 'revolver' && p.reloadUntil === 0 && p.weapons.revolver?.mag > 0) p.fanning = true;
+    p.altHeld = cmd.alt === true;
+    if (cmd.fire && !p.fanning && rules.fire) this.tryFire(p);
+  }
+  // Fanning the hammer: the rest of the cylinder, fast and wild, until empty or interrupted.
+  fan(p, rules) {
+    if (!p.alive || !rules.fire || p.current !== 'revolver' || p.reloadUntil > 0 || !(p.weapons.revolver?.mag > 0)) { p.fanning = false; return; }
+    this.tryFire(p, { extraSpread: FAN_SPREAD, interval: FAN_INTERVAL });
   }
   eye(p) { return [p.x, p.y + EYE_HEIGHT, p.z]; }
-  tryFire(p) {
+  tryFire(p, { extraSpread = 0, interval } = {}) {
     const w = WEAPONS[p.current];
     if (!w || this.time < p.nextFireAt || p.reloadUntil > 0) return;
-    const args = { origin: this.eye(p), yaw: p.yaw, pitch: p.pitch, weapon: w, shooter: p, players: [...this.players.values()], boxes: this.map.boxes, rng: this.rng };
+    const args = { origin: this.eye(p), yaw: p.yaw, pitch: p.pitch, weapon: w, shooter: p, players: rewound(this, p.viewTime), boxes: this.map.boxes, rng: this.rng, extraSpread: extraSpread + moveSpread(Math.hypot(p.vx, p.vz), p.onGround) };
     if (w.kind === 'throw') {
       const st = p.weapons[w.id]; if (!st || st.count <= 0) return;
       st.count--; if (st.count <= 0) { delete p.weapons[w.id]; switchToSlot(p, 2); }
@@ -226,7 +237,7 @@ export class Game {
     if (w.kind === 'hitscan') {
       if (!consumeAmmo(p)) { if (startReload(p, this.time)) this.events.push({ type: 'reload', id: p.id }); return; }
     }
-    p.nextFireAt = this.time + w.interval;
+    p.nextFireAt = this.time + (interval ?? w.interval);
     const r = w.kind === 'melee' ? fireMelee(args) : fireHitscan(args);
     this.events.push({ type: 'shot', id: p.id, weapon: w.id, from: args.origin, ends: r.ends });
     for (const h of r.hits) this.applyDamage(p, this.players.get(h.targetId), h.damage, h.headshot, w.id);

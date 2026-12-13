@@ -82,3 +82,6 @@ canvas#game { position: fixed; inset: 0; width: 100%; height: 100%; display: blo
 #settings button { width: 100%; margin-top: 10px; font: inherit; padding: 8px; background: var(--red); color: var(--paper); border: 2px solid var(--tan); cursor: pointer; }
 #center { z-index: 3; }
 #deathinfo:empty, #prompt:empty, #reloading:empty, #objective:empty, #team-badge:empty, #round:empty { display: none; }
+#crosshair { transition: transform .12s; }
+#endscreen { pointer-events: auto; }
+#endscreen button { margin-top: 12px; font: inherit; padding: 6px 18px; background: var(--red); color: var(--paper); border: 2px solid var(--tan); cursor: pointer; }

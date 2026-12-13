@@ -59,3 +59,6 @@ export const PHASE_RULES = {
   matchEnd: { move: false, fire: false, buy: false },
 };
 export const CARRIER_IDLE = 15;       // seconds without any key or mouse movement before the bundle moves to another outlaw
+export const MAX_REWIND = 0.3;       // lag compensation: how far back a shot may look
+export const FAN_INTERVAL = 0.12;    // fanning the hammer: seconds between shots
+export const FAN_SPREAD = 0.075;

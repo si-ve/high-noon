@@ -16,7 +16,8 @@ export function createEndScreen(root) {
         for (const v of [p.name, TEAM_NAMES[p.team], p.kills, p.deaths, p.plants, p.defuses]) tr.append(el('td', v));
         table.append(tr);
       }
-      root.append(table);
+      const close = el('button', 'Close (Enter)'); close.tabIndex = -1; close.addEventListener('click', () => { root.hidden = true; });
+      root.append(table, close);
       root.hidden = false;
     },
     hide() { root.hidden = true; },

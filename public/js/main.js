@@ -14,7 +14,7 @@ import { chooseSpectateTarget, nextTarget } from './spectate.js';
 import { hitAngle, musicFor, nextSlot } from './logic.js';
 import { MAP } from '../../shared/map.js';
 import { EYE_HEIGHT, PHASE_RULES, TEAM_NAMES, TICK_DT } from '../../shared/constants.js';
-import { WEAPONS } from '../../shared/weapons.js';
+import { moveSpread, WEAPONS } from '../../shared/weapons.js';
 
 const $ = id => document.getElementById(id);
 const renderer = createRenderer($('game'));
@@ -166,6 +166,7 @@ input.onKey((code, isDown) => {
   if (!isDown) return false;
   const digit = /^Digit(\d)$/.exec(code);
   if (digit && buyMenu.handleDigit(Number(digit[1]))) return true;
+  if (endScreen.isOpen() && (code === 'Enter' || code === 'Escape' || code === 'Space')) { endScreen.hide(); return true; }
   if (code === 'KeyM') { requestTeamSwitch(); return true; }
   // The Esc that released the mouse opened the panel; only a later one closes it.
   if (code === 'Escape' && settings.isOpen() && performance.now() - settingsOpenedAt > 250) { settings.close(); return true; }
@@ -176,7 +177,14 @@ input.onKey((code, isDown) => {
   }
   return false;
 });
-input.onWheel(dir => { const me = S.snap?.me; if (me?.alive) input.selectSlot(nextSlot(me.weapons, me.current, dir)); });
+// Quick notches step on from the slot just asked for, not from the (delayed) server answer.
+let wanted = { slot: 0, until: 0 };
+input.onWheel(dir => {
+  const me = S.snap?.me; if (!me?.alive) return;
+  const current = performance.now() < wanted.until ? Object.keys(me.weapons).find(id => WEAPONS[id].slot === wanted.slot) ?? me.current : me.current;
+  wanted = { slot: nextSlot(me.weapons, current, dir), until: performance.now() + 400 };
+  input.selectSlot(wanted.slot);
+});
 // Releasing the mouse with Esc opens the settings; capturing it again closes them.
 let wasLocked = false, settingsOpenedAt = 0;
 document.addEventListener('pointerlockchange', () => {
@@ -193,7 +201,7 @@ for (const type of ['pointerdown', 'keydown']) addEventListener(type, () => { au
 let last = performance.now(), acc = 0, seq = 0;
 function step() {
   const b = predictor.body; S.prevPos = { x: b.x, y: b.y, z: b.z };
-  const cmd = { seq: ++seq, ...input.sample() };
+  const cmd = { seq: ++seq, ...input.sample(), at: interp.renderTime(performance.now()) };
   S.conn.send({ t: 'input', ...cmd });
   if (S.snap.me.alive) predictor.apply(cmd, { boxes: MAP.boxes, canMove: canMove() });
 }
@@ -267,7 +275,9 @@ function frame(now) {
   if (me) {
     const bomb = S.snap.bomb;
     playAmbientSounds(dt, me, others, bomb);
+    const body = predictor.body;
     hud.update({
+      spread: moveSpread(Math.hypot(body.vx, body.vz), body.onGround),
       alive: me.alive, hp: me.hp, team: me.team, current: me.current, weapons: me.weapons, money: me.money, phase: S.phase,
       timeLeft: S.snap.timeLeft, fuse: bomb.state === 'planted' && S.phase === 'live' ? bomb.timeLeft : null, round: S.snap.round, roundsToWin: S.snap.roundsToWin,
       score: S.snap.score, reloading: me.reloading, zoomed, progress: me.alive ? bomb.progress : 0, ...objectiveTexts(me, bomb),

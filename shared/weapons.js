@@ -9,3 +9,5 @@ export const BUYABLE = ['rifle', 'shotgun', 'dynamite'];
 export function weaponBySlot(slot, ownedIds) {
   return ownedIds.find(id => WEAPONS[id] && WEAPONS[id].slot === slot) ?? null;
 }
+// Extra inaccuracy from moving: jumping is worst, running is bad, sneaking and standing are accurate.
+export function moveSpread(speed, onGround) { return !onGround ? 0.06 : speed > 3.5 ? 0.028 : 0; }

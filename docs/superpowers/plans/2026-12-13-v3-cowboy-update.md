@@ -6,10 +6,10 @@
 **Constraints:** offline (no CDN, no downloads at runtime), no build step, server authoritative, plays on ordinary laptops (lobby draw calls <= 80, one point light), everything new on the server has a test that failed first.
 
 ## Phase 1 — fair and satisfying shooting
-- [ ] T1 Lag compensation: input carries `at` (server time of what is on screen); server keeps 1 s of positions and rewinds targets, at most 0.3 s.
-- [ ] A1 Spread grows when running or airborne; sneaking and standing are accurate; crosshair shows it.
-- [ ] A2 Fan the hammer: `alt` with the revolver fires the rest of the cylinder every 0.12 s, wide spread.
-- [ ] T5 End screen can be closed (button, Enter, Esc); wheel has a cooldown and steps from a local slot.
+- [x] T1 Lag compensation: input carries `at` (server time of what is on screen); server keeps 1 s of positions and rewinds targets, at most 0.3 s.
+- [x] A1 Spread grows when running or airborne; sneaking and standing are accurate; crosshair shows it.
+- [x] A2 Fan the hammer: `alt` with the revolver fires the rest of the cylinder every 0.12 s, wide spread.
+- [x] T5 End screen can be closed (button, Enter, Esc); wheel has a cooldown and steps from a local slot.
 
 ## Phase 2 — western features
 - [ ] B1 Showdown: one against one (both teams started with >= 2, nothing planted): bell, 3 s no firing, "DRAW!", survivor's team gets +$500 each duellist win; opponent shown on the minimap.

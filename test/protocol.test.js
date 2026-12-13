@@ -3,7 +3,7 @@ import { parseClientMessage as P, MSG } from '../shared/protocol.js';
 const j = o => JSON.stringify(o);
 test('valid input round-trips with coercion', () => {
   const m = P(j({ t: 'input', seq: 5, keys: { f: true, b: 'yes', l: false, r: 1 }, yaw: 1, pitch: 0.2, fire: true, reload: false, slot: 2 }));
-  assert.deepEqual(m, { t: 'input', seq: 5, keys: { f: true, b: false, l: false, r: false, j: false }, yaw: 1, pitch: 0.2, fire: true, reload: false, slot: 2 });
+  assert.deepEqual(m, { t: 'input', seq: 5, keys: { f: true, b: false, l: false, r: false, j: false, walk: false }, yaw: 1, pitch: 0.2, fire: true, reload: false, slot: 2, use: false });
 });
 test('join, buy, team parse', () => {
   assert.deepEqual(P(j({ t: 'join', name: 'Doc' })), { t: 'join', name: 'Doc' });
@@ -28,3 +28,7 @@ test('bad buy item / team → null; missing keys → all false; slot 9 → 0', (
   const m = P(j({ t: 'input', seq: 1, yaw: 0, pitch: 0, slot: 9 })); assert.equal(m.slot, 0); assert.equal(m.keys.f, false);
 });
 test('bad seq → null', () => { assert.equal(P(j({ t: 'input', seq: -1, yaw: 0, pitch: 0 })), null); assert.equal(P(j({ t: 'input', seq: 1.5, yaw: 0, pitch: 0 })), null); });
+test('use and walk flags are coerced to booleans', () => {
+  const m = P(j({ t: 'input', seq: 1, yaw: 0, pitch: 0, use: true, keys: { walk: true } })); assert.equal(m.use, true); assert.equal(m.keys.walk, true);
+  assert.equal(P(j({ t: 'input', seq: 1, yaw: 0, pitch: 0, use: 'yes' })).use, false);
+});

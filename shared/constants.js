@@ -35,6 +35,19 @@ export const INTERP_DELAY_MS = 70;
 export const DEFAULT_PORT = 3000;
 export const MAX_MESSAGE_BYTES = 2048;
 
+// Dynamite objective
+export const PLANT_TIME = 3;
+export const DEFUSE_TIME = 6;
+export const BOMB_TIME = 40;
+export const BOMB_RADIUS = 18;
+export const BOMB_DAMAGE = 200;
+export const PLANT_REWARD = 300;
+export const DEFUSE_REWARD = 300;
+export const PICKUP_RANGE = 1.2;
+export const DEFUSE_RANGE = 1.8;
+export const SNEAK_FACTOR = 0.45;
+export const SILENT_USE_TICKS = 10;
+
 export const TEAMS = ['outlaws', 'lawmen'];
 export const TEAM_NAMES = { outlaws: 'Outlaws', lawmen: 'Lawmen' };
 

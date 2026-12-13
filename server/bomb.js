@@ -1,0 +1,99 @@
+// The dynamite bundle objective: one outlaw carries it, plants it at the map site, lawmen defuse it or it explodes.
+import {
+  BOMB_DAMAGE, BOMB_RADIUS, DEFUSE_RANGE, DEFUSE_REWARD, PICKUP_RANGE, PLANT_REWARD,
+} from '../shared/constants.js';
+import { addMoney } from './economy.js';
+
+const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+const still = p => p.vx === 0 && p.vz === 0 && p.onGround;
+
+export function createBomb() {
+  return { state: 'none', carrier: null, x: 0, y: 0, z: 0, explodeAt: 0, progress: 0, actor: null };
+}
+function clear(b) { Object.assign(b, { state: 'none', carrier: null, x: 0, y: 0, z: 0, explodeAt: 0, progress: 0, actor: null }); }
+
+export function resetBomb(game) { clear(game.bomb); }
+
+export function assignBomb(game) {
+  const b = game.bomb; clear(b);
+  const outlaws = [...game.players.values()].filter(p => p.team === 'outlaws' && p.alive);
+  if (!outlaws.length) return;
+  b.state = 'carried'; b.carrier = outlaws[Math.floor(game.rng() * outlaws.length)].id;
+}
+
+// Call when a player dies or leaves (before the player object is discarded).
+export function dropIfCarrier(game, p) {
+  const b = game.bomb;
+  if (b.actor === p.id) { b.actor = null; b.progress = 0; }
+  if (b.state !== 'carried' || b.carrier !== p.id) return;
+  Object.assign(b, { state: 'dropped', carrier: null, x: p.x, y: p.y, z: p.z, progress: 0 });
+}
+
+function inSite(game, p) { const s = game.map.site; return !!s && flat(p, s) <= s.radius; }
+
+// Advances the hold-to-act timer for `candidate`; returns true when it completes.
+function channel(b, candidate, needed, dt) {
+  if (!candidate) { b.actor = null; b.progress = 0; return false; }
+  if (b.actor !== candidate.id) { b.actor = candidate.id; b.progress = 0; }
+  b.progress += dt / needed;
+  return b.progress >= 1 - 1e-9;
+}
+
+export function tickBomb(game, dt) {
+  const b = game.bomb, phase = game.phase;
+  if (b.state === 'dropped') {
+    for (const p of game.players.values()) {
+      if (p.alive && p.team === 'outlaws' && flat(p, b) <= PICKUP_RANGE && Math.abs(p.y - b.y) < 1.5) { b.state = 'carried'; b.carrier = p.id; break; }
+    }
+  }
+  if (b.state === 'carried' && phase === 'live') {
+    const p = game.players.get(b.carrier);
+    const planting = p && p.alive && p.using && still(p) && inSite(game, p) ? p : null;
+    if (channel(b, planting, game.cfg.plantTime, dt)) {
+      Object.assign(b, { state: 'planted', carrier: null, x: p.x, y: p.y, z: p.z, explodeAt: game.time + game.cfg.bombTime, progress: 0, actor: null });
+      addMoney(p, PLANT_REWARD);
+      game.events.push({ type: 'planted', id: p.id, pos: [b.x, b.y, b.z] });
+    }
+    return;
+  }
+  if (b.state !== 'planted') return;
+  if (phase === 'live') {
+    const can = p => p && p.alive && p.team === 'lawmen' && p.using && still(p) && flat(p, b) <= DEFUSE_RANGE && Math.abs(p.y - b.y) < 1.5;
+    const current = game.players.get(b.actor);
+    const defuser = can(current) ? current : [...game.players.values()].find(can);
+    if (channel(b, defuser, game.cfg.defuseTime, dt)) {
+      b.state = 'defused'; b.progress = 0; b.actor = null;
+      addMoney(defuser, DEFUSE_REWARD);
+      game.events.push({ type: 'defused', id: defuser.id });
+      return;
+    }
+  }
+  if ((phase === 'live' || phase === 'roundEnd') && game.time >= b.explodeAt) explode(game);
+}
+
+function explode(game) {
+  const b = game.bomb;
+  b.state = 'exploded'; b.progress = 0; b.actor = null;
+  game.events.push({ type: 'bombExplode', pos: [b.x, b.y, b.z] });
+  for (const p of [...game.players.values()]) {
+    if (!p.alive) continue;
+    const d = Math.hypot(p.x - b.x, p.y + 0.9 - b.y, p.z - b.z);
+    const damage = Math.round(BOMB_DAMAGE * (1 - d / BOMB_RADIUS));
+    if (damage > 0) game.applyDamage(null, p, damage, false, 'bomb', [b.x, b.y, b.z]);
+  }
+}
+
+// What `viewer` may know: only outlaws learn who carries the bundle or where it was dropped.
+export function bombView(game, viewer) {
+  const b = game.bomb, outlaw = viewer.team === 'outlaws';
+  const hidden = !outlaw && (b.state === 'carried' || b.state === 'dropped');
+  const view = {
+    state: hidden ? 'carried' : b.state,
+    carrier: outlaw ? b.carrier : null,
+    mine: b.state === 'carried' && b.carrier === viewer.id,
+    progress: b.actor === viewer.id ? b.progress : 0,
+  };
+  if (!hidden && (b.state === 'dropped' || b.state === 'planted')) Object.assign(view, { x: b.x, y: b.y, z: b.z });
+  if (b.state === 'planted') view.timeLeft = Math.max(0, b.explodeAt - game.time);
+  return view;
+}

@@ -77,4 +77,5 @@ export const MAP = {
   boxes,
   spawns: { outlaws, lawmen },
   overview: { pos: [0, 42, 38], yaw: 0, pitch: -0.95 },
+  site: { x: 0, z: 0, radius: 7 },   // where the dynamite bundle can be planted (under the water tower)
 };

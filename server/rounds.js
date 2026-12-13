@@ -18,7 +18,7 @@ function win(s, team, reason) {
   enter(s, 'roundEnd', s.cfg.roundEndTime);
   return [{ type: 'roundWon', team, reason }, phaseEv(s)];
 }
-export function tickRound(s, dt, alive) {
+export function tickRound(s, dt, alive, objective = 'none') {
   if (s.phase === 'lobby') return [];
   s.timeLeft -= dt;
   switch (s.phase) {
@@ -27,6 +27,9 @@ export function tickRound(s, dt, alive) {
       s.contested = alive.outlaws > 0 && alive.lawmen > 0;
       enter(s, 'live', s.cfg.roundTime); return [phaseEv(s)];
     case 'live':
+      if (objective === 'exploded') return win(s, 'outlaws', 'explosion');
+      if (objective === 'defused') return win(s, 'lawmen', 'defused');
+      if (objective === 'planted') return s.contested && alive.lawmen === 0 ? win(s, 'outlaws', 'elimination') : [];
       if (s.contested) {
         if (alive.lawmen === 0) return win(s, alive.outlaws > 0 ? 'outlaws' : 'lawmen', 'elimination');
         if (alive.outlaws === 0) return win(s, 'lawmen', 'elimination');

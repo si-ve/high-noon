@@ -19,7 +19,7 @@ everything after it stays local until the user says so.
 - [x] 12 Even server ticks: coarse wait, then precise; `npm run perf` p99 update gap at most 40 ms (was 50-64)
 - [x] 15 `tools/soak.js`: 16 bot clients over WebSockets, 10 minutes; bandwidth, tick spacing, memory
 - [x] 16 Quality presets Low/Medium/High, automatic step-down from measured frame time, FPS cap
-- [ ] 6 Balance teams by device (`touch` on join, phones split evenly, mark them on the scoreboard)
+- [x] 6 Balance teams by device (`touch` on join, phones split evenly, mark them on the scoreboard)
 - [ ] 27 `/check` page: 3D, frame rate, ping, sound button, green/red verdict
 - [ ] 28 `docs/host-checklist.md`, one printable page
 - [ ] 2 Real-device checklist in the README (the test itself needs people with an iPhone and an Android)

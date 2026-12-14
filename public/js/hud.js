@@ -132,7 +132,7 @@ export function createHud({ say = text => text } = {}) {
         t.innerHTML = '<tr><th>Name</th><th>Kills</th><th>Deaths</th><th>Money</th></tr>';
         for (const p of roster.filter(r => r.team === team).sort((a, b) => b.kills - a.kills)) {
           const tr = document.createElement('tr'); if (!p.alive) tr.className = 'dead';
-          for (const v of [(p.alive ? '' : '☠ ') + p.name, p.kills, p.deaths, '$' + p.money]) { const td = document.createElement('td'); td.textContent = v; tr.append(td); }
+          for (const v of [(p.alive ? '' : '☠ ') + (p.touch ? '📱 ' : '') + p.name, p.kills, p.deaths, '$' + p.money]) { const td = document.createElement('td'); td.textContent = v; tr.append(td); }
           t.append(tr);
         }
         sec.append(t); el.append(sec);

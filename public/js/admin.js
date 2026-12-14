@@ -25,7 +25,7 @@ async function refresh() {
     paused = s.paused; $('pause').textContent = paused ? 'Resume' : 'Pause';
     $('players').replaceChildren(...s.players.map(p => {
       const tr = document.createElement('tr');
-      for (const v of [p.name, TEAM[p.team], p.kills, p.deaths, '$' + p.money, p.alive ? 'yes' : 'no']) { const td = document.createElement('td'); td.textContent = v; tr.append(td); }
+      for (const v of [(p.touch ? '📱 ' : '') + p.name, TEAM[p.team], p.kills, p.deaths, '$' + p.money, p.alive ? 'yes' : 'no']) { const td = document.createElement('td'); td.textContent = v; tr.append(td); }
       const other = p.team === 'outlaws' ? 'lawmen' : 'outlaws';
       const td = document.createElement('td');
       if (s.phase === 'lobby') td.append(button(`→ ${TEAM[other]}`, 'kick', () => post('team', { id: p.id, team: other }).then(r => { msg(r); refresh(); })), ' ');

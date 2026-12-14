@@ -8,7 +8,7 @@ function token() {       // lets the server recognise this browser after a dropp
   } catch { return undefined; }
 }
 
-export function connect(name, look) {
+export function connect(name, look, { touch = false } = {}) {
   return new Promise((resolve, reject) => {
     const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}`);
     const handlers = new Map(), decode = createDecoder();
@@ -19,7 +19,7 @@ export function connect(name, look) {
       on: (type, fn) => { if (!handlers.has(type)) handlers.set(type, []); handlers.get(type).push(fn); },
       close: () => ws.close(),
     };
-    ws.onopen = () => ws.send(JSON.stringify({ t: 'join', name, token: token(), look }));
+    ws.onopen = () => ws.send(JSON.stringify({ t: 'join', name, token: token(), look, ...(touch && { touch }) }));
     ws.onmessage = ev => {
       let m; try { m = JSON.parse(ev.data); } catch { return; }
       if (!welcomed) {

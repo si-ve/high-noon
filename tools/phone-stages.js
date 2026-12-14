@@ -30,6 +30,7 @@ export function stages(ctx) {
       check(await P.evaluate(() => document.body.classList.contains('touch')), 'a phone gets the touch controls');
       await P.fill('#name', 'Fone'); await P.tap('#join-btn');
       await until(async () => (await st(P)).connected, 5000, 'the phone joins');
+      check((await admin('state')).players.find(p => p.name === 'Fone')?.touch === true, 'the server knows it is a phone');
       await until(async () => !!(await box(button('fire'))), 3000, 'fire button');
       check(!(await box('#help')), 'the keyboard line is hidden on a phone');
       // In the warm-up, where the shop has no time limit (a new page's first frames can outlast a freeze time here).

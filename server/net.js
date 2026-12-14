@@ -37,7 +37,7 @@ export function attachNet(httpServer, game, { heartbeatMs = 5000 } = {}) {
     const s = { id: null, token: null, joining: false, watching: false, encode: createEncoder(), timer: setTimeout(() => { if (s.id === null && !s.watching) ws.close(); }, JOIN_TIMEOUT_MS) };
     sessions.set(ws, s);
     const admit = m => {
-      const r = game.addPlayer(m.name, m.token, m.look);
+      const r = game.addPlayer(m.name, m.token, m.look, { touch: m.touch });
       if (!r.ok) { sendJson(ws, { t: 'reject', reason: r.reason }); ws.close(); return; }
       s.id = r.player.id; s.token = m.token ?? null; byId.set(s.id, ws); clearTimeout(s.timer);
       sendJson(ws, { t: 'welcome', id: s.id, team: r.player.team, name: r.player.name, roundsToWin: game.cfg.roundsToWin });

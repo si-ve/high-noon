@@ -203,6 +203,7 @@ function handleEvent(e) {
     case 'showdown':
       hud.center(e.ids.includes(S.id) ? 'SHOWDOWN! Hold your fire…' : `SHOWDOWN: ${nameOf(e.ids[0])} vs ${nameOf(e.ids[1])}`, 3); audio.bell(); break;
     case 'draw': hud.center('DRAW!', 1.5); audio.whistle(); break;
+    case 'moved': if (e.id === S.id) hud.center('You changed sides, so that the phones are split evenly', 4); break;
     case 'wanted': hud.poster(e.id === S.id ? 'YOU' : nameOf(e.id), e.amount); audio.whistle(); break;
     case 'bounty': hud.addKill(`★ ${nameOf(e.id)} collects the $${e.amount} bounty on ${nameOf(e.target)}`); if (e.id === S.id) audio.coins(); break;
     case 'drink': if (e.id === S.id) audio.gulp(); break;
@@ -274,7 +275,7 @@ async function join(name) {
   // A phone plays full screen and sideways, where the browser allows it (an iPhone does not).
   if (TOUCH) document.documentElement.requestFullscreen?.()?.then(() => screen.orientation?.lock?.('landscape')).catch(() => {});
   $('join-error').textContent = '';
-  try { S.conn = await connect(name, lookPicker.value()); }
+  try { S.conn = await connect(name, lookPicker.value(), { touch: TOUCH }); }
   catch (err) { $('join-error').textContent = err.message; throw err; }
   finally { joining = false; }
   const c = S.conn;

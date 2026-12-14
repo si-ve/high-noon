@@ -62,7 +62,7 @@ function joinCode(url) {
 function drawCards() {
   const lobby = phase === 'lobby', end = phase === 'matchEnd';
   panel('sc-join', lobby, () => [el('h2', 'Join the game'), ...(info.urls.length ? [joinCode(info.urls[0])] : []),        // a code for localhost would lead nowhere
-    ...(info.urls.length ? info.urls : [location.origin]).map(u => el('div', u, 'url')), el('div', 'Play on a computer with mouse and keyboard', 'hint'), el('div', `${roster.length} in town`)]);
+    ...(info.urls.length ? info.urls : [location.origin]).map(u => el('div', u, 'url')), el('div', 'Play on a computer, or on a phone held sideways', 'hint'), el('div', `${roster.length} in town`)]);
   panel('sc-awards', end && awards.length > 0, () => [el('h2', 'Awards'), ...awards.map(a => el('div', awardText(a)))]);
   panel('sc-board', (lobby || end) && info.board.length > 0, () => [el('h2', 'Hall of fame'),
     table(['', 'Name', 'Wins', 'Kills', 'Deaths'], info.board.map((e, i) => [i + 1, e.name, e.wins, e.kills, e.deaths]))]);
@@ -73,7 +73,7 @@ function drawTeams() {
     const rows = list.map(p => {
       const state = snap?.players.find(q => q.id === p.id);
       const row = el('div', undefined, state && !state.alive ? 'dead' : '');
-      row.append(el('span', `${state?.wanted ? '★ ' : ''}${p.name}`), el('span', `${p.kills} / ${p.deaths}`));
+      row.append(el('span', `${state?.wanted ? '★ ' : ''}${p.touch ? '📱 ' : ''}${p.name}`), el('span', `${p.kills} / ${p.deaths}`));
       return row;
     });
     const box = $(`sc-team-${team}`); box.hidden = list.length === 0; box.replaceChildren(el('b', TEAM_NAMES[team]), ...rows);

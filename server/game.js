@@ -24,7 +24,7 @@ import { challenge, duelDeath, endDuelFor, duelTargets, duelView, falseStart, in
 import { assignBomb, bombView, createBomb, dropIfCarrier, resetBomb, tickBomb } from './bomb.js';
 import { addMoney, roundPayout, tryBuy } from './economy.js';
 import { explosionDamage, fireHitscan, fireMelee, stepDynamite } from './combat.js';
-import { canSwitch, isFull, pickTeam, sanitizeName, uniqueName } from './lobby.js';
+import { canSwitch, isFull, pickTeam, sanitizeName, splitPhones, uniqueName } from './lobby.js';
 import {
   consumeAmmo, createPlayer, finishReload, refillAmmo, resetLoadout, startReload, switchToSlot,
 } from './player.js';
@@ -56,11 +56,11 @@ export class Game {
     for (const p of this.players.values()) c[p.team]++;
     return c;
   }
-  addPlayer(name, token, look) {
+  addPlayer(name, token, look, { touch = false } = {}) {
     if (isFull(this.players.size) && !this.removeBot()) return { ok: false, reason: 'server-full' };   // people before bots
     const taken = [...this.players.values()].map(p => p.name);
     const before = this.phase === 'lobby' ? null : this.departed.get(token);
-    const p = createPlayer(this.nextPlayerId++, uniqueName(before?.name ?? sanitizeName(name), taken), before?.team ?? pickTeam(this.teamCounts()));
+    const p = createPlayer(this.nextPlayerId++, uniqueName(before?.name ?? sanitizeName(name), taken), before?.team ?? pickTeam(this.teamCounts(), this.teamCounts(p => p.touch), touch));
     resetLoadout(p);
     p.token = token;
     p.hat = look?.hat ?? p.id % 3; p.scarf = look?.scarf ?? p.id % 5;
@@ -70,6 +70,7 @@ export class Game {
       Object.assign(p, kept);
       if (weapons) Object.assign(p, { weapons, current, keepLoadout: this.phase !== 'freeze' });
     }
+    p.touch = touch;                        // as it joined this time, not as before
     this.players.set(p.id, p);
     this.emptyFor = null;                   // somebody is here: play on
     // Joining in the lobby or during freeze time means you can play (and buy) right away; later joiners wait for the next freeze.
@@ -133,6 +134,7 @@ export class Game {
   startMatch() {
     if (this.phase !== 'lobby') return { ok: false, reason: 'not-in-lobby' };
     if (this.players.size === 0) return { ok: false, reason: 'no-players' };
+    for (const p of splitPhones([...this.players.values()])) { this.events.push({ type: 'moved', id: p.id }); this.rosterDirty = true; }
     this.applyRoundEvents(roundsStart(this.rounds));
     return { ok: true };
   }
@@ -177,15 +179,16 @@ export class Game {
     if (!p) return { ok: false, reason: 'unknown-player' };
     if (!TEAMS.includes(team)) return { ok: false, reason: 'invalid' };
     if (this.phase !== 'lobby') return { ok: false, reason: 'not-in-lobby' };
-    endDuelFor(this, p); p.team = team; this.spawn(p); this.rosterDirty = true;
+    endDuelFor(this, p); p.team = team; p.chose = true; this.spawn(p); this.rosterDirty = true;
     return { ok: true };
   }
   shuffleTeams() {
     if (this.phase !== 'lobby') return { ok: false, reason: 'not-in-lobby' };
     const mix = list => { for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(this.rng() * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; } return list; };
     const all = [...this.players.values()];
-    const list = [...mix(all.filter(p => !p.bot)), ...mix(all.filter(p => p.bot))];
-    list.forEach((p, i) => { endDuelFor(this, p); p.team = TEAMS[i % 2]; });
+    // Dealt one by one: first the phones, then the other people, then the bots, so that each kind ends up split.
+    const list = [...mix(all.filter(p => p.touch)), ...mix(all.filter(p => !p.touch && !p.bot)), ...mix(all.filter(p => p.bot))];
+    list.forEach((p, i) => { endDuelFor(this, p); p.team = TEAMS[i % 2]; p.chose = false; });
     for (const p of list) this.spawn(p);
     this.rosterDirty = true;
     return { ok: true };
@@ -208,6 +211,7 @@ export class Game {
       swap.team = p.team;
     }
     endDuelFor(this, p); if (swap) endDuelFor(this, swap);
+    p.chose = true;                         // the start of the match leaves them where they are
     p.team = team; this.spawn(p); if (swap) this.spawn(swap); this.rosterDirty = true;
     return { ok: true };
   }
@@ -219,7 +223,7 @@ export class Game {
   drainEvents() { const e = this.events; this.events = []; return e; }
   roster() { this.rosterDirty = false; return this.rosterList(); }
   rosterList() {                                      // without marking the roster as sent
-    return [...this.players.values()].map(p => ({ id: p.id, name: p.name, team: p.team, kills: p.kills, deaths: p.deaths, alive: p.alive, money: p.money, plants: p.plants, defuses: p.defuses, ...(p.bot && { bot: true }) }));
+    return [...this.players.values()].map(p => ({ id: p.id, name: p.name, team: p.team, kills: p.kills, deaths: p.deaths, alive: p.alive, money: p.money, plants: p.plants, defuses: p.defuses, ...(p.bot && { bot: true }), ...(p.touch && { touch: true }) }));
   }
   // What everyone may see; `viewer` decides what is known about the dynamite.
   publicSnapshot(viewer) {

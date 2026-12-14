@@ -59,6 +59,21 @@ test('the creek: wading is slow, the bridges are dry, and the computer players f
   const events = m.drainEvents();
   assert.ok(events.filter(e => e.type === 'kill').length > 3, 'nobody died'); assert.ok(events.some(e => e.type === 'roundWon'), 'no round ended');
 });
+test('the creek: computer players keep their feet dry and take the bridges', () => {
+  const { creek } = MAPS, nav = createNav(creek), dryPath = (from, to) => {
+    const path = nav.path(from, to); assert.ok(path, 'no way'); let at = from;
+    for (const next of path) { for (let s = 0; s <= 20; s++) { const x = at[0] + (next[0] - at[0]) * s / 20, z = at[1] + (next[1] - at[1]) * s / 20; assert.ok(!inWater(creek.water, x, z), `wet at ${x.toFixed(1)},${z.toFixed(1)}`); } at = next; }
+  };
+  dryPath([-66, 5], [0, 3]); dryPath([66, -5], [0, -3]);                    // fort to the island
+  dryPath([-40, 30], [40, 30]); dryPath([-30, -50], [30, -50]); dryPath([-66, 5], [66, -5]);   // bank to bank
+  assert.ok(nav.path([6, 31.5], [-40, 30]), 'out of the water again');
+  let seed = 3; const rng = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const g = new Game({ config: { ...FAST, roundTime: 150, roundsToWin: 9 }, map: creek, rng });
+  for (let i = 0; i < 8; i++) g.addBot(i % 2 ? 'lawmen' : 'outlaws');
+  g.startMatch(); let wet = 0, alive = 0;
+  for (let t = 0; t < 30 * 120; t++) { g.tick(); for (const p of g.players.values()) if (p.alive) { alive++; if (inWater(creek.water, p.x, p.z)) wet++; } }
+  assert.ok(wet < alive * 0.02, `${wet} of ${alive} ticks in the water`);
+});
 test('the host picks the map in the lobby and everybody moves there', () => {
   const g = new Game({ config: FAST, rng: () => 0.5 }); const a = g.addPlayer('A').player; const bot = g.addBot('lawmen').player;
   assert.equal(g.snapshotFor(a.id).map, 'gulch');

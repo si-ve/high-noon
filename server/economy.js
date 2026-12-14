@@ -11,10 +11,11 @@ export function tryBuy(p, itemId, phase) {
   if (!PHASE_RULES[phase]?.buy) return { ok: false, reason: 'not-buy-time' };
   if (!p.alive) return { ok: false, reason: 'not-alive' };
   const free = phase === 'lobby';       // warm-up: take what you like
-  if (itemId === 'whiskey') {
-    if (p.whiskey > 0) return { ok: false, reason: 'already-owned' };
-    if (!free && p.money < ITEMS.whiskey.price) return { ok: false, reason: 'no-money' };
-    if (!free) p.money -= ITEMS.whiskey.price; p.whiskey = 1;
+  const item = ITEMS[itemId];
+  if (item) {                            // carried one at a time, apart from the weapons
+    if (p[itemId] > 0) return { ok: false, reason: 'already-owned' };
+    if (!free && p.money < item.price) return { ok: false, reason: 'no-money' };
+    if (!free) p.money -= item.price; p[itemId] = 1;
     return { ok: true };
   }
   const w = WEAPONS[itemId];

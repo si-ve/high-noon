@@ -5,6 +5,7 @@ export const TIPS = {
   carry: 'You carry the dynamite: stand in the red ring and hold E.',
   defuse: 'The dynamite is planted: stand next to it and hold E.',
   whiskey: 'Hurt? Press Q to drink your whiskey (+50 health).',
+  lasso: 'Look at an enemy and press X to throw your lasso.',
   fan: 'Right-click with the revolver to fan the hammer: fast, but wild.',
   team: 'Z (or middle click) marks a spot for your team. V shouts to them.',
   dead: "You're down. Click to watch another teammate, F to fly around.",
@@ -17,6 +18,7 @@ const WHEN = [
   ['carry', c => c.phase === 'live' && c.alive && c.carrier],
   ['defuse', c => c.phase === 'live' && c.alive && c.planted && c.team === 'lawmen'],
   ['whiskey', c => c.phase === 'live' && c.alive && c.whiskey > 0 && c.hp < 100],
+  ['lasso', c => c.alive && c.lasso > 0],
   ['fan', c => c.phase === 'live' && c.alive && c.current === 'revolver'],
   ['team', c => c.phase === 'live' && c.alive],
 ];

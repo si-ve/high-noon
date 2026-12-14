@@ -68,6 +68,8 @@ export function attachNet(httpServer, game, { heartbeatMs = 5000 } = {}) {
         if (m.t === 'input') game.queueInput(s.id, m);
         else if (m.t === 'buy') sendJson(ws, { t: 'buyResult', item: m.item, ...game.buy(s.id, m.item) });
         else if (m.t === 'ping') game.ping(s.id);
+        else if (m.t === 'lasso') game.lasso(s.id);
+        else if (m.t === 'duel') game.challenge(s.id);
         else if (m.t === 'shout') game.shout(s.id, m.n);
         else if (m.t === 'team') {
           const r = game.switchTeam(s.id, m.team);

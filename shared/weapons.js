@@ -6,8 +6,8 @@ export const WEAPONS = {
   dynamite: { id: 'dynamite', name: 'Dynamite', slot: 4, kind: 'throw', price: 300, killReward: 300, damage: 100, interval: 1.0, fuse: 2.5, radius: 6, throwSpeed: 14, maxCarry: 1 },
 };
 // Shop goods that are not weapons.
-export const ITEMS = { whiskey: { id: 'whiskey', name: 'Whiskey (+50 health)', price: 300 } };
-export const BUYABLE = ['rifle', 'shotgun', 'dynamite', 'whiskey'];
+export const ITEMS = { whiskey: { id: 'whiskey', name: 'Whiskey (+50 health)', price: 300 }, lasso: { id: 'lasso', name: 'Lasso (X drags an enemy)', price: 400 } };
+export const BUYABLE = ['rifle', 'shotgun', 'dynamite', 'whiskey', 'lasso'];
 export function weaponBySlot(slot, ownedIds) {
   return ownedIds.find(id => WEAPONS[id] && WEAPONS[id].slot === slot) ?? null;
 }

@@ -6,12 +6,13 @@ import { createAmbience } from './ambience.js';
 import { createDecals } from './decals.js';
 import { makeViewModels } from './viewmodel.js';
 import { createViewLayer } from './viewlayer.js';
+import { LASSO_TIME } from '../../shared/constants.js';
 
 const BASE_FOV = 75, MAX_EFFECTS = 180;
 const box = (w, h, d, color) => new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshLambertMaterial({ color }));
 // Sprites share one geometry inside three.js and player models share theirs per team: neither may be disposed with one object.
 const dispose = obj => obj.traverse(o => { if (o.userData.shared) return; if (!o.isSprite) o.geometry?.dispose(); o.material?.map?.dispose(); o.material?.dispose(); });
-const UNIT_SPHERE = new THREE.SphereGeometry(1, 16, 12), UNIT_BOX = new THREE.BoxGeometry(1, 1, 1);
+const UNIT_SPHERE = new THREE.SphereGeometry(1, 16, 12), UNIT_BOX = new THREE.BoxGeometry(1, 1, 1), LOOP = new THREE.TorusGeometry(0.45, 0.025, 6, 16);
 
 function canvasTexture(w, h, draw) {
   const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'));
@@ -304,6 +305,22 @@ export function createRenderer(canvas) {
     const puff = sphere(to, '#d8c39a', 0.7); puff.scale.setScalar(0.04);
     addEffect(puff, 0.3, (o, f) => { o.scale.setScalar(0.04 + f * 0.22); o.material.opacity = 0.7 * (1 - f); });
   }
+  // A rope from one player to another (or to where the throw ran out). The local player is where the camera is.
+  function lasso(fromId, toId, end, localId) {
+    const rope = new THREE.Group(); rope.material = new THREE.MeshBasicMaterial({ color: '#c9a45a' });   // drop() disposes obj.material
+    const line = new THREE.Mesh(UNIT_BOX, rope.material), loop = new THREE.Mesh(LOOP, rope.material);
+    loop.rotation.x = Math.PI / 2; rope.add(line, loop);
+    const hand = () => (fromId === localId ? new THREE.Vector3(0.25, -0.3, -0.5).applyMatrix4(camera.matrixWorld) : players.get(fromId)?.position.clone().add(new THREE.Vector3(0, 1.2, 0)));
+    const caught = () => (toId === null ? new THREE.Vector3(...end) : toId === localId ? camera.position.clone().add(new THREE.Vector3(0, -0.55, 0)) : players.get(toId)?.position.clone().add(new THREE.Vector3(0, 1.15, 0)));
+    addEffect(rope, toId === null ? 0.35 : LASSO_TIME, (o, f) => {
+      camera.updateMatrixWorld();
+      const a = hand(), b = caught(); o.visible = !!a && !!b;
+      if (!o.visible) return;
+      if (toId === null) b.lerpVectors(a, b, Math.min(1, f * 2.5));                 // flies out and falls short
+      line.position.copy(a).add(b).multiplyScalar(0.5); line.lookAt(b); line.scale.set(0.03, 0.03, Math.max(0.01, a.distanceTo(b)));
+      loop.position.copy(b);
+    });
+  }
   function setLight(color, intensity, distance, decay) { light.color.set(color); light.intensity = intensity; light.distance = distance; light.decay = decay; }
   function muzzleFlash() {
     if (!booming) { setLight('#ffb040', 9, 9, 2); camera.updateMatrixWorld(); light.position.set(0.3, -0.1, -1).applyMatrix4(camera.matrixWorld); flashUntil = clock + 0.07; }
@@ -371,5 +388,5 @@ export function createRenderer(canvas) {
     nameTags: [...players.values()].filter(m => m.visible && m.userData.tag).length, bombVisible: bomb.visible, fov: camera.fov, stars: [...players.values()].filter(m => m.visible && m.userData.star).length, blownKegs: kegs.filter(k => k.geometry === kegBlown).length,
     drops: drops.size, drawCalls: renderer.info.render.calls, holding: view.weapon, marks: marks.size, bubbles: bubbles.size, decals: decals.count, corpses: corpses.length, hour: ambience?.hour, pointLights: countPointLights(),
   });
-  return { buildMap, syncPlayers, syncDynamites, syncDrops, setBomb, setCamera, setViewModel, setViewState, setSleeve, setFancy, setZoom, setSway, setKegs, setTimeOfDay, bulletHole, noteHeadshot, clearRound, ping, say, shake, tracer, muzzleFlash, flashAt, explosion, bigExplosion, render, resize, stats };
+  return { buildMap, lasso, syncPlayers, syncDynamites, syncDrops, setBomb, setCamera, setViewModel, setViewState, setSleeve, setFancy, setZoom, setSway, setKegs, setTimeOfDay, bulletHole, noteHeadshot, clearRound, ping, say, shake, tracer, muzzleFlash, flashAt, explosion, bigExplosion, render, resize, stats };
 }

@@ -19,6 +19,7 @@ import { deathRecap, hitAngle, musicFor, nextSlot, roundText, streakText, surfac
 import { createRecoil } from './recoil.js';
 import { announce, locate, lowHealth, materialAt, nearMiss } from './soundscape.js';
 import { MAP } from '../../shared/map.js';
+import { yawToward } from '../../shared/physics.js';
 import { EYE_HEIGHT, PICKUP_RANGE, PHASE_RULES, TEAM_NAMES, TICK_DT, WALK_SPEED } from '../../shared/constants.js';
 import { moveSpread, WEAPONS } from '../../shared/weapons.js';
 
@@ -74,7 +75,8 @@ function requestTeamSwitch() {
   if (S.phase !== 'lobby' || !S.conn) return;
   S.conn.send({ t: 'team', team: S.team === 'outlaws' ? 'lawmen' : 'outlaws' });
 }
-const canMove = () => !!S.snap?.me.alive && !S.snap.paused && PHASE_RULES[S.phase].move;
+const dueling = () => !!S.snap?.duel && (S.snap.duel.a === S.id || S.snap.duel.b === S.id);
+const canMove = () => !!S.snap?.me.alive && !S.snap.paused && PHASE_RULES[S.phase].move && !S.snap.me.roped && !dueling();
 // C aims any gun; the right mouse button also does for the long guns (on the revolver it fans the hammer).
 function aiming() {
   const me = S.snap?.me;
@@ -163,6 +165,26 @@ function handleEvent(e) {
     case 'bounty': hud.addKill(`★ ${nameOf(e.id)} collects the $${e.amount} bounty on ${nameOf(e.target)}`); if (e.id === S.id) audio.coins(); break;
     case 'drink': if (e.id === S.id) audio.gulp(); break;
     case 'pickup': if (e.id === S.id) audio.reload(); break;
+    case 'lasso':
+      renderer.lasso(e.id, e.target, e.end, S.id); audio.shot('knife', dist(e.end), e.id === S.id ? undefined : heard(e.end));
+      if (e.target === S.id) hud.center(`${nameOf(e.id)} has lassoed you!`, 1.5);
+      break;
+    case 'challenge':
+      if (e.to === S.id) { hud.center(`${nameOf(e.from)} challenges you to a duel – press G`, 6); audio.bell(); }
+      else if (e.from === S.id) hud.center(`You challenged ${nameOf(e.to)} to a duel…`, 3);
+      break;
+    case 'duel': {
+      if (e.a !== S.id && e.b !== S.id) { hud.addKill(`⚔ ${nameOf(e.a)} and ${nameOf(e.b)} step into the street`); break; }
+      const me = S.snap.players.find(p => p.id === S.id), other = S.snap.players.find(p => p.id === (e.a === S.id ? e.b : e.a));
+      if (me && other) input.setLook(yawToward(me.x, me.z, other.x, other.z), 0);
+      hud.center('Stand ready… do not shoot before DRAW!', 4); audio.bell();
+      break;
+    }
+    case 'duelDraw': if (e.a === S.id || e.b === S.id) { hud.center('DRAW!', 1.5); audio.whistle(); } break;
+    case 'duelOver':
+      if (e.reason === 'early') { hud.addKill(`⚔ ${nameOf(e.loser)} fired too early`); if (e.loser === S.id) hud.center('Too early! You lose the duel', 3); }
+      else if (e.winner !== null && e.loser !== null) { hud.addKill(`⚔ ${nameOf(e.winner)} wins the duel against ${nameOf(e.loser)}`); if (e.winner === S.id) { hud.center('You win the duel!', 3); audio.fanfare(); } }
+      break;
     case 'keg': renderer.explosion(e.pos); audio.explosion(dist(e.pos), heard(e.pos)); renderer.shake(Math.max(0, 0.7 - dist(e.pos) / 20)); break;
     default: break;
   }
@@ -183,7 +205,7 @@ function onSnap(snap) {
     const mine = snap.players.find(p => p.id === S.id); if (mine) input.setLook(mine.yaw, 0);   // face the middle of the map
     hud.setDeathInfo('');
   }
-  buyMenu.update(snap.me.money, snap.phase, [...Object.keys(snap.me.weapons), ...(snap.me.whiskey ? ['whiskey'] : [])]);     // first, so the shop knows the phase before it opens
+  buyMenu.update(snap.me.money, snap.phase, [...Object.keys(snap.me.weapons), ...(snap.me.whiskey ? ['whiskey'] : []), ...(snap.me.lasso ? ['lasso'] : [])]);     // first, so the shop knows the phase before it opens
   if (prevPhase !== snap.phase) {
     if (snap.phase === 'freeze' || snap.phase === 'lobby') { renderer.clearRound(); S.pings.clear(); }
     renderer.setTimeOfDay(timeOfDay(snap.phase === 'lobby' ? 0 : snap.round));
@@ -240,6 +262,8 @@ input.onKey((code, isDown) => {
   if (code === 'KeyZ' || code === 'KeyY' || code === 'MouseMiddle') { if (S.snap?.me.alive) S.conn.send({ t: 'ping' }); return true; }
   if (code === 'KeyV') { if (S.snap?.me.alive) calls.toggleMenu(); return true; }
   if (code === 'KeyH') { calls.toggleGuide(); return true; }
+  if (code === 'KeyG') { if (S.snap?.me.alive && S.phase === 'lobby') S.conn.send({ t: 'duel' }); else hud.center('Duels are for the warm-up', 2); return true; }
+  if (code === 'KeyX') { if (S.snap?.me.alive) { if (S.snap.me.lasso) S.conn.send({ t: 'lasso' }); else hud.center('No lasso – buy one with B', 2); } return true; }
   if (code === 'KeyF' && canFly()) { freecam.toggle(S.cam); return true; }
   if (code === 'KeyO') { settings.toggle(); if (settings.isOpen()) input.unlock(); else input.lock(); return true; }
   if (code === 'KeyB') {
@@ -379,10 +403,10 @@ function frame(now) {
       alive: me.alive, hp: me.hp, team: me.team, current: me.current, weapons: me.weapons, money: me.money, phase: S.phase,
       timeLeft: S.snap.timeLeft, fuse: bomb.state === 'planted' && S.phase === 'live' ? bomb.timeLeft : null, round: S.snap.round, roundsToWin: S.snap.roundsToWin,
       score: S.snap.score, reloading: me.reloading, zoomed, progress: me.alive ? bomb.progress : 0, ...prompts(me, bomb),
-      whiskey: me.whiskey, drinking: me.drinking,
+      whiskey: me.whiskey, lasso: me.lasso, drinking: me.drinking,
     });
     hud.fade(dt);
-    tips.update(dt, { phase: S.phase, alive: me.alive, team: me.team, current: me.current, hp: me.hp, whiskey: me.whiskey, carrier: !!bomb.mine, planted: bomb.state === 'planted', deadCam: S.snap.deadCam });
+    tips.update(dt, { lasso: me.lasso, phase: S.phase, alive: me.alive, team: me.team, current: me.current, hp: me.hp, whiskey: me.whiskey, carrier: !!bomb.mine, planted: bomb.state === 'planted', deadCam: S.snap.deadCam });
     for (const [id, p] of S.pings) if (performance.now() >= p.until) S.pings.delete(id);
     hud.setSpectating(endScreen.isOpen() ? '' : spectating);
     $('paused').hidden = !S.snap.paused;

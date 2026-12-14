@@ -3,6 +3,7 @@ import { HATS, MAX_MESSAGE_BYTES, PITCH_LIMIT, SCARF_COLORS, SHOUT_COUNT, TEAMS 
 
 export const MSG = {
   JOIN: 'join', INPUT: 'input', BUY: 'buy', TEAM: 'team', PING: 'ping', SHOUT: 'shout', WATCH: 'watch',
+  LASSO: 'lasso', DUEL: 'duel',
   WELCOME: 'welcome', REJECT: 'reject', SNAP: 'snap', ROSTER: 'roster', BUY_RESULT: 'buyResult', TEAM_RESULT: 'teamResult',
 };
 
@@ -22,6 +23,8 @@ export function parseClientMessage(raw) {
       case MSG.BUY: return BUYABLE.includes(m.item) ? { t: 'buy', item: m.item } : null;
       case MSG.TEAM: return TEAMS.includes(m.team) ? { t: 'team', team: m.team } : null;
       case MSG.PING: return { t: 'ping' };
+      case MSG.LASSO: return { t: 'lasso' };
+      case MSG.DUEL: return { t: 'duel' };
       case MSG.WATCH: return { t: 'watch' };
       case MSG.SHOUT: return Number.isInteger(m.n) && m.n >= 1 && m.n <= SHOUT_COUNT ? { t: 'shout', n: m.n } : null;
       case MSG.INPUT: {

@@ -52,7 +52,8 @@ export function createHud() {
       $('team-badge').className = v.team;
       weaponBar(v);
       cylinder(v);
-      set('whiskey', v.alive && v.whiskey ? (v.drinking ? '🥃 Drinking…' : '🥃 Q  Whiskey') : '');
+      const carried = v.alive ? [v.whiskey && (v.drinking ? '🥃 Drinking…' : '🥃 Q  Whiskey'), v.lasso && '➰ X  Lasso'].filter(Boolean) : [];
+      set('whiskey', carried.join('   '));
       $('crosshair').style.display = v.alive && !v.zoomed ? '' : 'none';
       $('crosshair').style.transform = `scale(${(1 + v.spread * 22).toFixed(2)})`;    // wider while running or jumping
       $('scope').hidden = !v.zoomed;

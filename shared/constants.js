@@ -73,6 +73,9 @@ export const WHISKEY_HEAL = 50;
 export const TIPSY_TIME = 4;
 export const KEG_DAMAGE = 80;
 export const KEG_RADIUS = 5;
+export const LASSO_RANGE = 12;
+export const LASSO_TIME = 0.8;     // seconds of being dragged
+export const DUEL_RANGE = 20;      // how far a challenge carries
 export const HATS = 3;
 export const SCARF_COLORS = ['#c0392b', '#2e86c1', '#27ae60', '#f1c40f', '#8e44ad'];
 

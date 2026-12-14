@@ -4,6 +4,7 @@ import { yawToward } from '../shared/physics.js';
 import { rayWorld } from '../shared/raycast.js';
 import { WEAPONS } from '../shared/weapons.js';
 import { navFor } from './navmap.js';
+import { botDuelInput, inDuel } from './duel.js';
 
 export const BOT_NAMES = ['Billy', 'Jesse', 'Calamity', 'Doc', 'Wyatt', 'Annie', 'Butch', 'Sundance', 'Belle', 'Hank', 'Clem', 'Rosie', 'Dusty', 'Slim', 'Tex', 'Mae'];
 const SIGHT = 50, HALF_VIEW = 1.4, TURN_RATE = 7;
@@ -100,6 +101,7 @@ function chooseWeapon(p, cmd) {
 }
 
 export function thinkBot(game, p, dt) {
+  if (inDuel(game, p)) return botDuelInput(game, p);
   const brain = p.brain, nav = navFor(game.map);
   p.idle = 0;                                             // a bot is never "away from keyboard"
   const cmd = { seq: ++brain.seq, keys: { f: false, b: false, l: false, r: false, j: false, walk: false }, yaw: p.yaw, pitch: p.pitch, fire: false, alt: false, reload: false, slot: 0, use: false, drink: false };

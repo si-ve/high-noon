@@ -6,7 +6,7 @@ import { createDecoder } from '../shared/wire.js';
 export function createBot(url, name) {
   return new Promise((resolve, reject) => {
     const ws = new WebSocket(url.replace(/^http/, 'ws'));
-    const bot = { id: null, team: null, last: null, phases: [], events: [], buys: [], send: m => ws.readyState === 1 && ws.send(JSON.stringify(m)), close: () => ws.close(), snaps: 0, errors: [], peaceful: false, noDefuse: false };
+    const bot = { id: null, team: null, last: null, phases: [], events: [], buys: [], send: m => ws.readyState === 1 && ws.send(JSON.stringify(m)), close: () => ws.close(), open: () => ws.readyState === 1, bytes: () => ws._socket?.bytesRead ?? 0, snaps: 0, errors: [], peaceful: false, noDefuse: false };
     const decode = createDecoder();
     let seq = 0, bought = -1, jumpAt = 0, checkAt = 0, lastPos = null, strafeUntil = 0, side = 1;
     ws.on('error', reject);
@@ -17,7 +17,7 @@ export function createBot(url, name) {
       if (m.t === 'reject') { reject(new Error('rejected: ' + m.reason)); return; }
       if (m.t === 'buyResult') { bot.buys.push(m); return; }
       if (m.t !== 'snap') return;
-      bot.last = m; bot.snaps++;
+      bot.last = m; bot.snaps++; bot.onSnap?.(m);
       if (!bot.phases.length || bot.phases[bot.phases.length - 1] !== m.phase) bot.phases.push(m.phase);
       for (const e of m.ev) bot.events.push(e);
       const me = m.me;

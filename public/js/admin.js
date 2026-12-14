@@ -1,5 +1,6 @@
 const $ = id => document.getElementById(id);
 const post = (path, body) => fetch('/api/admin/' + path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body ?? {}) }).then(r => r.json());
+import { qrCanvas } from './qr.js';
 const REASONS = { 'server-full': 'The town is full.', 'no-bots': 'There are no bots to remove.', 'not-in-lobby': 'Only possible in the lobby (stop the match first).', 'no-players': 'No players have joined yet.', invalid: 'Value out of range.' };
 const msg = r => { $('msg').textContent = r.ok ? '' : (REASONS[r.reason] ?? 'Failed: ' + r.reason); };
 const FIELDS = ['roundsToWin', 'roundTime', 'freezeTime', 'bombTime'];
@@ -12,11 +13,20 @@ const PRESETS = {
 };
 
 const button = (label, cls, onclick) => { const b = document.createElement('button'); b.textContent = label; b.className = cls; b.onclick = onclick; return b; };
+// The address as a code for phones, redrawn only when it changes.
+let coded = null;
+function showCode(url) {
+  if (url === coded) return;
+  coded = url;
+  const caption = document.createElement('figcaption'); caption.textContent = `Scan with a phone to join: ${url}`;
+  $('join-qr').replaceChildren(...(url ? [qrCanvas(url), caption] : []));
+}
 async function refresh() {
   try {
     const s = await (await fetch('/api/admin/state')).json();
     $('status').textContent = `Phase: ${s.phase} · Round ${s.round} · Outlaws ${s.score.outlaws} – ${s.score.lawmen} Lawmen`;
     $('urls').textContent = 'Players join at: ' + (s.urls.length ? s.urls.join('  or  ') : 'http://localhost:' + location.port);
+    showCode(s.urls[0] ?? '');                          // a code for localhost would lead nowhere
     if (!editing) for (const f of FIELDS) $(f).value = s.config[f];
     $('deadCam').checked = s.config.deadCam;
     if (document.activeElement !== $('botSkill')) $('botSkill').value = s.config.botSkill;

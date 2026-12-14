@@ -8,10 +8,12 @@
   button { background: var(--red); color: var(--paper); cursor: pointer; } button.kick { padding: 2px 8px; }
   table { width: 100%; border-collapse: collapse; } th, td { text-align: left; padding: 4px 8px; border-bottom: 1px solid #0003; }
   .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; } #msg { color: var(--red); min-height: 1.3em; }
+  #join-qr { margin: 12px 0 0; text-align: center; } #join-qr canvas { max-width: 100%; border: 2px solid var(--dark); } #join-qr:empty { display: none; }
 </style></head>
 <body>
 <div class="panel"><h1>HIGH NOON &mdash; Admin</h1>
   <div id="status">…</div><div id="urls"></div>
+  <figure id="join-qr"></figure>
   <div class="row" style="margin-top:10px">
     <button id="start">Start match</button><button id="stop">Stop match</button>
     <button id="shuffle">Shuffle teams</button>

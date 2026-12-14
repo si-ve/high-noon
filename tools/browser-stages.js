@@ -270,6 +270,13 @@ export function stages(ctx) {
       check(problems.length === 0, 'screen errors: ' + problems.join(' | '));
       await screen.context().close();
     }],
+    ['admin-page', async () => {
+      const H = await A.context().newPage(); await H.goto(`${ctx.url}/admin`);
+      await until(async () => (await H.locator('#join-qr canvas').count()) === 1, 5000, 'a QR code to join on the admin page');
+      check(/to join: http:\/\/\S+:\d+$/.test(await H.textContent('#join-qr figcaption')), 'the address behind the code is written under it');
+      await H.screenshot({ path: `${OUT}/admin.png` });
+      await H.close();
+    }],
     ['hosting', async () => {
       const game = ctx.game, id = (await st(A)).id, me = () => game.players.get(id);
       const shown = sel => A.evaluate(x => !document.querySelector(x).hidden, sel);

@@ -101,6 +101,7 @@ Open `http://localhost:3000/admin` **on the host machine**. Other devices get an
 - pick a match length (**Quick**, **Standard**, **Long**) or set rounds to win, round time, buy time and the dynamite fuse,
 - choose whether dead players may fly around (turn it off if people in one room call out what they see),
 - choose the map (lobby only): **Dusty Gulch**, **Devil's Mine** or **Nugget Creek**,
+- scan the QR code of the join address with a phone,
 - add and remove bots and set how good they are (easy, normal, hard),
 - shuffle the teams or move a single player to the other team (lobby only),
 - see all players and kick someone,

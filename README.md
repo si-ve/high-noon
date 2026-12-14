@@ -30,7 +30,30 @@ A Counter-Strike-1.6-style team shooter in a western town, for team events. One 
 
 ## How players join
 
-Everyone on the **same Wi-Fi** opens the printed address (e.g. `http://192.168.178.21:3000`) in Chrome, Edge or Firefox on a laptop, types a name, picks a hat and a bandana colour and clicks **Ride in**. A mouse is strongly recommended. Phones and tablets are not supported (the QR code on the big screen helps to pass the address on; playing needs a computer).
+Everyone on the **same Wi-Fi** opens the printed address (e.g. `http://192.168.178.21:3000`) in Chrome, Edge or Firefox on a laptop, types a name, picks a hat and a bandana colour and clicks **Ride in**. A mouse is strongly recommended. Phones and tablets can play too: scan the QR code on the big screen (see Playing on a phone).
+
+## Playing on a phone
+
+Same Wi-Fi, same address. Hold the phone **sideways**. The layout follows what PUBG Mobile players know:
+
+| Where | Action |
+|---|---|
+| Left thumb | joystick: a light push sneaks, a full push runs, dragging far up and letting go keeps running until you touch it again |
+| Swipe anywhere else | look around |
+| 🔥 (big, right; a second one on the left) | shoot; drag it to follow a target while shooting |
+| 🎯 | sights on / off |
+| ⤒ 🤫 ↻ | jump, sneak (on / off), reload |
+| 💥 (revolver) | fan the hammer |
+| The button with a word (PLANT, DEFUSE, RIDE, TAKE, MAN, ...) | what E does; hold it to plant or defuse |
+| Bottom bar | tap a weapon to switch |
+| 🛒 📍 📢 🚬 ➰ 🥃 | shop, mark, shout, smoke, lasso, whiskey |
+| ☰ ? ⚙ | scores, guide, settings (look speed, button size, aim assist) |
+| ⚔ 🕊 | duel (warm-up), free camera (when dead; the joystick flies) |
+
+- **Aim assist** slows the view a little while the crosshair is on an enemy you can see. It never turns for you and can be switched off.
+- **Full screen:** Android goes full screen when you ride in. On an iPhone use Share → Add to Home Screen.
+- **Screen lock:** if the phone locked and the game says the connection is lost, tap the message and ride in again; you keep your team, money and score.
+- No tilt aiming: browsers only allow it over HTTPS, and the game is served over plain HTTP on your own network.
 
 ## Controls
 
@@ -185,4 +208,4 @@ Headshots do double damage. No friendly fire, except from powder kegs and the bi
 
 ## Known limitations
 
-Lag compensation reaches back 0.3 s at most, no crouching, decorations (porches, cacti, horses) can be walked through (rideable horses stop bullets, not people), no mobile controls, the big screen has no sound.
+Lag compensation reaches back 0.3 s at most, no crouching, decorations (porches, cacti, horses) can be walked through (rideable horses stop bullets, not people), phones play landscape only and without tilt aiming, the big screen has no sound.

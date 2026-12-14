@@ -83,3 +83,68 @@ test('wet tobacco: no steady hand, and the next one fizzles', () => {
   assert.equal(game.events.some(e => e.type === 'smoke'), true);
   assert.ok(a.calmUntil > game.time);
 });
+
+// ---- two and three smokers ----
+test('two teammates share a light', () => {
+  const { game, a, c } = liveGame(); place(c, 2, 0); a.hp = c.hp = 50;
+  light(game, a); light(game, c);
+  assert.deepEqual([a.hp, c.hp], [65, 65]);
+  assert.deepEqual([popups(game, a), popups(game, c)], [['gotALight'], ['gotALight']]);
+  light(game, a); light(game, c);
+  assert.deepEqual([a.hp, c.hp], [65, 65]);
+});
+
+test('a partner who already used it can still be the light', () => {
+  const { game, a, c } = liveGame(); place(c, 2, 0); a.hp = c.hp = 50; c.used.add('gotALight');
+  light(game, c); light(game, a);
+  assert.deepEqual([a.hp, c.hp], [65, 50]);
+});
+
+test('a dead or distant smoker gives no light', () => {
+  const far = liveGame(); place(far.c, 3, 0); light(far.game, far.c); light(far.game, far.a);
+  assert.equal(popups(far.game, far.a).includes('gotALight'), false);
+  const dead = liveGame(); place(dead.c, 2, 0); light(dead.game, dead.c); dead.c.alive = false; light(dead.game, dead.a);
+  assert.equal(popups(dead.game, dead.a).includes('gotALight'), false);
+});
+
+test('peace pipe: facing enemies cannot hurt each other for 6 s', () => {
+  const { game, a, b, c } = liveGame(); place(b, 0, -3, Math.PI);
+  light(game, a); light(game, b);
+  assert.deepEqual([popups(game, a), popups(game, b)], [['peacePipe'], ['peacePipe']]);
+  game.applyDamage(a, b, 30, false, 'revolver'); game.applyDamage(b, a, 30, false, 'revolver');
+  assert.deepEqual([a.hp, b.hp], [100, 100]);
+  game.applyDamage(c, b, 30, false, 'revolver'); assert.equal(b.hp, 70);      // only the two are protected
+  advance(game, 6.1);
+  game.applyDamage(a, b, 30, false, 'revolver'); assert.equal(b.hp, 40);
+});
+
+test('no pact with a back turned, or with someone who had theirs', () => {
+  const back = liveGame(); place(back.b, 0, -3, 0);
+  light(back.game, back.a); light(back.game, back.b);
+  assert.deepEqual(popups(back.game, back.b), []);
+  const used = liveGame(); place(used.b, 0, -3, Math.PI); used.a.used.add('peacePipe');
+  light(used.game, used.a); light(used.game, used.b);
+  assert.deepEqual(popups(used.game, used.b), []);
+});
+
+test('a partner who left mid-pact breaks nothing', () => {
+  const { game, a, b } = liveGame(); place(b, 0, -3, Math.PI);
+  light(game, a); light(game, b); game.removePlayer(b.id); advance(game, 1);
+  assert.equal(a.alive, true);
+});
+
+const thirdOutlaw = game => { const e = game.addPlayer('E').player; e.team = 'outlaws'; game.spawn(e); place(e, -20, 20); return e; };
+test('third on a match is shown to the enemy', () => {
+  const { game, a, c } = liveGame(); const e = thirdOutlaw(game);
+  light(game, a); light(game, c); light(game, e);
+  assert.deepEqual(popups(game, e), ['threeOnAMatch']);
+  assert.deepEqual(popups(game, a), []);
+  const reveal = game.events.find(x => x.type === 'reveal');
+  assert.deepEqual(reveal, { type: 'reveal', id: e.id, seconds: 3, only: 'lawmen' });
+});
+
+test('three on a match needs three in a hurry', () => {
+  const { game, a, c } = liveGame(); const e = thirdOutlaw(game);
+  light(game, a); light(game, c); advance(game, 5.1); light(game, e);
+  assert.deepEqual(popups(game, e), []);
+});

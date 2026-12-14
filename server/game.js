@@ -11,7 +11,7 @@ import { blastKegs, shootKegs } from './kegs.js';
 import { armShowdown, createShowdown, holdFire, resetShowdown, rewardShowdown, showdownView, tickShowdown } from './showdown.js';
 import { noteKill, resetWanted } from './wanted.js';
 import { ping, shout, smoke } from './teamwork.js';
-import { armCombos, resetCombos, resetRound } from './combos.js';
+import { armCombos, atPeace, resetCombos, resetRound } from './combos.js';
 import { computeAwards } from './awards.js';
 import { BOT_NAMES, newBrain, thinkBot } from './bots.js';
 import { finishDrink, resetDrink, startDrink } from './whiskey.js';
@@ -425,6 +425,7 @@ export class Game {
   applyDamage(attacker, target, damage, headshot, weaponId, from = attacker && [attacker.x, attacker.y, attacker.z]) {
     if (!target || !target.alive) return;
     if (this.duel && inDuel(this, target) !== (!!attacker && inDuel(this, attacker))) return;     // a duel is between two
+    if (attacker && atPeace(this, attacker, target)) return;                      // they smoked the peace pipe
     target.hp -= damage;
     if (target.brain && attacker) target.brain.attacker = attacker.id;       // a bot turns on whoever hit it
     this.events.push({ type: 'hit', attacker: attacker?.id ?? null, target: target.id, damage, headshot, from });

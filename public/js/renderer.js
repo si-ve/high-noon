@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { buildDecor } from './decor.js';
 import { bakeParts, bakeStatic, brightenInside, part } from './merge.js';
-import { makeCowboy, TEAM_LOOK, walk } from './cowboy.js';
+import { makeCowboy, setHeld, TEAM_LOOK, walk } from './cowboy.js';
 import { createAmbience } from './ambience.js';
 import { createDecals } from './decals.js';
 import { makeViewModels } from './viewmodel.js';
@@ -23,6 +23,21 @@ function groundTexture() {
     for (let i = 0; i < 700; i++) { const v = 160 + Math.random() * 60; g.fillStyle = `rgba(${v},${v - 40},${v - 90},0.25)`; g.fillRect(Math.random() * 128, Math.random() * 128, 2 + Math.random() * 3, 2 + Math.random() * 3); }
   });
   t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(40, 30); return t;
+}
+// Pale planks with seams, multiplied onto the walls' own colours. 256 px are 2 m.
+function grainTexture() {
+  const t = canvasTexture(256, 256, g => {
+    g.fillStyle = '#ffffff'; g.fillRect(0, 0, 256, 256);
+    let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    for (let row = 0; row < 8; row++) {
+      const y = row * 32;
+      g.fillStyle = `rgba(0,0,0,${0.02 + rnd() * 0.12})`; g.fillRect(0, y, 256, 32);
+      g.fillStyle = 'rgba(0,0,0,0.38)'; g.fillRect(0, y, 256, 2); g.fillRect(rnd() * 256, y, 2, 32);
+      g.fillStyle = 'rgba(0,0,0,0.13)'; for (let k = 0; k < 16; k++) g.fillRect(rnd() * 256, y + 4 + rnd() * 26, 12 + rnd() * 40, 1);
+    }
+  });
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(0.5, 0.5); t.colorSpace = THREE.NoColorSpace; t.anisotropy = 4;
+  return t;
 }
 const flashTexture = () => canvasTexture(64, 64, g => {
   const r = g.createRadialGradient(32, 32, 2, 32, 32, 30);
@@ -89,8 +104,12 @@ export function createRenderer(canvas) {
   const hemisphere = new THREE.HemisphereLight('#fff0d8', '#b08a60', 1.7); scene.add(hemisphere);
   const sun = new THREE.DirectionalLight('#fff4dd', 1.5); sun.position.set(45, 80, 30); scene.add(sun);
   const fill = new THREE.DirectionalLight('#ffd9b0', 0.55); fill.position.set(-50, 30, -40); scene.add(fill);
+  renderer.shadowMap.enabled = true;
+  sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.04;
+  Object.assign(sun.shadow.camera, { left: -48, right: 48, top: 48, bottom: -48, near: 1, far: 260 });
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(700, 700), new THREE.MeshLambertMaterial({ map: groundTexture() }));
-  ground.rotation.x = -Math.PI / 2; scene.add(ground);
+  ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+  const grain = grainTexture(), woodMaterials = [];
 
   const flashMap = flashTexture(), starMap = starTexture(), kegWhole = kegGeometry(false), kegBlown = kegGeometry(true), kegs = [];
   let sway = 0;
@@ -123,7 +142,7 @@ export function createRenderer(canvas) {
     const outline = [];
     for (const b of map.boxes) {
       if (b.kind === 'keg') {
-        const keg = new THREE.Mesh(kegWhole, modelMaterial); keg.position.set((b.min[0] + b.max[0]) / 2, b.min[1], (b.min[2] + b.max[2]) / 2); scene.add(keg); kegs.push(keg); continue;
+        const keg = new THREE.Mesh(kegWhole, modelMaterial); keg.castShadow = true; keg.position.set((b.min[0] + b.max[0]) / 2, b.min[1], (b.min[2] + b.max[2]) / 2); scene.add(keg); kegs.push(keg); continue;
       }
       const size = b.max.map((v, i) => v - b.min[i]);
       if (!matCache.has(b.color)) matCache.set(b.color, new THREE.MeshLambertMaterial({ color: b.color }));
@@ -135,10 +154,16 @@ export function createRenderer(canvas) {
       edges.dispose();
     }
     bakeStatic(mapGroup);
-    for (const m of mapGroup.children) brightenInside(m.geometry, map.interiors, 1.9);
+    woodMaterials.length = 0;
+    for (const m of mapGroup.children) {
+      brightenInside(m.geometry, map.interiors, 1.9);
+      m.castShadow = m.receiveShadow = true;
+      if (m.material.vertexColors) { m.material.map = grain; woodMaterials.push(m.material); }
+    }
     const lines = new THREE.BufferGeometry(); lines.setAttribute('position', new THREE.Float32BufferAttribute(outline, 3));
     mapGroup.add(new THREE.LineSegments(lines, new THREE.LineBasicMaterial({ color: '#2a170b', transparent: true, opacity: 0.35 })));
     const decor = bakeStatic(buildDecor(map)); scene.add(decor);
+    decor.traverse(o => { if (o.isMesh && o.material.isMeshLambertMaterial) o.castShadow = o.receiveShadow = true; });
     ambience = createAmbience(scene, { hemisphere, sunLight: sun, skyMesh: decor.getObjectByName('sky'), sunDisc: decor.getObjectByName('sun'), map });
   }
   const setKegs = blown => kegs.forEach((keg, i) => { keg.geometry = blown.includes(i) ? kegBlown : kegWhole; });
@@ -151,8 +176,9 @@ export function createRenderer(canvas) {
       let m = players.get(id);
       if (!m || m.userData.team !== p.team || m.userData.hat !== p.hat || m.userData.scarf !== p.scarf) {
         if (m) { scene.remove(m); dispose(m); }
-        m = makeCowboy(p.team, p.hat, p.scarf); scene.add(m); players.set(id, m);
+        m = makeCowboy(p.team, p.hat, p.scarf, p.weapon); scene.add(m); players.set(id, m);
       }
+      setHeld(m, p.weapon);
       if (m.userData.wasAlive && !p.alive) fall(m, id);
       m.userData.wasAlive = p.alive;
       walk(m, p.moving, clock);
@@ -177,7 +203,7 @@ export function createRenderer(canvas) {
   // A dead cowboy tips over where they stood; the hat goes its own way (farther after a headshot).
   function fall(model, id) {
     const d = model.userData, headshot = headshots.delete(id);
-    const body = makeCowboy(d.team, d.hat, d.scarf); body.userData.hatMesh.visible = false;
+    const body = makeCowboy(d.team, d.hat, d.scarf, d.weapon); body.userData.hatMesh.visible = false;
     body.position.copy(model.position); body.rotation.order = 'YXZ'; body.rotation.y = model.rotation.y; scene.add(body);
     const hat = makeCowboy(d.team, d.hat, d.scarf).userData.hatMesh;
     hat.geometry.computeBoundingBox();
@@ -241,6 +267,11 @@ export function createRenderer(canvas) {
   const setSleeve = team => view.setSleeve((TEAM_LOOK[team] ?? TEAM_LOOK.outlaws).body);
   const setZoom = on => { zoomed = on; };
   const setSway = amount => { sway = amount; };     // tipsy from whiskey
+  // Shadows and wood grain cost some speed: the settings can switch them off.
+  function setFancy(on) {
+    sun.castShadow = on;
+    for (const m of woodMaterials) { const map = on ? grain : null; if (m.map !== map) { m.map = map; m.needsUpdate = true; } }
+  }
   const shake = amount => { shakeAmount = Math.max(shakeAmount, amount); };
 
   const drop = e => { if (!e.obj) return; scene.remove(e.obj); e.obj.material.dispose(); };   // effect geometry is shared
@@ -330,5 +361,5 @@ export function createRenderer(canvas) {
     nameTags: [...players.values()].filter(m => m.visible && m.userData.tag).length, bombVisible: bomb.visible, fov: camera.fov, stars: [...players.values()].filter(m => m.visible && m.userData.star).length, blownKegs: kegs.filter(k => k.geometry === kegBlown).length,
     drawCalls: renderer.info.render.calls, holding: view.weapon, marks: marks.size, bubbles: bubbles.size, decals: decals.count, corpses: corpses.length, hour: ambience?.hour, pointLights: countPointLights(),
   });
-  return { buildMap, syncPlayers, syncDynamites, setBomb, setCamera, setViewModel, setViewState, setSleeve, setZoom, setSway, setKegs, setTimeOfDay, bulletHole, noteHeadshot, clearRound, ping, say, shake, tracer, muzzleFlash, flashAt, explosion, bigExplosion, render, resize, stats };
+  return { buildMap, syncPlayers, syncDynamites, setBomb, setCamera, setViewModel, setViewState, setSleeve, setFancy, setZoom, setSway, setKegs, setTimeOfDay, bulletHole, noteHeadshot, clearRound, ping, say, shake, tracer, muzzleFlash, flashAt, explosion, bigExplosion, render, resize, stats };
 }

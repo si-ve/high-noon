@@ -3,7 +3,7 @@ import * as THREE from 'three';
 
 // Geometry with position, normal and colour for all `meshes`, in world space (call updateMatrixWorld first).
 export function mergeColored(meshes) {
-  const position = [], normal = [], color = [];
+  const position = [], normal = [], color = [], uv = [];
   for (const m of meshes) {
     const g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone();
     g.applyMatrix4(m.matrixWorld);
@@ -11,12 +11,20 @@ export function mergeColored(meshes) {
     for (let i = 0; i < g.attributes.position.count; i++) color.push(c.r, c.g, c.b);
     for (const v of g.attributes.position.array) position.push(v);
     for (const v of g.attributes.normal.array) normal.push(v);
+    // Texture coordinates in metres, projected along the side each face looks at (for the wood grain).
+    const p = g.attributes.position, n = g.attributes.normal;
+    for (let i = 0; i < p.count; i++) {
+      if (Math.abs(n.getY(i)) > 0.5) uv.push(p.getX(i), p.getZ(i));
+      else if (Math.abs(n.getX(i)) > 0.5) uv.push(p.getZ(i), p.getY(i));
+      else uv.push(p.getX(i), p.getY(i));
+    }
     g.dispose();
   }
   const out = new THREE.BufferGeometry();
   out.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
   out.setAttribute('normal', new THREE.Float32BufferAttribute(normal, 3));
   out.setAttribute('color', new THREE.Float32BufferAttribute(color, 3));
+  out.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   return out;
 }
 

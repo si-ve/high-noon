@@ -37,7 +37,7 @@ const calls = createCalls({ menu: $('shouts'), chat: $('chat'), guide: $('guide'
 const tips = createTips($('tip'));
 const buyMenu = createBuyMenu($('buymenu'), { onBuy: item => S.conn?.send({ t: 'buy', item }) });
 const settings = createSettings($('settings'), {
-  onChange: v => { input.setSensitivity(v.sensitivity); audio.setVolume(v.sfx); music.setVolume(v.music); },
+  onChange: v => { input.setSensitivity(v.sensitivity); audio.setVolume(v.sfx); music.setVolume(v.music); renderer.setFancy(v.fancy); },
   onResume: () => input.lock(),
 });
 addEventListener('resize', () => renderer.resize());

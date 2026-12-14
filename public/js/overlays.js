@@ -27,15 +27,22 @@ export function createEndScreen(root) {
   return api;
 }
 
-const DEFAULTS = { sensitivity: 1, sfx: 0.8, music: 0.5 };
+const DEFAULTS = { sensitivity: 1, sfx: 0.8, music: 0.5, fancy: true, announcer: true };
 export function createSettings(root, { onChange, onResume }) {
   let values = { ...DEFAULTS };
   try { values = { ...DEFAULTS, ...JSON.parse(localStorage.getItem('highnoon-settings') ?? '{}') }; } catch {}
+  const save = () => { try { localStorage.setItem('highnoon-settings', JSON.stringify(values)); } catch {} };
   root.append(el('h3', 'Settings'));
   for (const [key, label, min, max] of [['sensitivity', 'Mouse sensitivity', 0.2, 3], ['sfx', 'Sound effects', 0, 1], ['music', 'Music', 0, 1]]) {
     const row = el('label', label), input = el('input');
     input.type = 'range'; input.min = min; input.max = max; input.step = 0.05; input.value = values[key]; input.id = 'set-' + key;
-    input.addEventListener('input', () => { values[key] = Number(input.value); try { localStorage.setItem('highnoon-settings', JSON.stringify(values)); } catch {} onChange(values); });
+    input.addEventListener('input', () => { values[key] = Number(input.value); save(); onChange(values); });
+    row.append(input); root.append(row);
+  }
+  for (const [key, label] of [['fancy', 'Shadows and wood grain'], ['announcer', 'Announcer voice']]) {
+    const row = el('label', label, 'check'), input = el('input');
+    input.type = 'checkbox'; input.checked = values[key]; input.id = 'set-' + key; input.tabIndex = -1;
+    input.addEventListener('change', () => { values[key] = input.checked; save(); onChange(values); input.blur(); });
     row.append(input); root.append(row);
   }
   const resume = el('button', 'Back to the game'); resume.tabIndex = -1;

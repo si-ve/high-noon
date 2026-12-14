@@ -45,7 +45,7 @@ async function newPage(name) {
   const page = await ctx.newPage();
   page.on('console', m => { if (m.type() === 'error') errors.push(`${name} console: ${m.text()}`); });
   page.on('pageerror', e => errors.push(`${name} pageerror: ${e.message}`));
-  await page.goto(`${url}/?debug=1`);
+  await page.goto(`${url}/?debug=1&quality=high`);
   return page;
 }
 
@@ -55,7 +55,7 @@ async function newPhone(name) {
   const page = await context.newPage();
   page.on('console', m => { if (m.type() === 'error') errors.push(`${name} console: ${m.text()}`); });
   page.on('pageerror', e => errors.push(`${name} pageerror: ${e.message}`));
-  await page.goto(`${url}/?debug=1`);
+  await page.goto(`${url}/?debug=1&quality=medium`);
   return page;
 }
 

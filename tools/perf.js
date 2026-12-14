@@ -42,7 +42,7 @@ async function measure(path, flags) {
     await page.addInitScript(() => { if (window.speechSynthesis) window.speechSynthesis.speak = () => {}; });     // measuring is silent
     const player = path === '/';
     for (let i = 0; i < (player ? 15 : 16); i++) srv.game.addBot();
-    await page.goto(`http://127.0.0.1:${srv.port}${path}?debug=1`);
+    await page.goto(`http://127.0.0.1:${srv.port}${path}?debug=1&quality=high`);
     if (player) { await page.fill('#name', 'Perf'); await page.click('#join-btn'); await page.waitForFunction(() => window.__shoot.state().connected); }
     const chip = await page.evaluate(() => { const gl = document.createElement('canvas').getContext('webgl2'); return gl.getParameter(gl.getExtension('WEBGL_debug_renderer_info').UNMASKED_RENDERER_WEBGL); });
     await sleep(3000);                                    // loading and shader building are over

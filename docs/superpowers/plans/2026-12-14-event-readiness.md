@@ -18,7 +18,7 @@ everything after it stays local until the user says so.
 - [x] 11 Snapshots from ~3.8 KB to under 1 KB (integers, short keys, only changes, `perMessageDeflate`); test fails above 1.2 KB
 - [x] 12 Even server ticks: coarse wait, then precise; `npm run perf` p99 update gap at most 40 ms (was 50-64)
 - [x] 15 `tools/soak.js`: 16 bot clients over WebSockets, 10 minutes; bandwidth, tick spacing, memory
-- [ ] 16 Quality presets Low/Medium/High, automatic step-down from measured frame time, FPS cap
+- [x] 16 Quality presets Low/Medium/High, automatic step-down from measured frame time, FPS cap
 - [ ] 6 Balance teams by device (`touch` on join, phones split evenly, mark them on the scoreboard)
 - [ ] 27 `/check` page: 3D, frame rate, ping, sound button, green/red verdict
 - [ ] 28 `docs/host-checklist.md`, one printable page

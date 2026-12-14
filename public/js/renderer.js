@@ -144,9 +144,9 @@ const starTexture = () => canvasTexture(64, 64, g => {
   g.closePath(); g.fill(); g.stroke();
 });
 
-export function createRenderer(canvas, { maxPixelRatio = 2 } = {}) {
+export function createRenderer(canvas) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxPixelRatio));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.info.autoReset = false;                      // the world and the hands are counted together
   const scene = new THREE.Scene();
   scene.background = new THREE.Color('#e8b27a');
@@ -500,7 +500,10 @@ export function createRenderer(canvas, { maxPixelRatio = 2 } = {}) {
     return film;
   }
   function setPost(on) { postOn = !!on; if (!postOn && film) { film.target.dispose(); film.target = { width: 0, height: 0, dispose() {} }; } }
+  // Drawn pixels per CSS pixel.
+  function setResolution(ratio) { if (ratio !== renderer.getPixelRatio()) { renderer.setPixelRatio(ratio); resize(); } }
   function setFancy(on) {
+    if (on === fancy) return;
     fancy = on; sun.castShadow = on; repaintShadows();
     for (const [m, texture] of textured) { const map = on ? texture : null; if (m.map !== map) { m.map = map; m.needsUpdate = true; } }
   }
@@ -620,9 +623,10 @@ export function createRenderer(canvas, { maxPixelRatio = 2 } = {}) {
   resize();
   const countPointLights = () => { let n = 0; scene.traverse(o => { if (o.isPointLight) n++; }); return n; };
   const stats = () => ({
+    pixelRatio: renderer.getPixelRatio(), shadows: sun.castShadow,
     remotePlayers: [...players.values()].filter(m => m.visible).length, effects: effects.length,
     nameTags: [...players.values()].filter(m => m.visible && m.userData.tag).length, bombVisible: bomb.visible, fov: camera.fov, stars: [...players.values()].filter(m => m.visible && m.userData.star).length, blownKegs: kegs.filter(k => k.geometry === kegBlown).length,
     map: mapId, drops: drops.size, train: !!trainModel?.visible, gatlings: guns.length, drawCalls: renderer.info.render.calls, triangles: renderer.info.render.triangles, holding: view.weapon, marks: marks.size, bubbles: bubbles.size, smokers: smokers.size, decals: decals.count, corpses: corpses.length, hour: ambience?.hour, pointLights: countPointLights(),
   });
-  return { smoke, buildMap, setTrain, setHorses, horseSmoke, noteReload, setPost, horses: () => horses, setGatlings, gatlingShot, lasso, syncPlayers, syncDynamites, syncDrops, setBomb, setCamera, setViewModel, setViewState, setSleeve, setFancy, setZoom, setSway, setKegs, setTimeOfDay, bulletHole, noteHeadshot, clearRound, ping, say, shake, tracer, muzzleFlash, flashAt, explosion, bigExplosion, render, resize, stats };
+  return { smoke, buildMap, setTrain, setHorses, horseSmoke, noteReload, setPost, setResolution, horses: () => horses, setGatlings, gatlingShot, lasso, syncPlayers, syncDynamites, syncDrops, setBomb, setCamera, setViewModel, setViewState, setSleeve, setFancy, setZoom, setSway, setKegs, setTimeOfDay, bulletHole, noteHeadshot, clearRound, ping, say, shake, tracer, muzzleFlash, flashAt, explosion, bigExplosion, render, resize, stats };
 }

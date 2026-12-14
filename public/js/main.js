@@ -1,6 +1,7 @@
 import { connect } from './net.js';
 import { installDebug } from './debug.js';
 import { createRenderer } from './renderer.js';
+import { LEVELS, createAutoQuality, createPacer, preset } from './quality.js';
 import { createStepper } from './stepper.js';
 import { createInterpolator } from './interpolation.js';
 import { createInput } from './input.js';
@@ -30,7 +31,7 @@ import { moveSpread, WEAPONS } from '../../shared/weapons.js';
 const $ = id => document.getElementById(id);
 const TOUCH = isTouchMode(location.search, matchMedia('(pointer: coarse)').matches);      // a phone or tablet
 document.body.classList.toggle('touch', TOUCH);
-const renderer = createRenderer($('game'), TOUCH ? { maxPixelRatio: 1.5 } : {});
+const renderer = createRenderer($('game'));
 let level = mapById('gulch');                                   // the map in play; the server says which
 renderer.buildMap(level);
 const interp = createInterpolator();
@@ -47,12 +48,25 @@ const lookPicker = createLookPicker($('look'));
 const calls = createCalls({ menu: $('shouts'), chat: $('chat'), guide: $('guide'), touch: TOUCH, onPick: n => input.press(`Digit${n}`) });
 const tips = createTips($('tip'), { touch: TOUCH });
 const buyMenu = createBuyMenu($('buymenu'), { onBuy: item => S.conn?.send({ t: 'buy', item }) });
+// Graphics: the setting picks a preset; 'auto' starts as high as the device usually manages and steps down if it stutters.
+let qualityFromUrl = new URLSearchParams(location.search).get('quality'), savedQuality = null;    // ?quality=high: for measuring and testing
+const newAuto = () => createAutoQuality(TOUCH ? 'medium' : 'high');
+let auto = newAuto(), chosenQuality = null, fpsCap = 0;
+function applyGraphics(v) {
+  savedQuality ??= v.quality;
+  if (v.quality !== savedQuality || !LEVELS.includes(qualityFromUrl)) qualityFromUrl = null;      // the menu has the last word
+  const chosen = qualityFromUrl ?? v.quality;
+  if (chosen !== chosenQuality) { chosenQuality = chosen; auto = newAuto(); }
+  if (v.fpsCap !== fpsCap) { fpsCap = v.fpsCap; auto.setCap(fpsCap); }
+  const p = preset(chosen === 'auto' ? auto.level() : chosen, { touch: TOUCH, dpr: window.devicePixelRatio || 1 });
+  renderer.setResolution(p.ratio); renderer.setFancy(p.fancy); renderer.setPost(p.post && v.post);
+}
 let hudFromUrl = new URLSearchParams(location.search).get('hud');
 const settings = createSettings($('settings'), {
   touch: TOUCH,
   onChange: v => {
     input.setTouchSensitivity(v.touchSens); $('touch').style.setProperty('--touch-scale', v.touchSize);
-    input.setSensitivity(v.sensitivity); audio.setVolume(v.sfx); audio.setAnnouncer(v.announcer); music.setVolume(v.music); renderer.setFancy(v.fancy); renderer.setPost(v.post);
+    input.setSensitivity(v.sensitivity); audio.setVolume(v.sfx); audio.setAnnouncer(v.announcer); music.setVolume(v.music); applyGraphics(v);
     input.setBindings(keyRemap(v.keys)); $('fps').hidden = !v.fps;
     hud.setStyle(hudFromUrl ?? v.hud); hudFromUrl = null;                 // the address picks the look once; after that the settings do
   },
@@ -393,9 +407,15 @@ function countFrame(now) {
   fpsFrames = 0; fpsSince = now;
 }
 
+const pacer = createPacer();
 function frame(now) {
   requestAnimationFrame(frame);
+  if (!pacer.due(now, fpsCap)) return;
   countFrame(now);
+  if (chosenQuality === 'auto' && S.connected && !document.hidden) {
+    const lower = auto.frame(now - last, now);
+    if (lower) { applyGraphics(settings.values()); hud.center(`Graphics lowered to ${lower} to keep it smooth (see settings)`, 3); }
+  }
   const dt = Math.min(0.1, (now - last) / 1000); last = now;
   const between = advance();
   if (S.connected && S.snap) {
@@ -488,7 +508,7 @@ if (new URLSearchParams(location.search).has('debug')) {
     state: () => ({
       connected: S.connected, id: S.id, team: S.team, phase: S.phase, look: input.look(), me: S.snap?.me ?? null, bomb: S.snap?.bomb ?? null,
       predicted: { x: predictor.body.x, y: predictor.body.y, z: predictor.body.z },
-      render: renderer.stats(),
+      render: renderer.stats(), quality: chosenQuality === 'auto' ? auto.level() : chosenQuality,
       hud: Object.fromEntries([['health', 'hp'], ['money', 'money'], ['ammo', 'ammo'], ['timer', 'timer'], ['score', 'score'], ['center', 'center'], ['spectating', 'spectating'],
         ['chat', 'chat'], ['tip', 'tip'], ['streak', 'streak'], ['whiskey', 'whiskey'], ['poster', 'poster'], ['badge', 'team-badge'], ['round', 'round'], ['objective', 'objective'], ['prompt', 'prompt'], ['death', 'deathinfo']].map(([k, id]) => [k, $(id).textContent])),
       said: audio.said, buyMenuOpen: buyMenu.isOpen(), killFeed: hud.killFeedLines(), endScreenOpen: endScreen.isOpen(), settingsOpen: settings.isOpen(), guideOpen: calls.guideOpen(), shoutsOpen: calls.menuOpen(), music: music.state(),

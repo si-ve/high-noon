@@ -154,6 +154,14 @@ export function stages(ctx) {
       await A.evaluate(() => window.__shoot.key('KeyO'));
       await A.click('#set-music'); await sleep(350); await A.keyboard.press('Escape'); await sleep(200);
       check(!(await st(A)).settingsOpen, 'Esc closes the settings');
+      // The graphics choice changes what is drawn.
+      await A.evaluate(() => window.__shoot.key('KeyO'));
+      await A.selectOption('#set-quality', 'low'); const low = await st(A);
+      check(low.quality === 'low' && !low.render.shadows && low.render.pixelRatio < 1, `low graphics: ${low.quality}, ${low.render.pixelRatio}`);
+      await A.screenshot({ path: `${OUT}/settings-low-A.png` });
+      await A.selectOption('#set-quality', 'high'); const high = await st(A);
+      check(high.quality === 'high' && high.render.shadows && high.render.pixelRatio === 1, `high graphics: ${high.quality}, ${high.render.pixelRatio}`);
+      await A.evaluate(() => window.__shoot.key('KeyO'));
     }],
     ['hidden-tab', async () => {
       // Shots and explosions keep arriving while the tab is in the background and nothing is drawn.

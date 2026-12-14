@@ -83,7 +83,7 @@ Same Wi-Fi, same address. Hold the phone **sideways**. The layout follows what P
 | M | switch team (lobby only, if teams stay balanced) |
 | F8 | switch the HUD style (western / minimal) |
 | F9 | show or hide the frame rate (top right) |
-| O or Esc | settings: mouse sensitivity, effects and music volume, announcer, shadows and wood grain, glow and film colours (off unless you want it; costs speed), frame rate, HUD style, and your own keys (Esc also releases the mouse) |
+| O or Esc | settings: mouse sensitivity, effects and music volume, announcer, graphics (Auto, High, Medium or Low), a frame rate limit, glow and film colours (off unless you want it; costs speed), frame rate, HUD style, and your own keys (Esc also releases the mouse) |
 
 Dead players spectate their teammates until the next round; click to switch the watched player, or press F to fly. First-time players get short tips on screen, once per browser.
 
@@ -169,7 +169,7 @@ Headshots do double damage. No friendly fire, except from powder kegs and the bi
 
 ## Troubleshooting the Wi-Fi
 
-- **A laptop stutters:** press **O** and switch off shadows and wood grain.
+- **A laptop or phone stutters:** with graphics on **Auto** it lowers itself after a few seconds. To force it, press **O** (phone: ⚙) and choose **Low**, or limit the frame rate to 30.
 - **Windows Firewall:** when Node.js asks for network access on first start, allow it for **Private networks**. If you missed the prompt, allow "Node.js JavaScript Runtime" for Private networks in Windows Defender Firewall settings.
 - Set the Wi-Fi network profile on the host laptop to **Private** (Settings → Network → your Wi-Fi → Network profile type).
 - **Guest Wi-Fi** networks often isolate devices from each other, so players cannot reach the host. Use the normal company network or turn on the host laptop's mobile hotspot.

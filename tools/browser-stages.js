@@ -96,11 +96,12 @@ export function stages(ctx) {
       const put = (id, x, z) => Object.assign(game.players.get(id), { x, y: 0, z, vx: 0, vy: 0, vz: 0, onGround: true });
       const carol = game.addPlayer('Carol').player;                    // joins the outlaws, as A's teammate
       await until(async () => (await st(A)).phase === 'live' && (await st(A)).me.alive, 15000, 'next round live');
+      if (!carol.alive) game.spawn(carol);              // she joined after that round had begun, on a slow machine
       game.bomb.state = 'carried'; game.bomb.carrier = ids.a;
       put(ids.a, 0, -4.5); put(ids.b, 25, 20); put(carol.id, -6, -5);
       await sleep(700);
       let a = await st(A), b = await st(B);
-      check(a.render.nameTags === 1, 'A should see one teammate name tag, got ' + a.render.nameTags);
+      check(a.render.nameTags === 1, `A should see one teammate name tag, got ${a.render.nameTags} (Carol ${carol.team}, alive ${carol.alive}, ${game.phase})`);
       check(b.render.nameTags === 0, 'B must not see enemy name tags, got ' + b.render.nameTags);
       check(/OUTLAWS/.test(a.hud.badge) && /LAWMEN/.test(b.hud.badge), 'team badges: ' + a.hud.badge + ' / ' + b.hud.badge);
       check(/first to 2/.test(a.hud.round), 'round label: ' + a.hud.round);

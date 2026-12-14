@@ -22,3 +22,13 @@ test('noise bursts longer than the noise buffer loop instead of cutting off (big
   assert.ok(started.some(b => b.duration > 3), 'the long rumble was started');
   for (const b of started) assert.ok(b.s.loop || b.offset + b.duration <= b.s.buffer.duration, `burst of ${b.duration}s from ${b.offset}s stops at the buffer end`);
 });
+
+test('a tap wakes sound that the phone had interrupted, and the music can use the same context', () => {
+  let resumed = 0;
+  class Interrupted extends FakeContext { resume() { resumed++; } }
+  globalThis.window = { AudioContext: Interrupted };
+  const audio = createAudio();
+  assert.equal(audio.context(), null, 'no context before the first tap');
+  audio.unlock(); audio.context().state = 'interrupted'; audio.unlock();
+  assert.equal(resumed, 1);
+});

@@ -40,7 +40,7 @@ const input = createInput($('game'), { touch: TOUCH });
 const predictor = createPredictor();
 const hud = createHud(TOUCH ? { say: touchText } : {});
 const audio = createAudio();
-const music = createMusic();
+const music = createMusic(audio.context);
 let minimap = createMinimap($('minimap'), level);
 const endScreen = createEndScreen($('endscreen'), { touch: TOUCH });
 const freecam = createFreeCam();
@@ -358,6 +358,8 @@ if (TOUCH) {
 }
 // Browsers only allow sound after a first click or key press: start the menu music then.
 for (const type of ['pointerdown', 'keydown']) addEventListener(type, () => { audio.unlock(); music.unlock(); updateMusic(); }, { once: true });
+// A phone call or a locked screen stops all sound on a phone; the next tap brings it back.
+if (TOUCH) addEventListener('pointerup', () => audio.unlock());
 
 // ---- main loop: fixed 30 Hz input/prediction steps, render every animation frame ----
 let last = performance.now(), seq = 0;

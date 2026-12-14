@@ -30,7 +30,7 @@ export function createAudio() {
         const curve = new Float32Array(1024); for (let i = 0; i < 1024; i++) { const x = i / 512 - 1; curve[i] = Math.tanh(x * 3.2); }
         drive.curve = curve; drive.connect(master);
       }
-      if (ctx.state === 'suspended') ctx.resume();
+      if (ctx.state !== 'running') ctx.resume();     // an iPhone also says 'interrupted'
     } catch { ctx = null; }
   }
   const ready = () => ctx && ctx.state === 'running';
@@ -68,6 +68,7 @@ export function createAudio() {
 
   return {
     unlock,
+    context: () => ctx,                       // the music plays through it too
     setVolume(v) { volume = v; if (master) master.gain.value = v * 0.6; },
     shot: safe((weaponId, distance = 0, place) => {
       const s = SHOTS[weaponId], out = from(place);

@@ -2,11 +2,11 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { performance } from 'node:perf_hooks';
-import { DEFAULT_PORT, TICK_DT, TICK_RATE } from '../shared/constants.js';
+import { DEFAULT_PORT, TICK_DT } from '../shared/constants.js';
 import { Game } from './game.js';
 import { createHttpHandler } from './http.js';
 import { attachNet } from './net.js';
+import { startLoop } from './loop.js';
 import { createLeaderboard } from './leaderboard.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -33,21 +33,12 @@ export async function startServer({ port = DEFAULT_PORT, host = '0.0.0.0', confi
   await new Promise((resolve, reject) => { server.once('error', reject); server.listen(port, host, resolve); });
   boundPort = server.address().port;
 
-  let last = performance.now(), acc = 0;
-  const timer = setInterval(() => {
-    const now = performance.now(); acc += (now - last) / 1000; last = now;
-    let steps = 0;
-    while (acc >= TICK_DT && steps < 5) {
-      try { game.tick(TICK_DT); net.broadcastTick(); } catch (err) { console.error('tick error', err); }
-      acc -= TICK_DT; steps++;
-    }
-    if (steps === 5) acc = 0;
-  }, 1000 / TICK_RATE / 2);
+  const stopLoop = startLoop(() => { game.tick(TICK_DT); net.broadcastTick(); }, TICK_DT * 1000, { busy: () => net.connected() });
 
   log(`High Noon server listening on port ${boundPort}`);
   return {
     port: boundPort, game, net,
-    close: () => new Promise(resolve => { clearInterval(timer); net.close(); server.close(() => resolve()); server.closeAllConnections?.(); }),
+    close: () => new Promise(resolve => { stopLoop(); net.close(); server.close(() => resolve()); server.closeAllConnections?.(); }),
   };
 }
 

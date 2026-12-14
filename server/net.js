@@ -1,5 +1,6 @@
 import { WebSocketServer } from 'ws';
 import { parseClientMessage } from '../shared/protocol.js';
+import { createEncoder } from '../shared/wire.js';
 import { isLocal } from './http.js';
 
 const JOIN_TIMEOUT_MS = 10000;
@@ -16,7 +17,8 @@ const answers = ws => new Promise(resolve => {
 });
 
 export function attachNet(httpServer, game, { heartbeatMs = 5000 } = {}) {
-  const wss = new WebSocketServer({ server: httpServer, maxPayload: 64 * 1024 });
+  // Compressing against what went before makes a snapshot a few hundred bytes; the lowest levels are plenty for that.
+  const wss = new WebSocketServer({ server: httpServer, maxPayload: 64 * 1024, perMessageDeflate: { threshold: 200, serverMaxWindowBits: 13, zlibDeflateOptions: { level: 3, memLevel: 7 } } });
   wss.on('error', () => {});                // ws repeats the http server's errors; the caller of listen() reports them
   const sessions = new Map();               // ws -> { id: number|null, timer }
   const byId = new Map();                   // player id -> ws
@@ -32,7 +34,7 @@ export function attachNet(httpServer, game, { heartbeatMs = 5000 } = {}) {
 
   wss.on('connection', (ws, req) => {
     ws.isAlive = true; ws.on('pong', () => { ws.isAlive = true; });
-    const s = { id: null, token: null, joining: false, watching: false, timer: setTimeout(() => { if (s.id === null && !s.watching) ws.close(); }, JOIN_TIMEOUT_MS) };
+    const s = { id: null, token: null, joining: false, watching: false, encode: createEncoder(), timer: setTimeout(() => { if (s.id === null && !s.watching) ws.close(); }, JOIN_TIMEOUT_MS) };
     sessions.set(ws, s);
     const admit = m => {
       const r = game.addPlayer(m.name, m.token, m.look);
@@ -97,7 +99,7 @@ export function attachNet(httpServer, game, { heartbeatMs = 5000 } = {}) {
           if ((s.id === null && !s.watching) || ws.bufferedAmount > MAX_BUFFERED) continue;
           const snap = s.watching ? game.spectatorSnapshot() : game.snapshotFor(s.id);
           // Team calls (`only`) go to that team alone.
-          if (snap) { snap.ev = ev.filter(e => !e.only || e.only === snap.me?.team); sendJson(ws, snap); }
+          if (snap) { snap.ev = ev.filter(e => !e.only || e.only === snap.me?.team); sendJson(ws, s.encode(snap)); }
         }
       } catch (err) { console.error('broadcast error', err); }
     },

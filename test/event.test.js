@@ -6,6 +6,7 @@ import { createHttpHandler } from '../server/http.js';
 import { computeAwards } from '../server/awards.js';
 import { createLeaderboard } from '../server/leaderboard.js';
 import { liveGame, advance } from './helpers.js';
+import { createDecoder } from '../shared/wire.js';
 
 const stats = (name, o = {}) => ({ id: name, name, team: 'outlaws', kills: 0, deaths: 0, headshots: 0, plants: 0, defuses: 0, kegKills: 0, ...o });
 const tmpFile = () => path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'highnoon-')), 'data', 'leaderboard.json');
@@ -59,7 +60,7 @@ test('the big screen watches without playing and never learns who carries the dy
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   const open = first => new Promise(resolve => {
     const ws = new WebSocket(`ws://127.0.0.1:${srv.port}`), msgs = [];
-    ws.on('message', d => msgs.push(JSON.parse(d.toString())));
+    const decode = createDecoder(); ws.on('message', d => msgs.push(decode(JSON.parse(d.toString()))));
     ws.on('open', () => { ws.send(JSON.stringify(first)); resolve({ ws, msgs, snaps: () => msgs.filter(m => m.t === 'snap') }); });
   });
   try {

@@ -1,0 +1,61 @@
+// The snapshot as it travels: players as short rows of integers, numbers rounded, and only the parts that changed
+// since the last one on this connection. A WebSocket never loses or reorders a message, so the other end can keep
+// what it was told. The server encodes, every client decodes back to the shape the game code works with.
+import { TEAMS } from './constants.js';
+import { WEAPONS } from './weapons.js';
+
+const HELD = [...Object.keys(WEAPONS), 'gatling'];
+const CM = 100, MRAD = 1000;
+
+// Every number to `places` decimals, right through arrays and objects.
+function round(v, places) {
+  if (typeof v === 'number') return Math.round(v * places) / places;
+  if (Array.isArray(v)) return v.map(x => round(x, places));
+  if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, round(x, places)]));
+  return v;
+}
+
+const row = p => [p.id, TEAMS.indexOf(p.team) | p.alive << 1 | !!p.wanted << 2 | !!p.riding << 3 | !!p.moving << 4,
+  Math.round(p.x * CM), Math.round(p.y * CM), Math.round(p.z * CM), Math.round(p.yaw * MRAD), Math.round(p.pitch * MRAD),
+  HELD.indexOf(p.weapon), p.hat, p.scarf];
+
+const player = ([id, bits, x, y, z, yaw, pitch, weapon, hat, scarf]) => ({
+  id, team: TEAMS[bits & 1], alive: !!(bits & 2), x: x / CM, y: y / CM, z: z / CM, yaw: yaw / MRAD, pitch: pitch / MRAD,
+  weapon: HELD[weapon], wanted: !!(bits & 4), hat, scarf, riding: !!(bits & 8), moving: !!(bits & 16),
+});
+
+// Copies into `out` the entries of `from` that differ from what was last sent. Gone counts as null.
+function changes(from, sent, places, out) {
+  for (const [key, value] of Object.entries(from)) {
+    const v = round(value ?? null, places), text = JSON.stringify(v);
+    if (sent.get(key) === text) continue;
+    sent.set(key, text); out[key] = v;
+  }
+  return out;
+}
+
+export function createEncoder() {
+  const top = new Map(), mine = new Map();           // key -> the JSON last sent for it
+  return snap => {
+    const { t, players, me, ev, ...rest } = snap;
+    const out = changes(rest, top, 1000, { t, P: players.map(row) });
+    if (me) {
+      const changed = changes(me, mine, 10000, {});  // finer: the client predicts its own movement from these
+      if (Object.keys(changed).length) out.me = changed;
+    }
+    if (ev?.length) out.ev = round(ev, 1000);
+    return out;
+  };
+}
+
+export function createDecoder() {
+  const top = {}, mine = {};
+  return message => {
+    if (message?.t !== 'snap') return message;
+    const { t, P, me, ev = [], ...changed } = message;
+    Object.assign(top, changed); Object.assign(mine, me);
+    const snap = { t, ...structuredClone(top), players: P.map(player), ev };
+    if (Object.keys(mine).length) snap.me = structuredClone(mine);
+    return snap;
+  };
+}

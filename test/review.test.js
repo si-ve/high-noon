@@ -4,6 +4,7 @@ import WebSocket from 'ws';
 import { startServer } from '../server/index.js';
 import { createInterpolator } from '../public/js/interpolation.js';
 import { advance, cmd, liveGame, newGame, FAST } from './helpers.js';
+import { createDecoder } from '../shared/wire.js';
 
 const at = x => [{ id: 1, x, y: 0, z: 0, yaw: 0, pitch: 0 }];
 
@@ -107,7 +108,7 @@ async function withServer(fn) {
   const srv = await startServer({ port: 0, host: '127.0.0.1', log: () => {} });
   const open = () => new Promise(resolve => {
     const ws = new WebSocket(`ws://127.0.0.1:${srv.port}`), msgs = [];
-    ws.on('error', () => {}); ws.on('message', d => msgs.push(JSON.parse(d.toString())));
+    ws.on('error', () => {}); const decode = createDecoder(); ws.on('message', d => msgs.push(decode(JSON.parse(d.toString()))));
     ws.on('open', () => { ws.send(JSON.stringify({ t: 'join', name: 'Tom', token: 'token-of-tom' })); resolve({ ws, msgs }); });
   });
   try { await fn(srv, open); } finally { await srv.close(); }

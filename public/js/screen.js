@@ -5,6 +5,7 @@ import { qrCanvas } from './qr.js';
 import { awardText, roundText, surfaceNormal, timeOfDay } from './logic.js';
 import { mapById } from '../../shared/maps.js';
 import { TEAM_NAMES, TEAMS } from '../../shared/constants.js';
+import { createDecoder } from '../../shared/wire.js';
 
 const $ = id => document.getElementById(id);
 const el = (tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; };
@@ -104,8 +105,9 @@ function onSnap(m) {
 }
 function connect() {
   const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}`);
+  const decode = createDecoder();
   ws.onopen = () => ws.send(JSON.stringify({ t: 'watch' }));
-  ws.onmessage = e => { const m = JSON.parse(e.data); if (m.t === 'snap') onSnap(m); else if (m.t === 'roster') { roster = m.players; drawTeams(); drawCards(); } };
+  ws.onmessage = e => { const m = decode(JSON.parse(e.data)); if (m.t === 'snap') onSnap(m); else if (m.t === 'roster') { roster = m.players; drawTeams(); drawCards(); } };
   ws.onclose = () => { banner('Waiting for the server…', 3); setTimeout(connect, 2000); };
 }
 connect();

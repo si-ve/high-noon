@@ -2,6 +2,7 @@ import { test, after } from 'node:test'; import assert from 'node:assert/strict'
 import WebSocket from 'ws';
 import { startServer, lanUrls } from '../server/index.js';
 import { createHttpHandler, isLoopback } from '../server/http.js';
+import { createDecoder } from '../shared/wire.js';
 
 const srv = await startServer({ port: 0, host: '127.0.0.1', config: { freezeTime: 0.2, roundTime: 30 }, log: () => {} });
 after(() => srv.close());
@@ -75,4 +76,14 @@ test('lanUrls returns http URLs with port', () => { for (const u of lanUrls(3000
 test('static: music is served as audio', async () => {
   const r = await fetch(base + '/music/cowboys.mp3'); assert.equal(r.status, 200); assert.equal(r.headers.get('content-type'), 'audio/mpeg');
   assert.equal((await fetch(base + '/music/..%2f..%2fpackage.json')).status, 404);
+});
+test('snapshots travel compressed and in the short wire format', async () => {
+  const c = await client(); c.ws.send(JSON.stringify({ t: 'join', name: 'Wire' })); await sleep(400);
+  assert.match(String(c.ws.extensions), /permessage-deflate/);
+  const raw = c.of('snap'); assert.ok(raw.length > 3);
+  assert.ok(Array.isArray(raw[0].P) && raw[0].players === undefined, 'players as rows');
+  assert.equal(raw[1].map, undefined, 'the map is not repeated');
+  const decode = createDecoder(), last = raw.map(decode).at(-1);
+  assert.ok(last.players.some(p => p.alive !== undefined) && last.map && last.me.weapons.revolver);
+  c.ws.close();
 });

@@ -4,6 +4,7 @@ import { startServer } from '../server/index.js';
 import { parseClientMessage } from '../shared/protocol.js';
 import { liveGame, advance, place } from './helpers.js';
 import { pickTip, TIPS } from '../public/js/tips.js';
+import { createDecoder } from '../shared/wire.js';
 
 const events = (game, type) => game.events.filter(e => e.type === type);
 
@@ -44,8 +45,8 @@ test('over the network only teammates receive a shout', async () => {
   const srv = await startServer({ port: 0, host: '127.0.0.1', log: () => {} });
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   const join = name => new Promise(resolve => {
-    const ws = new WebSocket(`ws://127.0.0.1:${srv.port}`), got = [];
-    ws.on('message', d => { const m = JSON.parse(d.toString()); if (m.t === 'welcome') got.team = m.team; if (m.t === 'snap') got.push(...m.ev.filter(e => e.type === 'shout')); });
+    const ws = new WebSocket(`ws://127.0.0.1:${srv.port}`), got = [], decode = createDecoder();
+    ws.on('message', d => { const m = decode(JSON.parse(d.toString())); if (m.t === 'welcome') got.team = m.team; if (m.t === 'snap') got.push(...m.ev.filter(e => e.type === 'shout')); });
     ws.on('open', () => { ws.send(JSON.stringify({ t: 'join', name })); resolve({ ws, got }); });
   });
   try {

@@ -1,16 +1,18 @@
 import WebSocket from 'ws';
 import { yawToward } from '../shared/physics.js';
 import { WEAPONS } from '../shared/weapons.js';
+import { createDecoder } from '../shared/wire.js';
 
 export function createBot(url, name) {
   return new Promise((resolve, reject) => {
     const ws = new WebSocket(url.replace(/^http/, 'ws'));
     const bot = { id: null, team: null, last: null, phases: [], events: [], buys: [], send: m => ws.readyState === 1 && ws.send(JSON.stringify(m)), close: () => ws.close(), snaps: 0, errors: [], peaceful: false, noDefuse: false };
+    const decode = createDecoder();
     let seq = 0, bought = -1, jumpAt = 0, checkAt = 0, lastPos = null, strafeUntil = 0, side = 1;
     ws.on('error', reject);
     ws.on('open', () => ws.send(JSON.stringify({ t: 'join', name })));
     ws.on('message', raw => {
-      let m; try { m = JSON.parse(raw.toString()); } catch { return; }
+      let m; try { m = decode(JSON.parse(raw.toString())); } catch { return; }
       if (m.t === 'welcome') { bot.id = m.id; bot.team = m.team; resolve(bot); return; }
       if (m.t === 'reject') { reject(new Error('rejected: ' + m.reason)); return; }
       if (m.t === 'buyResult') { bot.buys.push(m); return; }

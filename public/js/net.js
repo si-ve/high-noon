@@ -1,3 +1,4 @@
+import { createDecoder } from '../../shared/wire.js';
 // WebSocket client. connect(name) resolves after the server's welcome; rejects on reject/close/error.
 function token() {       // lets the server recognise this browser after a dropped connection
   try {
@@ -10,7 +11,7 @@ function token() {       // lets the server recognise this browser after a dropp
 export function connect(name, look) {
   return new Promise((resolve, reject) => {
     const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}`);
-    const handlers = new Map();
+    const handlers = new Map(), decode = createDecoder();
     let welcomed = false;
     const conn = {
       id: null, team: null, name: null, roundsToWin: 8,
@@ -26,7 +27,8 @@ export function connect(name, look) {
         else if (m.t === 'reject') reject(new Error(m.reason === 'server-full' ? 'The server is full (16 players).' : 'Could not join: ' + m.reason));
         return;
       }
-      for (const fn of handlers.get(m.t) ?? []) fn(m);
+      const full = decode(m);                                     // snapshots arrive in the short wire format
+      for (const fn of handlers.get(m.t) ?? []) fn(full);
     };
     ws.onerror = () => { if (!welcomed) reject(new Error('Could not reach the server.')); };
     ws.onclose = () => { if (!welcomed) reject(new Error('Connection closed.')); else for (const fn of handlers.get('close') ?? []) fn({ t: 'close' }); };

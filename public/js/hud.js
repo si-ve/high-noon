@@ -7,7 +7,8 @@ const fmtTime = s => `${Math.floor(Math.ceil(s) / 60)}:${String(Math.ceil(s) % 6
 // Two looks for the same HUD: the settings (or F8) switch between them, ?hud=western or ?hud=minimal picks one for this visit.
 const STYLES = ['western', 'minimal'];
 
-export function createHud() {
+// say: rewrites a message before it is shown (a phone names its buttons instead of keys).
+export function createHud({ say = text => text } = {}) {
   let hitSum = 0, hitAt = 0;
   let style = STYLES[0];
   function setStyle(name) {
@@ -16,7 +17,7 @@ export function createHud() {
   }
   setStyle(null);
   const cache = {};
-  const set = (id, text) => { if (cache[id] !== text) { cache[id] = text; $(id).textContent = text; } };
+  const set = (id, text) => { if (cache[id] !== text) { cache[id] = text; $(id).textContent = say(String(text)); } };
   let posterTimer = 0, markTimer = 0, ammoKey = '';
   // The revolver's cylinder (or a row of cartridges) shows what is loaded.
   function cylinder(v) {
@@ -45,7 +46,7 @@ export function createHud() {
     const key = v.alive ? Object.keys(v.weapons).join() + v.current : '';
     if (key === weaponKey) return; weaponKey = key;
     const items = v.alive ? Object.keys(v.weapons).map(id => WEAPONS[id]).sort((a, b) => a.slot - b.slot).map(w => {
-      const d = document.createElement('div'); d.textContent = `${w.slot}  ${w.name}`; if (w.id === v.current) d.className = 'current'; return d;
+      const d = document.createElement('div'); d.textContent = `${w.slot}  ${w.name}`; d.dataset.slot = w.slot; if (w.id === v.current) d.className = 'current'; return d;
     }) : [];
     $('weapons').replaceChildren(...items);
   }

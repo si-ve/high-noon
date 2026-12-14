@@ -1,5 +1,7 @@
 import { test } from 'node:test'; import assert from 'node:assert/strict';
 import { aimFriction, isTouchMode, runLocks, stickKeys, touchText } from '../public/js/touch.js';
+import { TIPS, TOUCH_TIPS } from '../public/js/tips.js';
+import { guideContent } from '../public/js/calls.js';
 
 const R = 60;
 const held = keys => Object.keys(keys).filter(k => keys[k]).sort().join(',');
@@ -58,4 +60,18 @@ test('texts name the buttons on a phone, not the keys', () => {
   };
   for (const [desk, phone] of Object.entries(cases)) assert.equal(touchText(desk), phone);
   assert.equal(touchText('Draw!'), 'Draw!'); assert.equal(touchText(''), '');
+});
+
+// Anything that only makes sense with a keyboard or a mouse.
+const KEYS = /\b(WASD|Shift|Tab|Esc|[Rr]ight-click|[Mm]iddle|[Cc]lick|mouse|wheel|press|number)\b|\b[BCEFGHMOQRTVXZ]\b|1–4/;
+test('every first-time tip has a phone version that names no key', () => {
+  assert.deepEqual(Object.keys(TOUCH_TIPS).sort(), Object.keys(TIPS).sort());
+  for (const [id, text] of Object.entries(TOUCH_TIPS)) assert.doesNotMatch(text, KEYS, id);
+});
+test('the trail guide on a phone explains the same features with buttons', () => {
+  const desk = guideContent(false), phone = guideContent(true);
+  assert.deepEqual(phone.features.map(f => f[0]), desk.features.map(f => f[0]));
+  for (const [name, text] of [...phone.features, ...phone.keys]) assert.doesNotMatch(text, KEYS, `${name}: ${text}`);
+  for (const [name] of phone.keys) assert.doesNotMatch(name, KEYS, name);
+  assert.match(desk.keys.map(k => k[0]).join(' '), /WASD/, 'a laptop still sees its keys');
 });

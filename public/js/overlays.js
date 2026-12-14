@@ -3,7 +3,7 @@ import { awardText } from './logic.js';
 
 const el = (tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; };
 
-export function createEndScreen(root) {
+export function createEndScreen(root, { touch = false } = {}) {
   const api = {
     show(winner, score, roster, myId, awards = []) {
       root.replaceChildren(el('h2', `${TEAM_NAMES[winner].toUpperCase()} WIN THE MATCH`, winner), el('div', `Outlaws ${score.outlaws} – ${score.lawmen} Lawmen`, 'final'));
@@ -17,7 +17,7 @@ export function createEndScreen(root) {
         for (const v of [p.name, TEAM_NAMES[p.team], p.kills, p.deaths, p.plants, p.defuses]) tr.append(el('td', v));
         table.append(tr);
       }
-      const close = el('button', 'Close (Enter)'); close.tabIndex = -1; close.addEventListener('click', () => { root.hidden = true; });
+      const close = el('button', touch ? 'Close' : 'Close (Enter)'); close.tabIndex = -1; close.addEventListener('click', () => { root.hidden = true; });
       root.append(table, close);
       root.hidden = false;
     },
@@ -27,7 +27,7 @@ export function createEndScreen(root) {
   return api;
 }
 
-const DEFAULTS = { sensitivity: 1, sfx: 0.8, music: 0.5, fancy: true, post: false, announcer: true, fps: true, hud: 'western', keys: {} };
+const DEFAULTS = { sensitivity: 1, sfx: 0.8, music: 0.5, fancy: true, post: false, announcer: true, fps: true, hud: 'western', keys: {}, touchSens: 1, touchSize: 1, assist: true };
 // What can be put on another key: [action, label, the key it has by default].
 export const ACTIONS = [
   ['forward', 'Forward', 'KeyW'], ['back', 'Back', 'KeyS'], ['left', 'Left', 'KeyA'], ['right', 'Right', 'KeyD'], ['jump', 'Jump', 'Space'], ['sneak', 'Sneak', 'ShiftLeft'],
@@ -41,26 +41,29 @@ export function keyRemap(keys = {}) {
   for (const [id, , def] of ACTIONS) { if (now[id] !== def) map[now[id]] = def; if (!used.has(def)) map[def] = 'Unbound'; }
   return map;
 }
-export function createSettings(root, { onChange, onResume }) {
-  let values = { ...DEFAULTS };
-  try { values = { ...DEFAULTS, ...JSON.parse(localStorage.getItem('highnoon-settings') ?? '{}') }; } catch {}
+// touch: a phone gets look speed, button size and aim assist instead of the mouse and the keys, and starts without shadows.
+export function createSettings(root, { onChange, onResume, touch = false }) {
+  const start = { ...DEFAULTS, ...(touch ? { fancy: false } : {}) };
+  let values = { ...start };
+  try { values = { ...start, ...JSON.parse(localStorage.getItem('highnoon-settings') ?? '{}') }; } catch {}
   const save = () => { try { localStorage.setItem('highnoon-settings', JSON.stringify(values)); } catch {} };
   root.append(el('h3', 'Settings'));
-  for (const [key, label, min, max] of [['sensitivity', 'Mouse sensitivity', 0.2, 3], ['sfx', 'Sound effects', 0, 1], ['music', 'Music', 0, 1]]) {
+  const speed = touch ? [['touchSens', 'Look speed', 0.3, 3], ['touchSize', 'Button size', 0.8, 1.25]] : [['sensitivity', 'Mouse sensitivity', 0.2, 3]];
+  for (const [key, label, min, max] of [...speed, ['sfx', 'Sound effects', 0, 1], ['music', 'Music', 0, 1]]) {
     const row = el('label', label), input = el('input');
     input.type = 'range'; input.min = min; input.max = max; input.step = 0.05; input.value = values[key]; input.id = 'set-' + key;
     input.addEventListener('input', () => { values[key] = Number(input.value); save(); onChange(values); });
     row.append(input); root.append(row);
   }
   const controls = {};
-  for (const [key, label] of [['fancy', 'Shadows and wood grain'], ['post', 'Glow and film colours (slower)'], ['announcer', 'Announcer voice'], ['fps', 'Show frame rate (F9)']]) {
+  for (const [key, label] of [...(touch ? [['assist', 'Aim assist']] : []), ['fancy', 'Shadows and wood grain'], ['post', 'Glow and film colours (slower)'], ['announcer', 'Announcer voice'], ['fps', touch ? 'Show frame rate' : 'Show frame rate (F9)']]) {
     const row = el('label', label, 'check'), input = el('input');
     input.type = 'checkbox'; input.checked = values[key]; input.id = 'set-' + key; input.tabIndex = -1;
     input.addEventListener('change', () => { values[key] = input.checked; save(); onChange(values); input.blur(); });
     row.append(input); root.append(row); controls[key] = v => { input.checked = v; };
   }
   {
-    const row = el('label', 'HUD style (F8)'), select = el('select'); select.id = 'set-hud'; select.tabIndex = -1;
+    const row = el('label', touch ? 'HUD style' : 'HUD style (F8)'), select = el('select'); select.id = 'set-hud'; select.tabIndex = -1;
     for (const name of ['western', 'minimal']) { const o = el('option', name); o.value = name; select.append(o); }
     select.value = values.hud;
     select.addEventListener('change', () => { values.hud = select.value; save(); onChange(values); select.blur(); });
@@ -90,7 +93,7 @@ export function createSettings(root, { onChange, onResume }) {
   }, true);
   const resetKeys = el('button', 'Default keys', 'key reset'); resetKeys.tabIndex = -1; resetKeys.type = 'button';
   resetKeys.addEventListener('click', () => { values.keys = {}; waiting = null; save(); onChange(values); drawKeys(); });
-  root.append(el('h3', 'Keys'), keysBox, resetKeys); drawKeys();
+  if (!touch) { root.append(el('h3', 'Keys'), keysBox, resetKeys); drawKeys(); }
   const resume = el('button', 'Back to the game'); resume.tabIndex = -1;
   const api = {
     values: () => values,

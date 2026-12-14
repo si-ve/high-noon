@@ -33,10 +33,20 @@ async function newPage(name) {
   return page;
 }
 
+// A phone: small, held sideways, dense pixels, and a finger for a pointer.
+async function newPhone(name) {
+  const context = await browser.newContext({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true });
+  const page = await context.newPage();
+  page.on('console', m => { if (m.type() === 'error') errors.push(`${name} console: ${m.text()}`); });
+  page.on('pageerror', e => errors.push(`${name} pageerror: ${e.message}`));
+  await page.goto(`${url}/?debug=1`);
+  return page;
+}
+
 try {
   const stages = [];
   const A = await newPage('A'), B = await newPage('B');
-  const ctx = { A, B, url, admin, until, st, sleep, check, OUT, game: srv.game };
+  const ctx = { A, B, url, admin, until, st, sleep, check, OUT, game: srv.game, newPhone };
 
   stages.push(['join', async () => {
     await A.fill('#name', 'Alice'); await A.click('#join-btn');
@@ -54,7 +64,7 @@ try {
   }]);
 
   // later tasks append stages here
-  for (const mod of ['./browser-stages.js']) {
+  for (const mod of ['./browser-stages.js', './phone-stages.js']) {
     try { const m = await import(mod); stages.push(...m.stages(ctx)); } catch (e) { if (e.code !== 'ERR_MODULE_NOT_FOUND') throw e; }
   }
   for (const [name, fn] of stages) {

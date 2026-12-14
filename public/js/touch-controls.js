@@ -1,0 +1,105 @@
+// Phone controls, the glass: a floating stick under the left thumb, swipe to look, buttons under the right.
+// Everything ends up in input.touch or in the same key handlers the keyboard uses (input.press).
+import { runLocks, stickKeys } from './touch.js';
+
+const STICK_ZONE = { width: 0.42, top: 0.35 };       // the lower left of the screen belongs to the stick
+const TAP = { moved: 10, ms: 300 };
+
+// [action, what the button shows]. Where each sits is in touch.css.
+const BUTTONS = [
+  ['fire', '🔥'], ['fire2', '🔥'], ['aim', '🎯'], ['fan', '💥'], ['jump', '⤒'], ['sneak', '🤫'], ['reload', '↻'], ['use', ''],
+  ['shop', '🛒'], ['duel', '⚔'], ['fly', '🕊'], ['mark', '📍'], ['shout', '📢'], ['smoke', '🚬'], ['lasso', '➰'], ['whiskey', '🥃'],
+  ['scores', '☰'], ['help', '?'], ['settings', '⚙'],
+];
+const HOLD = { fire: 'fire', fire2: 'fire', fan: 'alt', jump: 'jump', use: 'use' };
+const KEY = { shop: 'KeyB', duel: 'KeyG', fly: 'KeyF', mark: 'KeyT', shout: 'KeyV', smoke: 'KeyZ', lasso: 'KeyX', help: 'KeyH', settings: 'KeyO' };
+
+export function createTouchControls(root, { input, slots, onTap, friction }) {
+  const make = (cls, parent = root) => { const e = document.createElement('div'); e.className = cls; parent.append(e); return e; };
+  const pad = make('look'), stick = make('stick'), knob = make('knob', stick);
+  stick.hidden = true;
+  const buttons = Object.fromEntries(BUTTONS.map(([act, face]) => { const b = make(`btn btn-${act}`); b.dataset.act = act; b.textContent = face; return [act, b]; }));
+  const fingers = new Map();                          // pointer id -> what that finger is doing
+  let scoresShown = false, locked = false, last = {};
+
+  const holding = act => [...fingers.values()].some(f => f.act && HOLD[f.act] === HOLD[act]);
+  function press(act) {
+    if (HOLD[act]) input.touch.button(HOLD[act], true);
+    else if (KEY[act]) input.press(KEY[act]);
+    else if (act === 'reload') input.touch.reload();
+    else if (act === 'whiskey') input.touch.drink();
+    else if (act === 'aim') buttons.aim.classList.toggle('on', input.touch.toggleAim());
+    else if (act === 'sneak') buttons.sneak.classList.toggle('on', input.touch.toggleSneak());
+    else if (act === 'scores') { scoresShown = !scoresShown; if (scoresShown) input.press('Tab'); else input.unpress('Tab'); }
+  }
+  function steer(f, e) {
+    const dx = e.clientX - f.x0, dy = e.clientY - f.y0, radius = stick.offsetWidth / 2;
+    input.touch.move(stickKeys(dx, dy, radius));
+    const out = Math.min(1, radius / (Math.hypot(dx, dy) || 1));
+    knob.style.transform = `translate(${dx * out}px, ${dy * out}px)`;
+    f.lock = runLocks(dx, dy, radius); stick.classList.toggle('lock', f.lock);
+  }
+  function restStick() {
+    stick.hidden = true; locked = false; stick.classList.remove('lock'); knob.style.transform = ''; input.touch.move({});
+  }
+
+  root.addEventListener('pointerdown', e => {
+    e.preventDefault();
+    const act = e.target.dataset?.act, f = { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, at: performance.now() };
+    e.target.setPointerCapture?.(e.pointerId);
+    if (act) { f.act = act; f.el = e.target; fingers.set(e.pointerId, f); e.target.classList.add('down'); press(act); return; }
+    const taken = [...fingers.values()].some(o => o.stick);
+    if (!taken && e.clientX < innerWidth * STICK_ZONE.width && e.clientY > innerHeight * STICK_ZONE.top) {
+      f.stick = true; restStick();
+      stick.hidden = false; stick.style.left = `${e.clientX}px`; stick.style.top = `${e.clientY}px`;
+    }
+    fingers.set(e.pointerId, f);
+  });
+  root.addEventListener('pointermove', e => {
+    const f = fingers.get(e.pointerId); if (!f) return;
+    if (f.stick) steer(f, e);
+    // Swiping looks around; so does dragging a fire button, to follow a target while shooting.
+    else if (!f.act || HOLD[f.act] === 'fire') input.touch.turn(e.clientX - f.x, e.clientY - f.y, friction());
+    f.x = e.clientX; f.y = e.clientY;
+  });
+  function lift(e) {
+    const f = fingers.get(e.pointerId); if (!f) return;
+    fingers.delete(e.pointerId);
+    if (f.act) {
+      if (HOLD[f.act] && !holding(f.act)) input.touch.button(HOLD[f.act], false);
+      f.el.classList.remove('down');
+    } else if (f.stick) {
+      if (f.lock) { locked = true; knob.style.transform = ''; input.touch.move({ f: true }); } else restStick();
+    } else if (e.type === 'pointerup' && performance.now() - f.at < TAP.ms && Math.hypot(e.clientX - f.x0, e.clientY - f.y0) < TAP.moved) onTap();
+  }
+  for (const type of ['pointerup', 'pointercancel']) root.addEventListener(type, lift);
+  // The weapon bar (part of the HUD) is the slot switch.
+  slots.addEventListener('pointerdown', e => { const n = Number(e.target.closest('[data-slot]')?.dataset.slot); if (n) { e.preventDefault(); input.selectSlot(n); } });
+
+  function release() {
+    for (const f of fingers.values()) f.el?.classList.remove('down');
+    fingers.clear(); restStick(); input.touch.release();
+    buttons.aim.classList.remove('on');
+  }
+  addEventListener('blur', release);
+  pad.addEventListener('contextmenu', e => e.preventDefault());
+
+  return {
+    release,
+    // v: what is possible right now; call every frame.
+    update(v) {
+      if (last.alive && !v.alive) release();
+      const show = (act, on) => { if (buttons[act].hidden === !!on) buttons[act].hidden = !on; };
+      for (const act of ['fire', 'fire2', 'aim', 'jump', 'sneak', 'reload', 'mark', 'shout', 'smoke']) show(act, v.alive);
+      show('fan', v.alive && v.current === 'revolver');
+      show('use', v.alive && v.use);
+      if (v.use && buttons.use.textContent !== v.use) buttons.use.textContent = v.use;
+      show('lasso', v.alive && v.lasso); show('whiskey', v.alive && v.whiskey);
+      show('duel', v.alive && v.lobby); show('shop', v.alive && v.shop); show('fly', v.canFly);
+      buttons.aim.classList.toggle('on', !!v.aiming);
+      if (!v.scores) scoresShown = false;
+      last = v;
+    },
+    autoRunning: () => locked,
+  };
+}

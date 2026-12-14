@@ -22,14 +22,35 @@ const FEATURES = [
 ];
 const KEYS = [['WASD / Space', 'walk, jump'], ['Shift', 'sneak (silent, accurate)'], ['1–4 / wheel', 'weapons'], ['R', 'reload'], ['B', 'shop'], ['C', 'aim'], ['E', 'plant, defuse, swap, Gatling'], ['X / G', 'lasso / duel'], ['T / middle click', 'mark a spot'], ['Z', 'smoke a cigarette'], ['V', 'shout'], ['F', 'fly around when dead'], ['Tab', 'scores'], ['O', 'settings']];
 
+// On a phone the same features are buttons, not keys.
+const TOUCH_TEXT = {
+  '🥃 Whiskey': `$${ITEMS.whiskey.price} in the shop. 🥃 drinks: +${WHISKEY_HEAL} health, then your view sways for ${TIPSY_TIME} seconds.`,
+  '🔫 Fanning': '💥 with the revolver: the whole cylinder, fast and wild.',
+  '🧨 Dynamite': 'Outlaws plant it in the red ring (hold PLANT). Lawmen defuse it (hold DEFUSE).',
+  '➰ Lasso': `$${ITEMS.lasso.price} in the shop. ➰ throws it (${LASSO_RANGE} m): your enemy is dragged over and cannot shoot.`,
+  '⚔ Duel': 'Warm-up only. Look at someone and tap ⚔; they tap it back. Wait for DRAW!',
+  '🔫 Gatling': 'On the two north roofs, up the crate steps. MAN takes it; 40 rounds, then it cools.',
+  '🎯 Aiming': '🎯 brings up the sights, again to lower them. Guns kick: pull down.',
+  '🚬 Cigarette': `🚬 lights one, free of charge: “${SMOKE_LINE}”. Your team hears it.`,
+  '✋ Loose guns': 'A dead player’s rifle or shotgun stays. Walk over it, or tap TAKE to swap.',
+};
+const TOUCH_KEYS = [['Left thumb', 'walk; a light push sneaks, far up keeps running'], ['Swipe', 'look around'], ['🔥', 'shoot; drag it to follow a target'], ['🎯', 'sights'], ['⤒ / 🤫', 'jump / sneak'], ['↻', 'reload'],
+  ['Bottom bar', 'weapons'], ['🛒', 'shop'], ['📍 / 📢', 'mark a spot / shout'], ['☰', 'scores'], ['⚙', 'settings'], ['🕊', 'fly around when dead']];
+export const guideContent = touch => (touch
+  ? { title: 'Trail guide (tap to close)', features: FEATURES.map(([name, text]) => [name, TOUCH_TEXT[name] ?? text]), keys: TOUCH_KEYS }
+  : { title: 'Trail guide (H closes)', features: FEATURES, keys: KEYS });
+
 const el = (tag, text, cls) => { const e = document.createElement(tag); if (text) e.textContent = text; if (cls) e.className = cls; return e; };
 
-export function createCalls({ menu, chat, guide }) {
-  menu.replaceChildren(...SHOUTS.map((s, i) => el('div', `${i + 1}  ${s}`)));
+// onPick(n): a shout was tapped (on a laptop its number key does that).
+export function createCalls({ menu, chat, guide, touch = false, onPick }) {
+  menu.replaceChildren(...SHOUTS.map((s, i) => { const row = el('div', touch ? s : `${i + 1}  ${s}`); row.addEventListener('click', () => onPick?.(i + 1)); return row; }));
+  const content = guideContent(touch);
   const features = el('div', '', 'features'), keys = el('div', '', 'keys');
-  for (const [name, text] of FEATURES) features.append(el('b', name), el('span', text));
-  for (const [key, text] of KEYS) keys.append(el('kbd', key), el('span', text));
-  guide.replaceChildren(el('h3', 'Trail guide (H closes)'), features, keys);
+  for (const [name, text] of content.features) features.append(el('b', name), el('span', text));
+  for (const [key, text] of content.keys) keys.append(el('kbd', key), el('span', text));
+  guide.replaceChildren(el('h3', content.title), features, keys);
+  if (touch) guide.addEventListener('click', () => { guide.hidden = true; });
   let menuTimer = 0;
   const closeMenu = () => { menu.hidden = true; clearTimeout(menuTimer); };
   return {

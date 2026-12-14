@@ -12,9 +12,9 @@ export function createBuyMenu(root, { onBuy }) {
     BUYABLE.forEach((id, i) => {
       const w = SHOP[id], d = document.createElement('div');
       d.className = 'item' + (owned.includes(id) || (!warmup && (money < w.price || (w.slot && owned.some(o => WEAPONS[o]?.slot === w.slot)))) ? ' off' : '');
-      d.textContent = `${i + 1}  ${w.name}  ${warmup ? 'free' : '$' + w.price}`; root.append(d);
+      d.textContent = `${i + 1}  ${w.name}  ${warmup ? 'free' : '$' + w.price}`; d.addEventListener('click', () => api.handleDigit(i + 1)); root.append(d);
     });
-    const c = document.createElement('div'); c.className = 'item'; c.textContent = '0  Close'; root.append(c);
+    const c = document.createElement('div'); c.className = 'item'; c.textContent = '0  Close'; c.addEventListener('click', () => api.handleDigit(0)); root.append(c);
   };
   const api = {
     open() { open = true; root.hidden = false; render(); },

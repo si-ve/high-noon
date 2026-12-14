@@ -1,0 +1,107 @@
+/* Phones, held sideways. Everything here hangs under body.touch, so a laptop sees none of it. */
+#touch, #rotate, .touch-only { display: none; }
+body.touch { touch-action: none; overscroll-behavior: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+body.touch .touch-only { display: block; }
+body.touch .keys-only { display: none; }
+body.touch #join { touch-action: pan-y; }
+body.touch .card { padding: 10px 24px; }
+@media (max-height: 500px) {
+  body.touch .card h1 { font-size: 30px; }
+  body.touch .card .sub { margin: 0 0 6px; }
+  body.touch .card input { font-size: 17px; padding: 4px 8px; }
+  body.touch .card button { margin-top: 8px; padding: 6px; font-size: 18px; }
+}
+
+/* ---- the controls ---- */
+body.touch #touch { display: block; inset: 0; --s: var(--touch-scale, 1); }
+#touch > * { position: absolute; }
+#touch .look { inset: 0; pointer-events: auto; touch-action: none; }
+#touch .btn { pointer-events: auto; touch-action: none; display: flex; align-items: center; justify-content: center; width: calc(40px * var(--s)); height: calc(40px * var(--s));
+  border-radius: 50%; background: #1b0f0899; border: 2px solid #f3e3c3aa; font-size: calc(19px * var(--s)); line-height: 1; color: var(--paper); text-shadow: 0 1px 2px #000; }
+#touch .btn.down, #touch .btn.on { background: #c9a227cc; border-color: #fff; }
+
+/* right thumb */
+#touch .btn-fire { right: calc(env(safe-area-inset-right) + 88px * var(--s)); bottom: calc(66px * var(--s)); width: calc(76px * var(--s)); height: calc(76px * var(--s)); font-size: calc(34px * var(--s)); background: #8b1e1ecc; }
+#touch .btn-jump { right: calc(env(safe-area-inset-right) + 14px); bottom: calc(96px * var(--s)); width: calc(52px * var(--s)); height: calc(52px * var(--s)); }
+#touch .btn-sneak { right: calc(env(safe-area-inset-right) + 20px); bottom: calc(38px * var(--s)); width: calc(46px * var(--s)); height: calc(46px * var(--s)); }
+#touch .btn-reload { right: calc(env(safe-area-inset-right) + 90px * var(--s)); bottom: calc(12px * var(--s)); width: calc(46px * var(--s)); height: calc(46px * var(--s)); }
+#touch .btn-aim { right: calc(env(safe-area-inset-right) + 18px); bottom: calc(160px * var(--s)); width: calc(52px * var(--s)); height: calc(52px * var(--s)); }
+#touch .btn-fan { right: calc(env(safe-area-inset-right) + 88px * var(--s)); bottom: calc(160px * var(--s)); }
+#touch .btn-use { right: calc(env(safe-area-inset-right) + 176px * var(--s)); top: 36%; width: auto; min-width: calc(96px * var(--s)); padding: 0 14px; border-radius: 10px; background: #c9a227dd; color: #1b0f08; text-shadow: none; font-size: calc(17px * var(--s)); }
+/* left thumb: the second trigger above the stick */
+#touch .btn-fire2 { left: calc(env(safe-area-inset-left) + 16px); top: 40%; width: calc(56px * var(--s)); height: calc(56px * var(--s)); background: #8b1e1eaa; }
+
+/* top: menus to the right, team tools under them, shop beside the map */
+#touch .btn-settings, #touch .btn-scores, #touch .btn-help { top: 6px; width: 34px; height: 34px; font-size: 16px; }
+#touch .btn-settings { right: calc(env(safe-area-inset-right) + 10px); }
+#touch .btn-scores { right: calc(env(safe-area-inset-right) + 50px); }
+#touch .btn-help { right: calc(env(safe-area-inset-right) + 90px); }
+#touch .btn-shout, #touch .btn-mark, #touch .btn-smoke, #touch .btn-lasso, #touch .btn-whiskey { top: 46px; width: 38px; height: 38px; font-size: 17px; }
+#touch .btn-shout { right: calc(env(safe-area-inset-right) + 10px); }
+#touch .btn-mark { right: calc(env(safe-area-inset-right) + 54px); }
+#touch .btn-smoke { right: calc(env(safe-area-inset-right) + 98px); }
+#touch .btn-lasso { right: calc(env(safe-area-inset-right) + 142px); }
+#touch .btn-whiskey { right: calc(env(safe-area-inset-right) + 186px); }
+#touch .btn-shop { left: calc(env(safe-area-inset-left) + 140px); top: 8px; }
+#touch .btn-duel, #touch .btn-fly { left: calc(env(safe-area-inset-left) + 140px); top: 54px; }
+
+#touch .stick { width: calc(120px * var(--s)); height: calc(120px * var(--s)); margin: calc(-60px * var(--s)) 0 0 calc(-60px * var(--s)); border-radius: 50%; border: 2px solid #f3e3c377; background: #1b0f0855; }
+#touch .knob { position: absolute; left: 50%; top: 50%; width: 46%; height: 46%; margin: -23% 0 0 -23%; border-radius: 50%; background: #f3e3c3bb; }
+#touch .stick.lock .knob { background: #c9a227; }
+#touch .stick.lock::after { content: '⏫'; position: absolute; left: 50%; top: -34px; transform: translateX(-50%); font-size: 22px; }
+
+/* ---- the HUD on a small screen (both looks) ---- */
+body.touch #hud :is(#help, #cylinder, #whiskey) { display: none; }
+body.touch #hud #minimap { left: calc(env(safe-area-inset-left) + 8px); top: 8px; width: 120px; margin: 0; }
+body.touch #hud #money { left: calc(env(safe-area-inset-left) + 8px); right: auto; top: 108px; bottom: auto; min-width: 0; font-size: 13px; padding: 0 8px; transform: none; }
+body.touch #hud #team-badge { left: calc(env(safe-area-inset-left) + 80px); top: 108px; bottom: auto; font-size: 0; width: 14px; height: 19px; padding: 0; transform: none; }
+body.touch #hud #score { top: 6px; font-size: 10px; letter-spacing: 1px; padding: 3px 10px; }
+body.touch #hud #score::before, body.touch #hud #score::after { display: none; }
+body.touch #hud #timer#timer { top: 30px; width: 46px; height: 46px; padding: 0; font-size: 15px; display: flex; align-items: center; justify-content: center; border-radius: 50%; border-width: 2px; box-shadow: 0 2px 6px #0009; }
+body.touch #hud #timer#timer:empty { display: none; }
+body.touch #hud #round#round#round { top: 80px; font-size: 10px; letter-spacing: 1px; }
+body.touch #hud #objective#objective#objective { top: 94px; font-size: 12px; white-space: normal; width: max-content; max-width: 46vw; text-align: center; }
+body.touch #hud #killfeed { right: calc(env(safe-area-inset-right) + 10px); top: 90px; margin: 0; font-size: 10px; max-width: 32vw; }
+body.touch #hud #killfeed div { font-size: 10px; padding: 1px 6px; margin-bottom: 2px; transform: none; }
+body.touch #hud #fps { right: auto; left: calc(env(safe-area-inset-left) + 100px); top: 112px; }
+
+/* bottom middle: health and ammo over the weapon slots */
+body.touch #hud #hp { left: auto; right: calc(50% + 3px); bottom: 46px; width: 104px; min-width: 0; font-size: 19px; line-height: 1.2; padding: 1px 8px 8px; transform: none; text-align: center; }
+body.touch #hud #hp::after { left: 8px; right: 8px; bottom: 3px; height: 3px; }
+body.touch #hud #ammo { left: calc(50% + 3px); right: auto; bottom: 46px; width: 104px; min-width: 0; font-size: 19px; line-height: 1.35; padding: 1px 8px 2px; transform: none; text-align: center; }
+body.touch #hud #weapons { left: 50%; right: auto; bottom: 6px; transform: translateX(-50%); display: flex; gap: 4px; font-size: 10px; }
+body.touch #hud #weapons div { width: 58px; height: 34px; margin: 0; padding: 2px; overflow: hidden; white-space: normal; text-align: center; display: flex; align-items: center; justify-content: center; line-height: 1.1; pointer-events: auto; transform: none; }
+
+/* the middle: messages above the crosshair, actions below */
+body.touch #hud #center { top: 33%; font-size: 15px; letter-spacing: 1px; max-width: 56vw; }
+body.touch #hud #deathinfo { top: 44%; font-size: 13px; white-space: normal; width: max-content; max-width: 60vw; text-align: center; }
+body.touch #hud #streak { top: 40%; font-size: 17px; }
+body.touch #hud #prompt { top: 60%; font-size: 13px; }
+body.touch #hud #progress { top: 66%; width: 200px; }
+body.touch #hud #reloading { top: 55%; font-size: 13px; }
+body.touch #hud #calm { bottom: 80px; font-size: 12px; }
+body.touch #hud #spectating { bottom: 46px; font-size: 12px; max-width: 60vw; white-space: normal; width: max-content; text-align: center; }
+body.touch #hud #chat { left: calc(env(safe-area-inset-left) + 90px); top: 128px; bottom: auto; font-size: 11px; max-width: 30vw; }
+body.touch #hud #tip { bottom: 80px; top: auto; font-size: 11px; max-width: 46vw; padding: 3px 10px; }
+body.touch #hud #team-switch { bottom: 80px; font-size: 12px; padding: 4px 12px; }
+body.touch #hud #poster { top: 86px; right: auto; left: calc(env(safe-area-inset-left) + 8px); width: 150px; transform: scale(.7); transform-origin: left top; }
+
+/* windows: tappable, and scrolling inside themselves */
+body.touch #hud :is(#buymenu, #shouts, #scoreboard, #settings, #endscreen, #guide, #netwarn) { pointer-events: auto; touch-action: pan-y; }
+body.touch #hud #buymenu { left: 50%; top: 50%; transform: translate(-50%, -50%); min-width: 300px; font-size: 14px; line-height: 1.2; max-height: 94vh; overflow-y: auto; padding: 8px 12px; }
+body.touch #hud #buymenu .item { padding: 5px 4px; border-bottom: 1px solid #8884; }
+body.touch #hud #buymenu h3 { margin: 0 0 4px; font-size: 12px; }
+body.touch #hud #shouts { left: 50%; top: 50%; transform: translate(-50%, -50%); font-size: 16px; white-space: nowrap; }
+body.touch #hud #shouts div { padding: 6px 18px; }
+body.touch #hud #settings { min-width: 0; width: min(420px, 92vw); max-height: 94vh; padding: 10px 16px; font-size: 14px; }
+body.touch #hud #scoreboard { min-width: 0; width: min(520px, 92vw); max-height: 90vh; overflow-y: auto; font-size: 12px; padding: 8px 12px; }
+body.touch #hud #endscreen { min-width: 0; width: min(560px, 94vw); max-height: 92vh; font-size: 13px; padding: 8px 14px; }
+body.touch #hud #endscreen h2 { font-size: 22px; }
+body.touch #hud #guide { max-height: 94vh; overflow-y: auto; font-size: 12px; padding: 8px 12px; }
+body.touch #hud #guide .features, body.touch #hud #guide .keys { grid-template-columns: max-content 1fr; font-size: 12px; }
+body.touch #hud #netwarn { font-size: 16px; }
+
+/* held upright: ask to turn the phone */
+@media (orientation: portrait) {
+  body.touch #rotate { display: flex; position: fixed; inset: 0; z-index: 100; align-items: center; justify-content: center; text-align: center; background: #1b120c; font-size: 22px; padding: 30px; }
+}

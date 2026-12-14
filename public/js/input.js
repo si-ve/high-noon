@@ -84,7 +84,7 @@ export function createInput(canvas, { touch = false } = {}) {
       toggleAim() { aimLatch = !aimLatch; return aimLatch; },
       toggleSneak() { finger.sneak = !finger.sneak; return finger.sneak; },
       reload: () => { reloadEdge = true; }, drink: () => { drinkEdge = true; },
-      release: letGo,
+      release: () => { letGo(); aimLatch = false; },
     },
     selectSlot: n => { slotEdge = n; },
     setOverride: o => { override = o; },

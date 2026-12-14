@@ -10,6 +10,18 @@ export const TIPS = {
   team: 'T (or middle click) marks a spot for your team. V shouts to them. Z lights a cigarette.',
   dead: "You're down. Click to watch another teammate, F to fly around.",
 };
+// The same tips with a phone's buttons.
+export const TOUCH_TIPS = {
+  welcome: 'Left thumb walks, swipe to look, 🔥 shoots. 🛒 opens the free shop, ⚔ challenges someone to a duel, ? explains the rest.',
+  shop: 'Buy time: tap what you want in the shop. Whiskey heals you, dynamite clears rooms.',
+  carry: 'You carry the dynamite: stand in the red ring and hold PLANT.',
+  defuse: 'The dynamite is planted: stand next to it and hold DEFUSE.',
+  whiskey: 'Hurt? Tap 🥃 to drink your whiskey (+50 health).',
+  lasso: 'Look at an enemy and tap ➰ to throw your lasso.',
+  fan: '💥 fans the revolver hammer: fast, but wild. 🎯 aims down the sights.',
+  team: '📍 marks a spot for your team. 📢 shouts to them. 🚬 lights a cigarette.',
+  dead: "You're down. Tap the view to watch another teammate, 🕊 to fly around.",
+};
 // The first tip that fits the situation and has not been shown.
 const WHEN = [
   ['dead', c => c.phase === 'live' && !c.alive && c.deadCam],
@@ -24,7 +36,8 @@ const WHEN = [
 ];
 export const pickTip = (seen, context) => WHEN.find(([id, fits]) => !seen.has(id) && fits(context))?.[0] ?? null;
 
-export function createTips(element) {
+export function createTips(element, { touch = false } = {}) {
+  const texts = touch ? TOUCH_TIPS : TIPS;
   let seen = new Set(), timer = 0;
   try { seen = new Set(JSON.parse(localStorage.getItem('highnoon-tips')) ?? []); } catch {}
   return {
@@ -34,7 +47,7 @@ export function createTips(element) {
       element.hidden = true;
       const id = pickTip(seen, context); if (!id) return;
       seen.add(id); try { localStorage.setItem('highnoon-tips', JSON.stringify([...seen])); } catch {}
-      element.textContent = TIPS[id]; element.hidden = false; timer = 11;      // 7 s shown, 4 s quiet
+      element.textContent = texts[id]; element.hidden = false; timer = 11;      // 7 s shown, 4 s quiet
     },
   };
 }

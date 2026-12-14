@@ -18,6 +18,8 @@ import { createTips } from './tips.js';
 import { chooseSpectateTarget, nextTarget } from './spectate.js';
 import { deathRecap, hitAngle, musicFor, nextSlot, roundText, streakText, surfaceNormal, timeOfDay } from './logic.js';
 import { createRecoil } from './recoil.js';
+import { aimFriction, isTouchMode, touchText } from './touch.js';
+import { createTouchControls } from './touch-controls.js';
 import { prompts } from './prompts.js';
 import { announce, locate, lowHealth, materialAt, nearMiss } from './soundscape.js';
 import { mapById } from '../../shared/maps.js';
@@ -26,26 +28,30 @@ import { EYE_HEIGHT, HORSE_SEAT, HORSE_SMOKE_LINE, PHASE_RULES, SMOKE_LINE, TEAM
 import { moveSpread, WEAPONS } from '../../shared/weapons.js';
 
 const $ = id => document.getElementById(id);
-const renderer = createRenderer($('game'));
+const TOUCH = isTouchMode(location.search, matchMedia('(pointer: coarse)').matches);      // a phone or tablet
+document.body.classList.toggle('touch', TOUCH);
+const renderer = createRenderer($('game'), TOUCH ? { maxPixelRatio: 1.5 } : {});
 let level = mapById('gulch');                                   // the map in play; the server says which
 renderer.buildMap(level);
 const interp = createInterpolator();
-const input = createInput($('game'));
+const input = createInput($('game'), { touch: TOUCH });
 const predictor = createPredictor();
-const hud = createHud();
+const hud = createHud(TOUCH ? { say: touchText } : {});
 const audio = createAudio();
 const music = createMusic();
 let minimap = createMinimap($('minimap'), level);
-const endScreen = createEndScreen($('endscreen'));
+const endScreen = createEndScreen($('endscreen'), { touch: TOUCH });
 const freecam = createFreeCam();
 const recoil = createRecoil();
 const lookPicker = createLookPicker($('look'));
-const calls = createCalls({ menu: $('shouts'), chat: $('chat'), guide: $('guide') });
-const tips = createTips($('tip'));
+const calls = createCalls({ menu: $('shouts'), chat: $('chat'), guide: $('guide'), touch: TOUCH, onPick: n => input.press(`Digit${n}`) });
+const tips = createTips($('tip'), { touch: TOUCH });
 const buyMenu = createBuyMenu($('buymenu'), { onBuy: item => S.conn?.send({ t: 'buy', item }) });
 let hudFromUrl = new URLSearchParams(location.search).get('hud');
 const settings = createSettings($('settings'), {
+  touch: TOUCH,
   onChange: v => {
+    input.setTouchSensitivity(v.touchSens); $('touch').style.setProperty('--touch-scale', v.touchSize);
     input.setSensitivity(v.sensitivity); audio.setVolume(v.sfx); audio.setAnnouncer(v.announcer); music.setVolume(v.music); renderer.setFancy(v.fancy); renderer.setPost(v.post);
     input.setBindings(keyRemap(v.keys)); $('fps').hidden = !v.fps;
     hud.setStyle(hudFromUrl ?? v.hud); hudFromUrl = null;                 // the address picks the look once; after that the settings do
@@ -83,7 +89,7 @@ const updateMusic = () => music.play(musicFor(S.connected ? S.phase : 'menu', S.
 function updateTeamButton() {
   renderer.setSleeve(S.team);
   const b = $('team-switch'), other = S.team === 'outlaws' ? 'Lawmen' : 'Outlaws';
-  b.hidden = S.phase !== 'lobby'; b.textContent = `Switch to ${other} (M)`;
+  b.hidden = S.phase !== 'lobby'; b.textContent = `Switch to ${other}${TOUCH ? '' : ' (M)'}`;
 }
 function requestTeamSwitch() {
   if (S.phase !== 'lobby' || !S.conn) return;
@@ -251,6 +257,8 @@ async function join(name) {
   if (joining || S.connected) return;           // a double click must not make two cowboys
   joining = true;
   audio.unlock(); music.unlock();
+  // A phone plays full screen and sideways, where the browser allows it (an iPhone does not).
+  if (TOUCH) document.documentElement.requestFullscreen?.()?.then(() => screen.orientation?.lock?.('landscape')).catch(() => {});
   $('join-error').textContent = '';
   try { S.conn = await connect(name, lookPicker.value()); }
   catch (err) { $('join-error').textContent = err.message; throw err; }
@@ -316,9 +324,22 @@ document.addEventListener('pointerlockchange', () => {
   if (input.locked()) settings.close(); else if (wasLocked && S.connected && !endScreen.isOpen()) { settings.open(); settingsOpenedAt = performance.now(); }
   wasLocked = input.locked();
 });
-$('game').addEventListener('click', () => {
-  if (S.snap && !S.snap.me.alive && S.phase !== 'lobby') S.spectateId = nextTarget(S.snap.players, S.team, S.id, S.spectateId);
-});
+const spectateNext = () => { if (S.snap && !S.snap.me.alive && S.phase !== 'lobby') S.spectateId = nextTarget(S.snap.players, S.team, S.id, S.spectateId); };
+$('game').addEventListener('click', spectateNext);
+// Aim assist on a phone: the view slows on an enemy in the crosshair.
+function friction() {
+  if (!settings.values().assist || !S.snap?.me.alive) return 1;
+  const teams = new Map(S.snap.players.map(p => [p.id, p.team])), look = input.look();
+  const enemies = [...interp.sample(performance.now())].filter(([id]) => id !== S.id && teams.get(id) !== S.team).map(([, p]) => p);
+  return aimFriction(S.cam, look.yaw, look.pitch, enemies, level.boxes);
+}
+const controls = TOUCH ? createTouchControls($('touch'), { input, slots: $('weapons'), onTap: spectateNext, friction }) : null;
+if (TOUCH) {
+  document.addEventListener('visibilitychange', () => { if (document.hidden) controls.release(); });
+  // A locked phone drops the connection; the server knows this browser again after a reload.
+  $('netwarn').textContent = 'Connection lost – tap to rejoin';
+  $('netwarn').addEventListener('click', () => location.reload());
+}
 // Browsers only allow sound after a first click or key press: start the menu music then.
 for (const type of ['pointerdown', 'keydown']) addEventListener(type, () => { audio.unlock(); music.unlock(); updateMusic(); }, { once: true });
 
@@ -437,6 +458,10 @@ function frame(now) {
       whiskey: me.whiskey, lasso: me.lasso, drinking: me.drinking,
     });
     hud.fade(dt);
+    controls?.update({
+      alive: me.alive, use: here.use, current: me.current, lasso: me.lasso, whiskey: me.whiskey, lobby: S.phase === 'lobby',
+      shop: me.alive && (S.phase === 'lobby' || S.phase === 'freeze'), canFly: canFly(), aiming: input.aimKey(), scores: S.tabDown,
+    });
     tips.update(dt, { lasso: me.lasso, phase: S.phase, alive: me.alive, team: me.team, current: me.current, hp: me.hp, whiskey: me.whiskey, carrier: !!bomb.mine, planted: bomb.state === 'planted', deadCam: S.snap.deadCam });
     for (const [id, p] of S.pings) if (performance.now() >= p.until) S.pings.delete(id);
     hud.setSpectating(endScreen.isOpen() ? '' : spectating);
@@ -461,7 +486,7 @@ updateMusic();
 if (new URLSearchParams(location.search).has('debug')) {
   installDebug({
     state: () => ({
-      connected: S.connected, id: S.id, team: S.team, phase: S.phase, me: S.snap?.me ?? null, bomb: S.snap?.bomb ?? null,
+      connected: S.connected, id: S.id, team: S.team, phase: S.phase, look: input.look(), me: S.snap?.me ?? null, bomb: S.snap?.bomb ?? null,
       predicted: { x: predictor.body.x, y: predictor.body.y, z: predictor.body.z },
       render: renderer.stats(),
       hud: Object.fromEntries([['health', 'hp'], ['money', 'money'], ['ammo', 'ammo'], ['timer', 'timer'], ['score', 'score'], ['center', 'center'], ['spectating', 'spectating'],

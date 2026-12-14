@@ -2,14 +2,19 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#1b120c">
 <title>High Noon</title>
 <link rel="stylesheet" href="/css/style.css">
+<link rel="stylesheet" href="/css/touch.css">
 <script type="importmap">{"imports":{"three":"/vendor/three/three.module.js"}}</script>
 </head>
 <body>
 <canvas id="game"></canvas>
 <div id="vignette"></div>
+<div id="rotate">&#8635; Turn your phone sideways</div>
 
 <div id="join">
   <div class="card">
@@ -23,13 +28,15 @@
       <b>How to play</b><br>
       <b>Outlaws</b> plant the dynamite in the red ring (hold <kbd>E</kbd>). <b>Lawmen</b> stop them, or defuse it (hold <kbd>E</kbd>).<br>
       Wiping out the other team also wins the round. Buy better guns at the start of each round.<br>
-      <kbd>WASD</kbd> move &middot; mouse aim &middot; click shoot &middot; <kbd>C</kbd> sights &middot; right-click zoom (rifle) or fan (revolver) &middot; <kbd>Shift</kbd> sneak &middot; <kbd>B</kbd> shop &middot; <kbd>H</kbd> guide in game
+      <span class="touch-only">Left thumb walks &middot; swipe to look &middot; &#128293; shoot &middot; &#127919; sights &middot; &#128722; shop &middot; ? guide in game</span>
+      <span class="keys-only"><kbd>WASD</kbd> move &middot; mouse aim &middot; click shoot &middot; <kbd>C</kbd> sights &middot; right-click zoom (rifle) or fan (revolver) &middot; <kbd>Shift</kbd> sneak &middot; <kbd>B</kbd> shop &middot; <kbd>H</kbd> guide in game</span>
     </div>
     <div class="credits">Music: "Wild West Music" by Umplix (CC0)</div>
   </div>
 </div>
 
 <div id="hud" hidden>
+  <div id="touch"></div>
   <div id="damage"></div>
   <div id="scope" hidden></div>
   <div id="hitdir"><span></span></div>

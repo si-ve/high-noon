@@ -144,9 +144,9 @@ const starTexture = () => canvasTexture(64, 64, g => {
   g.closePath(); g.fill(); g.stroke();
 });
 
-export function createRenderer(canvas) {
+export function createRenderer(canvas, { maxPixelRatio = 2 } = {}) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxPixelRatio));
   renderer.info.autoReset = false;                      // the world and the hands are counted together
   const scene = new THREE.Scene();
   scene.background = new THREE.Color('#e8b27a');

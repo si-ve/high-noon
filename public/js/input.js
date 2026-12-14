@@ -7,7 +7,7 @@ const MOVE_KEYS = { KeyW: 'f', KeyS: 'b', KeyA: 'l', KeyD: 'r', Space: 'j', Shif
 export function createInput(canvas) {
   const down = new Set();
   const listeners = [], wheelListeners = [], wheel = {};
-  let yaw = 0, pitch = 0, firing = false, aiming = false, reloadEdge = false, drinkEdge = false, slotEdge = 0, override = null, sens = 1, zoomFactor = 1;
+  let yaw = 0, pitch = 0, moved = 0, firing = false, aiming = false, reloadEdge = false, drinkEdge = false, slotEdge = 0, override = null, sens = 1, zoomFactor = 1;
   const locked = () => document.pointerLockElement === canvas;
 
   canvas.addEventListener('click', () => { if (!locked()) canvas.requestPointerLock?.(); });
@@ -15,7 +15,7 @@ export function createInput(canvas) {
     if (!locked()) return;
     const k = SENSITIVITY * sens * zoomFactor;
     yaw -= e.movementX * k;
-    pitch = Math.max(-PITCH_LIMIT, Math.min(PITCH_LIMIT, pitch - e.movementY * k));
+    const before = pitch; pitch = Math.max(-PITCH_LIMIT, Math.min(PITCH_LIMIT, pitch - e.movementY * k)); moved += pitch - before;
   });
   document.addEventListener('mousedown', e => { if (!locked()) return; if (e.button === 1) { e.preventDefault(); handleKey('MouseMiddle'); } if (e.button === 0) firing = true; if (e.button === 2) aiming = true; });
   document.addEventListener('mouseup', e => { if (e.button === 0) firing = false; if (e.button === 2) aiming = false; });
@@ -49,6 +49,9 @@ export function createInput(canvas) {
   return {
     look: () => ({ yaw: override?.yaw ?? yaw, pitch: override?.pitch ?? pitch }),
     setLook(y, p) { yaw = y; pitch = p; },
+    addPitch(d) { pitch = Math.max(-PITCH_LIMIT, Math.min(PITCH_LIMIT, pitch + d)); },       // recoil
+    takeMousePitch() { const m = moved; moved = 0; return m; },
+    aimKey: () => down.has('KeyC') || !!override?.aim,
     locked, lock: () => canvas.requestPointerLock?.(), unlock: () => document.exitPointerLock?.(),
     onKey: fn => listeners.push(fn), onWheel: fn => wheelListeners.push(fn), press: handleKey,
     selectSlot: n => { slotEdge = n; },

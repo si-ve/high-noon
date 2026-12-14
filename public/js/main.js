@@ -15,7 +15,8 @@ import { createLookPicker } from './lookpicker.js';
 import { createCalls, SHOUTS } from './calls.js';
 import { createTips } from './tips.js';
 import { chooseSpectateTarget, nextTarget } from './spectate.js';
-import { hitAngle, musicFor, nextSlot, roundText, streakText, surfaceNormal, timeOfDay } from './logic.js';
+import { deathRecap, hitAngle, musicFor, nextSlot, roundText, streakText, surfaceNormal, timeOfDay } from './logic.js';
+import { createRecoil } from './recoil.js';
 import { announce, locate, lowHealth, materialAt, nearMiss } from './soundscape.js';
 import { MAP } from '../../shared/map.js';
 import { EYE_HEIGHT, PHASE_RULES, TEAM_NAMES, TICK_DT, WALK_SPEED } from '../../shared/constants.js';
@@ -33,6 +34,7 @@ const music = createMusic();
 const minimap = createMinimap($('minimap'), MAP);
 const endScreen = createEndScreen($('endscreen'));
 const freecam = createFreeCam();
+const recoil = createRecoil();
 const lookPicker = createLookPicker($('look'));
 const calls = createCalls({ menu: $('shouts'), chat: $('chat'), guide: $('guide') });
 const tips = createTips($('tip'));
@@ -73,6 +75,12 @@ function requestTeamSwitch() {
   S.conn.send({ t: 'team', team: S.team === 'outlaws' ? 'lawmen' : 'outlaws' });
 }
 const canMove = () => !!S.snap?.me.alive && !S.snap.paused && PHASE_RULES[S.phase].move;
+// C aims any gun; the right mouse button also does for the long guns (on the revolver it fans the hammer).
+function aiming() {
+  const me = S.snap?.me;
+  if (!me?.alive || me.reloading || me.drinking || !WEAPONS[me.current] || WEAPONS[me.current].kind !== 'hitscan') return false;
+  return input.aimKey() || (me.current !== 'revolver' && input.aiming());
+}
 const canFly = () => !!S.snap && !S.snap.me.alive && S.phase !== 'lobby' && S.snap.deadCam;
 
 function handleEvent(e) {
@@ -106,6 +114,7 @@ function handleEvent(e) {
         const yaw = input.look().yaw;     // start own tracers at the gun, lower right of the view
         from = [e.from[0] + Math.cos(yaw) * 0.22, e.from[1] - 0.18, e.from[2] - Math.sin(yaw) * 0.22];
         renderer.muzzleFlash();
+        recoil.shot(e.weapon, { aim: aiming(), fan: input.aiming() && e.weapon === 'revolver' });
       } else if (e.weapon !== 'knife') {
         renderer.flashAt([0, 1, 2].map(i => e.from[i] + (first[i] - e.from[i]) / len * 0.7 - (i === 1 ? 0.35 : 0)));
       }
@@ -141,8 +150,9 @@ function handleEvent(e) {
       const killer = e.killer === null ? '' : nameOf(e.killer);
       hud.addKill(`${killer} [${weaponName(e.weapon)}] ${nameOf(e.victim)}${e.headshot ? ' ✶' : ''}`.trim());
       if (e.victim === S.id) {
-        hud.center(S.phase === 'lobby' ? 'You went down – back in the fight!' : 'You are dead – next round soon', S.phase === 'lobby' ? 1.5 : 3);
-        if (S.phase !== 'lobby') hud.setDeathInfo(e.killer === null ? (e.weapon === 'keg' ? 'Blown up by a powder keg' : 'Blown up by the dynamite') : `Killed by ${killer} with ${weaponName(e.weapon)}${e.headshot ? ' (headshot)' : ''}`);
+        const recap = deathRecap(e, e.killer === null ? null : killer, weaponName(e.weapon));
+        if (S.phase === 'lobby') hud.center(`${recap} – back in the fight!`, 3);
+        else { hud.center('You are dead – next round soon', 3); hud.setDeathInfo(recap); }
       }
       break;
     }
@@ -261,7 +271,7 @@ for (const type of ['pointerdown', 'keydown']) addEventListener(type, () => { au
 let last = performance.now(), acc = 0, seq = 0;
 function step() {
   const b = predictor.body; S.prevPos = { x: b.x, y: b.y, z: b.z };
-  const cmd = { seq: ++seq, ...input.sample(), at: interp.renderTime(performance.now()) };
+  const cmd = { seq: ++seq, ...input.sample(), aim: aiming(), at: interp.renderTime(performance.now()) };
   S.conn.send({ t: 'input', ...cmd });
   if (S.snap.me.alive) predictor.apply(cmd, { boxes: MAP.boxes, canMove: canMove() });
 }
@@ -321,8 +331,9 @@ function frame(now) {
   S.spectateId = watching;
   renderer.syncPlayers(others, S.id, watching, { myTeam: S.team, nameOf });
   renderer.setBomb(S.snap?.bomb);
-  const zoomed = !!me?.alive && me.current === 'rifle' && input.aiming() && !me.reloading;
-  renderer.setZoom(zoomed); input.setZoomFactor(zoomed ? 0.4 : 1);
+  const sights = aiming(), zoomed = sights && me.current === 'rifle';       // only the rifle has a scope to look through
+  renderer.setZoom(zoomed ? 32 : sights ? 56 : null); input.setZoomFactor(zoomed ? 0.4 : sights ? 0.7 : 1);
+  if (me?.alive) input.addPitch(recoil.update(dt, input.takeMousePitch())); else input.takeMousePitch();
   let spectating = '';
   if (me && me.alive) {
     const b = predictor.body, p = S.prevPos ?? b, f = acc / TICK_DT, look = input.look();
@@ -333,7 +344,7 @@ function frame(now) {
     const w = WEAPONS[me.current], turn = dt > 0 ? Math.atan2(Math.sin(look.yaw - S.lastLook.yaw), Math.cos(look.yaw - S.lastLook.yaw)) / dt : 0;
     renderer.setViewState({
       reloading: me.reloading, reloadTime: w?.reloadTime, rounds: w?.mag ? w.mag - (me.weapons[me.current]?.mag ?? 0) : 0,
-      moving: b.onGround ? Math.min(1, Math.hypot(b.vx, b.vz) / WALK_SPEED) : 0, yawRate: turn, pitchRate: dt > 0 ? (look.pitch - S.lastLook.pitch) / dt : 0, aiming: false,
+      moving: b.onGround ? Math.min(1, Math.hypot(b.vx, b.vz) / WALK_SPEED) : 0, yawRate: turn, pitchRate: dt > 0 ? (look.pitch - S.lastLook.pitch) / dt : 0, aiming: sights,
     });
     S.lastLook = look;
   } else {

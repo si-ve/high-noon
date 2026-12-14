@@ -59,3 +59,10 @@ const ROUND_TEXT = {
   explosion: () => 'KABOOM! Outlaws win the round', defused: () => 'Dynamite defused – Lawmen win the round',
 };
 export const roundText = (reason, team) => ROUND_TEXT[reason](team);
+
+// What the death screen says. `kill` is the event; killer is null for explosions, kegs without a shooter and the train.
+export function deathRecap(kill, killer, weapon) {
+  if (killer === null) return { keg: 'Blown up by a powder keg', train: 'Run over by the train' }[kill.weapon] ?? 'Blown up by the dynamite';
+  const far = kill.dist === undefined ? '' : ` · ${kill.dist} m away · they had ${kill.killerHp} health left`;
+  return `Killed by ${killer} with ${weapon}${kill.headshot ? ' (headshot)' : ''}${far}`;
+}

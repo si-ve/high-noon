@@ -308,7 +308,7 @@ export class Game {
     if (!p.alive) return;
     if (cmd.slot > 0 && switchToSlot(p, cmd.slot)) p.drinkUntil = 0;     // switching puts the bottle away
     if (cmd.drink && rules.move) startDrink(this, p);
-    p.using = cmd.use === true; p.sneaking = cmd.keys.walk === true;
+    p.using = cmd.use === true; p.sneaking = cmd.keys.walk === true; p.aiming = cmd.aim === true;
     movePlayer(p, rules.move ? cmd.keys : ZERO_KEYS, p.yaw, TICK_DT, this.map.boxes);
     if (cmd.reload && startReload(p, this.time)) this.events.push({ type: 'reload', id: p.id });
     p.viewTime = cmd.at;
@@ -324,8 +324,9 @@ export class Game {
   }
   eye(p) { return [p.x, p.y + EYE_HEIGHT, p.z]; }
   tryFire(p, { extraSpread = 0, interval } = {}) {
-    const w = WEAPONS[p.current];
+    let w = WEAPONS[p.current];
     if (!w || this.time < p.nextFireAt || p.reloadUntil > 0 || p.drinkUntil > 0 || holdFire(this)) return;
+    if (p.aiming && (w.id === 'revolver' || w.id === 'shotgun')) w = { ...w, spread: w.spread / 2 };      // down the sights
     const args = { origin: this.eye(p), yaw: p.yaw, pitch: p.pitch, weapon: w, shooter: p, players: rewound(this, p.viewTime), boxes: this.map.boxes, rng: this.rng, extraSpread: extraSpread + moveSpread(Math.hypot(p.vx, p.vz), p.onGround) };
     if (w.kind === 'throw') {
       const st = p.weapons[w.id]; if (!st || st.count <= 0) return;
@@ -363,7 +364,8 @@ export class Game {
       }
     }
     this.rosterDirty = true;
-    this.events.push({ type: 'kill', killer: attacker?.id ?? null, victim: target.id, weapon: weaponId, headshot });
+    const recap = attacker?.x !== undefined && { dist: Math.round(Math.hypot(attacker.x - target.x, attacker.z - target.z)), killerHp: Math.max(0, attacker.hp) };
+    this.events.push({ type: 'kill', killer: attacker?.id ?? null, victim: target.id, weapon: weaponId, headshot, ...recap });
   }
   explode(id, d) {
     this.dynamites.delete(id);

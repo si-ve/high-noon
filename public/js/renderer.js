@@ -7,7 +7,7 @@ import { createDecals } from './decals.js';
 import { makeViewModels } from './viewmodel.js';
 import { createViewLayer } from './viewlayer.js';
 
-const BASE_FOV = 75, ZOOM_FOV = 32, MAX_EFFECTS = 180;
+const BASE_FOV = 75, MAX_EFFECTS = 180;
 const box = (w, h, d, color) => new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshLambertMaterial({ color }));
 // Sprites share one geometry inside three.js and player models share theirs per team: neither may be disposed with one object.
 const dispose = obj => obj.traverse(o => { if (o.userData.shared) return; if (!o.isSprite) o.geometry?.dispose(); o.material?.map?.dispose(); o.material?.dispose(); });
@@ -115,7 +115,7 @@ export function createRenderer(canvas) {
   let sway = 0;
   const view = createViewLayer(makeViewModels(TEAM_LOOK.outlaws.body), flashMap);
   const light = new THREE.PointLight('#ffb040', 0, 9); scene.add(light);   // the only point light: muzzle flash or big explosion
-  let booming = false, flashUntil = 0, clock = 0, zoomed = false, shakeAmount = 0;
+  let booming = false, flashUntil = 0, clock = 0, zoom = null, shakeAmount = 0;
 
   const matCache = new Map(), mapGroup = new THREE.Group(); scene.add(mapGroup);
   const players = new Map(), dynamites = new Map(), effects = [];
@@ -265,7 +265,7 @@ export function createRenderer(canvas) {
   const setViewModel = id => view.setWeapon(id);
   const setViewState = state => view.setState(state);
   const setSleeve = team => view.setSleeve((TEAM_LOOK[team] ?? TEAM_LOOK.outlaws).body);
-  const setZoom = on => { zoomed = on; };
+  const setZoom = fov => { zoom = fov; };      // null: normal view
   const setSway = amount => { sway = amount; };     // tipsy from whiskey
   // Shadows and wood grain cost some speed: the settings can switch them off.
   function setFancy(on) {
@@ -343,12 +343,12 @@ export function createRenderer(canvas) {
     if (clock > flashUntil && !booming) light.intensity = 0;
     if (booming) { light.intensity = Math.max(0, light.intensity - dt * 700); booming = light.intensity > 0; }
     shakeAmount = Math.max(0, shakeAmount - dt * 2);
-    const fov = zoomed ? ZOOM_FOV : BASE_FOV;
+    const fov = zoom ?? BASE_FOV;
     if (Math.abs(camera.fov - fov) > 0.1) { camera.fov += (fov - camera.fov) * Math.min(1, dt * 14); camera.updateProjectionMatrix(); }
     view.update(dt, hemisphere);
     renderer.info.reset();
     renderer.render(scene, camera);
-    if (!(zoomed && camera.fov < 45)) view.draw(renderer);
+    if (!(zoom !== null && camera.fov < 45)) view.draw(renderer);      // behind the scope there are no hands
   }
   function resize() {
     const w = window.innerWidth, h = window.innerHeight;

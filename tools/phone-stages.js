@@ -94,5 +94,16 @@ export function stages(ctx) {
       await P.context().close();
       await admin('stop', {});
     }],
+    ['check-page', async () => {
+      check(await ctx.A.locator('#join a[href="/check"]').count() === 1, 'the join screen links to the device test');
+      await ctx.A.close(); await ctx.B.close();      // nothing comes after this, and two games drawn in software starve the measurement
+      const C = await ctx.newPhone('check', '/check');
+      await until(async () => /ready/i.test(await C.textContent('#verdict')), 30000, 'a verdict');
+      const lines = await C.$$eval('#lines li', all => all.map(e => `${e.className}: ${e.textContent}`));
+      check(lines.length === 3 && lines[0].startsWith('ok') && lines[2].startsWith('ok'), 'device test: ' + lines.join(' | '));
+      await C.screenshot({ path: `${OUT}/check-phone.png` });
+      await C.tap('#sound');
+      await C.context().close();
+    }],
   ];
 }

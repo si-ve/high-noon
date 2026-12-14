@@ -51,6 +51,7 @@ Same Wi-Fi, same address. Hold the phone **sideways**. The layout follows what P
 | ⚔ 🕊 | duel (warm-up), free camera (when dead; the joystick flies) |
 
 - **Aim assist** slows the view a little while the crosshair is on an enemy you can see. It never turns for you and can be switched off.
+- **Is my device up to it?** Open the address with `/check` behind it (also linked on the join screen): it measures 3D, the frame rate and the way to the host, and plays a shot so you hear whether sound works.
 - **Fair teams:** the players on phones are spread evenly over both teams (and marked 📱 on the scoreboard), unless they pick a side themselves.
 - **Full screen:** Android goes full screen when you ride in. On an iPhone use Share → Add to Home Screen.
 - **Screen lock:** if the phone locked and the game says the connection is lost, tap the message and ride in again; you keep your team, money and score.

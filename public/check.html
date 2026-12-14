@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>High Noon – Test this device</title>
+<link rel="stylesheet" href="/css/style.css">
+<link rel="stylesheet" href="/css/check.css">
+<script type="importmap">{"imports":{"three":"/vendor/three/three.module.js"}}</script>
+</head>
+<body>
+<canvas id="game"></canvas>
+<main id="check">
+  <h1>Is this device ready?</h1>
+  <ul id="lines"><li>Testing 3D and the frame rate…</li><li>Testing the way to the host…</li></ul>
+  <div id="verdict">Testing… keep this page in front</div>
+  <button type="button" id="sound">🔊 Play a shot</button>
+  <p>Heard nothing? Turn the volume up and switch silent mode off.</p>
+  <a href="/">Open the game</a>
+</main>
+<script type="module" src="/js/check.js"></script>
+</body>
+</html>

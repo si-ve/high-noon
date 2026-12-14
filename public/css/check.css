@@ -1,0 +1,15 @@
+/* The device test: the town turning behind one card, which scrolls on a small phone held sideways. */
+#game { position: fixed; inset: 0; width: 100%; height: 100%; }
+#check { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); box-sizing: border-box; width: min(34rem, 94vw); max-height: 96vh; overflow: auto;
+  padding: 1rem 1.4rem; background: rgba(24, 14, 8, .9); border: 2px solid var(--tan); border-radius: 8px; text-align: center; touch-action: pan-y; }
+#check h1 { margin: 0 0 .6rem; font-size: 1.4rem; }
+#check ul { list-style: none; margin: 0 0 .6rem; padding: 0; text-align: left; font-weight: normal; }
+#check li { margin: .25rem 0; }
+#check li.ok::before { content: '✔ '; color: #8fd16a; }
+#check li.bad::before { content: '✖ '; color: #ff7a5c; }
+#verdict { padding: .5rem; border-radius: 6px; background: #0006; font-size: 1.15rem; }
+#verdict.ready { background: #2f6b23; }
+#verdict.not-ready { background: var(--red); }
+#check button { margin-top: .7rem; padding: .6rem 1.2rem; font: inherit; background: var(--tan); color: var(--dark); border: 0; border-radius: 6px; cursor: pointer; }
+#check p { margin: .4rem 0; font-size: .85rem; font-weight: normal; }
+#check a { color: #ffd27a; }

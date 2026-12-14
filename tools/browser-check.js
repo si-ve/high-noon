@@ -50,12 +50,12 @@ async function newPage(name) {
 }
 
 // A phone: small, held sideways, dense pixels, and a finger for a pointer.
-async function newPhone(name) {
+async function newPhone(name, path = '/?debug=1&quality=medium') {
   const context = await browser.newContext({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true });
   const page = await context.newPage();
   page.on('console', m => { if (m.type() === 'error') errors.push(`${name} console: ${m.text()}`); });
   page.on('pageerror', e => errors.push(`${name} pageerror: ${e.message}`));
-  await page.goto(`${url}/?debug=1&quality=medium`);
+  await page.goto(url + path, { timeout: 90000 });        // the pages opened before are drawing in software
   return page;
 }
 

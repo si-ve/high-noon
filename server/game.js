@@ -254,7 +254,7 @@ export class Game {
       me: {
         id: me.id, team: me.team, alive: me.alive, hp: me.hp, money: me.money, current: me.current,
         weapons: JSON.parse(JSON.stringify(me.weapons)), reloading: me.reloadUntil > 0,
-        whiskey: me.whiskey, lasso: me.lasso, roped: !!me.roped, riding: !!me.riding, calm: Math.max(0, (me.calmUntil ?? 0) - this.time), gatling: gun && { rounds: gun.rounds, cooling: gun.rounds <= 0 }, drinking: me.drinkUntil > 0, tipsy: Math.max(0, me.tipsyUntil - this.time),
+        whiskey: me.whiskey, lasso: me.lasso, roped: !!me.roped, riding: !!me.riding, gallop: !!me.gallop, calm: Math.max(0, (me.calmUntil ?? 0) - this.time), gatling: gun && { rounds: gun.rounds, cooling: gun.rounds <= 0 }, drinking: me.drinkUntil > 0, tipsy: Math.max(0, me.tipsyUntil - this.time),
         x: me.x, y: me.y, z: me.z, vx: me.vx, vy: me.vy, vz: me.vz, onGround: me.onGround,
       },
     };

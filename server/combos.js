@@ -15,6 +15,7 @@ const FLAME_ODDS = 0.75, FLAME_REACH = 3, FLAME_ANGLE = Math.PI / 4, FLAME_DAMAG
 const BOUNTY_BONUS = 200, STARE_SWAY = 4;
 const KEG_NEAR = 2, KEG_FUSE = 3;
 const SHORT_FUSE = Object.freeze({ fuse: 1.2, radius: 8 });
+const HOOKED_AT = 2, BUCK_ODDS = 0.5, BUCK_DAMAGE = 10;
 
 const live = game => game.phase === 'live' || game.phase === 'roundEnd';      // not in the warm-up, not in buy time
 const rivals = team => (team === 'outlaws' ? 'lawmen' : 'outlaws');
@@ -40,7 +41,7 @@ export function armCombos(game) {          // at the start of the fight
   for (const p of game.players.values()) if (p.alive) game.startCount[p.team]++;
 }
 
-// A cigarette's own harm (flame, singed lips) never kills.
+// A cigarette's own harm (flame, singed lips, an angry horse) never kills.
 export function singe(game, attacker, target, amount, weaponId) {
   const damage = Math.min(amount, target.hp - 1);
   if (damage > 0) game.applyDamage(attacker, target, damage, false, weaponId);
@@ -153,6 +154,21 @@ export function tickCombos(game) {
     if (p?.alive) p.tipsyUntil = game.time + STARE_SWAY;
   }
   game.stares = game.stares.filter(x => game.time < x.at);
+}
+
+// ---- cigarettes for the horse ----
+export function feedHorse(game, p, i) {
+  if (!live(game)) return;
+  const h = game.horses[i];                  // the horses are new every round, and so is their habit
+  h.fed = (h.fed ?? 0) + 1;
+  if (h.fed === HOOKED_AT && fire(game, p, 'nicotineHorse')) h.hookedBy = p.id;
+}
+// Call when somebody gets on a horse: true if it throws them off instead.
+export function mountHooked(game, p, h) {
+  if (h.hookedBy !== p.id) return false;
+  h.hookedBy = null; tell(game, p, 'nicotineHorse');
+  if (game.rng() < BUCK_ODDS) { h.fastFor = p.id; return false; }
+  singe(game, null, p, BUCK_DAMAGE, 'horse'); return true;
 }
 
 // Every combo that starts with the player's own cigarette.

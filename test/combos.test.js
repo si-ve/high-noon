@@ -1,9 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { FAST, TEST_MAP, advance, liveGame, newGame, place } from './helpers.js';
+import { FAST, TEST_MAP, advance, cmd, liveGame, newGame, place } from './helpers.js';
 import { Game } from '../server/game.js';
 import { visibleTo } from '../server/net.js';
 import { finishDrink } from '../server/whiskey.js';
+import { toggleHorse } from '../server/horses.js';
+import { createPredictor } from '../public/js/prediction.js';
+import { movePlayer } from '../shared/physics.js';
+import { TICK_DT } from '../shared/constants.js';
 
 const light = (game, p) => { p.nextSmokeAt = 0; game.smoke(p.id); };
 const popups = (game, p) => game.events.filter(e => e.type === 'combo' && e.onlyId === p.id).map(e => e.combo);
@@ -295,4 +299,47 @@ test('an ordinary stick is unchanged', () => {
   assert.ok(Math.abs(stick.explodeAt - game.time - 2.5) < 1e-6);
   game.explode(id, atFeet(stick, a));
   assert.equal(a.hp, 100);
+});
+
+// ---- the hooked horse ----
+const withHorse = () => onMap({ horses: [{ x: 1, z: 0, yaw: 0 }] });
+const hook = () => { const t = withHorse(); light(t.game, t.a); light(t.game, t.a); return t; };
+const gallopSpeed = (game, p) => { const body = { ...p }; movePlayer(body, { f: true }, 0, TICK_DT, game.map.boxes); return Math.hypot(body.vx, body.vz); };
+
+test('second cigarette hooks the horse; the next ride is fast', () => {
+  const { game, a } = hook();
+  assert.deepEqual(popups(game, a), ['nicotineHorse']);
+  game.rng = () => 0.1; toggleHorse(game, a);
+  assert.deepEqual([a.riding, a.gallop, game.snapshotFor(a.id).me.gallop], [true, true, true]);
+  assert.ok(Math.abs(gallopSpeed(game, a) - 14) < 1e-6);
+  toggleHorse(game, a); assert.deepEqual([a.riding, a.gallop], [false, false]);
+  toggleHorse(game, a); assert.equal(a.gallop, true);                       // for the rest of the round
+});
+
+test('or it throws you', () => {
+  const { game, a } = hook(); game.rng = () => 0.9;
+  toggleHorse(game, a);
+  assert.deepEqual([a.riding, a.hp], [false, 90]);
+  toggleHorse(game, a);
+  assert.deepEqual([a.riding, a.gallop, a.hp], [true, false, 90]);
+});
+
+test('somebody else rides it as usual', () => {
+  const { game, d } = hook(); place(d, 1.5, 0); game.rng = () => 0.1;       // a lawman: c carries the dynamite, and E would plant
+  toggleHorse(game, d);
+  assert.deepEqual([d.riding, d.gallop, d.hp], [true, false, 100]);
+});
+
+test('a cigarette for a horse does nothing else', () => {
+  const { game, a, c } = withHorse(); c.alive = false;
+  light(game, a);
+  assert.deepEqual(popups(game, a), []);
+  assert.deepEqual([a.litUntil, a.smokes], [0, 0]);
+});
+
+test('the browser predicts the faster horse', () => {
+  const predictor = createPredictor();
+  predictor.reconcile({ x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, onGround: true, riding: true, gallop: true }, 0, { boxes: [], canMove: true });
+  predictor.apply(cmd(1, { keys: { f: true, b: false, l: false, r: false, j: false } }), { boxes: [], canMove: true });
+  assert.ok(Math.abs(Math.hypot(predictor.body.vx, predictor.body.vz) - 14) < 1e-6);
 });

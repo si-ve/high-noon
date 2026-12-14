@@ -2,7 +2,7 @@
 import { EYE_HEIGHT, PING_INTERVAL, CALM_EVERY, CALM_TIME, HORSE_REACH, PING_RANGE, SHOUT_INTERVAL, SMOKE_INTERVAL } from '../shared/constants.js';
 import { viewDir } from '../shared/physics.js';
 import { rayWorld } from '../shared/raycast.js';
-import { fizzle, lightUp, puff, soaked } from './combos.js';
+import { feedHorse, fizzle, lightUp, puff, soaked } from './combos.js';
 
 const mayCall = (game, p) => !!p && p.alive && !game.paused;           // the dead must not give away positions
 
@@ -33,7 +33,7 @@ export function smoke(game, id) {
   // Standing by a horse, the cigarette goes to the horse (the nearest one).
   let horse = -1, best = HORSE_REACH;
   if (!p.riding) (game.horses ?? []).forEach((h, i) => { const d = Math.hypot(p.x - h.x, p.z - h.z); if (d <= best && Math.abs(p.y - h.y) < 0.8) { best = d; horse = i; } });
-  if (horse >= 0) { game.events.push({ type: 'smoke', only: p.team, id, horse }); return; }
+  if (horse >= 0) { game.events.push({ type: 'smoke', only: p.team, id, horse }); feedHorse(game, p, horse); return; }
   const wet = soaked(game, p);
   if (!wet && game.time >= (p.nextCalmAt ?? 0)) { p.calmUntil = game.time + CALM_TIME; p.nextCalmAt = game.time + CALM_EVERY; }     // their own cigarette steadies the hand
   game.events.push({ type: 'smoke', only: p.team, id });

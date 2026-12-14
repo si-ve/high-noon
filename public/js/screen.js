@@ -2,13 +2,14 @@
 import { createRenderer } from './renderer.js';
 import { createInterpolator } from './interpolation.js';
 import { awardText, roundText, surfaceNormal, timeOfDay } from './logic.js';
-import { MAP } from '../../shared/map.js';
+import { mapById } from '../../shared/maps.js';
 import { TEAM_NAMES, TEAMS } from '../../shared/constants.js';
 
 const $ = id => document.getElementById(id);
 const el = (tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; };
 const renderer = createRenderer($('game'));
-renderer.buildMap(MAP);
+let level = mapById('gulch');
+renderer.buildMap(level);
 addEventListener('resize', () => renderer.resize());
 const interp = createInterpolator();
 let snap = null, roster = [], phase = null, awards = [], info = { urls: [], board: [] };
@@ -26,7 +27,7 @@ function handle(e) {
   switch (e.type) {
     case 'trainWhistle': feed('🚂 A train is coming!'); break;
     case 'shot': if (e.weapon === 'gatling') renderer.gatlingShot(e.id); if (e.weapon !== 'knife') for (const end of e.ends) {
-      renderer.tracer(e.from, end); const normal = surfaceNormal(end, MAP.boxes); if (normal) renderer.bulletHole(end, normal);
+      renderer.tracer(e.from, end); const normal = surfaceNormal(end, level.boxes); if (normal) renderer.bulletHole(end, normal);
     } renderer.flashAt(e.from); break;
     case 'explode': case 'keg': renderer.explosion(e.pos); break;
     case 'bombExplode': renderer.bigExplosion(e.pos); break;
@@ -79,6 +80,7 @@ async function refresh() {
 }
 
 function onSnap(m) {
+  if (m.map !== level.id) { level = mapById(m.map); renderer.buildMap(level); }
   snap = m; interp.push(m.time * 1000, m.players, performance.now());
   renderer.syncDynamites(m.dyn); renderer.setKegs(m.kegs); renderer.syncDrops(m.drops); renderer.setTrain(m.train);
   if (phase !== m.phase) {

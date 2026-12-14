@@ -32,7 +32,7 @@
 - [x] **T6 Pickups and wallbang (13, 14)** `server/drops.js`; `shared/map.js` marks `thin`; `combat.js` halves damage through it. Test: `test/gunplay.test.js`.
 - [x] **T7 Lasso and duel (16, 19)** `server/lasso.js`, `server/duel.js`. Test: `test/frontier.test.js`.
 - [x] **T8 Train and Gatling (17, 18)** `shared/train.js`, `server/train.js`, `server/gatling.js`. Test: `test/frontier.test.js`.
-- [ ] **T9 Devil's Mine (20)** `shared/maps.js`, `shared/mine.js`, admin choice, client rebuild, `public/js/decor-mine.js`. Test: `test/maps.test.js`.
+- [x] **T9 Devil's Mine (20)** `shared/maps.js`, `shared/mine.js`, admin choice, client rebuild, `public/js/decor-mine.js`. Test: `test/maps.test.js`.
 - [ ] **T10 QR code (26)** vendored `public/js/vendor/qrcode.js` (MIT), big screen shows it. Check by decoding a screenshot.
 - [ ] **T11 Finish** browser-check stages for the new features, guide/README/help texts, smoke, screenshots.
 - [ ] **T12 Independent review and one fix pass.**

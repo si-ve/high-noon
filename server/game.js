@@ -3,6 +3,7 @@ import {
   FAN_INTERVAL, FAN_SPREAD, PHASE_RULES, PLANT_TIME, ROUND_END_TIME, ROUND_TIME, ROUNDS_TO_WIN, SILENT_USE_TICKS, START_MONEY, TEAMS, TICK_DT,
 } from '../shared/constants.js';
 import { MAP } from '../shared/map.js';
+import { MAPS } from '../shared/maps.js';
 import { viewDir, yawToward, movePlayer } from '../shared/physics.js';
 import { moveSpread, WEAPONS, GATLING } from '../shared/weapons.js';
 import { recordPositions, rewound } from './lagcomp.js';
@@ -142,6 +143,14 @@ export class Game {
     this.cfg.roundsToWin = n; return { ok: true };
   }
   // Host-only settings from the admin page. All values are checked before any is applied.
+  useMap(map) {
+    if (map === this.map) return;
+    this.map = map;
+    this.dynamites.clear(); this.drops.clear(); this.blownKegs.clear(); resetDuel(this); resetBomb(this);
+    this.train = createTrain(); this.train.next += this.time; this.gatlings = createGatlings(map);
+    for (const p of this.players.values()) { if (p.brain) p.brain = newBrain(); p.roped = null; resetLoadout(p); this.spawn(p); }
+    this.rosterDirty = true;
+  }
   setPaused(on) {
     this.paused = on === true && this.phase !== 'lobby';
     return { ok: true, paused: this.paused };
@@ -151,7 +160,12 @@ export class Game {
     const RANGES = { roundsToWin: [1, 30], roundTime: [30, 600], freezeTime: [3, 60], bombTime: [15, 120] };
     const wanted = Object.entries(RANGES).filter(([k]) => changes?.[k] !== undefined);
     if (wanted.some(([k, [lo, hi]]) => !Number.isInteger(changes[k]) || changes[k] < lo || changes[k] > hi)) return { ok: false, reason: 'invalid' };
+    if (changes?.map !== undefined) {
+      if (!Object.hasOwn(MAPS, changes.map)) return { ok: false, reason: 'invalid' };
+      if (this.phase !== 'lobby') return { ok: false, reason: 'not-in-lobby' };
+    }
     for (const [k] of wanted) this.cfg[k] = changes[k];
+    if (changes?.map !== undefined) this.useMap(MAPS[changes.map]);
     if (changes?.deadCam !== undefined) this.cfg.deadCam = changes.deadCam;
     return { ok: true };
   }
@@ -205,7 +219,7 @@ export class Game {
   publicSnapshot(viewer) {
     const r = this.rounds;
     return {
-      t: 'snap', tick: this.tickCount, time: this.time, paused: this.paused, deadCam: this.cfg.deadCam,
+      t: 'snap', map: this.map.id, tick: this.tickCount, time: this.time, paused: this.paused, deadCam: this.cfg.deadCam,
       phase: r.phase, timeLeft: Math.max(0, r.timeLeft), round: r.round, score: r.score, roundsToWin: this.cfg.roundsToWin,
       players: [...this.players.values()].map(p => ({
         id: p.id, team: p.team, alive: p.alive, x: p.x, y: p.y, z: p.z, yaw: p.yaw, pitch: p.pitch, weapon: gatlingOf(this, p) ? 'gatling' : p.current,

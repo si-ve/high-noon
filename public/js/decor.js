@@ -7,12 +7,12 @@ const mat = (color, extra) => {
   if (!mats.has(key)) mats.set(key, new THREE.MeshLambertMaterial({ color, ...extra }));
   return mats.get(key);
 };
-function box(g, w, h, d, color, x, y, z, extra) {
+export function box(g, w, h, d, color, x, y, z, extra) {
   const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(color, extra));
   m.position.set(x, y, z); g.add(m); return m;
 }
 
-function textPlane(text, width, height) {
+export function textPlane(text, width, height) {
   const c = document.createElement('canvas'); c.width = 512; c.height = 128;
   const g = c.getContext('2d');
   g.fillStyle = '#e9d3a3'; g.fillRect(0, 0, 512, 128);
@@ -82,7 +82,11 @@ export function paintSky(geo, topColor, midColor, lowColor) {
   }
   geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
 }
-function sky() {
+export function sunDisc() {
+  const sun = new THREE.Mesh(new THREE.CircleGeometry(12, 24), new THREE.MeshBasicMaterial({ color: '#fff3c4', fog: false }));
+  sun.name = 'sun'; sun.position.set(120, 110, 200); sun.lookAt(0, 0, 0); return sun;
+}
+export function sky() {
   const geo = new THREE.SphereGeometry(300, 24, 16);
   paintSky(geo, '#5f93c9', '#f2c48c', '#e8b27a');
   const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false }));
@@ -91,9 +95,7 @@ function sky() {
 
 export function buildDecor(map) {
   const g = new THREE.Group();
-  g.add(sky());
-  const sun = new THREE.Mesh(new THREE.CircleGeometry(12, 24), new THREE.MeshBasicMaterial({ color: '#fff3c4', fog: false }));
-  sun.name = 'sun'; sun.position.set(120, 110, 200); sun.lookAt(0, 0, 0); g.add(sun);
+  g.add(sky(), sunDisc());
 
   // Mesas on the horizon
   [[-150, -60, 40, 34], [-110, -140, 30, 24], [20, -170, 60, 30], [130, -110, 34, 42], [165, 30, 46, 26], [90, 150, 36, 20], [-60, 165, 50, 28], [-160, 80, 30, 38]].forEach(([x, z, w, h], i) => {

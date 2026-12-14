@@ -3,6 +3,7 @@ import { buildDecor } from './decor.js';
 import { bakeParts, bakeStatic, brightenInside, part } from './merge.js';
 import { droppedGun, makeCowboy, setHeld, TEAM_LOOK, walk } from './cowboy.js';
 import { createAmbience } from './ambience.js';
+import { buildMineDecor } from './decor-mine.js';
 import { createDecals } from './decals.js';
 import { makeViewModels } from './viewmodel.js';
 import { createViewLayer } from './viewlayer.js';
@@ -39,6 +40,18 @@ function grainTexture() {
     }
   });
   t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(0.5, 0.5); t.colorSpace = THREE.NoColorSpace; t.anisotropy = 4;
+  return t;
+}
+// Blotches and cracks for the mine's rock, multiplied onto its colours like the planks in town.
+function rockTexture() {
+  const t = canvasTexture(256, 256, g => {
+    g.fillStyle = '#ffffff'; g.fillRect(0, 0, 256, 256);
+    let seed = 5; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    for (let i = 0; i < 260; i++) { g.fillStyle = `rgba(0,0,0,${0.03 + rnd() * 0.13})`; g.beginPath(); g.ellipse(rnd() * 256, rnd() * 256, 4 + rnd() * 24, 3 + rnd() * 12, rnd() * 3, 0, Math.PI * 2); g.fill(); }
+    g.strokeStyle = 'rgba(0,0,0,0.3)'; g.lineWidth = 2;
+    for (let i = 0; i < 18; i++) { let x = rnd() * 256, y = rnd() * 256; g.beginPath(); g.moveTo(x, y); for (let k = 0; k < 4; k++) g.lineTo(x += rnd() * 40 - 20, y += rnd() * 30); g.stroke(); }
+  });
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(0.35, 0.35); t.colorSpace = THREE.NoColorSpace; t.anisotropy = 4;
   return t;
 }
 const flashTexture = () => canvasTexture(64, 64, g => {
@@ -111,7 +124,8 @@ export function createRenderer(canvas) {
   Object.assign(sun.shadow.camera, { left: -48, right: 48, top: 48, bottom: -48, near: 1, far: 260 });
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(700, 700), new THREE.MeshLambertMaterial({ map: groundTexture() }));
   ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
-  const grain = grainTexture(), woodMaterials = [];
+  const grain = grainTexture(), rock = rockTexture(), textured = [];       // [material, its texture]
+  let fancy = true, world = null, mapId = null, hour = null;                // world: everything that belongs to the current map
 
   const flashMap = flashTexture(), starMap = starTexture(), kegWhole = kegGeometry(false), kegBlown = kegGeometry(true), kegs = [];
   let sway = 0;
@@ -119,7 +133,7 @@ export function createRenderer(canvas) {
   const light = new THREE.PointLight('#ffb040', 0, 9); scene.add(light);   // the only point light: muzzle flash or big explosion
   let booming = false, flashUntil = 0, clock = 0, zoom = null, shakeAmount = 0;
 
-  const matCache = new Map(), mapGroup = new THREE.Group(); scene.add(mapGroup);
+  const matCache = new Map();
   const players = new Map(), dynamites = new Map(), drops = new Map(), effects = [];
   const bomb = bundle(); bomb.visible = false; scene.add(bomb);
   const decals = createDecals(scene), corpses = [], headshots = new Set();
@@ -179,35 +193,43 @@ export function createRenderer(canvas) {
     addEffect(smoke, 2.2, (o, f) => { o.position.y = from[1] + f * 3; o.scale.setScalar(0.3 + f * 1.1); o.material.opacity = 0.6 * (1 - f); });
   }
 
+  // May be called again when the host picks another map: everything of the old one goes first.
   function buildMap(map) {
+    clearRound();
+    if (world) { scene.remove(world); dispose(world); }
+    world = new THREE.Group(); scene.add(world); mapId = map.id;
+    kegs.length = 0; textured.length = 0; ambience = null;
     buildFrontier(map);
-    mapGroup.clear();
-    const outline = [];
+    const wood = new THREE.Group(), stone = new THREE.Group(), outline = [];
+    world.add(wood, stone);
     for (const b of map.boxes) {
       if (b.kind === 'keg') {
-        const keg = new THREE.Mesh(kegWhole, modelMaterial); keg.castShadow = true; keg.position.set((b.min[0] + b.max[0]) / 2, b.min[1], (b.min[2] + b.max[2]) / 2); scene.add(keg); kegs.push(keg); continue;
+        const keg = new THREE.Mesh(kegWhole, modelMaterial); keg.castShadow = true; keg.position.set((b.min[0] + b.max[0]) / 2, b.min[1], (b.min[2] + b.max[2]) / 2); keg.userData.shared = true; world.add(keg); kegs.push(keg); continue;
       }
       const size = b.max.map((v, i) => v - b.min[i]);
       if (!matCache.has(b.color)) matCache.set(b.color, new THREE.MeshLambertMaterial({ color: b.color }));
       const m = new THREE.Mesh(new THREE.BoxGeometry(size[0], size[1], size[2]), matCache.get(b.color));
       m.position.set(b.min[0] + size[0] / 2, b.min[1] + size[1] / 2, b.min[2] + size[2] / 2);
-      mapGroup.add(m);
+      (b.kind === 'rock' || (b.kind === 'wall' && map.id === 'mine') ? stone : wood).add(m);
       const edges = new THREE.EdgesGeometry(m.geometry).translate(m.position.x, m.position.y, m.position.z);
       for (const v of edges.attributes.position.array) outline.push(v);
       edges.dispose();
     }
-    bakeStatic(mapGroup);
-    woodMaterials.length = 0;
-    for (const m of mapGroup.children) {
-      brightenInside(m.geometry, map.interiors, 1.9);
-      m.castShadow = m.receiveShadow = true;
-      if (m.material.vertexColors) { m.material.map = grain; woodMaterials.push(m.material); }
+    for (const [group, texture] of [[wood, grain], [stone, rock]]) {
+      if (!group.children.length) continue;
+      bakeStatic(group);
+      for (const m of group.children) {
+        brightenInside(m.geometry, map.interiors, 1.9);
+        m.castShadow = m.receiveShadow = true;
+        if (m.material.vertexColors) { m.material.map = fancy ? texture : null; textured.push([m.material, texture]); }
+      }
     }
     const lines = new THREE.BufferGeometry(); lines.setAttribute('position', new THREE.Float32BufferAttribute(outline, 3));
-    mapGroup.add(new THREE.LineSegments(lines, new THREE.LineBasicMaterial({ color: '#2a170b', transparent: true, opacity: 0.35 })));
-    const decor = bakeStatic(buildDecor(map)); scene.add(decor);
+    world.add(new THREE.LineSegments(lines, new THREE.LineBasicMaterial({ color: '#2a170b', transparent: true, opacity: 0.35 })));
+    const decor = bakeStatic((map.id === 'mine' ? buildMineDecor : buildDecor)(map)); world.add(decor);
     decor.traverse(o => { if (o.isMesh && o.material.isMeshLambertMaterial) o.castShadow = o.receiveShadow = true; });
-    ambience = createAmbience(scene, { hemisphere, sunLight: sun, skyMesh: decor.getObjectByName('sky'), sunDisc: decor.getObjectByName('sun'), map });
+    ambience = createAmbience(world, { stage: scene, hemisphere, sunLight: sun, skyMesh: decor.getObjectByName('sky'), sunDisc: decor.getObjectByName('sun'), map });
+    if (hour) ambience.setTimeOfDay(hour);
   }
   const setKegs = blown => kegs.forEach((keg, i) => { keg.geometry = blown.includes(i) ? kegBlown : kegWhole; });
   // nameOf(id) is used to label teammates; enemies never get a tag. The big screen labels everyone.
@@ -281,7 +303,7 @@ export function createRenderer(canvas) {
       addEffect(m, 0.35, (o, f) => { const t = f * 0.35; o.position.set(point[0] + v[0] * t, point[1] + v[1] * t - 4 * t * t, point[2] + v[2] * t); o.rotation.set(t * 20, t * 14, 0); });
     }
   }
-  const setTimeOfDay = name => ambience?.setTimeOfDay(name);
+  const setTimeOfDay = name => { hour = name; ambience?.setTimeOfDay(name); };
   function syncDrops(list = []) {
     const seen = new Set();
     for (const d of list) {
@@ -322,8 +344,8 @@ export function createRenderer(canvas) {
   const setSway = amount => { sway = amount; };     // tipsy from whiskey
   // Shadows and wood grain cost some speed: the settings can switch them off.
   function setFancy(on) {
-    sun.castShadow = on;
-    for (const m of woodMaterials) { const map = on ? grain : null; if (m.map !== map) { m.map = map; m.needsUpdate = true; } }
+    fancy = on; sun.castShadow = on;
+    for (const [m, texture] of textured) { const map = on ? texture : null; if (m.map !== map) { m.map = map; m.needsUpdate = true; } }
   }
   const shake = amount => { shakeAmount = Math.max(shakeAmount, amount); };
 
@@ -429,7 +451,7 @@ export function createRenderer(canvas) {
   const stats = () => ({
     remotePlayers: [...players.values()].filter(m => m.visible).length, effects: effects.length,
     nameTags: [...players.values()].filter(m => m.visible && m.userData.tag).length, bombVisible: bomb.visible, fov: camera.fov, stars: [...players.values()].filter(m => m.visible && m.userData.star).length, blownKegs: kegs.filter(k => k.geometry === kegBlown).length,
-    drops: drops.size, train: !!trainModel?.visible, gatlings: guns.length, drawCalls: renderer.info.render.calls, holding: view.weapon, marks: marks.size, bubbles: bubbles.size, decals: decals.count, corpses: corpses.length, hour: ambience?.hour, pointLights: countPointLights(),
+    map: mapId, drops: drops.size, train: !!trainModel?.visible, gatlings: guns.length, drawCalls: renderer.info.render.calls, holding: view.weapon, marks: marks.size, bubbles: bubbles.size, decals: decals.count, corpses: corpses.length, hour: ambience?.hour, pointLights: countPointLights(),
   });
   return { buildMap, setTrain, setGatlings, gatlingShot, lasso, syncPlayers, syncDynamites, syncDrops, setBomb, setCamera, setViewModel, setViewState, setSleeve, setFancy, setZoom, setSway, setKegs, setTimeOfDay, bulletHole, noteHeadshot, clearRound, ping, say, shake, tracer, muzzleFlash, flashAt, explosion, bigExplosion, render, resize, stats };
 }

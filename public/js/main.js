@@ -18,21 +18,22 @@ import { chooseSpectateTarget, nextTarget } from './spectate.js';
 import { deathRecap, hitAngle, musicFor, nextSlot, roundText, streakText, surfaceNormal, timeOfDay } from './logic.js';
 import { createRecoil } from './recoil.js';
 import { announce, locate, lowHealth, materialAt, nearMiss } from './soundscape.js';
-import { MAP } from '../../shared/map.js';
+import { mapById } from '../../shared/maps.js';
 import { yawToward } from '../../shared/physics.js';
 import { EYE_HEIGHT, PICKUP_RANGE, PHASE_RULES, TEAM_NAMES, TICK_DT, WALK_SPEED } from '../../shared/constants.js';
 import { moveSpread, WEAPONS } from '../../shared/weapons.js';
 
 const $ = id => document.getElementById(id);
 const renderer = createRenderer($('game'));
-renderer.buildMap(MAP);
+let level = mapById('gulch');                                   // the map in play; the server says which
+renderer.buildMap(level);
 const interp = createInterpolator();
 const input = createInput($('game'));
 const predictor = createPredictor();
 const hud = createHud();
 const audio = createAudio();
 const music = createMusic();
-const minimap = createMinimap($('minimap'), MAP);
+let minimap = createMinimap($('minimap'), level);
 const endScreen = createEndScreen($('endscreen'));
 const freecam = createFreeCam();
 const recoil = createRecoil();
@@ -60,6 +61,12 @@ const nameOf = id => S.roster.find(p => p.id === id)?.name ?? '?';
 const weaponName = id => ({ bomb: 'Dynamite bundle', keg: 'Powder keg', gatling: 'Gatling gun', train: 'Train' }[id] ?? WEAPONS[id]?.name ?? id);
 const dist = p => Math.hypot(p[0] - S.cam[0], p[1] - S.cam[1], p[2] - S.cam[2]);
 const heard = p => locate(S.camYaw, S.cam, p);      // which side a sound comes from
+function useMap(id) {
+  if (id === level.id) return;
+  level = mapById(id);
+  renderer.buildMap(level); minimap = createMinimap($('minimap'), level); audio.setTown(level.id === 'gulch');
+  S.pings.clear();
+}
 function announcerView() {
   const players = S.snap?.players ?? [];
   return { team: S.team, myId: S.id, phase: S.phase, teams: new Map(players.map(p => [p.id, p.team])), alive: new Set(players.filter(p => p.alive).map(p => p.id)) };
@@ -126,8 +133,8 @@ function handleEvent(e) {
       }
       if (e.weapon !== 'knife') e.ends.forEach((end, i) => {
         renderer.tracer(from, end);
-        const normal = surfaceNormal(end, MAP.boxes); if (normal) renderer.bulletHole(end, normal);
-        const material = i < 3 && materialAt(end, MAP.boxes); if (material) audio.impact(material, dist(end), heard(end));   // a few pellets are enough to hear
+        const normal = surfaceNormal(end, level.boxes); if (normal) renderer.bulletHole(end, normal);
+        const material = i < 3 && materialAt(end, level.boxes); if (material) audio.impact(material, dist(end), heard(end));   // a few pellets are enough to hear
       });
       audio.shot(e.weapon, mine ? 0 : dist(e.from), mine ? undefined : heard(e.from));
       if (!mine && e.weapon !== 'knife' && S.snap?.me.alive) {
@@ -170,7 +177,7 @@ function handleEvent(e) {
     case 'drink': if (e.id === S.id) audio.gulp(); break;
     case 'pickup': if (e.id === S.id) audio.reload(); break;
     case 'trainWhistle':
-      audio.steam(dist([-e.dir * 40, 2, MAP.train.z]), heard([-e.dir * 40, 2, MAP.train.z]));
+      audio.steam(dist([-e.dir * 40, 2, level.train.z]), heard([-e.dir * 40, 2, level.train.z]));
       hud.addKill('🚂 A train is coming through the north alley!');
       break;
     case 'lasso':
@@ -202,10 +209,11 @@ function onSnap(snap) {
   const prevPhase = S.phase, wasAlive = S.lastAlive, prevTeam = S.team;
   S.snap = snap; S.phase = snap.phase; S.lastAlive = snap.me.alive; S.team = snap.me.team; S.lastSnapAt = performance.now();
   interp.push(snap.time * 1000, snap.players, performance.now());
+  useMap(snap.map);
   renderer.syncDynamites(snap.dyn); renderer.syncDrops(snap.drops); renderer.setTrain(snap.train);
   renderer.setKegs(snap.kegs);
   $('game').classList.toggle('showdown', !!snap.showdown);
-  const corr = predictor.reconcile(snap.me, snap.ack, { boxes: MAP.boxes, canMove: canMove() });
+  const corr = predictor.reconcile(snap.me, snap.ack, { boxes: level.boxes, canMove: canMove() });
   // Keep the camera interpolation continuous: shift the previous position by the correction; only snap on teleports (respawn, big error).
   if (S.prevPos && Math.hypot(corr.dx, corr.dy, corr.dz) < 1 && snap.me.alive && wasAlive) { S.prevPos.x += corr.dx; S.prevPos.y += corr.dy; S.prevPos.z += corr.dz; }
   else S.prevPos = { x: predictor.body.x, y: predictor.body.y, z: predictor.body.z };
@@ -306,7 +314,7 @@ function step() {
   const b = predictor.body; S.prevPos = { x: b.x, y: b.y, z: b.z };
   const cmd = { seq: ++seq, ...input.sample(), aim: aiming(), at: interp.renderTime(performance.now()) };
   S.conn.send({ t: 'input', ...cmd });
-  if (S.snap.me.alive) predictor.apply(cmd, { boxes: MAP.boxes, canMove: canMove() });
+  if (S.snap.me.alive) predictor.apply(cmd, { boxes: level.boxes, canMove: canMove() });
 }
 
 // Texts for the dynamite objective, from what this player is allowed to know.
@@ -319,7 +327,7 @@ function objectiveTexts(me, bomb) {
     else if (bomb.mine) out.objective = '🧨 You carry the dynamite – plant it in the red ring';
     else if (bomb.state === 'dropped') out.objective = 'The dynamite was dropped – pick it up!';
     else if (bomb.carrier !== null) out.objective = `Protect ${nameOf(bomb.carrier)}, who carries the dynamite`;
-    if (S.phase === 'live' && me.alive && bomb.mine && near(MAP.site, MAP.site.radius)) out.prompt = bomb.progress > 0 ? 'Planting…' : 'Hold E to plant (stand still)';
+    if (S.phase === 'live' && me.alive && bomb.mine && near(level.site, level.site.radius)) out.prompt = bomb.progress > 0 ? 'Planting…' : 'Hold E to plant (stand still)';
   } else {
     out.objective = bomb.state === 'planted' ? '🧨 Defuse the dynamite before it blows!' : 'Stop the Outlaws from planting in the middle';
     if (S.phase === 'live' && me.alive && bomb.state === 'planted' && near(bomb, 1.8)) out.prompt = bomb.progress > 0 ? 'Defusing…' : 'Hold E to defuse (stand still)';
@@ -334,17 +342,17 @@ function prompts(me, bomb) {
   const gun = me.alive && (me.weapons.rifle || me.weapons.shotgun) && S.snap.drops.find(d => Math.hypot(b.x - d.x, b.z - d.z) <= PICKUP_RANGE);
   if (gun && !out.prompt) out.prompt = `E: take the ${WEAPONS[gun.weapon].name}`;
   if (me.gatling) out.prompt = me.gatling.cooling ? 'Gatling cooling down… · E: leave it' : `Gatling: ${me.gatling.rounds} rounds · E: leave it`;
-  else if (me.alive && !out.prompt && MAP.gatlings.some((g, i) => S.snap.gatlings[i]?.by === null && Math.hypot(b.x - g.x, b.z - g.z) <= 1.6 && Math.abs(b.y - g.y) < 0.6)) out.prompt = 'E: man the Gatling gun';
+  else if (me.alive && !out.prompt && level.gatlings?.some((g, i) => S.snap.gatlings[i]?.by === null && Math.hypot(b.x - g.x, b.z - g.z) <= 1.6 && Math.abs(b.y - g.y) < 0.6)) out.prompt = 'E: man the Gatling gun';
   return out;
 }
 
-const indoors = p => !!p && MAP.interiors.some(r => p.x >= r.min[0] && p.x <= r.max[0] && p.z >= r.min[2] && p.z <= r.max[2]);
+const indoors = p => !!p && level.interiors.some(r => p.x >= r.min[0] && p.x <= r.max[0] && p.z >= r.min[2] && p.z <= r.max[2]);
 let chugIn = 0;
 function chug(dt) {
   const t = S.snap?.train;
   if (!t || (chugIn -= dt) > 0) return;
   chugIn = 0.22;
-  const at = [t.x, 1, MAP.train.z]; audio.chug(dist(at), heard(at));
+  const at = [t.x, 1, level.train.z]; audio.chug(dist(at), heard(at));
 }
 function playAmbientSounds(dt, me, others, bomb) {
   audio.ambient(dt, S.cam);
@@ -407,7 +415,7 @@ function frame(now) {
       renderer.setCamera(S.cam[0], S.cam[1], S.cam[2], look.yaw, look.pitch); S.camYaw = look.yaw; spectating = 'Free camera – F to follow your team again';
     } else if (t) { S.cam = [t.x, t.y + EYE_HEIGHT, t.z]; S.camYaw = t.yaw; renderer.setCamera(t.x, t.y + EYE_HEIGHT, t.z, t.yaw, t.pitch); spectating = `Spectating ${nameOf(watching)} – click for next${S.snap.deadCam && S.phase !== 'lobby' ? ', F to fly' : ''}`; }
     else {
-      const o = MAP.overview; S.cam = o.pos; renderer.setCamera(o.pos[0], o.pos[1], o.pos[2], o.yaw, o.pitch);
+      const o = level.overview; S.cam = o.pos; renderer.setCamera(o.pos[0], o.pos[1], o.pos[2], o.yaw, o.pitch);
       if (me && S.phase !== 'lobby') spectating = 'Waiting for the next round';
       else if (me && !me.alive) spectating = 'Back in a moment…';
     }

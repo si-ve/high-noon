@@ -18,9 +18,10 @@ function tumbleweed() {
   return outer;
 }
 
-export function createAmbience(scene, { hemisphere, sunLight, skyMesh, sunDisc, map }) {
+// Everything that moves goes into `scene` (the map's own group); `stage` is the real scene with the sky colour and fog.
+export function createAmbience(scene, { stage = scene, hemisphere, sunLight, skyMesh, sunDisc, map }) {
   const { minX, maxX, minZ, maxZ } = map.size;
-  const weeds = [-26, -4, 3, 22, -18].map((z, i) => {
+  const weeds = (map.id === 'mine' ? [] : [-26, -4, 3, 22, -18]).map((z, i) => {
     const mesh = tumbleweed(); scene.add(mesh);
     const scale = 0.7 + (i % 3) * 0.25; mesh.scale.setScalar(scale);
     return { mesh, z: z + 0.4, x: minX + i * 17, speed: 1.6 + (i % 4) * 0.6, radius: 0.45 * scale };
@@ -56,7 +57,7 @@ export function createAmbience(scene, { hemisphere, sunLight, skyMesh, sunDisc, 
       if (name === hour || !HOURS[name]) return;
       hour = name; const h = HOURS[name];
       paintSky(skyMesh.geometry, h.top, h.mid, h.low); skyMesh.geometry.attributes.color.needsUpdate = true;
-      scene.background = new THREE.Color(h.low); scene.fog.color.set(h.low);
+      stage.background = new THREE.Color(h.low); stage.fog.color.set(h.low);
       hemisphere.color.set(h.sky); hemisphere.groundColor.set(h.ground); hemisphere.intensity = h.fill;
       sunLight.color.set(h.sun); sunLight.intensity = h.power; sunLight.position.set(...h.from);
       sunDisc.material.color.set(h.disc); sunDisc.position.set(h.from[0], Math.max(18, h.from[1]), h.from[2]).setLength(270); sunDisc.lookAt(0, 0, 0);   // same distance as before, so it keeps its size

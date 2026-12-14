@@ -81,6 +81,7 @@ for (const x of [-34, -31]) for (const z of [-6, -2, 2, 6]) { outlaws.push([x, 0
 for (const b of boxes) if (b.kind === 'prop' && b.max[1] <= 1.2 && Math.min(b.max[0] - b.min[0], b.max[2] - b.min[2]) <= 0.5) b.thin = true;
 
 export const MAP = {
+  id: 'gulch',
   name: 'Dusty Gulch',
   size: { minX: -40, maxX: 40, minZ: -30, maxZ: 30 },
   boxes,
@@ -88,6 +89,7 @@ export const MAP = {
   spawns: { outlaws, lawmen },
   overview: { pos: [0, 42, 38], yaw: 0, pitch: -0.95 },
   site: { x: 0, z: 0, radius: 7 },   // where the dynamite bundle can be planted (under the water tower)
+  duel: [[-23, -5.5], [-11, -5.5]],                                  // the two duellists' marks
   train: { z: -27.5, halfWidth: 1.1, height: 3, length: 16 },       // rails through the north back alley
   gatlings: [{ x: -6.5, y: 4, z: -11 }, { x: 6.5, y: 4, z: -11 }],   // on the roofs of the two north houses
 };

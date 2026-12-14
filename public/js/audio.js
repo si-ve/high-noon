@@ -13,7 +13,7 @@ const RAG = [[131, 659], [330, 392, 523], [98, 587], [294, 392, 494], [131, 523]
   [175, 698], [349, 440, 523], [131, 659], [330, 392, 523], [98, 587], [294, 392, 494], [131, 523], [330, 392, 523]];
 
 export function createAudio() {
-  let ctx = null, master = null, noise = null, drive = null, volume = 0.8, wind = null, beat = 0, beatIn = 0, gustIn = 0, neighIn = 10;
+  let town = true, ctx = null, master = null, noise = null, drive = null, volume = 0.8, wind = null, beat = 0, beatIn = 0, gustIn = 0, neighIn = 10;
   let muffle = null, comp = null, heartIn = 0, announcer = true, said = '';
 
   function unlock() {
@@ -148,6 +148,8 @@ export function createAudio() {
     }),
     ding: safe(() => { tone({ freq: 1760, dur: 0.5, gain: 0.35 }); tone({ freq: 2637, dur: 0.35, gain: 0.2 }); }),
     fanfare: safe(() => { [392, 523, 659, 784].forEach((f, i) => tone({ freq: f, dur: 0.16, gain: 0.25, wave: 'square', lp: 2200, delay: i * 0.07 })); }),
+    // The piano and the horses only exist in town.
+    setTown(on) { town = on; },
     // Wind, the piano in the saloon and the horses; call every frame with the camera position.
     ambient: safe((dt, at) => {
       if (!wind) startWind();
@@ -156,6 +158,7 @@ export function createAudio() {
         wind.g.gain.linearRampToValueAtTime(0.012 + Math.random() * 0.035, ctx.currentTime + gustIn);
         wind.f.frequency.linearRampToValueAtTime(300 + Math.random() * 400, ctx.currentTime + gustIn);
       }
+      if (!town) return;
       const piano = Math.hypot(at[0] - SALOON[0], at[2] - SALOON[1]);
       if ((beatIn -= dt) <= 0) {
         beatIn = 0.24;

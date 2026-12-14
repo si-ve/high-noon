@@ -32,13 +32,15 @@ export function stages(ctx) {
       await until(async () => (await st(P)).connected, 5000, 'the phone joins');
       await until(async () => !!(await box(button('fire'))), 3000, 'fire button');
       check(!(await box('#help')), 'the keyboard line is hidden on a phone');
-      check((await admin('start', {})).ok, 'start with the phone');
-      await until(async () => (await st(P)).phase === 'freeze' && (await st(P)).buyMenuOpen, 6000, 'shop on the phone');
-      const money = (await st(P)).hud.money;
-      await tap('#buymenu .item:nth-of-type(3)');
-      await until(async () => (await st(P)).hud.money !== money, 3000, 'bought by tapping');
+      // In the warm-up, where the shop has no time limit (a new page's first frames can outlast a freeze time here).
+      await until(async () => !!(await box(button('shop'))), 3000, 'shop button');
+      await tap(button('shop'));
+      await until(async () => (await st(P)).buyMenuOpen, 3000, 'shop by tapping');
+      await tap('#buymenu .item:nth-of-type(1)');
+      await until(async () => !!(await me()).weapons.rifle, 3000, 'a rifle by tapping');
       await tap('#buymenu .item:last-of-type');
       await until(async () => !(await st(P)).buyMenuOpen, 3000, 'shop closed by tapping');
+      check((await admin('start', {})).ok, 'start with the phone');
     }],
     ['phone-play', async () => {
       await until(async () => (await st(P)).phase === 'live' && (await me()).alive, 15000, 'live round');
@@ -62,6 +64,12 @@ export function stages(ctx) {
       await until(async () => (await st(P)).render.fov < fov - 5, 3000, 'sights');
       await tap(button('aim'));
       await P.screenshot({ path: `${OUT}/phone.png` });
+      await tap(button('settings'));
+      await until(async () => (await st(P)).settingsOpen, 3000, 'settings by tapping');
+      check(!!(await box('#set-touchSens')) && !(await box('#set-sensitivity')) && !(await box('#settings .keys')), 'the phone has its own settings, no mouse and no keys');
+      await P.screenshot({ path: `${OUT}/phone-settings.png` });
+      await tap(button('settings'));
+      await until(async () => !(await st(P)).settingsOpen, 3000, 'settings closed');
     }],
     ['phone-ride', async () => {
       const id = (await st(P)).id, p = ctx.game.players.get(id), horse = ctx.game.horses.find(h => h.by === null);
@@ -74,6 +82,7 @@ export function stages(ctx) {
       await until(async () => !(await me()).riding, 3000, 'dismounted');
     }],
     ['phone-screens', async () => {
+      await P.evaluate(() => document.fullscreenElement && document.exitFullscreen()); await sleep(400);     // joining went full screen
       await P.setViewportSize({ width: 667, height: 375 }); await sleep(600);
       check((await layout()).length === 0, 'small phone layout: ' + (await layout()).join(', '));
       await P.screenshot({ path: `${OUT}/phone-small.png` });

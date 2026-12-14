@@ -8,12 +8,12 @@ into usage limit."
 everything after it stays local until the user says so.
 
 ## Before this list
-- [ ] v6: full browser check, perf, screenshots; then push, pull request, fast-forward `main` to `v6`
-- [x] Mobile controls built (unit-tested; not yet run in a browser: see 1)
+- [x] v6: full browser check, perf, screenshots; pushed, pull request #1, `main` fast-forwarded to it
+- [x] Mobile controls built
 
 ## 1. Before the event
-- [ ] 22 Browser check silent by default (mute audio, stub the speech voice, `--sound`), `--only <stage>`, stable waits
-- [ ] 1 Run the emulated-phone stages, look at the screenshots, fix
+- [x] 22 Browser check silent by default (mute audio, stub the speech voice, `--sound`), `--only <stage>`, stable waits
+- [x] 1 Run the emulated-phone stages, look at the screenshots, fix
 - [ ] 21 ESLint (`no-undef`, `no-redeclare`, `no-unused-vars`) as part of `npm test`
 - [ ] 11 Snapshots from ~3.8 KB to under 1 KB (integers, short keys, only changes, `perMessageDeflate`); test fails above 1.2 KB
 - [ ] 12 Even server ticks: coarse wait, then precise; `npm run perf` p99 update gap at most 40 ms (was 50-64)

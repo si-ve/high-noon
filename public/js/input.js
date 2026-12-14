@@ -8,6 +8,9 @@ export function createInput(canvas) {
   const down = new Set();
   const listeners = [], wheelListeners = [], wheel = {};
   let yaw = 0, pitch = 0, moved = 0, firing = false, aiming = false, reloadEdge = false, drinkEdge = false, slotEdge = 0, override = null, sens = 1, zoomFactor = 1;
+  let remap = {};                                       // other keys for the same actions (from the settings)
+  const real = e => remap[e.code] ?? e.code;
+  let aimLatch = false, aimTapAt = 0;                 // a short tap on C keeps the sights up until the next tap (for trackpads)
   const locked = () => document.pointerLockElement === canvas;
 
   canvas.addEventListener('click', () => { if (!locked()) canvas.requestPointerLock?.(); });
@@ -25,18 +28,20 @@ export function createInput(canvas) {
     const dir = wheelStep(wheel, e.deltaMode === 1 ? e.deltaY * 40 : e.deltaY, performance.now());   // Firefox counts lines
     if (dir) wheelListeners.forEach(fn => fn(dir));
   }, { passive: true });
-  addEventListener('blur', () => { down.clear(); firing = false; aiming = false; listeners.forEach(fn => fn('Tab', false)); });
-  document.addEventListener('pointerlockchange', () => { if (!locked()) { firing = false; aiming = false; } });
+  addEventListener('blur', () => { down.clear(); firing = false; aiming = false; aimLatch = false; listeners.forEach(fn => fn('Tab', false)); });
+  document.addEventListener('pointerlockchange', () => { if (!locked()) { firing = false; aiming = false; aimLatch = false; } });
   addEventListener('keydown', e => {
     if (e.target instanceof HTMLInputElement && e.target.type !== 'range') return;   // typing a name, not a focused slider
     if (e.code === 'Tab') e.preventDefault();   // also for auto-repeat, or focus escapes the page while the scoreboard is held
     if (e.repeat) return;
-    if (handleKey(e.code)) return;
-    down.add(e.code);
-    if (e.code === 'KeyR') reloadEdge = true;
-    if (e.code === 'KeyQ') drinkEdge = true;
+    const code = real(e);
+    if (handleKey(code)) return;
+    down.add(code);
+    if (code === 'KeyC') { if (aimLatch) { aimLatch = false; aimTapAt = 0; } else aimTapAt = performance.now(); }
+    if (code === 'KeyR') reloadEdge = true;
+    if (code === 'KeyQ') drinkEdge = true;
   });
-  addEventListener('keyup', e => { down.delete(e.code); listeners.forEach(fn => fn(e.code, false)); });
+  addEventListener('keyup', e => { const code = real(e); if (code === 'KeyC') { if (aimTapAt && performance.now() - aimTapAt < 250) aimLatch = true; aimTapAt = 0; } down.delete(code); listeners.forEach(fn => fn(code, false)); });
 
   // Key press dispatcher, also used by the debug hook. Listeners get (code, true) and may consume the key by returning true.
   function handleKey(code) {
@@ -51,12 +56,13 @@ export function createInput(canvas) {
     setLook(y, p) { yaw = y; pitch = p; },
     addPitch(d) { pitch = Math.max(-PITCH_LIMIT, Math.min(PITCH_LIMIT, pitch + d)); },       // recoil
     takeMousePitch() { const m = moved; moved = 0; return m; },
-    aimKey: () => down.has('KeyC') || !!override?.aim,
+    aimKey: () => down.has('KeyC') || aimLatch || !!override?.aim,
     locked, lock: () => canvas.requestPointerLock?.(), unlock: () => document.exitPointerLock?.(),
     onKey: fn => listeners.push(fn), onWheel: fn => wheelListeners.push(fn), press: handleKey,
     selectSlot: n => { slotEdge = n; },
     setOverride: o => { override = o; },
     setSensitivity: v => { sens = v; },
+    setBindings: map => { remap = map ?? {}; down.clear(); },
     setZoomFactor: v => { zoomFactor = v; },
     aiming: () => aiming || !!override?.zoom,
     using: () => down.has('KeyE') || !!override?.use,

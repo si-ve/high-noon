@@ -2,7 +2,7 @@ import { BUYABLE } from './weapons.js';
 import { HATS, MAX_MESSAGE_BYTES, PITCH_LIMIT, SCARF_COLORS, SHOUT_COUNT, TEAMS } from './constants.js';
 
 export const MSG = {
-  JOIN: 'join', INPUT: 'input', BUY: 'buy', TEAM: 'team', PING: 'ping', SHOUT: 'shout', WATCH: 'watch',
+  JOIN: 'join', INPUT: 'input', BUY: 'buy', TEAM: 'team', PING: 'ping', SHOUT: 'shout', SMOKE: 'smoke', WATCH: 'watch',
   LASSO: 'lasso', DUEL: 'duel',
   WELCOME: 'welcome', REJECT: 'reject', SNAP: 'snap', ROSTER: 'roster', BUY_RESULT: 'buyResult', TEAM_RESULT: 'teamResult',
 };
@@ -23,6 +23,7 @@ export function parseClientMessage(raw) {
       case MSG.BUY: return BUYABLE.includes(m.item) ? { t: 'buy', item: m.item } : null;
       case MSG.TEAM: return TEAMS.includes(m.team) ? { t: 'team', team: m.team } : null;
       case MSG.PING: return { t: 'ping' };
+      case MSG.SMOKE: return { t: 'smoke' };
       case MSG.LASSO: return { t: 'lasso' };
       case MSG.DUEL: return { t: 'duel' };
       case MSG.WATCH: return { t: 'watch' };

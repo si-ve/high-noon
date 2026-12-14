@@ -42,7 +42,10 @@ Everyone on the **same Wi-Fi** opens the printed address (e.g. `http://192.168.1
 | Space | jump |
 | Shift (hold) | sneak: slow, no footstep sound |
 | E | hold: plant / defuse the dynamite (stand still); tap: swap for a gun on the ground, man or leave a Gatling |
-| C (hold) | aim down the sights (any gun) |
+| C (hold, or tap to keep) | aim down the sights (any gun); a tap keeps them up until the next tap, handy on a trackpad |
+| F9 | show or hide the frame rate (top right) |
+| F8 | switch the HUD style (western / minimal) |
+| E next to a horse | ride it: faster, higher jump (Space); E again gets off |
 | Right mouse | zoom with the rifle and aim with the shotgun (hold); fan the hammer with the revolver |
 | X | throw your lasso |
 | G | warm-up: challenge the player you look at to a duel |
@@ -51,7 +54,8 @@ Everyone on the **same Wi-Fi** opens the printed address (e.g. `http://192.168.1
 | 1–4 | weapon slots (1 rifle/shotgun, 2 revolver, 3 knife, 4 dynamite) |
 | Q | drink your whiskey |
 | B | buy menu (freeze time and warm-up), then 1–4 to buy, 0 to close |
-| Z or middle click | mark a spot for your team |
+| T or middle click | mark a spot for your team |
+| Z | smoke a cigarette: your cowboy says "Erstma eene rooochen" (your team hears it) |
 | V, then 1–4 | shout: Cover me! / Follow me! / Enemy here! / Yee-haw! |
 | F | fly around while dead |
 | H | guide card with the western features |

@@ -4,10 +4,10 @@ import { bakeParts, part } from './merge.js';
 import { paintSky } from './decor.js';
 
 const HOURS = {
-  morning: { top: '#7fb2d9', mid: '#ffd9c2', low: '#f4c6a0', sky: '#ffe6e0', ground: '#a8866a', fill: 1.55, sun: '#ffe0c8', power: 1.3, from: [80, 35, -10], disc: '#fff0d8' },
-  noon: { top: '#5f93c9', mid: '#f2c48c', low: '#e8b27a', sky: '#fff0d8', ground: '#b08a60', fill: 1.7, sun: '#fff4dd', power: 1.5, from: [45, 80, 30], disc: '#fff3c4' },
-  sunset: { top: '#4a4f8f', mid: '#ff8a4a', low: '#d9603a', sky: '#ffc9a0', ground: '#8a5a48', fill: 1.45, sun: '#ff9a50', power: 1.7, from: [-80, 25, 20], disc: '#ff7a3a' },
-  dusk: { top: '#1c2348', mid: '#6a4a7a', low: '#9a5a5a', sky: '#b8bce8', ground: '#5a4a58', fill: 1.35, sun: '#a8b4ff', power: 0.9, from: [-30, 60, -40], disc: '#e8ecff' },
+  morning: { top: '#7fb2d9', mid: '#ffd9c2', low: '#f4c6a0', sky: '#ffe6e0', ground: '#a8866a', fill: 1.25, sun: '#ffe0c8', power: 1.75, from: [80, 35, -10], disc: '#fff0d8' },
+  noon: { top: '#5f93c9', mid: '#f2c48c', low: '#e8b27a', sky: '#fff0d8', ground: '#b08a60', fill: 1.35, sun: '#fff4dd', power: 2.0, from: [45, 80, 30], disc: '#fff3c4' },
+  sunset: { top: '#4a4f8f', mid: '#ff8a4a', low: '#d9603a', sky: '#ffc9a0', ground: '#8a5a48', fill: 1.15, sun: '#ff9a50', power: 2.2, from: [-80, 25, 20], disc: '#ff7a3a' },
+  dusk: { top: '#1c2348', mid: '#6a4a7a', low: '#9a5a5a', sky: '#b8bce8', ground: '#5a4a58', fill: 1.15, sun: '#a8b4ff', power: 1.15, from: [-30, 60, -40], disc: '#e8ecff' },
 };
 
 function tumbleweed() {
@@ -39,7 +39,7 @@ export function createAmbience(scene, { stage = scene, hemisphere, sunLight, sky
   let time = 0, hour = null;
   return {
     update(dt) {
-      time += dt;
+      time += dt; skyMesh.material.uniforms.time.value = time;
       for (const w of weeds) {
         w.x += w.speed * dt; if (w.x > maxX) w.x = minX;
         w.mesh.position.set(w.x, w.radius + Math.abs(Math.sin(time * 2.4 + w.z)) * 0.35, w.z + Math.sin(time * 0.5 + w.x * 0.1) * 0.8);
@@ -56,7 +56,7 @@ export function createAmbience(scene, { stage = scene, hemisphere, sunLight, sky
     setTimeOfDay(name) {
       if (name === hour || !HOURS[name]) return;
       hour = name; const h = HOURS[name];
-      paintSky(skyMesh.geometry, h.top, h.mid, h.low); skyMesh.geometry.attributes.color.needsUpdate = true;
+      paintSky(skyMesh, h.top, h.mid, h.low, [h.from[0], Math.max(18, h.from[1]), h.from[2]], h.disc);
       stage.background = new THREE.Color(h.low); stage.fog.color.set(h.low);
       hemisphere.color.set(h.sky); hemisphere.groundColor.set(h.ground); hemisphere.intensity = h.fill;
       sunLight.color.set(h.sun); sunLight.intensity = h.power; sunLight.position.set(...h.from);

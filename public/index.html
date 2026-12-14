@@ -9,6 +9,7 @@
 </head>
 <body>
 <canvas id="game"></canvas>
+<div id="vignette"></div>
 
 <div id="join">
   <div class="card">
@@ -46,6 +47,8 @@
   <div id="netwarn" hidden>Connection lost &ndash; press F5 to rejoin</div>
   <div id="crosshair"></div>
   <div id="hitmarker"></div>
+  <div id="hitnum"></div>
+  <div id="calm" hidden></div>
   <div id="timer"></div>
   <div id="score"></div>
   <div id="hp"></div>
@@ -54,6 +57,7 @@
   <div id="killmark" hidden>☠</div>
   <div id="streak"></div>
   <div id="money"></div>
+  <div id="fps" hidden></div>
   <div id="killfeed"></div>
   <div id="center"></div>
   <div id="paused" hidden>PAUSED</div>
@@ -67,7 +71,7 @@
   <div id="endscreen" hidden></div>
   <div id="settings" hidden></div>
   <button id="team-switch" tabindex="-1" hidden></button>
-  <div id="help">E use &middot; B buy &middot; C aim &middot; Z mark &middot; V shout &middot; H guide &middot; O settings</div>
+  <div id="help">E use &middot; B buy &middot; C aim &middot; T mark &middot; Z smoke &middot; V shout &middot; H guide &middot; O settings</div>
 </div>
 
 <script type="module" src="/js/main.js"></script>

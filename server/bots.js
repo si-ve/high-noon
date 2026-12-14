@@ -1,5 +1,5 @@
 // Computer players. A bot produces the same input commands a browser would, so every game rule applies to it unchanged.
-import { DEFUSE_RANGE, EYE_HEIGHT } from '../shared/constants.js';
+import { BOT_SKILLS, DEFUSE_RANGE, EYE_HEIGHT, HORSE_SEAT, LASSO_RANGE } from '../shared/constants.js';
 import { yawToward } from '../shared/physics.js';
 import { rayWorld } from '../shared/raycast.js';
 import { WEAPONS } from '../shared/weapons.js';
@@ -13,13 +13,15 @@ const FIGHT_RANGE = { rifle: 45, revolver: 26, shotgun: 12, knife: 2 };    // fa
 const BUSY_RANGE = 14;                                                     // planting and defusing come before distant enemies
 const turnTo = (from, to) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+const HORSE_NEAR = 14, RIDE_WORTH = 16, MOUNT_AT = 1.5;                    // a horse this close is worth fetching for a trip this long
+const seat = p => (p.riding ? HORSE_SEAT : 0);
 
 export const newBrain = () => ({ seq: 0, memory: null, seen: null, target: null, reactAt: 0, lookAt: 0, errAt: 0, errYaw: 0, errPitch: 0, shotAt: 0, path: null, goal: null, planAt: 0, wander: null, wanderAt: 0, checkAt: 0, last: null, jump: false, boughtRound: -1, attacker: null });
 
 function visible(game, p, q) {
-  const eye = [p.x, p.y + EYE_HEIGHT, p.z];
+  const eye = [p.x, p.y + EYE_HEIGHT + seat(p), p.z];
   return [1.2, 1.65].some(h => {
-    const d = [q.x - eye[0], q.y + h - eye[1], q.z - eye[2]], len = Math.hypot(...d);
+    const d = [q.x - eye[0], q.y + seat(q) + h - eye[1], q.z - eye[2]], len = Math.hypot(...d);
     return len < 0.1 || rayWorld(eye, d.map(v => v / len), solidBoxes(game), len) >= len - 0.05;
   });
 }
@@ -71,30 +73,74 @@ function walk(game, p, cmd, nav, to) {
   if (!brain.path?.length || !brain.goal || Math.hypot(to[0] - brain.goal[0], to[1] - brain.goal[1]) > 1.5 || game.time >= brain.planAt) {
     brain.path = nav.path([p.x, p.z], to); brain.goal = to; brain.planAt = game.time + 3;
   }
-  while (brain.path?.length > 1 && Math.hypot(brain.path[0][0] - p.x, brain.path[0][1] - p.z) < 0.35) brain.path.shift();
+  const reach = p.riding ? 0.8 : 0.35;                    // a horse covers a third of a metre every tick
+  while (brain.path?.length > 1 && Math.hypot(brain.path[0][0] - p.x, brain.path[0][1] - p.z) < reach) brain.path.shift();
   const next = brain.path?.[0];
   if (!next) return;
   cmd.yaw = yawToward(p.x, p.z, next[0], next[1]); cmd.pitch = 0; cmd.keys.f = true;
   if (game.time >= brain.checkAt) {                       // stuck on a corner or a comrade: hop and plan again
     brain.jump = !!brain.last && Math.hypot(p.x - brain.last[0], p.z - brain.last[1]) < 0.4;
     if (brain.jump) brain.path = null;
+    brain.stuck = brain.jump ? (brain.stuck ?? 0) + 1 : 0;
     brain.last = [p.x, p.z]; brain.checkAt = game.time + 1;
   }
   cmd.keys.j = brain.jump;
 }
 function aim(game, p, cmd, enemy, dt) {
   const brain = p.brain, rng = game.brainRandom, d = flat(p, enemy);
-  if (brain.target !== enemy.id) { brain.target = enemy.id; brain.reactAt = game.time + 0.35 + rng() * 0.35; brain.errAt = 0; }
-  if (game.time >= brain.errAt) { const miss = 0.045 * (1 + d / 60); brain.errYaw = (rng() - 0.5) * miss; brain.errPitch = (rng() - 0.5) * miss; brain.errAt = game.time + 0.35; }
+  const skill = BOT_SKILLS[game.cfg.botSkill] ?? BOT_SKILLS.normal;
+  if (brain.target !== enemy.id) { brain.target = enemy.id; brain.reactAt = game.time + (0.35 + rng() * 0.35) * skill.react; brain.errAt = 0; }
+  if (game.time >= brain.errAt) { const miss = 0.045 * (1 + d / 60) * skill.miss; brain.errYaw = (rng() - 0.5) * miss; brain.errPitch = (rng() - 0.5) * miss; brain.errAt = game.time + 0.35; }
   const want = yawToward(p.x, p.z, enemy.x, enemy.z) + brain.errYaw;
   const turn = turnTo(p.yaw, want), max = TURN_RATE * dt;
   cmd.yaw = p.yaw + Math.max(-max, Math.min(max, turn));
-  cmd.pitch = Math.atan2(enemy.y + 1.15 - (p.y + EYE_HEIGHT), d) + brain.errPitch;
-  const w = WEAPONS[p.current];
-  if (game.time >= brain.reactAt && Math.abs(turn) < 0.12 && game.time >= brain.shotAt && d <= (w?.range ?? 0)) {
+  cmd.pitch = Math.atan2(enemy.y + seat(enemy) + 1.15 - (p.y + seat(p) + EYE_HEIGHT), d) + brain.errPitch;
+  const w = WEAPONS[p.current], ready = game.time >= brain.reactAt && Math.abs(turn) < 0.12 && game.time >= brain.shotAt;
+  if (ready && p.lasso > 0 && d <= LASSO_RANGE * 0.85 && !enemy.roped) { game.lasso(p.id); brain.shotAt = game.time + 0.4; return; }       // rope them in, then shoot
+  if (ready && p.weapons.dynamite && d > 8 && d < 17 && !p.riding) {                                   // a stick of dynamite, lobbed over the distance
+    cmd.slot = WEAPONS.dynamite.slot; cmd.pitch += 0.12 + d * 0.012; cmd.fire = true; brain.shotAt = game.time + 1.2; return;
+  }
+  if (ready && d <= (w?.range ?? 0)) {
     cmd.fire = true; brain.shotAt = game.time + (w?.interval ?? 0.5) + rng() * 0.3;
   }
 }
+// A free horse worth walking to: close by, nobody else after it, and the trip ahead long enough. Gives up after a while.
+function horseFor(game, p, nav, to) {
+  const brain = p.brain;
+  if (game.time < (brain.noHorseUntil ?? 0) || Math.hypot(to[0] - p.x, to[1] - p.z) < RIDE_WORTH) { brain.horse = null; return null; }
+  const taken = new Set([...game.players.values()].filter(q => q !== p && q.alive && q.brain?.horse != null).map(q => q.brain.horse));
+  let best = null, bestD = HORSE_NEAR;
+  game.horses.forEach((h, i) => {
+    const d = flat(p, h);
+    if (h.by === null && !taken.has(i) && d < bestD && Math.abs(h.y - p.y) < 0.8 && nav.walkable(h.x, h.z)) { best = i; bestD = d; }
+  });
+  if (best === null) { brain.horse = null; return null; }
+  if (brain.horse !== best) { brain.horse = best; brain.horseSince = game.time; }
+  if (game.time - brain.horseSince > 8) { brain.horse = null; brain.noHorseUntil = game.time + 15; return null; }      // cannot get to it
+  return game.horses[best];
+}
+// Not everybody takes the main street: each round a bot picks the north alley, the middle or the south alley, and goes
+// round the houses on that side before it turns in towards where it is needed.
+function flank(game, p, nav, to) {
+  const brain = p.brain, round = game.rounds.round;
+  if (brain.laneRound !== round) {
+    brain.laneRound = round; brain.vias = [];
+    const r = game.brainRandom(), side = r < 0.34 ? -1 : r < 0.67 ? 0 : 1, size = game.map.size;
+    if (side !== 0 && size) {
+      const edge = side < 0 ? size.minZ : size.maxZ;
+      for (const inset of [4.5, 3.5, 5.5, 2.5, 7]) {                 // the alley behind the houses, wherever it is clear
+        const z = edge - side * inset, own = [p.x * 0.6, z], mid = [0, z];
+        if (nav.walkable(...own) && nav.walkable(...mid) && nav.path([p.x, p.z], own) && nav.path(own, mid)) { brain.vias = [own, mid]; break; }
+      }
+    }
+  }
+  while (brain.vias?.length && Math.hypot(brain.vias[0][0] - p.x, brain.vias[0][1] - p.z) < 3) brain.vias.shift();
+  if (!brain.vias?.length || Math.hypot(to[0] - p.x, to[1] - p.z) < 10) { brain.vias = []; return to; }      // nearly there: straight in
+  return brain.vias[0];
+}
+// One press of E (a bot that holds the key down would only ever press it once).
+const press = (brain, cmd) => { cmd.use = !brain.pressed; };
+
 function chooseWeapon(p, cmd) {
   const loaded = id => { const w = p.weapons[id]; return !!w && (w.mag > 0 || w.reserve > 0); };
   const best = ['rifle', 'shotgun', 'revolver'].find(loaded) ?? 'knife';
@@ -112,6 +158,7 @@ export function thinkBot(game, p, dt) {
       brain.boughtRound = game.rounds.round;
       if (!p.weapons.rifle && !p.weapons.shotgun && !game.buy(p.id, 'rifle').ok) game.buy(p.id, 'shotgun');
       if (p.money >= 1000) game.buy(p.id, 'whiskey');
+      if (p.money >= 900 && game.brainRandom() < 0.5) game.buy(p.id, game.brainRandom() < 0.5 ? 'lasso' : 'dynamite');
       game.rosterDirty = true;
     }
     brain.path = null; return cmd;
@@ -133,7 +180,20 @@ export function thinkBot(game, p, dt) {
   } else brain.target = null;
   // Not fighting: get on with it. Those without a mission go where they last saw an enemy.
   const chase = !busy && brain.memory && game.time < brain.memory.until && game.phase !== 'lobby';
-  if (goal.hold) cmd.use = true; else walk(game, p, cmd, nav, chase ? [brain.memory.x, brain.memory.z] : goal.to);
+  const to = chase ? [brain.memory.x, brain.memory.z] : game.phase === 'live' && !goal.hold ? flank(game, p, nav, goal.to) : goal.to;
+  if (p.riding) {
+    brain.horse = null;
+    const jammed = (brain.stuck ?? 0) >= 2;                // a rider is too tall for doorways
+    if (goal.hold || jammed) { press(brain, cmd); if (jammed) { brain.noHorseUntil = game.time + 20; brain.stuck = 0; } }      // planting and defusing are done on foot
+    else walk(game, p, cmd, nav, to);
+  } else {
+    const horse = goal.hold ? null : horseFor(game, p, nav, to);
+    if (goal.hold) cmd.use = true;
+    else if (!horse) walk(game, p, cmd, nav, to);
+    else if (flat(p, horse) <= MOUNT_AT && p.onGround) press(brain, cmd);
+    else walk(game, p, cmd, nav, [horse.x, horse.z]);
+  }
+  brain.pressed = cmd.use && !goal.hold;
   const gun = p.weapons[p.current];
   if (gun && gun.reserve > 0 && gun.mag < (WEAPONS[p.current].mag ?? 0) / 2 && !goal.hold) cmd.reload = true;
   if (p.whiskey > 0 && p.hp <= 50 && !goal.hold && !enemy) cmd.drink = true;

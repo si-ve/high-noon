@@ -2,6 +2,7 @@
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; overflow: hidden; background: #1b120c; color: var(--paper); font-family: Georgia, 'Times New Roman', serif; font-weight: bold; user-select: none; }
 canvas#game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+#vignette { position: fixed; inset: 0; pointer-events: none; z-index: 1; background: radial-gradient(ellipse at center, transparent 52%, rgba(34, 15, 4, .34) 100%); }
 #join { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: radial-gradient(ellipse at center, #8a5a33 0%, #2b1a10 100%); z-index: 20; }
 #join[hidden], #hud[hidden], [hidden] { display: none !important; }
 .card { background: var(--paper); color: var(--dark); border: 6px double var(--dark); max-width: 560px; max-height: 96vh; overflow: auto; padding: 20px 36px; text-align: center; box-shadow: 0 8px 30px #000a; min-width: 320px; }
@@ -135,3 +136,163 @@ canvas#game.showdown { filter: sepia(.55) contrast(1.12); }
 #guide .features { display: grid; grid-template-columns: max-content 1fr max-content 1fr; gap: 6px 12px; font-size: 14px; }
 #guide .keys { display: grid; grid-template-columns: repeat(3, max-content 1fr); gap: 4px 12px; margin-top: 12px; border-top: 2px dashed var(--tan); padding-top: 10px; font-size: 14px; }
 #guide kbd { justify-self: start; border: 1px solid var(--dark); border-radius: 3px; padding: 0 6px; }
+
+/* The HUD, tidied: one kind of panel everywhere, the same margins on every edge, sizes that follow the window. */
+:root { --panel: rgba(24, 14, 8, .78); --edge: rgba(200, 161, 101, .6); --gold: #ffd27a; --gap: 18px; }
+#hud { font-variant-numeric: tabular-nums; text-shadow: 0 1px 2px #000c; }
+#timer, #score, #team-badge, #scoreboard, #buymenu, #endscreen, #settings, #weapons div, #killfeed div, #spectating, #team-switch, #hp, #ammo, #money, #shouts {
+  background: var(--panel); border: 1px solid var(--edge); border-radius: 6px; box-shadow: 0 2px 10px #0007; }
+
+/* top middle: score, clock, round */
+#score { top: 14px; font-size: 16px; letter-spacing: 1.5px; text-transform: uppercase; padding: 5px 18px; }
+#timer { top: 52px; font-size: 28px; padding: 1px 18px; border-radius: 6px; }
+#timer.fuse { border-color: #ff5a3a; color: #ff7a5a; }
+#round { top: 98px; font-size: 13px; font-weight: normal; letter-spacing: 1px; opacity: .9; }
+#objective { top: 120px; font-size: 16px; }
+#hud:has(#timer:empty) #round { top: 52px; }
+#hud:has(#timer:empty) #objective { top: 74px; }
+#center { top: 25%; width: max-content; max-width: 86vw; white-space: normal; font-size: clamp(18px, 2.5vw, 30px); letter-spacing: 1px; text-shadow: 0 2px 4px #000, 0 0 12px #000a; }
+#deathinfo { top: 31%; font-size: clamp(16px, 1.8vw, 22px); }
+#streak { font-size: clamp(20px, 2.2vw, 28px); }
+
+/* top corners */
+#minimap { left: var(--gap); top: var(--gap); width: clamp(150px, 16vw, 220px); border: 1px solid var(--edge); border-radius: 6px; box-shadow: 0 2px 10px #0008; }
+#killfeed { right: var(--gap); top: var(--gap); font-size: 14px; }
+#killfeed div { padding: 3px 10px; margin-bottom: 4px; border-radius: 4px; }
+#poster { top: 160px; right: var(--gap); }
+
+/* bottom left: who you are and how you are */
+#hp { left: var(--gap); bottom: var(--gap); min-width: 150px; font-size: 32px; line-height: 1.15; padding: 4px 16px 13px; color: #ff8a78; }
+#hp::after { content: ''; position: absolute; left: 12px; right: 12px; bottom: 6px; height: 4px; border-radius: 2px; background: linear-gradient(to right, currentColor calc(var(--hp, 100) * 1%), #0009 0); }
+#hp.low { color: #ff4a36; border-color: #ff4a36; animation: pulse .7s infinite alternate; }
+#team-badge { left: var(--gap); bottom: 86px; font-size: 12px; letter-spacing: 1.5px; text-transform: uppercase; padding: 3px 10px 3px 8px; border-radius: 4px; border-left-width: 4px; }
+#team-badge.outlaws { border-color: var(--edge); border-left-color: #e0523f; color: #ffb3a6; }
+#team-badge.lawmen { border-color: var(--edge); border-left-color: #4f8fe8; color: #b9d5ff; }
+#chat { left: var(--gap); bottom: 122px; font-size: 15px; }
+#chat .line { background: var(--panel); border-left: 3px solid var(--gold); border-radius: 0 4px 4px 0; padding: 3px 12px; }
+#shouts { left: var(--gap); }
+
+/* bottom right: what you carry */
+#money { right: var(--gap); bottom: var(--gap); min-width: 150px; text-align: right; font-size: 20px; padding: 2px 16px; color: #a8e685; }
+#ammo { right: var(--gap); bottom: 58px; min-width: 150px; text-align: right; font-size: 34px; line-height: 1.15; padding: 2px 16px; }
+#ammo:empty { display: none; }
+#cylinder { right: 184px; bottom: 22px; }
+#weapons { right: var(--gap); bottom: 116px; font-size: 13px; }
+#weapons div { padding: 3px 10px; margin-top: 3px; border-radius: 4px; opacity: .6; }
+#weapons div.current { opacity: 1; border-right: 4px solid var(--gold); color: #fff; }
+#whiskey { right: var(--gap); bottom: 236px; font-size: 15px; }
+
+/* bottom middle: prompts and the key line */
+#prompt { top: 61%; font-size: clamp(16px, 1.8vw, 22px); }
+#progress { height: 12px; border: 1px solid var(--edge); border-radius: 6px; overflow: hidden; background: var(--panel); }
+#progress-fill { background: linear-gradient(#ffd27a, #ffa53c); }
+#reloading { font-size: 16px; letter-spacing: 1px; opacity: .9; }
+#help { left: 50%; top: auto; bottom: 6px; transform: translateX(-50%); width: max-content; max-width: 96vw; text-align: center; font-size: 12px; letter-spacing: .4px; opacity: .65; }
+#team-switch { bottom: 34px; font-size: 14px; padding: 6px 16px; }
+#team-switch:hover { border-color: var(--gold); }
+#tip { bottom: 84px; border-radius: 6px; border-width: 1px; box-shadow: 0 2px 10px #0008; }
+#spectating { bottom: 124px; font-size: 16px; padding: 4px 16px; }
+
+/* the windows */
+#scoreboard, #buymenu, #endscreen, #settings { background: rgba(22, 13, 8, .93); border-radius: 8px; box-shadow: 0 10px 40px #000b; }
+#buymenu { left: var(--gap); padding: 14px 20px; font-size: 18px; line-height: 1.5; }
+#buymenu h3, #settings h3 { letter-spacing: 1.5px; text-transform: uppercase; font-size: 14px; }
+#scoreboard th, #endscreen th { font-size: 12px; letter-spacing: 1px; text-transform: uppercase; opacity: .7; font-weight: normal; }
+#paused { border: 1px solid var(--edge); border-radius: 8px; background: var(--panel); }
+
+/* ---- HUD look 1: western. Paper tags, a wooden sign for the score, a pocket watch for the clock. ---- */
+#hud.western { --ink: #3a2212; --stamp: #8b1e1e; font-family: Copperplate, 'Copperplate Gothic Bold', 'Copperplate Gothic Light', Rockwell, 'Roboto Slab', Georgia, serif; text-shadow: none; }
+#hud.western :is(#round, #objective, #center, #prompt, #reloading, #deathinfo, #streak, #help, #whiskey) { text-shadow: 0 2px 3px #000, 0 0 9px #000c; }
+#hud.western :is(#hp, #ammo, #timer, #weapons div, #killfeed div, #spectating, #chat .line, #shouts, #team-switch) {
+  background: radial-gradient(ellipse at center, #f2e3ba 35%, #d8bd84 100%); color: var(--ink); border: 2px solid var(--ink); border-radius: 2px;
+  box-shadow: 0 3px 0 #0007, inset 0 0 0 2px #ecd9aa, inset 0 0 0 3px #3a221255; }
+#hud.western #score { top: 12px; padding: 8px 34px; font-size: 17px; letter-spacing: 3px; color: #f6d98a; text-shadow: 0 2px 0 #000b; border: 2px solid #24140a; border-radius: 3px;
+  background: repeating-linear-gradient(91deg, #5b3a22 0 7px, #4d2f1a 7px 12px, #573620 12px 17px); box-shadow: 0 4px 0 #0008, inset 0 0 14px #000a; }
+#hud.western #score::before, #hud.western #score::after { content: ''; position: absolute; top: 50%; width: 8px; height: 8px; margin-top: -4px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #e8e2d2, #6b6b6b 60%, #2a2a2a); }
+#hud.western #score::before { left: 10px; } #hud.western #score::after { right: 10px; }
+#hud.western #timer#timer { top: 58px; width: 86px; height: 86px; padding: 0; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 25px; border: 3px solid var(--ink);
+  box-shadow: 0 0 0 4px #c9a227, 0 0 0 6px #5a430c, 0 6px 10px #0009, inset 0 0 12px #a5782f88; }
+#hud.western #timer#timer:empty { display: none; }
+#hud.western #timer.fuse { font-size: 19px; color: var(--stamp); box-shadow: 0 0 0 4px #d8452c, 0 0 0 6px #5a130c, 0 0 18px #f33; }
+#hud.western #round { top: 158px; font-size: 13px; letter-spacing: 2px; text-transform: uppercase; }
+#hud.western #objective { top: 180px; font-size: 16px; }
+#hud.western:has(#timer:empty) #round { top: 58px; }
+#hud.western:has(#timer:empty) #objective { top: 80px; }
+#hud.western #center { top: 34%; font-size: clamp(18px, 2.3vw, 30px); letter-spacing: 2px; text-transform: uppercase; color: #ffe9b0; }
+#hud.western #minimap { border: 3px solid #24140a; border-radius: 2px; box-shadow: 0 0 0 4px #5b3a22, 0 0 0 6px #24140a, 0 8px 14px #0009; margin: 6px; }
+#hud.western #hp { font-size: 34px; color: var(--stamp); transform: rotate(-2deg); transform-origin: left bottom; padding: 4px 18px 14px; }
+#hud.western #hp::after { background: linear-gradient(to right, currentColor calc(var(--hp, 100) * 1%), #3a221240 0); }
+#hud.western #team-badge { bottom: 98px; font-size: 12px; letter-spacing: 2px; padding: 4px 14px; color: #fff3d6; border: 2px solid var(--ink); border-radius: 2px; box-shadow: 0 3px 0 #0007; transform: rotate(-2deg); transform-origin: left bottom; text-shadow: 0 1px 0 #0008; }
+#hud.western #team-badge.outlaws { background: #a3281c; border-color: var(--ink); color: #fff3d6; }
+#hud.western #team-badge.lawmen { background: #2f5fa8; border-color: var(--ink); color: #fff3d6; }
+#hud.western #chat { bottom: 138px; }
+#hud.western #chat .line { border-left: 5px solid var(--stamp); }
+#hud.western #ammo { font-size: 36px; bottom: 62px; transform: rotate(1.5deg); transform-origin: right bottom; }
+#hud.western #money { font-size: 21px; color: #1f4a1c; background: linear-gradient(#d3e3b8, #b3cb94); border: 2px solid #1f4a1c; border-radius: 2px; box-shadow: 0 3px 0 #0007, inset 0 0 0 2px #d3e3b8, inset 0 0 0 3px #1f4a1c66; transform: rotate(-1deg); transform-origin: right bottom; }
+#hud.western #weapons { bottom: 126px; font-size: 13px; letter-spacing: .5px; }
+#hud.western #weapons div { opacity: .78; margin-top: 4px; }
+#hud.western #weapons div.current { opacity: 1; color: var(--stamp); border: 2px solid var(--stamp); transform: translateX(-8px); }
+#hud.western #whiskey { bottom: 250px; }
+#hud.western #killfeed div { font-size: 13px; margin-bottom: 5px; }
+#hud.western #killfeed div:nth-child(odd) { transform: rotate(.6deg); } #hud.western #killfeed div:nth-child(even) { transform: rotate(-.5deg); }
+#hud.western #help { font-family: Georgia, serif; }
+#hud.western :is(#scoreboard, #buymenu, #endscreen, #settings) { background: radial-gradient(ellipse at center, #f4e6c0 40%, #dcc28c 100%); color: var(--ink); border: 4px double var(--ink); border-radius: 3px; box-shadow: 0 10px 40px #000c, inset 0 0 40px #a5782f55; }
+#hud.western :is(#buymenu h3, #settings h3) { color: var(--stamp); border-bottom: 3px double var(--ink); padding-bottom: 6px; }
+#hud.western #scoreboard .outlaws h3, #hud.western #endscreen h2.outlaws { color: #a3281c; } #hud.western #scoreboard .lawmen h3, #hud.western #endscreen h2.lawmen { color: #2f5fa8; }
+#hud.western #endscreen .awards { color: #6b4a0c; }
+#hud.western #paused { color: #f6d98a; border: 2px solid #24140a; background: repeating-linear-gradient(91deg, #5b3a22 0 7px, #4d2f1a 7px 12px, #573620 12px 17px); }
+
+/* ---- HUD look 2: minimal. No boxes, small type, the picture comes first. ---- */
+#hud.minimal { font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; font-weight: 600; text-shadow: 0 1px 2px #000e, 0 0 6px #0009; }
+#hud.minimal :is(#hp, #ammo, #money, #timer, #score, #team-badge, #weapons div, #killfeed div, #spectating) { background: none; border: 0; box-shadow: none; border-radius: 0; padding: 0; min-width: 0; }
+#hud.minimal #score { top: 12px; font-size: 12px; letter-spacing: 2.5px; opacity: .92; }
+#hud.minimal #timer { top: 30px; font-size: 25px; font-weight: 700; }
+#hud.minimal #timer.fuse { color: #ff6a4a; animation: none; }
+#hud.minimal #round { top: 64px; font-size: 11px; letter-spacing: 1.5px; text-transform: uppercase; opacity: .7; }
+#hud.minimal #objective { top: 82px; font-size: 13px; font-weight: 600; }
+#hud.minimal:has(#timer:empty) #round { top: 32px; }
+#hud.minimal:has(#timer:empty) #objective { top: 50px; }
+#hud.minimal #center { top: 24%; font-size: clamp(16px, 2vw, 24px); letter-spacing: .5px; }
+#hud.minimal #minimap { width: clamp(120px, 12vw, 170px); opacity: .85; border: 1px solid #fff3; border-radius: 4px; box-shadow: none; }
+#hud.minimal #hp { left: 22px; bottom: 20px; width: 170px; font-size: 26px; font-weight: 700; padding-bottom: 9px; color: #fff; }
+#hud.minimal #hp::after { left: 0; right: 0; bottom: 0; height: 3px; border-radius: 0; background: linear-gradient(to right, #ff6b5a calc(var(--hp, 100) * 1%), #fff3 0); }
+#hud.minimal #hp.low { color: #ff5a44; animation: none; }
+#hud.minimal #team-badge { left: 22px; bottom: 66px; font-size: 10px; letter-spacing: 2px; padding-left: 9px; border-left: 3px solid; opacity: .9; }
+#hud.minimal #team-badge.outlaws { border-color: #e0523f; color: #fff; } #hud.minimal #team-badge.lawmen { border-color: #4f8fe8; color: #fff; }
+#hud.minimal #chat { left: 22px; bottom: 92px; font-size: 13px; }
+#hud.minimal #chat .line { background: #0006; border-left: 2px solid #fff8; border-radius: 0 3px 3px 0; }
+#hud.minimal #ammo { right: 22px; bottom: 38px; font-size: 40px; font-weight: 700; }
+#hud.minimal #money { right: 22px; bottom: 18px; font-size: 14px; color: #a8e685; }
+#hud.minimal #cylinder { right: 156px; bottom: 20px; transform: scale(.7); transform-origin: right bottom; }
+#hud.minimal #weapons { right: 22px; bottom: 100px; font-size: 12px; }
+#hud.minimal #weapons div { opacity: .5; margin-top: 2px; padding-right: 10px; }
+#hud.minimal #weapons div.current { opacity: 1; padding-right: 8px; border-right: 2px solid #fff; }
+#hud.minimal #whiskey { right: 22px; bottom: 176px; font-size: 13px; }
+#hud.minimal #killfeed { font-size: 12px; }
+#hud.minimal #killfeed div { background: #0005; padding: 2px 8px; border-radius: 3px; margin-bottom: 3px; }
+#hud.minimal #help { font-size: 11px; opacity: .35; font-weight: 500; }
+#hud.minimal #spectating { font-size: 13px; }
+#hud.minimal #prompt { font-size: clamp(14px, 1.5vw, 18px); }
+#hud.minimal :is(#tip, #team-switch) { font-size: 13px; }
+
+/* Frame rate, top right (F9). The kill feed moves down a line to make room. */
+#fps { right: 12px; top: 3px; font: 600 11px/1 ui-monospace, Menlo, Consolas, monospace; color: #d8ffb0; opacity: .8; text-shadow: 0 1px 2px #000; letter-spacing: .5px; }
+#fps:not([hidden]) ~ #killfeed { margin-top: 10px; }
+
+/* What a hit took, next to the crosshair; and the steady hand after a cigarette. */
+#hitnum { left: 50%; top: 50%; margin: -34px 0 0 22px; font: 700 20px/1 system-ui, sans-serif; color: #fff; text-shadow: 0 1px 2px #000, 0 0 6px #000c; opacity: 0; }
+#hitnum.head { color: #ffd24a; }
+#hitnum.on { animation: hitnum .9s ease-out; }
+@keyframes hitnum { 0% { opacity: 1; transform: translateY(4px) scale(1.25); } 15% { transform: none; } 70% { opacity: 1; } 100% { opacity: 0; transform: translateY(-16px); } }
+#calm { left: 50%; bottom: 52px; transform: translateX(-50%); font-size: 14px; color: #e9f3d8; text-shadow: 0 1px 3px #000, 0 0 8px #000c; white-space: nowrap; }
+
+/* Settings: more of them now, so the window scrolls; the key buttons sit in three columns. */
+#settings { max-height: 92vh; overflow-y: auto; min-width: 430px; }
+#settings select { font: inherit; padding: 2px 6px; }
+#settings .keys { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; margin: 6px 0; }
+#settings button.key { width: auto; margin: 0; padding: 5px 6px; font-size: 12px; text-align: left; background: #0003; color: inherit; border: 1px solid currentColor; border-radius: 3px; white-space: nowrap; }
+#settings button.key.waiting { background: #c9a227; color: #1b0f08; }
+#settings button.key.reset { width: 100%; text-align: center; opacity: .8; }
+
+/* Windows lie over the announcements, not under them. */
+#scoreboard, #buymenu, #endscreen, #settings { z-index: 6; }

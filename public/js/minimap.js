@@ -20,10 +20,11 @@ export function createMinimap(canvas, map) {
   b.strokeStyle = '#ff4a3a'; b.lineWidth = 1.5; b.beginPath(); b.arc(px(map.site.x), pz(map.site.z), map.site.radius * scale, 0, Math.PI * 2); b.stroke();
 
   return {
-    draw({ me, myYaw, myId, myTeam, others, bomb, kegs = [], rival = null, pings = [], train = null }) {
+    draw({ me, myYaw, myId, myTeam, others, bomb, kegs = [], rival = null, pings = [], train = null, horses = [] }) {
       g.clearRect(0, 0, canvas.width, canvas.height); g.drawImage(base, 0, 0);
       if (train && map.train) { g.fillStyle = '#111111'; g.fillRect(px(train.x - map.train.length / 2), pz(map.train.z - map.train.halfWidth), map.train.length * scale, map.train.halfWidth * 2 * scale); }
       kegBoxes.forEach((k, i) => { g.fillStyle = kegs.includes(i) ? '#33221a' : '#d2452f'; g.fillRect(px(k.min[0]), pz(k.min[2]), 4, 4); });
+      for (const h of horses) { g.fillStyle = '#f0e2c0'; g.fillRect(px(h.x) - 3, pz(h.z) - 2, 6, 4); g.fillStyle = '#7a4a2a'; g.fillRect(px(h.x) - 2, pz(h.z) - 1, 4, 2); }   // free horses
       const foe = rival !== null ? others.get(rival) : null;                  // in a showdown you know where your rival is
       if (foe?.alive) { g.fillStyle = '#ff3b2f'; g.beginPath(); g.arc(px(foe.x), pz(foe.z), 4, 0, Math.PI * 2); g.fill(); }
       for (const [id, p] of others) {

@@ -72,3 +72,15 @@ test('each tip shows once, when it is useful', () => {
   assert.equal(next({ phase: 'live' }), 'team');
   for (const id of seen) assert.ok(TIPS[id]?.length > 10, 'text for ' + id);
 });
+
+test('a cigarette: the smoker says the line to their team, one at a time, and never when dead', () => {
+  const { game, a, b } = liveGame();
+  game.drainEvents();
+  game.smoke(a.id); game.smoke(a.id);
+  assert.deepEqual(events(game, 'smoke'), [{ type: 'smoke', only: a.team, id: a.id }]);
+  advance(game, 5.1); game.drainEvents();
+  game.smoke(a.id); assert.equal(events(game, 'smoke').length, 1);
+  game.applyDamage(a, b, 999, false, 'revolver'); game.drainEvents();
+  game.smoke(b.id); assert.equal(events(game, 'smoke').length, 0);
+  assert.deepEqual(parseClientMessage(JSON.stringify({ t: 'smoke', n: 3 })), { t: 'smoke' });
+});

@@ -28,6 +28,6 @@ export function rewound(game, viewTime) {
   return players.map(p => {
     if (!p.history?.length) return p;
     const at = positionAt(p.history, t);
-    return { id: p.id, team: p.team, alive: p.alive, x: at.x, y: at.y, z: at.z };
+    return { id: p.id, team: p.team, alive: p.alive, riding: p.riding, x: at.x, y: at.y, z: at.z };
   });
 }

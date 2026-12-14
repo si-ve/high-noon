@@ -53,6 +53,13 @@ export function brightenInside(geometry, rooms = [], factor = 1.6) {
   }
 }
 
+// Cheap grounding: whatever stands on the ground gets darker towards its foot. Boxes only have corners, so the shade
+// runs up the whole side.
+export function shadeFeet(geometry, factor = 0.72, floor = 0.02) {
+  const pos = geometry.attributes.position, color = geometry.attributes.color;
+  for (let i = 0; i < pos.count; i++) if (pos.getY(i) <= floor) color.setXYZ(i, color.getX(i) * factor, color.getY(i) * factor, color.getZ(i) * factor);
+}
+
 // Small helpers to build a baked shape out of coloured parts.
 export const part = (geometry, color, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(geometry, new THREE.MeshLambertMaterial({ color })); m.position.set(x, y, z); return m; };
 export function bakeParts(parts) {

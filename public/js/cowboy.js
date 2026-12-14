@@ -46,15 +46,38 @@ function armParts(look, pose) {
     part(new THREE.BoxGeometry(0.1, 0.11, 0.12), '#e8b88c', ...h)]);
 }
 const tubeZ = (r, length, color, x, y, z) => { const m = part(new THREE.CylinderGeometry(r, r, length, 8), color, x, y, z); m.rotation.x = Math.PI / 2; return m; };
+const tubeX = (r, length, color, x, y, z) => { const m = part(new THREE.CylinderGeometry(r, r, length, 8), color, x, y, z); m.rotation.z = Math.PI / 2; return m; };
+const tilted = (m, rx) => { m.rotation.x = rx; return m; };
+const STEEL = '#3b3d42', BLUED = '#2b2e36', WOOD = '#7a4a25', GRAIN = '#946033', BRASS = '#c9a227';
+// What the others see in a cowboy's hands: the same guns as in first person, with fewer parts.
 const HELD = {
-  revolver: () => [tubeZ(0.022, 0.24, '#5a5e66', 0.35, 1.22, -0.5), tubeZ(0.042, 0.09, '#3b3d42', 0.35, 1.2, -0.36), box(0.04, 0.13, 0.06, '#7a4a25', 0.35, 1.12, -0.31)],
-  rifle: () => [tubeZ(0.022, 0.62, '#2b2e36', 0.1, 1.25, -0.63), tubeZ(0.018, 0.5, '#191a1e', 0.1, 1.2, -0.6), box(0.06, 0.07, 0.3, '#946033', 0.1, 1.2, -0.5),
-    box(0.07, 0.11, 0.24, '#c9a227', 0.1, 1.21, -0.22), box(0.07, 0.14, 0.34, '#7a4a25', 0.14, 1.17, 0.04)],
-  shotgun: () => [tubeZ(0.033, 0.6, '#2b2e36', 0.066, 1.25, -0.55), tubeZ(0.033, 0.6, '#2b2e36', 0.134, 1.25, -0.55), box(0.1, 0.06, 0.24, '#946033', 0.1, 1.2, -0.46),
-    box(0.12, 0.11, 0.16, '#6a6e77', 0.1, 1.21, -0.2), box(0.08, 0.14, 0.34, '#7a4a25', 0.14, 1.16, 0.04)],
-  knife: () => [box(0.015, 0.07, 0.3, '#d7dde2', 0.35, 1.16, -0.54), box(0.04, 0.11, 0.03, '#c9a227', 0.35, 1.15, -0.39), box(0.04, 0.05, 0.12, '#4a3320', 0.35, 1.14, -0.32)],
-  dynamite: () => [...[[-0.035, 0], [0.035, 0], [0, -0.05]].map(([x, z]) => part(new THREE.CylinderGeometry(0.036, 0.036, 0.28, 8), '#c0262a', 0.35 + x, 1.2, -0.37 + z)),
-    box(0.14, 0.04, 0.12, '#2a1a0e', 0.35, 1.24, -0.39)],
+  revolver: () => { const x = 0.35; return [
+    tubeZ(0.02, 0.25, '#5a5e66', x, 1.225, -0.5), tubeZ(0.012, 0.2, STEEL, x, 1.195, -0.47), box(0.012, 0.03, 0.02, STEEL, x, 1.252, -0.61),       // barrel, ejector rod, front sight
+    box(0.05, 0.085, 0.13, '#474b54', x, 1.2, -0.36), tubeZ(0.044, 0.09, STEEL, x, 1.2, -0.36),                                                // frame, cylinder
+    ...[0, 1, 2, 3, 4, 5].map(i => tubeZ(0.012, 0.094, '#202226', x + Math.cos(i * Math.PI / 3) * 0.028, 1.2 + Math.sin(i * Math.PI / 3) * 0.028, -0.36)),   // chambers
+    tilted(box(0.018, 0.05, 0.03, STEEL, x, 1.262, -0.285), -0.5), box(0.01, 0.012, 0.03, STEEL, x, 1.246, -0.3),                              // hammer, rear notch
+    tilted(box(0.042, 0.15, 0.065, WOOD, x, 1.115, -0.292), 0.35), box(0.046, 0.02, 0.07, BRASS, x, 1.05, -0.268),                             // grip, butt plate
+    tilted(box(0.008, 0.04, 0.012, STEEL, x, 1.14, -0.345), 0.3), box(0.012, 0.008, 0.07, BRASS, x, 1.118, -0.35), box(0.012, 0.035, 0.008, BRASS, x, 1.134, -0.385),   // trigger and guard
+  ]; },
+  rifle: () => { const x = 0.1; return [
+    tubeZ(0.02, 0.66, BLUED, x, 1.25, -0.66), tubeZ(0.017, 0.5, '#191a1e', x, 1.207, -0.6), box(0.01, 0.028, 0.016, STEEL, x, 1.278, -0.97), box(0.05, 0.05, 0.03, BLUED, x, 1.225, -0.83),   // barrel, magazine, sight, band
+    box(0.055, 0.06, 0.3, GRAIN, x, 1.19, -0.5), box(0.062, 0.105, 0.24, BRASS, x, 1.215, -0.22), box(0.064, 0.05, 0.1, STEEL, x, 1.235, -0.14),   // fore-end, receiver, bolt
+    tilted(box(0.016, 0.045, 0.026, STEEL, x, 1.285, -0.115), -0.5), box(0.03, 0.02, 0.04, STEEL, x, 1.275, -0.27),                               // hammer, rear sight
+    box(0.014, 0.012, 0.16, BRASS, x, 1.14, -0.17), box(0.014, 0.045, 0.012, BRASS, x, 1.16, -0.25), box(0.014, 0.05, 0.012, BRASS, x, 1.16, -0.09), tilted(box(0.008, 0.035, 0.01, STEEL, x, 1.16, -0.2), 0.3),   // lever loop, trigger
+    tilted(box(0.058, 0.09, 0.16, WOOD, x + 0.02, 1.185, -0.03), -0.22), tilted(box(0.06, 0.12, 0.26, WOOD, x + 0.04, 1.15, 0.14), -0.12), box(0.064, 0.13, 0.02, BRASS, x + 0.05, 1.135, 0.275),   // wrist, stock, butt plate
+  ]; },
+  shotgun: () => { const x = 0.1; return [
+    tubeZ(0.031, 0.62, BLUED, x - 0.033, 1.25, -0.56), tubeZ(0.031, 0.62, BLUED, x + 0.033, 1.25, -0.56), box(0.014, 0.014, 0.6, BLUED, x, 1.275, -0.56), box(0.012, 0.016, 0.012, BRASS, x, 1.29, -0.85),   // barrels, rib, bead
+    box(0.1, 0.055, 0.26, GRAIN, x, 1.2, -0.47), box(0.115, 0.1, 0.15, '#6a6e77', x, 1.225, -0.2), tubeX(0.012, 0.13, STEEL, x, 1.2, -0.27),       // fore-end, action, hinge pin
+    ...[-1, 1].map(k => tilted(box(0.016, 0.045, 0.024, STEEL, x + k * 0.033, 1.29, -0.135), -0.5)), box(0.02, 0.012, 0.05, STEEL, x, 1.282, -0.2),   // two hammers, top lever
+    box(0.014, 0.01, 0.1, STEEL, x, 1.15, -0.17), box(0.014, 0.035, 0.01, STEEL, x, 1.165, -0.22), ...[-0.012, 0.014].map(k => tilted(box(0.008, 0.032, 0.01, STEEL, x, 1.167, -0.17 + k), 0.3)),   // guard, two triggers
+    tilted(box(0.07, 0.09, 0.16, WOOD, x + 0.02, 1.18, -0.04), -0.22), tilted(box(0.072, 0.125, 0.27, WOOD, x + 0.04, 1.145, 0.14), -0.12), box(0.076, 0.135, 0.02, '#2a1a0e', x + 0.05, 1.13, 0.28),   // wrist, stock, pad
+  ]; },
+  knife: () => [box(0.012, 0.06, 0.26, '#d7dde2', 0.35, 1.16, -0.55), tilted(box(0.012, 0.045, 0.09, '#d7dde2', 0.35, 1.172, -0.7), 0.35), box(0.004, 0.01, 0.2, '#8a9299', 0.35, 1.18, -0.54),   // blade, clip point, fuller
+    box(0.05, 0.12, 0.025, BRASS, 0.35, 1.155, -0.405), box(0.036, 0.048, 0.12, '#4a3320', 0.35, 1.15, -0.335), box(0.04, 0.054, 0.02, BRASS, 0.35, 1.15, -0.27)],
+  dynamite: () => [...[[-0.035, 0], [0.035, 0], [0, -0.05]].flatMap(([x, z]) => [part(new THREE.CylinderGeometry(0.036, 0.036, 0.28, 8), '#c0262a', 0.35 + x, 1.2, -0.37 + z),
+    part(new THREE.CylinderGeometry(0.037, 0.037, 0.03, 8), '#e9dcc0', 0.35 + x, 1.33, -0.37 + z), part(new THREE.CylinderGeometry(0.004, 0.004, 0.08, 4), '#3a3a3a', 0.35 + x, 1.38, -0.37 + z)]),
+    box(0.15, 0.03, 0.13, '#2a1a0e', 0.35, 1.25, -0.39), box(0.15, 0.03, 0.13, '#2a1a0e', 0.35, 1.14, -0.39)],
 };
 // A weapon by itself, lying flat: what is left behind for somebody to pick up.
 export function droppedGun(weapon) {
@@ -99,15 +122,36 @@ function baked(key, build) {
 
 export function makeCowboy(team, hat = 0, scarf = 0, weapon = 'revolver') {
   const look = TEAM_LOOK[team] ?? TEAM_LOOK.outlaws, group = new THREE.Group();
-  group.add(baked(`body-${team}-${scarf}`, () => bodyParts(team, look, SCARF_COLORS[scarf])));
+  const body = baked(`body-${team}-${scarf}`, () => bodyParts(team, look, SCARF_COLORS[scarf])); group.add(body);
   const hatMesh = baked(`hat-${team}-${hat}`, () => hatParts(hat, look.hat));
   const legs = [-0.12, 0.12].map(x => { const leg = baked(`leg-${team}`, () => legParts(look)); leg.position.set(x, HIP, 0); return leg; });
   group.add(hatMesh, ...legs);
-  group.userData = { team, hat, scarf, hatMesh, legs };
+  group.userData = { team, hat, scarf, hatMesh, legs, body };
   setHeld(group, weapon);
   return group;
 }
-export function walk(model, moving, time) {
-  const swing = moving ? Math.sin(time * 10) * 0.6 : 0;
-  model.userData.legs[0].rotation.x = swing; model.userData.legs[1].rotation.x = -swing;
+// Everything above the hips, by name: it bobs, leans and sways while the legs do the walking.
+const UPPER = ['body', 'hat', 'arms', 'held'];
+const ease = (from, to, k) => from + (to - from) * Math.min(1, k);
+// state: riding (in the saddle), reloading (0..1 through the reload), dt for smoothing.
+export function walk(model, moving, time, { riding = false, reloading = 0, dt = 0.016 } = {}) {
+  const d = model.userData, stride = time * 10 + (d.offset ??= (model.id % 7) * 0.9);
+  const swing = moving && !riding ? Math.sin(stride) * 0.6 : 0;
+  d.legs[0].rotation.x = swing; d.legs[1].rotation.x = -swing;
+  d.pace = ease(d.pace ?? 0, moving ? 1 : 0, dt * 8);
+  const pace = d.pace, gallop = riding ? pace : 0, run = riding ? 0 : pace;
+  // Walking: a bounce on every step and a slight lean into it. Riding: up and down with the horse. Standing: breathing.
+  const lift = Math.abs(Math.sin(stride)) * 0.035 * run + Math.abs(Math.sin(time * 8.5)) * 0.07 * gallop + Math.sin(time * 1.7 + d.offset) * 0.006 * (1 - pace);
+  const lean = -0.05 * run - 0.12 * gallop, sway = Math.sin(stride) * 0.035 * run;
+  const dip = reloading > 0 ? Math.sin(Math.min(1, reloading) * Math.PI) : 0;          // hands down to the belt and back
+  for (const name of UPPER) {
+    const o = name === 'body' ? d.body : name === 'hat' ? d.hatMesh : model.getObjectByName(name);
+    if (!o || (name === 'hat' && o.parent !== model)) continue;                       // a hat shot off flies by itself
+    const hands = name === 'arms' || name === 'held';
+    o.position.y = lift - (hands ? dip * 0.16 : 0);
+    o.position.z = lean * -1.2 + (hands ? dip * 0.05 : 0);                              // lean: shoulders ahead of the hips
+    o.rotation.x = lean * 0.5 + (hands ? dip * 0.12 : 0);
+    o.rotation.z = hands ? sway : sway * 0.4;
+    o.position.x = hands ? Math.sin(stride) * 0.012 * run : 0;
+  }
 }

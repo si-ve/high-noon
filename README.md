@@ -88,7 +88,7 @@ Headshots do double damage. No friendly fire.
 - Set the Wi-Fi network profile on the host laptop to **Private** (Settings → Network → your Wi-Fi → Network profile type).
 - **Guest Wi-Fi** networks often isolate devices from each other, so players cannot reach the host. Use the normal company network or turn on the host laptop's mobile hotspot.
 - Everybody must be on the same network as the host.
-- Double-clicking `start-server.bat` again stops the server that is still running (a match in progress is lost). If another program holds port 3000: `set PORT=3001` then `npm start`, and use the new port in the addresses.
+- Double-clicking `start-server.bat` while a server is running asks what to do: Enter restarts it, S + Enter stops it (no answer restarts it after 5 s). `start-server.bat stop` stops it without asking. A match in progress is lost either way. If another program holds port 3000: `set PORT=3001` then `npm start`, and use the new port in the addresses.
 
 ## Development
 

@@ -37,7 +37,11 @@ body.touch #touch { display: block; inset: 0; --s: var(--touch-scale, 1); }
 #touch .btn-fan { right: calc(env(safe-area-inset-right) + 88px * var(--s)); bottom: calc(160px * var(--s)); }
 #touch .btn-use { right: calc(env(safe-area-inset-right) + 176px * var(--s)); top: 46%; width: auto; min-width: calc(96px * var(--s)); padding: 0 14px; border-radius: 10px; background: #c9a227dd; color: #1b0f08; text-shadow: none; font-size: calc(17px * var(--s)); }
 /* left thumb: the second trigger above the stick */
-#touch .btn-fire2 { left: calc(env(safe-area-inset-left) + 16px); top: 40%; width: calc(56px * var(--s)); height: calc(56px * var(--s)); background: #8b1e1eaa; }
+#touch .btn-fire2 { left: calc(env(safe-area-inset-left) + 16px); top: 40%; width: calc(67px * var(--s)); height: calc(67px * var(--s)); font-size: calc(23px * var(--s)); background: #8b1e1eaa; }
+
+/* Round the rifle's lens all is black: there the buttons need a light fill and a bright edge. */
+#scope:not([hidden]) ~ #touch .btn:not(.on, .down, .btn-use) { background: #7a5a3ce6; border-color: #fff3d6; }
+#scope:not([hidden]) ~ #touch :is(.btn-fire, .btn-fire2):not(.down) { background: #b8322af2; }
 
 /* top: menus to the right, team tools under them, shop beside the map */
 #touch .btn-settings, #touch .btn-scores, #touch .btn-help { top: 6px; width: 34px; height: 34px; font-size: 16px; }

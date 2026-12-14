@@ -152,6 +152,29 @@ export function stages(ctx) {
       }
       check(!bad.length, 'layout: ' + bad.join(' / '));
       await cdpSize(844, 390, 0, 0);
+      // Behind the rifle's scope the screen goes black round the lens: the buttons must lie on top of that, and show on it.
+      const fill = () => P.evaluate(() => getComputedStyle(document.querySelector('#touch [data-act="jump"]')).backgroundColor.match(/[\d.]+/g).slice(0, 3).reduce((sum, v) => sum + Number(v), 0));
+      const plain = await fill();
+      ctx.game.buy(id, 'rifle');
+      await tap('#weapons div[data-slot="1"]');
+      await until(async () => (await me()).current === 'rifle', 3000, 'the rifle in hand');
+      await tap(button('aim'));
+      await until(async () => !!(await box('#scope')), 3000, 'the scope');
+      const dimmed = await P.evaluate(() => {
+        const scope = document.getElementById('scope'); scope.style.pointerEvents = 'auto';      // so that it can be found where it paints
+        const under = [...document.querySelectorAll('#touch .btn')].filter(b => b.getClientRects().length).filter(b => {
+          const r = b.getBoundingClientRect(); return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) === scope;
+        }).map(b => b.dataset.act);
+        scope.style.pointerEvents = '';
+        return under;
+      });
+      await P.screenshot({ path: `${OUT}/phone-scope.png` });
+      check(!dimmed.length, 'the scope darkens: ' + dimmed.join(', '));
+      check(await fill() > plain + 60, 'buttons behind the scope need a lighter fill');
+      const second = await P.evaluate(() => document.querySelector('#touch [data-act="fire2"]').getBoundingClientRect().width);
+      check(Math.abs(second - 67) < 1, `left fire button is ${second} wide, expected 67`);
+      await tap(button('aim'));
+      await until(async () => !(await box('#scope')), 3000, 'scope lowered');
     }],
     ['phone-screens', async () => {
       await P.evaluate(() => document.fullscreenElement && document.exitFullscreen()); await sleep(400);     // joining went full screen

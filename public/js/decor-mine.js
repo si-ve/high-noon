@@ -1,6 +1,6 @@
 // Set dressing for Devil's Mine. Purely visual, like the town's: small rubble, timbering, rails, lamps and signs.
 import * as THREE from 'three';
-import { box, sky, sunDisc, textPlane } from './decor.js';
+import { box, glows, sky, sunDisc, textPlane } from './decor.js';
 
 const TIMBER = '#4a2b17', IRON = '#4a4c52', ROCK = ['#5e5046', '#6d6055', '#7d6f60'];
 
@@ -31,6 +31,7 @@ export function buildMineDecor(map) {
       box(g, 0.3, 0.34, 0.3, '#ffd27a', side * x, 2.45, z, { emissive: '#ffb23c', emissiveIntensity: 1 });
     }
   }
+  glows(g, [-1, 1].flatMap(side => [-18, 18].flatMap(z => [15, 21].map(x => [side * x, 2.45, z]))));
   // Cart rails: through both tunnels and across the pit
   for (const z of [-18.5, -5.5, 5.5, 17.5]) {
     for (const s of [-0.45, 0.45]) box(g, 56, 0.05, 0.07, IRON, 0, 0.04, z + s);

@@ -1,6 +1,7 @@
 import { connect } from './net.js';
 import { installDebug } from './debug.js';
 import { createRenderer } from './renderer.js';
+import { createStepper } from './stepper.js';
 import { createInterpolator } from './interpolation.js';
 import { createInput } from './input.js';
 import { createPredictor } from './prediction.js';
@@ -309,7 +310,7 @@ $('game').addEventListener('click', () => {
 for (const type of ['pointerdown', 'keydown']) addEventListener(type, () => { audio.unlock(); music.unlock(); updateMusic(); }, { once: true });
 
 // ---- main loop: fixed 30 Hz input/prediction steps, render every animation frame ----
-let last = performance.now(), acc = 0, seq = 0;
+let last = performance.now(), seq = 0;
 function step() {
   const b = predictor.body; S.prevPos = { x: b.x, y: b.y, z: b.z };
   const cmd = { seq: ++seq, ...input.sample(), aim: aiming(), at: interp.renderTime(performance.now()) };
@@ -373,13 +374,16 @@ function playAmbientSounds(dt, me, others, bomb) {
   }
 }
 
+// Input is sampled and sent at the server's rate, by a timer: a laptop that draws slowly must not also steer slowly.
+const stepper = createStepper(step, TICK_DT);
+const advance = () => stepper.pump(performance.now(), S.connected && !!S.snap && !document.hidden);      // a hidden tab stays quiet
+setInterval(advance, TICK_DT * 500);
+
 function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(0.1, (now - last) / 1000); last = now;
+  const between = advance();
   if (S.connected && S.snap) {
-    acc += dt; let steps = 0;
-    while (acc >= TICK_DT && steps < 5) { step(); acc -= TICK_DT; steps++; }
-    if (steps === 5) acc = 0;
     $('netwarn').hidden = now - S.lastSnapAt < 4000;
   }
   const others = interp.sample(now);
@@ -396,7 +400,7 @@ function frame(now) {
   if (me?.alive) input.addPitch(recoil.update(dt, input.takeMousePitch())); else input.takeMousePitch();
   let spectating = '';
   if (me && me.alive) {
-    const b = predictor.body, p = S.prevPos ?? b, f = acc / TICK_DT, look = input.look();
+    const b = predictor.body, p = S.prevPos ?? b, f = between, look = input.look();
     S.cam = [p.x + (b.x - p.x) * f, p.y + (b.y - p.y) * f + EYE_HEIGHT, p.z + (b.z - p.z) * f];
     renderer.setSway(Math.min(1, me.tipsy / 2));
     renderer.setCamera(S.cam[0], S.cam[1], S.cam[2], look.yaw, look.pitch); S.camYaw = look.yaw;

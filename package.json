@@ -10,7 +10,8 @@
     "start": "node server/index.js",
     "test": "node --test \"test/**/*.test.js\"",
     "smoke": "node tools/smoke.js",
-    "check:browser": "node tools/browser-check.js"
+    "check:browser": "node tools/browser-check.js",
+    "perf": "node tools/perf.js"
   },
   "dependencies": {
     "three": "^0.187.0",

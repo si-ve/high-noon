@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { buildDecor } from './decor.js';
-import { bakeParts, bakeStatic, brightenInside, part } from './merge.js';
-import { droppedGun, makeCowboy, setHeld, TEAM_LOOK, walk } from './cowboy.js';
+import { bakeParts, bakeStatic, brightenInside, part, shadeBases } from './merge.js';
+import { droppedGun, freeCowboy, makeCowboy, prepareCowboys, setHeld, TEAM_LOOK, walk } from './cowboy.js';
+import { buildGround } from './ground.js';
 import { createAmbience } from './ambience.js';
 import { buildMineDecor } from './decor-mine.js';
 import { createDecals } from './decals.js';
@@ -14,7 +15,7 @@ import { buildGatling, buildTrain } from './frontier.js';
 const BASE_FOV = 75, MAX_EFFECTS = 180;
 const box = (w, h, d, color) => new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshLambertMaterial({ color }));
 // Sprites share one geometry inside three.js and player models share theirs per team: neither may be disposed with one object.
-const dispose = obj => obj.traverse(o => { if (o.userData.shared) return; if (!o.isSprite) o.geometry?.dispose(); o.material?.map?.dispose(); o.material?.dispose(); });
+const dispose = obj => obj.traverse(o => { o.skeleton?.dispose(); if (o.userData.shared) return; if (!o.isSprite) o.geometry?.dispose(); o.material?.map?.dispose(); o.material?.dispose(); });
 const UNIT_SPHERE = new THREE.SphereGeometry(1, 16, 12), UNIT_BOX = new THREE.BoxGeometry(1, 1, 1), LOOP = new THREE.TorusGeometry(0.45, 0.025, 6, 16);
 
 function canvasTexture(w, h, draw) {
@@ -117,9 +118,9 @@ export function createRenderer(canvas) {
   const camera = new THREE.PerspectiveCamera(BASE_FOV, 1, 0.05, 700);
   camera.rotation.order = 'YXZ'; scene.add(camera);
 
-  const hemisphere = new THREE.HemisphereLight('#fff0d8', '#b08a60', 1.7); scene.add(hemisphere);
-  const sun = new THREE.DirectionalLight('#fff4dd', 1.5); sun.position.set(45, 80, 30); scene.add(sun);
-  const fill = new THREE.DirectionalLight('#ffd9b0', 0.55); fill.position.set(-50, 30, -40); scene.add(fill);
+  const hemisphere = new THREE.HemisphereLight('#d4e0ff', '#b8926a', 1.75); scene.add(hemisphere);
+  const sun = new THREE.DirectionalLight('#ffe2b4', 1.9); sun.position.set(62, 54, 22); scene.add(sun);
+  const fill = new THREE.DirectionalLight('#c4d0ff', 0.6); fill.position.set(-50, 30, -40); scene.add(fill);
   // Only the town casts shadows and it never moves, so the shadow map is painted once and again only when something
   // about it changes. People and other moving things get a soft spot under their feet instead: one draw call for all.
   renderer.shadowMap.enabled = true; renderer.shadowMap.autoUpdate = false;
@@ -130,12 +131,13 @@ export function createRenderer(canvas) {
   sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.04;
   Object.assign(sun.shadow.camera, { left: -48, right: 48, top: 48, bottom: -48, near: 1, far: 260 });
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(700, 700), new THREE.MeshLambertMaterial({ map: groundTexture() }));
-  ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+  ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; ground.renderOrder = 1; scene.add(ground);      // drawn after the field that covers it
   const grain = grainTexture(), rock = rockTexture(), textured = [];       // [material, its texture]
   let fancy = true, world = null, mapId = null, hour = null;                // world: everything that belongs to the current map
 
   const flashMap = flashTexture(), starMap = starTexture(), kegWhole = kegGeometry(false), kegBlown = kegGeometry(true), kegs = [];
   let sway = 0;
+  prepareCowboys();
   const view = createViewLayer(makeViewModels(TEAM_LOOK.outlaws.body), flashMap);
   const light = new THREE.PointLight('#ffb040', 0, 9); scene.add(light);   // the only point light: muzzle flash or big explosion
   let booming = false, flashUntil = 0, clock = 0, zoom = null, shakeAmount = 0;
@@ -207,6 +209,7 @@ export function createRenderer(canvas) {
     world = new THREE.Group(); scene.add(world); mapId = map.id;
     kegs.length = 0; textured.length = 0; ambience = null; solid = map.boxes.filter(b => b.kind !== 'keg'); repaintShadows();
     buildFrontier(map);
+    world.add(buildGround(map));
     const wood = new THREE.Group(), stone = new THREE.Group(), outline = [];
     world.add(wood, stone);
     for (const b of map.boxes) {
@@ -227,12 +230,13 @@ export function createRenderer(canvas) {
       bakeStatic(group);
       for (const m of group.children) {
         brightenInside(m.geometry, map.interiors, 1.9);
+        shadeBases(m.geometry);
         m.castShadow = m.receiveShadow = true;
         if (m.material.vertexColors) { m.material.map = fancy ? texture : null; textured.push([m.material, texture]); }
       }
     }
     const lines = new THREE.BufferGeometry(); lines.setAttribute('position', new THREE.Float32BufferAttribute(outline, 3));
-    world.add(new THREE.LineSegments(lines, new THREE.LineBasicMaterial({ color: '#2a170b', transparent: true, opacity: 0.35 })));
+    world.add(new THREE.LineSegments(lines, new THREE.LineBasicMaterial({ color: '#2a170b', transparent: true, opacity: 0.22 })));
     const decor = bakeStatic((map.id === 'mine' ? buildMineDecor : buildDecor)(map)); world.add(decor);
     decor.traverse(o => { if (o.isMesh && o.material.isMeshLambertMaterial) o.castShadow = o.receiveShadow = true; });
     ambience = createAmbience(world, { stage: scene, hemisphere, sunLight: sun, skyMesh: decor.getObjectByName('sky'), sunDisc: decor.getObjectByName('sun'), map });
@@ -296,7 +300,7 @@ export function createRenderer(canvas) {
     corpses.push({ body, hat: holder, age: 0, y: model.position.y, v: [Math.sin(model.rotation.y) * force, headshot ? 6 : 2.5, Math.cos(model.rotation.y) * force] });
     while (corpses.length > 16) removeCorpse(corpses.shift());
   }
-  const removeCorpse = c => scene.remove(c.body, c.hat);
+  const removeCorpse = c => { freeCowboy(c.body); scene.remove(c.body, c.hat); };
   const clearRound = () => { corpses.splice(0).forEach(removeCorpse); decals.clear(); headshots.clear(); [...marks.keys()].forEach(removeMark); };
   function animateCorpses(dt) {
     for (const c of corpses) {
@@ -468,7 +472,7 @@ export function createRenderer(canvas) {
   const stats = () => ({
     remotePlayers: [...players.values()].filter(m => m.visible).length, effects: effects.length,
     nameTags: [...players.values()].filter(m => m.visible && m.userData.tag).length, bombVisible: bomb.visible, fov: camera.fov, stars: [...players.values()].filter(m => m.visible && m.userData.star).length, blownKegs: kegs.filter(k => k.geometry === kegBlown).length,
-    map: mapId, drops: drops.size, train: !!trainModel?.visible, gatlings: guns.length, drawCalls: renderer.info.render.calls, holding: view.weapon, marks: marks.size, bubbles: bubbles.size, decals: decals.count, corpses: corpses.length, hour: ambience?.hour, pointLights: countPointLights(),
+    map: mapId, drops: drops.size, train: !!trainModel?.visible, gatlings: guns.length, drawCalls: renderer.info.render.calls, triangles: renderer.info.render.triangles, holding: view.weapon, marks: marks.size, bubbles: bubbles.size, decals: decals.count, corpses: corpses.length, hour: ambience?.hour, pointLights: countPointLights(),
   });
   return { buildMap, setTrain, setGatlings, gatlingShot, lasso, syncPlayers, syncDynamites, syncDrops, setBomb, setCamera, setViewModel, setViewState, setSleeve, setFancy, setZoom, setSway, setKegs, setTimeOfDay, bulletHole, noteHeadshot, clearRound, ping, say, shake, tracer, muzzleFlash, flashAt, explosion, bigExplosion, render, resize, stats };
 }

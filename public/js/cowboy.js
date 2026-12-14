@@ -1,7 +1,9 @@
-// The player character: a low-poly cowboy made of baked meshes (body, arms, weapon, hat, two legs) so the arms can
-// hold what he is using, legs can walk and hats can fly.
+// The player character: a rounded cowboy. Body, arms, weapon and hat are one baked mesh each, so the arms can hold
+// what he is using and hats can fly. Both legs are one mesh on a small skeleton, so the knees bend when he walks.
+// He fits the hit boxes: nothing of the head above HEAD_BOTTOM is wider than HEAD_HALF_WIDTH.
 import * as THREE from 'three';
 import { bakeParts, part } from './merge.js';
+import { ball, bone, turned } from './shapes.js';
 import { SCARF_COLORS } from '../../shared/constants.js';
 
 export const TEAM_LOOK = {
@@ -9,51 +11,66 @@ export const TEAM_LOOK = {
   lawmen: { body: '#3b7bd8', vest: '#6b4a2a', hat: '#e0bd7c', legs: '#2b3648', tag: '#9cc4ff' },
 };
 export const HAT_NAMES = ['Stetson', 'Bowler', 'Sombrero'];
-const HIP = 0.8;
+const HIP = 0.8, KNEE = 0.43, LEG_X = 0.11, SKIN = '#e8b88c', HAIR = '#4a2c16', LEATHER = '#24160c', BRASS = '#d4af37';
 
 const box = (w, h, d, color, x, y, z) => part(new THREE.BoxGeometry(w, h, d), color, x, y, z);
-const tube = (top, bottom, h, color, y) => part(new THREE.CylinderGeometry(top, bottom, h, 12), color, 0, y, 0);
 
 function bodyParts(team, look, scarf) {
+  const torso = [[0.001, 0.79], [0.18, 0.8], [0.2, 0.9], [0.185, 1.0], [0.23, 1.16], [0.255, 1.3], [0.22, 1.4], [0.11, 1.47], [0.001, 1.48]];
+  const vest = [[0.2, 0.89], [0.198, 1.0], [0.243, 1.16], [0.269, 1.3], [0.232, 1.4], [0.13, 1.47]];
+  const head = 1.62;
   const parts = [
-    box(0.56, 0.68, 0.3, look.body, 0, 1.13, 0),
-    box(0.19, 0.6, 0.34, look.vest, -0.19, 1.15, 0), box(0.19, 0.6, 0.34, look.vest, 0.19, 1.15, 0),   // open vest
-    box(0.6, 0.09, 0.34, '#24160c', 0, 0.82, 0), box(0.1, 0.08, 0.04, '#d4af37', 0, 0.82, -0.18),       // belt and buckle
-    box(0.17, 0.14, 0.2, look.body, -0.35, 1.4, 0), box(0.17, 0.14, 0.2, look.body, 0.35, 1.4, 0),            // shoulders
-    box(0.3, 0.3, 0.3, '#e8b88c', 0, 1.62, 0),
-    box(0.06, 0.04, 0.02, '#241610', -0.07, 1.67, -0.16), box(0.06, 0.04, 0.02, '#241610', 0.07, 1.67, -0.16),   // eyes
-    box(0.32, 0.1, 0.33, scarf, 0, 1.49, 0), box(0.2, 0.16, 0.05, scarf, 0, 1.42, -0.17),              // bandana
-    box(0.14, 0.26, 0.12, '#3a2212', 0.32, 0.7, -0.02), box(0.05, 0.1, 0.06, '#222222', 0.32, 0.86, -0.06),   // holster
+    turned(torso, look.body, { sz: 0.66, around: 20 }),
+    turned(vest, look.vest, { sz: 0.69, around: 20, from: Math.PI + 0.5, length: Math.PI * 2 - 1 }),     // open at the front
+    turned([[0.19, 0.83], [0.215, 0.845], [0.215, 0.885], [0.19, 0.9]], LEATHER, { sz: 0.68 }),         // belt
+    box(0.09, 0.065, 0.025, BRASS, 0, 0.866, -0.148),
+    turned([[0.001, 0.72], [0.15, 0.74], [0.19, 0.82], [0.18, 0.86]], look.legs, { sz: 0.66 }),           // seat of the trousers
+    ball(0.085, look.body, -0.23, 1.36, 0, 1, 0.9, 1), ball(0.085, look.body, 0.23, 1.36, 0, 1, 0.9, 1),  // shoulders
+    part(new THREE.CylinderGeometry(0.062, 0.07, 0.1, 10), SKIN, 0, 1.49, 0),
+    ball(0.142, SKIN, 0, head, 0, 0.98, 1.12, 1, 16, 12),
+    ball(0.147, HAIR, 0, head + 0.012, 0.022, 1, 1.1, 0.94, 14, 10),                                      // hair at the back
+    ball(0.028, SKIN, 0, head - 0.012, -0.145, 0.9, 1.25, 1),                                             // nose
+    ...[-1, 1].flatMap(s => [
+      ball(0.016, '#f4ead8', s * 0.05, head + 0.022, -0.128, 1.2, 0.8, 0.8, 8, 6), ball(0.009, '#241610', s * 0.05, head + 0.022, -0.141, 1, 1, 0.7, 8, 6),
+      box(0.055, 0.014, 0.022, HAIR, s * 0.052, head + 0.05, -0.132),                                     // eyebrow
+      ball(0.03, SKIN, s * 0.14, head, 0.005, 0.6, 1.1, 0.8, 8, 6),                                       // ear
+      ...bone([s * 0.006, head - 0.052, -0.142], [s * 0.07, head - 0.072, -0.122], 0.016, 0.006, HAIR, 6),  // moustache
+    ]),
   ];
-  if (team === 'lawmen') parts.push(box(0.12, 0.12, 0.03, '#ffd21f', 0.14, 1.28, -0.18));                  // star
+  const band = part(new THREE.TorusGeometry(0.085, 0.028, 8, 16), scarf, 0, 1.475, 0); band.rotation.x = Math.PI / 2; band.scale.set(1.15, 1.1, 1);
+  const drape = part(new THREE.ConeGeometry(0.11, 0.17, 8), scarf, 0, 1.39, -0.135); drape.rotation.x = Math.PI; drape.scale.set(1, 1, 0.3);
+  parts.push(band, drape,
+    ...bone([0.25, 0.8, -0.02], [0.275, 0.62, -0.02], 0.055, 0.035, '#3a2212', 8), ...bone([0.245, 0.83, -0.04], [0.24, 0.88, -0.085], 0.022, 0.018, '#222222', 6));
+  if (team === 'lawmen') {                                                        // star
+    const star = new THREE.Shape();
+    for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5 + Math.PI / 2, d = i % 2 ? 0.026 : 0.062; star[i ? 'lineTo' : 'moveTo'](Math.cos(a) * d, Math.sin(a) * d); }
+    parts.push(part(new THREE.ExtrudeGeometry(star, { depth: 0.014, bevelEnabled: false }), '#ffd21f', 0.11, 1.28, -0.196));
+  }
   return parts;
-}
-// A limb from one joint to the next.
-const UP = new THREE.Vector3(0, 1, 0);
-function bone(from, to, r0, r1, color) {
-  const a = new THREE.Vector3(...from), b = new THREE.Vector3(...to), d = b.clone().sub(a);
-  const m = part(new THREE.CylinderGeometry(r1, r0, d.length() + 0.04, 7), color);
-  m.position.copy(a).add(b).multiplyScalar(0.5); m.quaternion.setFromUnitVectors(UP, d.normalize());
-  return m;
 }
 // Shoulder, elbow, hand for each arm. 'two': both hands on a long gun; 'one': gun hand out, the other loose.
 const POSES = {
-  one: { right: [[0.37, 1.4, 0], [0.42, 1.14, -0.02], [0.35, 1.14, -0.34]], left: [[-0.37, 1.4, 0], [-0.43, 1.1, 0.02], [-0.43, 0.82, -0.04]] },
-  two: { right: [[0.37, 1.4, 0], [0.45, 1.13, 0.08], [0.17, 1.16, -0.14]], left: [[-0.37, 1.4, 0], [-0.33, 1.13, -0.3], [0, 1.19, -0.5]] },
+  one: { right: [[0.27, 1.37, 0], [0.37, 1.14, -0.02], [0.35, 1.14, -0.34]], left: [[-0.27, 1.37, 0], [-0.37, 1.1, 0.02], [-0.36, 0.82, -0.04]] },
+  two: { right: [[0.27, 1.37, 0], [0.4, 1.13, 0.08], [0.17, 1.16, -0.14]], left: [[-0.27, 1.37, 0], [-0.3, 1.13, -0.3], [0, 1.19, -0.5]] },
 };
 function armParts(look, pose) {
-  return Object.values(POSES[pose]).flatMap(([s, e, h]) => [bone(s, e, 0.085, 0.07, look.body), bone(e, h, 0.07, 0.055, look.body),
-    part(new THREE.BoxGeometry(0.1, 0.11, 0.12), '#e8b88c', ...h)]);
+  return Object.values(POSES[pose]).flatMap(([s, e, h]) => {
+    const towards = (f, v) => e.map((c, i) => c + (v[i] - c) * f), wrist = towards(0.82, h);
+    return [...bone(s, e, 0.078, 0.062, look.body), ...bone(e, wrist, 0.06, 0.047, look.body),
+      ...bone(towards(0.78, h), wrist, 0.054, 0.054, look.body, 9),                                  // cuff
+      ...bone(wrist, h, 0.038, 0.048, SKIN, 8), ball(0.052, SKIN, ...h, 0.95, 0.9, 1.1),
+      ...bone(h, [h[0] - Math.sign(h[0] || 1) * 0.02, h[1] + 0.05, h[2] - 0.03], 0.022, 0.015, SKIN, 6)];  // thumb
+  });
 }
-const tubeZ = (r, length, color, x, y, z) => { const m = part(new THREE.CylinderGeometry(r, r, length, 8), color, x, y, z); m.rotation.x = Math.PI / 2; return m; };
+const tubeZ = (r, length, color, x, y, z) => { const m = part(new THREE.CylinderGeometry(r, r, length, 12), color, x, y, z); m.rotation.x = Math.PI / 2; return m; };
 const HELD = {
-  revolver: () => [tubeZ(0.022, 0.24, '#5a5e66', 0.35, 1.22, -0.5), tubeZ(0.042, 0.09, '#3b3d42', 0.35, 1.2, -0.36), box(0.04, 0.13, 0.06, '#7a4a25', 0.35, 1.12, -0.31)],
-  rifle: () => [tubeZ(0.022, 0.62, '#2b2e36', 0.1, 1.25, -0.63), tubeZ(0.018, 0.5, '#191a1e', 0.1, 1.2, -0.6), box(0.06, 0.07, 0.3, '#946033', 0.1, 1.2, -0.5),
-    box(0.07, 0.11, 0.24, '#c9a227', 0.1, 1.21, -0.22), box(0.07, 0.14, 0.34, '#7a4a25', 0.14, 1.17, 0.04)],
-  shotgun: () => [tubeZ(0.033, 0.6, '#2b2e36', 0.066, 1.25, -0.55), tubeZ(0.033, 0.6, '#2b2e36', 0.134, 1.25, -0.55), box(0.1, 0.06, 0.24, '#946033', 0.1, 1.2, -0.46),
-    box(0.12, 0.11, 0.16, '#6a6e77', 0.1, 1.21, -0.2), box(0.08, 0.14, 0.34, '#7a4a25', 0.14, 1.16, 0.04)],
-  knife: () => [box(0.015, 0.07, 0.3, '#d7dde2', 0.35, 1.16, -0.54), box(0.04, 0.11, 0.03, '#c9a227', 0.35, 1.15, -0.39), box(0.04, 0.05, 0.12, '#4a3320', 0.35, 1.14, -0.32)],
-  dynamite: () => [...[[-0.035, 0], [0.035, 0], [0, -0.05]].map(([x, z]) => part(new THREE.CylinderGeometry(0.036, 0.036, 0.28, 8), '#c0262a', 0.35 + x, 1.2, -0.37 + z)),
+  revolver: () => [tubeZ(0.022, 0.24, '#5a5e66', 0.35, 1.22, -0.5), tubeZ(0.042, 0.09, '#3b3d42', 0.35, 1.2, -0.36), ...bone([0.35, 1.17, -0.32], [0.35, 1.09, -0.28], 0.026, 0.028, '#7a4a25', 8)],
+  rifle: () => [tubeZ(0.022, 0.62, '#2b2e36', 0.1, 1.25, -0.63), tubeZ(0.018, 0.5, '#191a1e', 0.1, 1.2, -0.6), ...bone([0.1, 1.2, -0.64], [0.1, 1.2, -0.38], 0.028, 0.034, '#946033', 8),
+    box(0.07, 0.11, 0.24, '#c9a227', 0.1, 1.21, -0.22), ...bone([0.11, 1.19, -0.1], [0.15, 1.15, 0.18], 0.038, 0.062, '#7a4a25', 8)],
+  shotgun: () => [tubeZ(0.033, 0.6, '#2b2e36', 0.066, 1.25, -0.55), tubeZ(0.033, 0.6, '#2b2e36', 0.134, 1.25, -0.55), ...bone([0.1, 1.2, -0.56], [0.1, 1.2, -0.36], 0.036, 0.045, '#946033', 8),
+    box(0.12, 0.11, 0.16, '#6a6e77', 0.1, 1.21, -0.2), ...bone([0.11, 1.19, -0.1], [0.15, 1.14, 0.18], 0.042, 0.066, '#7a4a25', 8)],
+  knife: () => [box(0.015, 0.07, 0.3, '#d7dde2', 0.35, 1.16, -0.54), box(0.04, 0.11, 0.03, '#c9a227', 0.35, 1.15, -0.39), ...bone([0.35, 1.14, -0.38], [0.35, 1.14, -0.27], 0.022, 0.026, '#4a3320', 8)],
+  dynamite: () => [...[[-0.035, 0], [0.035, 0], [0, -0.05]].map(([x, z]) => part(new THREE.CylinderGeometry(0.036, 0.036, 0.28, 10), '#c0262a', 0.35 + x, 1.2, -0.37 + z)),
     box(0.14, 0.04, 0.12, '#2a1a0e', 0.35, 1.24, -0.39)],
 };
 // A weapon by itself, lying flat: what is left behind for somebody to pick up.
@@ -71,43 +88,99 @@ export function setHeld(group, weapon) {
   if (d.weapon === id) return;
   for (const name of ['arms', 'held']) group.getObjectByName(name)?.removeFromParent();
   const arms = baked(`arms-${d.team}-${pose}`, () => armParts(TEAM_LOOK[d.team] ?? TEAM_LOOK.outlaws, pose)); arms.name = 'arms';
-  group.add(arms); d.weapon = id;
+  d.upper.add(arms); d.weapon = id;
   if (manning) return;
   const held = baked(`held-${id}`, HELD[id]); held.name = 'held';
-  group.add(held);
+  d.upper.add(held);
 }
 function hatParts(style, color) {
   const band = '#5a1a12';
-  if (style === 1) return [tube(0.27, 0.27, 0.04, color, 1.78), tube(0.13, 0.2, 0.2, color, 1.89), tube(0.205, 0.205, 0.05, band, 1.81)];
-  if (style === 2) return [tube(0.55, 0.55, 0.04, color, 1.78), tube(0.08, 0.2, 0.3, color, 1.94), tube(0.19, 0.2, 0.06, band, 1.83)];
-  return [box(0.66, 0.04, 0.66, color, 0, 1.78, 0), box(0.34, 0.2, 0.34, color, 0, 1.9, 0), box(0.35, 0.05, 0.35, band, 0, 1.83, 0)];
+  // Brim and crown turned in one piece, then the band around it.
+  const crown = (profile, r, y, around = 20) => [turned(profile, color, { around }), turned([[r, y], [r * 0.98, y + 0.05]], band, { around })];
+  if (style === 1) return crown([[0.14, 1.75], [0.25, 1.76], [0.27, 1.79], [0.245, 1.79], [0.17, 1.775], [0.168, 1.86], [0.14, 1.93], [0.08, 1.965], [0.001, 1.975]], 0.175, 1.78);
+  if (style === 2) return crown([[0.14, 1.75], [0.45, 1.745], [0.55, 1.8], [0.52, 1.8], [0.4, 1.775], [0.17, 1.78], [0.11, 1.95], [0.075, 2.05], [0.001, 2.065]], 0.175, 1.79, 24);
+  const parts = crown([[0.14, 1.75], [0.34, 1.76], [0.37, 1.81], [0.345, 1.815], [0.29, 1.785], [0.175, 1.78], [0.165, 1.91], [0.13, 1.955], [0.07, 1.935], [0.001, 1.93]], 0.178, 1.79);
+  parts[0].scale.set(1, 1, 1.06);
+  return parts;
 }
-// Built around the hip so that rotating the mesh swings the leg.
+
+// Both legs with boots, standing, in the figure's own coordinates.
 function legParts(look) {
-  return [box(0.19, 0.74, 0.24, look.legs, 0, -0.37, 0), box(0.21, 0.16, 0.34, '#24160c', 0, -0.72, -0.04),
-    box(0.04, 0.04, 0.09, '#d4af37', 0, -0.72, 0.17), box(0.02, 0.09, 0.09, '#d4af37', 0, -0.72, 0.22)];   // boot with spur
+  return [-LEG_X, LEG_X].flatMap(x => [
+    ...bone([x, HIP, 0], [x, KNEE, 0], 0.098, 0.076, look.legs),
+    ...bone([x, KNEE, 0], [x, 0.14, 0], 0.076, 0.06, look.legs),
+    turned([[0.066, 0.02], [0.072, 0.15], [0.084, 0.3], [0.07, 0.3]], LEATHER, { x, around: 10 }),       // boot shaft
+    ...bone([x, 0.068, 0.02], [x, 0.058, -0.15], 0.066, 0.052, LEATHER, 8),                              // foot
+    box(0.11, 0.035, 0.09, '#120b06', x, 0.018, 0.03),                                                    // heel
+    box(0.026, 0.026, 0.06, BRASS, x, 0.085, 0.095), part(new THREE.CylinderGeometry(0.03, 0.03, 0.012, 8).rotateZ(Math.PI / 2), BRASS, x, 0.085, 0.128),   // spur
+  ]);
+}
+// The leg geometry with each point tied to a thigh or a shin (and both around the knee).
+function skinned(look) {
+  const geo = bakeParts(legParts(look)), pos = geo.attributes.position, index = [], weight = [];
+  for (let i = 0; i < pos.count; i++) {
+    const left = pos.getX(i) < 0, lower = THREE.MathUtils.clamp((KNEE + 0.06 - pos.getY(i)) / 0.12, 0, 1);
+    index.push(left ? 1 : 3, left ? 2 : 4, 0, 0); weight.push(1 - lower, lower, 0, 0);
+  }
+  geo.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(index, 4));
+  geo.setAttribute('skinWeight', new THREE.Float32BufferAttribute(weight, 4));
+  return geo;
 }
 
 const cache = new Map();
 const material = new THREE.MeshLambertMaterial({ vertexColors: true });
+const legMaterial = new THREE.MeshLambertMaterial({ vertexColors: true });      // sharing one would rebuild the shader all the time
+const cached = (key, make) => { if (!cache.has(key)) cache.set(key, make()); return cache.get(key); };
 function baked(key, build) {
-  if (!cache.has(key)) cache.set(key, bakeParts(build()));
-  const mesh = new THREE.Mesh(cache.get(key), material);
+  const mesh = new THREE.Mesh(cached(key, () => bakeParts(build())), material);
   mesh.userData.shared = true;                              // geometry and material are reused by everyone
+  return mesh;
+}
+function makeLegs(team, look) {
+  const mesh = new THREE.SkinnedMesh(cached(`legs-${team}`, () => skinned(look)), legMaterial);
+  mesh.name = 'legs'; mesh.userData.shared = true;
+  const make = (name, x, y, parent) => { const b = new THREE.Bone(); b.name = name; b.position.set(x, y, 0); parent?.add(b); return b; };
+  const root = make('root', 0, 0), bones = [root];
+  for (const [side, x] of [['left', -LEG_X], ['right', LEG_X]]) {
+    const thigh = make(`thigh-${side}`, x, HIP, root), shin = make(`shin-${side}`, 0, KNEE - HIP, thigh);
+    bones.push(thigh, shin);
+  }
+  mesh.add(root); root.updateMatrixWorld(true);
+  mesh.bind(new THREE.Skeleton(bones), new THREE.Matrix4());
+  mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.45, 0), 1);      // covers a full stride
   return mesh;
 }
 
 export function makeCowboy(team, hat = 0, scarf = 0, weapon = 'revolver') {
-  const look = TEAM_LOOK[team] ?? TEAM_LOOK.outlaws, group = new THREE.Group();
-  group.add(baked(`body-${team}-${scarf}`, () => bodyParts(team, look, SCARF_COLORS[scarf])));
+  const look = TEAM_LOOK[team] ?? TEAM_LOOK.outlaws, group = new THREE.Group(), upper = new THREE.Group();
+  const body = baked(`body-${team}-${scarf}`, () => bodyParts(team, look, SCARF_COLORS[scarf])); body.name = 'body';
   const hatMesh = baked(`hat-${team}-${hat}`, () => hatParts(hat, look.hat));
-  const legs = [-0.12, 0.12].map(x => { const leg = baked(`leg-${team}`, () => legParts(look)); leg.position.set(x, HIP, 0); return leg; });
-  group.add(hatMesh, ...legs);
-  group.userData = { team, hat, scarf, hatMesh, legs };
+  const legs = makeLegs(team, look);
+  upper.add(body, hatMesh); group.add(upper, legs);
+  group.userData = { team, hat, scarf, hatMesh, upper, bones: legs.skeleton.bones, gait: 0 };
   setHeld(group, weapon);
   return group;
 }
+// Each figure has its own skeleton, which has to be freed when he is taken out of the town.
+export const freeCowboy = model => model.getObjectByName('legs')?.skeleton.dispose();
+
+// Builds every look once while the page loads. In the middle of a fight that could cost a frame.
+export function prepareCowboys() {
+  for (const team of Object.keys(TEAM_LOOK)) for (let i = 0; i < Math.max(SCARF_COLORS.length, HAT_NAMES.length, Object.keys(HELD).length); i++)
+    makeCowboy(team, i % HAT_NAMES.length, i % SCARF_COLORS.length, Object.keys(HELD)[i % Object.keys(HELD).length]);
+}
+export const builtShapes = () => cache.size;
+
+// Call every frame: the stride fades in and out, and a standing man breathes.
 export function walk(model, moving, time) {
-  const swing = moving ? Math.sin(time * 10) * 0.6 : 0;
-  model.userData.legs[0].rotation.x = swing; model.userData.legs[1].rotation.x = -swing;
+  const d = model.userData, dt = Math.min(0.1, Math.max(0, time - (d.walkedAt ?? time - 0.016)));
+  d.walkedAt = time;
+  d.gait += ((moving ? 1 : 0) - d.gait) * Math.min(1, dt * 9);
+  const phase = time * 10, [, thighL, shinL, thighR, shinR] = d.bones;
+  for (const [thigh, shin, p] of [[thighL, shinL, phase], [thighR, shinR, phase + Math.PI]]) {
+    thigh.rotation.x = Math.sin(p) * 0.6 * d.gait;
+    shin.rotation.x = -Math.max(0, Math.cos(p)) * 0.95 * d.gait;                // lifts the foot while the leg swings forward
+  }
+  d.upper.position.y = Math.abs(Math.sin(phase)) * 0.035 * d.gait - 0.015 * d.gait + Math.sin(time * 2) * 0.004 * (1 - d.gait);
+  d.upper.rotation.x = -0.06 * d.gait;                                          // leans into the walk
 }

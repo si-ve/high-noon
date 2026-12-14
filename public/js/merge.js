@@ -53,6 +53,12 @@ export function brightenInside(geometry, rooms = [], factor = 1.6) {
   }
 }
 
+// Darkens whatever touches the ground, which fades up the walls: a cheap stand-in for the light that gets lost in corners.
+export function shadeBases(geometry, factor = 0.7) {
+  const pos = geometry.attributes.position, color = geometry.attributes.color;
+  for (let i = 0; i < pos.count; i++) if (pos.getY(i) < 0.05) color.setXYZ(i, color.getX(i) * factor, color.getY(i) * factor, color.getZ(i) * factor);
+}
+
 // Small helpers to build a baked shape out of coloured parts.
 export const part = (geometry, color, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(geometry, new THREE.MeshLambertMaterial({ color })); m.position.set(x, y, z); return m; };
 export function bakeParts(parts) {

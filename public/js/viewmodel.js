@@ -3,6 +3,7 @@
 // Coordinates are those of the camera: -z is forward, +x right, +y up; the origin is where the gun is balanced.
 import * as THREE from 'three';
 import { bakeParts, part } from './merge.js';
+import { ball, bone } from './shapes.js';
 
 const SKIN = '#d9a27a', SKIN_DARK = '#c48c66', STEEL = '#6a6e77', BLUED = '#2e3036', DARK = '#191a1e', BRASS = '#c9a227', WOOD = '#7a4a25', WOOD_LIGHT = '#946033';
 const paint = new THREE.MeshLambertMaterial({ vertexColors: true });
@@ -10,7 +11,7 @@ const UP = new THREE.Vector3(0, 1, 0);
 
 const box = (w, h, d, color, x, y, z, rx = 0, ry = 0, rz = 0) => { const m = part(new THREE.BoxGeometry(w, h, d), color, x, y, z); m.rotation.set(rx, ry, rz); return m; };
 // A round bar along the view direction.
-const rod = (r, length, color, x, y, z, sides = 10) => { const m = part(new THREE.CylinderGeometry(r, r, length, sides), color, x, y, z); m.rotation.x = Math.PI / 2; return m; };
+const rod = (r, length, color, x, y, z, sides = 16) => { const m = part(new THREE.CylinderGeometry(r, r, length, sides), color, x, y, z); m.rotation.x = Math.PI / 2; return m; };
 // A tapered limb from one point to another.
 function limb(from, to, r0, r1, color, sides = 8) {
   const a = new THREE.Vector3(...from), b = new THREE.Vector3(...to), d = b.clone().sub(a);
@@ -18,6 +19,9 @@ function limb(from, to, r0, r1, color, sides = 8) {
   m.position.copy(a).add(b).multiplyScalar(0.5); m.quaternion.setFromUnitVectors(UP, d.normalize());
   return m;
 }
+// A joint of a finger or thumb, rounded at both ends.
+const finger = (from, to, r0, r1, color) => bone(from, to, r0, r1, color, 8);
+const palm = (w, h, d, x, y, z) => ball(0.5, SKIN, x, y, z, w * 1.25, h * 1.15, d * 1.15, 14, 10);
 function solid(name, parts) {
   const g = new THREE.Group(); g.name = name;
   if (parts.length) g.add(new THREE.Mesh(bakeParts(parts), paint));
@@ -27,8 +31,8 @@ function solid(name, parts) {
 // Forearm from the wrist to the elbow: skin at the wrist, then a rolled shirt sleeve in the team colour.
 function arm(wrist, elbow, sleeve) {
   const at = f => wrist.map((v, i) => v + (elbow[i] - v) * f);
-  const skin = [limb(wrist, at(0.3), 0.034, 0.042, SKIN)];
-  const cloth = bakeParts([limb(at(0.24), at(0.34), 0.062, 0.062, '#ffffff'), limb(at(0.32), elbow, 0.052, 0.072, '#ffffff'), limb(elbow, at(1.5), 0.072, 0.082, '#ffffff')]);
+  const skin = bone(wrist, at(0.3), 0.034, 0.042, SKIN, 12);
+  const cloth = bakeParts([...bone(at(0.25), at(0.33), 0.062, 0.062, '#ffffff', 14), limb(at(0.32), elbow, 0.052, 0.072, '#ffffff', 14), ball(0.056, '#ffffff', ...at(0.6), 1, 1, 1, 12, 8), limb(elbow, at(1.5), 0.072, 0.082, '#ffffff', 14)]);
   cloth.deleteAttribute('color');
   const mesh = new THREE.Mesh(cloth, sleeve); mesh.userData.sleeve = true;
   return { skin, mesh };
@@ -37,53 +41,53 @@ function arm(wrist, elbow, sleeve) {
 function fist(name, grip, elbow, sleeve, axis = 'y', side = 1) {
   const [x, y, z] = grip, skin = [];
   if (axis === 'y') {
-    skin.push(box(0.035, 0.105, 0.085, SKIN, x + side * 0.042, y, z + 0.008));                                         // palm
+    skin.push(palm(0.035, 0.105, 0.085, x + side * 0.042, y, z + 0.008));
     for (let i = 0; i < 4; i++) {                                                                                      // fingers round the front
       const h = y + 0.038 - i * 0.026;
-      skin.push(limb([x + side * 0.048, h, z - 0.028], [x - side * 0.026, h, z - 0.05], 0.015, 0.014, SKIN, 6));
-      skin.push(limb([x - side * 0.026, h, z - 0.05], [x - side * 0.046, h, z - 0.012], 0.014, 0.012, SKIN_DARK, 6));
+      skin.push(...finger([x + side * 0.048, h, z - 0.028], [x - side * 0.026, h, z - 0.05], 0.0135, 0.0125, SKIN));
+      skin.push(...finger([x - side * 0.026, h, z - 0.05], [x - side * 0.046, h, z - 0.012], 0.0125, 0.0108, SKIN_DARK));
     }
-    skin.push(limb([x + side * 0.042, y + 0.05, z + 0.03], [x - side * 0.008, y + 0.072, z + 0.012], 0.022, 0.018, SKIN, 6));   // thumb over the top
-    skin.push(limb([x - side * 0.008, y + 0.072, z + 0.012], [x - side * 0.038, y + 0.066, z - 0.028], 0.018, 0.014, SKIN, 6));
+    skin.push(...finger([x + side * 0.042, y + 0.05, z + 0.03], [x - side * 0.008, y + 0.072, z + 0.012], 0.021, 0.017, SKIN));   // thumb over the top
+    skin.push(...finger([x - side * 0.008, y + 0.072, z + 0.012], [x - side * 0.038, y + 0.066, z - 0.028], 0.017, 0.012, SKIN));
   } else {
-    skin.push(box(0.035, 0.085, 0.11, SKIN, x + side * 0.044, y, z));
+    skin.push(palm(0.035, 0.085, 0.11, x + side * 0.044, y, z));
     for (let i = 0; i < 4; i++) {
       const d = z - 0.04 + i * 0.027;
-      skin.push(limb([x + side * 0.048, y - 0.03, d], [x - side * 0.02, y - 0.052, d], 0.015, 0.014, SKIN, 6));
-      skin.push(limb([x - side * 0.02, y - 0.052, d], [x - side * 0.042, y - 0.012, d], 0.014, 0.012, SKIN_DARK, 6));
+      skin.push(...finger([x + side * 0.048, y - 0.03, d], [x - side * 0.02, y - 0.052, d], 0.0135, 0.0125, SKIN));
+      skin.push(...finger([x - side * 0.02, y - 0.052, d], [x - side * 0.042, y - 0.012, d], 0.0125, 0.0108, SKIN_DARK));
     }
-    skin.push(limb([x + side * 0.03, y + 0.045, z + 0.02], [x - side * 0.034, y + 0.03, z - 0.035], 0.022, 0.015, SKIN, 6));
+    skin.push(...finger([x + side * 0.03, y + 0.045, z + 0.02], [x - side * 0.034, y + 0.03, z - 0.035], 0.021, 0.014, SKIN));
   }
   const wrist = [x + side * 0.038, y - 0.04, z + 0.055], forearm = arm(wrist, elbow, sleeve);
-  skin.push(limb([x + side * 0.042, y - 0.01, z + 0.02], wrist, 0.042, 0.034, SKIN), ...forearm.skin);
+  skin.push(...bone([x + side * 0.042, y - 0.01, z + 0.02], wrist, 0.04, 0.034, SKIN, 12), ...forearm.skin);
   const g = solid(name, skin); g.add(forearm.mesh); return g;
 }
 // The supporting hand under a barrel: palm below, fingers up the far side.
 function cradle(name, at, elbow, sleeve) {
-  const [x, y, z] = at, skin = [box(0.085, 0.032, 0.11, SKIN, x - 0.004, y - 0.05, z)];
+  const [x, y, z] = at, skin = [palm(0.085, 0.032, 0.11, x - 0.004, y - 0.05, z)];
   for (let i = 0; i < 4; i++) {
     const d = z - 0.04 + i * 0.027;
-    skin.push(limb([x + 0.03, y - 0.05, d], [x + 0.058, y - 0.012, d], 0.015, 0.014, SKIN, 6), limb([x + 0.058, y - 0.012, d], [x + 0.05, y + 0.022, d], 0.014, 0.012, SKIN_DARK, 6));
+    skin.push(...finger([x + 0.03, y - 0.05, d], [x + 0.058, y - 0.012, d], 0.0135, 0.0125, SKIN), ...finger([x + 0.058, y - 0.012, d], [x + 0.05, y + 0.022, d], 0.0125, 0.0108, SKIN_DARK));
   }
-  skin.push(limb([x - 0.045, y - 0.045, z + 0.02], [x - 0.056, y + 0.012, z - 0.03], 0.022, 0.014, SKIN, 6));
+  skin.push(...finger([x - 0.045, y - 0.045, z + 0.02], [x - 0.056, y + 0.012, z - 0.03], 0.021, 0.013, SKIN));
   const wrist = [x - 0.05, y - 0.07, z + 0.05], forearm = arm(wrist, elbow, sleeve);
-  skin.push(limb([x - 0.02, y - 0.055, z + 0.02], wrist, 0.04, 0.034, SKIN), ...forearm.skin);
+  skin.push(...bone([x - 0.02, y - 0.055, z + 0.02], wrist, 0.039, 0.034, SKIN, 12), ...forearm.skin);
   const g = solid(name, skin); g.add(forearm.mesh); return g;
 }
 // The free hand that fetches ammunition: a fist with a cartridge in it.
 function loader(at, elbow, sleeve, color) {
   const [x, y, z] = at, forearm = arm([x - 0.03, y - 0.045, z + 0.04], elbow, sleeve);
-  const g = solid('hand-left', [box(0.07, 0.045, 0.08, SKIN, x - 0.012, y - 0.018, z + 0.012), limb([x + 0.012, y - 0.02, z], [x + 0.022, y + 0.012, z - 0.042], 0.016, 0.012, SKIN, 6),
-    limb([x - 0.03, y - 0.008, z - 0.012], [x + 0.008, y + 0.014, z - 0.04], 0.016, 0.012, SKIN, 6), rod(0.013, 0.05, color, x + 0.018, y + 0.012, z - 0.052), ...forearm.skin]);
+  const g = solid('hand-left', [palm(0.07, 0.045, 0.08, x - 0.012, y - 0.018, z + 0.012), ...finger([x + 0.012, y - 0.02, z], [x + 0.022, y + 0.012, z - 0.042], 0.015, 0.011, SKIN),
+    ...finger([x - 0.03, y - 0.008, z - 0.012], [x + 0.008, y + 0.014, z - 0.04], 0.015, 0.011, SKIN), rod(0.013, 0.05, color, x + 0.018, y + 0.012, z - 0.052), ...forearm.skin]);
   g.add(forearm.mesh); g.visible = false; return g;
 }
 
 function revolver(sleeve) {
   const frame = solid('frame', [
-    rod(0.022, 0.27, STEEL, 0, 0.038, -0.19, 8), rod(0.011, 0.19, BLUED, 0, 0.008, -0.15), box(0.012, 0.022, 0.018, BRASS, 0, 0.068, -0.31),
+    rod(0.022, 0.27, STEEL, 0, 0.038, -0.19), rod(0.011, 0.19, BLUED, 0, 0.008, -0.15), box(0.012, 0.022, 0.018, BRASS, 0, 0.068, -0.31),
     box(0.03, 0.014, 0.14, BLUED, 0, 0.066, 0.0), box(0.034, 0.03, 0.13, BLUED, 0, -0.022, 0.0), box(0.046, 0.085, 0.04, STEEL, 0, 0.022, 0.066),
     box(0.01, 0.008, 0.08, BRASS, 0, -0.066, 0.045), box(0.01, 0.04, 0.008, BRASS, 0, -0.048, 0.006), box(0.008, 0.03, 0.008, DARK, 0, -0.045, 0.048, 0.35),
-    box(0.046, 0.15, 0.068, WOOD, 0, -0.092, 0.115, -0.34), box(0.052, 0.022, 0.078, BRASS, 0, -0.165, 0.14, -0.34), rod(0.008, 0.05, BRASS, 0, -0.07, 0.108),
+    ...bone([0, -0.03, 0.094], [0, -0.155, 0.138], 0.028, 0.032, WOOD, 14), box(0.052, 0.022, 0.078, BRASS, 0, -0.165, 0.14, -0.34), rod(0.008, 0.05, BRASS, 0, -0.07, 0.108),
   ]);
   const chambers = [];
   for (let i = 0; i < 6; i++) {
@@ -96,7 +100,7 @@ function revolver(sleeve) {
 }
 function rifle(sleeve) {
   const body = solid('frame', [
-    rod(0.017, 0.56, BLUED, 0, 0.038, -0.41, 8), rod(0.014, 0.5, DARK, 0, 0.004, -0.38), box(0.05, 0.05, 0.25, WOOD_LIGHT, 0, 0.008, -0.27), rod(0.02, 0.02, BRASS, 0, 0.02, -0.4),
+    rod(0.017, 0.56, BLUED, 0, 0.038, -0.41), rod(0.014, 0.5, DARK, 0, 0.004, -0.38), box(0.05, 0.05, 0.25, WOOD_LIGHT, 0, 0.008, -0.27), rod(0.02, 0.02, BRASS, 0, 0.02, -0.4),
     box(0.056, 0.092, 0.2, BRASS, 0, 0.012, -0.03), box(0.058, 0.03, 0.08, '#a88a34', 0, 0.036, -0.03), box(0.01, 0.022, 0.012, DARK, 0, 0.066, -0.66), box(0.034, 0.018, 0.03, DARK, 0, 0.064, -0.12),
     box(0.048, 0.062, 0.14, WOOD, 0, -0.012, 0.13, -0.22), box(0.056, 0.11, 0.24, WOOD, 0, -0.052, 0.3, -0.16), box(0.06, 0.125, 0.025, BLUED, 0, -0.072, 0.425, -0.16),
     box(0.012, 0.035, 0.02, DARK, 0, 0.07, 0.068, -0.5), box(0.008, 0.028, 0.008, DARK, 0, -0.048, 0.035, 0.3),

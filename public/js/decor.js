@@ -12,6 +12,17 @@ export function box(g, w, h, d, color, x, y, z, extra) {
   m.position.set(x, y, z); g.add(m); return m;
 }
 
+// A soft halo around every lamp: one draw call for all of them, and no real light.
+export function glows(g, points) {
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const ctx = c.getContext('2d'), fade = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+  fade.addColorStop(0, 'rgba(255,220,150,0.9)'); fade.addColorStop(0.25, 'rgba(255,170,70,0.35)'); fade.addColorStop(1, 'rgba(255,140,40,0)');
+  ctx.fillStyle = fade; ctx.fillRect(0, 0, 64, 64);
+  const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace;
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(points.flat(), 3));
+  g.add(new THREE.Points(geo, new THREE.PointsMaterial({ map, size: 1.7, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false })));
+}
+
 export function textPlane(text, width, height) {
   const c = document.createElement('canvas'); c.width = 512; c.height = 128;
   const g = c.getContext('2d');
@@ -55,21 +66,13 @@ function solidDoor(g, x, face, dir) {
 
 function cactus(g, x, z, s = 1) {
   const c = '#4f7a3a';
-  box(g, 0.4 * s, 2.4 * s, 0.4 * s, c, x, 1.2 * s, z);
-  box(g, 0.55 * s, 0.22 * s, 0.22 * s, c, x + 0.45 * s, 1.3 * s, z); box(g, 0.22 * s, 0.8 * s, 0.22 * s, c, x + 0.66 * s, 1.65 * s, z);
-  box(g, 0.45 * s, 0.22 * s, 0.22 * s, c, x - 0.4 * s, 1.0 * s, z); box(g, 0.22 * s, 0.6 * s, 0.22 * s, c, x - 0.56 * s, 1.3 * s, z);
-}
-
-function horse(g, x, z, color, facing = 0) {
-  const h = new THREE.Group(); h.position.set(x, 0, z); h.rotation.y = facing;
-  box(h, 0.55, 0.7, 1.5, color, 0, 1.15, 0);
-  for (const lx of [-0.2, 0.2]) for (const lz of [-0.6, 0.6]) box(h, 0.14, 0.85, 0.14, color, lx, 0.42, lz);
-  const neck = box(h, 0.3, 0.8, 0.35, color, 0, 1.65, -0.78); neck.rotation.x = 0.5;
-  box(h, 0.3, 0.3, 0.62, color, 0, 2.02, -1.12);
-  box(h, 0.08, 0.5, 0.45, '#1c120a', 0, 1.8, -0.62);
-  box(h, 0.14, 0.7, 0.14, '#1c120a', 0, 1.0, 0.82);
-  box(h, 0.62, 0.14, 0.55, '#6b1f14', 0, 1.55, 0.05);
-  g.add(h);
+  const stem = (r, length, sx, sy, turn = 0) => {
+    const m = new THREE.Mesh(new THREE.CapsuleGeometry(r * s, length * s, 4, 10), mat(c));
+    m.position.set(x + sx * s, sy * s, z); m.rotation.z = turn; g.add(m);
+  };
+  stem(0.22, 2.1, 0, 1.25);
+  stem(0.12, 0.34, 0.4, 1.3, Math.PI / 2); stem(0.12, 0.62, 0.64, 1.66);
+  stem(0.12, 0.3, -0.36, 1.0, Math.PI / 2); stem(0.12, 0.44, -0.56, 1.3);
 }
 
 export function paintSky(geo, topColor, midColor, lowColor) {
@@ -121,6 +124,7 @@ export function buildDecor(map) {
     box(g, 0.05, 0.6, 0.05, '#222222', x, 3.2, z);
     box(g, 0.34, 0.34, 0.34, '#ffd27a', x, 2.75, z, { emissive: '#ffb23c', emissiveIntensity: 1 });   // glows; no real light (cost)
   }
+  glows(g, [[-20, 2.75, -17], [20, 2.75, -17], [-20, 2.75, 17], [20, 2.75, 17]]);
   for (const x of [-20.5, 20.5]) {
     box(g, 6, 0.1, 0.3, '#3a2414', x, 1.9, -22.8); box(g, 6, 0.1, 0.3, '#3a2414', x, 2.5, -22.8);
     for (let i = 0; i < 12; i++) if (i < 5 || i > 6) box(g, 0.14, 0.34, 0.14, ['#3f7a4a', '#8a5a1e', '#6a2a2a'][i % 3], x - 2.75 + i * 0.5, 2.12, -22.8);
@@ -137,14 +141,12 @@ export function buildDecor(map) {
     }
   }
 
-  // Wheel ruts and pebbles (deterministic)
-  for (const z of [-2.4, -1.0, 4.6, 6.0]) box(g, 60, 0.012, 0.28, '#a9834f', 0, 0.006, z);
+  // Pebbles (deterministic; the wheel ruts are painted on the ground)
   let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   for (let i = 0; i < 160; i++) { const s = 0.06 + rnd() * 0.14; box(g, s, s * 0.5, s, '#9a7b55', -39 + rnd() * 78, s * 0.2, -29 + rnd() * 58); }
 
-  // Cacti tucked into corners, horses behind the spawns, a windmill beyond the wall
+  // Cacti tucked into corners, a windmill beyond the wall
   for (const [x, z, s] of [[-38.6, -28.6, 1.3], [38.6, 28.6, 1.4], [-38.6, 28.4, 1], [38.4, -28.5, 1.1], [-46, -12, 2], [48, 16, 2.4], [8, 38, 2], [-18, -39, 2.2]]) cactus(g, x, z, s);
-  horse(g, -38.8, -18, '#6e4023', Math.PI); horse(g, -38.8, 18, '#2e1d12'); horse(g, 38.8, -18, '#8a6a48', Math.PI); horse(g, 38.8, 18, '#4a2a18');
   box(g, 0.5, 14, 0.5, '#4a2b17', -12, 7, -37);
   for (let k = 0; k < 4; k++) { const blade = box(g, 0.5, 4.2, 0.1, '#d9cfba', -12, 14, -36.6); blade.rotation.z = k * Math.PI / 4; }
 

@@ -5,10 +5,10 @@ import { lookedAt } from './aim.js';
 import { inDuel } from './duel.js';
 import { holdFire } from './showdown.js';
 
-const PULL = Object.freeze({ f: true, b: false, l: false, r: false, j: false });
+const PULL = Object.freeze({ f: true, b: false, l: false, r: false, j: false }), STAND = Object.freeze({ ...PULL, f: false });
 
 export function throwLasso(game, p) {
-  if (!p.alive || !(p.lasso > 0) || !PHASE_RULES[game.phase].fire || p.drinkUntil > 0 || p.roped || inDuel(game, p) || holdFire(game)) return;
+  if (game.paused || !p.alive || !(p.lasso > 0) || !PHASE_RULES[game.phase].fire || p.drinkUntil > 0 || p.roped || inDuel(game, p) || holdFire(game)) return;
   p.lasso = 0;
   const target = lookedAt(game, p, LASSO_RANGE, 0.2, q => q.team !== p.team && !inDuel(game, q));
   const eye = game.eye(p), dir = viewDir(p.yaw, p.pitch);
@@ -22,5 +22,6 @@ export function tickRopes(game) {
     const by = game.players.get(p.roped.by);
     if (!p.alive || !by?.alive || game.time >= p.roped.until || !PHASE_RULES[game.phase].move) { p.roped = null; continue; }
     if (Math.hypot(by.x - p.x, by.z - p.z) > 2) movePlayer(p, PULL, yawToward(p.x, p.z, by.x, by.z), TICK_DT * 1.5, game.map.boxes);
+    else movePlayer(p, STAND, p.yaw, TICK_DT, game.map.boxes);       // close enough: still comes down if caught in the air
   }
 }

@@ -101,7 +101,7 @@ Open `http://localhost:3000/screen` on the host machine and put it on a projecto
 - **Loose guns:** a dead player's rifle or shotgun stays on the ground with its rounds. Walk over it to take it if you carry none; **E** swaps. It is gone with the next round.
 - **Planks:** fences and hitching rails only halve a bullet's damage.
 - **Lasso:** $400, one throw. **X** catches an enemy within 12 m and drags them towards you for 0.8 s; they cannot shoot.
-- **Duel (warm-up only):** look at another player and press **G**; when they press G back, both are placed face to face. Shoot after **DRAW!** — shooting early loses.
+- **Duel (warm-up only):** look at another player and press **G**; when they press G back, both are placed face to face with revolver and knife. Shoot after **DRAW!** — either mouse button before that loses, and there is no shopping during a duel.
 - **Gatling guns (town only):** one on the general store, one on the sheriff's office; crate steps in the back alley lead up. **E** mans it: 40 rounds, then 4 s of cooling.
 - **Steam train (town only):** about every 45 s through the north back alley, announced by its whistle 3 s ahead. It stops bullets and runs over whoever stands on the rails.
 - **Hearing:** shots and steps come from their side, bullets whizz past, wood, sand and stone sound different, an announcer calls the big moments, and when you are badly hurt your heart pounds.
@@ -131,6 +131,7 @@ Headshots do double damage. No friendly fire, except from powder kegs and the bi
 
 ## Troubleshooting the Wi-Fi
 
+- **A laptop stutters:** press **O** and switch off shadows and wood grain.
 - **Windows Firewall:** when Node.js asks for network access on first start, allow it for **Private networks**. If you missed the prompt, allow "Node.js JavaScript Runtime" for Private networks in Windows Defender Firewall settings.
 - Set the Wi-Fi network profile on the host laptop to **Private** (Settings → Network → your Wi-Fi → Network profile type).
 - **Guest Wi-Fi** networks often isolate devices from each other, so players cannot reach the host. Use the normal company network or turn on the host laptop's mobile hotspot.

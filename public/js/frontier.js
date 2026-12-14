@@ -8,7 +8,7 @@ const along = (axis, r, length, color, x, y, z, sides = 10) => {
   if (axis === 'x') m.rotation.z = Math.PI / 2; else if (axis === 'z') m.rotation.x = Math.PI / 2;
   return m;
 };
-const baked = (parts, material) => { const m = new THREE.Mesh(bakeParts(parts), material); m.castShadow = true; return m; };
+const baked = (parts, material) => new THREE.Mesh(bakeParts(parts), material);
 
 // The train, 16 m long around its middle, heading towards +x. `halfWidth` and `height` come from the map's rails.
 export function buildTrain({ halfWidth, height }) {

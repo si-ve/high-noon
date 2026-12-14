@@ -94,7 +94,6 @@ function baked(key, build) {
   if (!cache.has(key)) cache.set(key, bakeParts(build()));
   const mesh = new THREE.Mesh(cache.get(key), material);
   mesh.userData.shared = true;                              // geometry and material are reused by everyone
-  mesh.castShadow = true;
   return mesh;
 }
 

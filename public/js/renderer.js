@@ -8,6 +8,7 @@ import { createDecals } from './decals.js';
 import { makeViewModels } from './viewmodel.js';
 import { createViewLayer } from './viewlayer.js';
 import { LASSO_TIME } from '../../shared/constants.js';
+import { rayWorld } from '../../shared/raycast.js';
 import { buildGatling, buildTrain } from './frontier.js';
 
 const BASE_FOV = 75, MAX_EFFECTS = 180;
@@ -119,7 +120,13 @@ export function createRenderer(canvas) {
   const hemisphere = new THREE.HemisphereLight('#fff0d8', '#b08a60', 1.7); scene.add(hemisphere);
   const sun = new THREE.DirectionalLight('#fff4dd', 1.5); sun.position.set(45, 80, 30); scene.add(sun);
   const fill = new THREE.DirectionalLight('#ffd9b0', 0.55); fill.position.set(-50, 30, -40); scene.add(fill);
-  renderer.shadowMap.enabled = true;
+  // Only the town casts shadows and it never moves, so the shadow map is painted once and again only when something
+  // about it changes. People and other moving things get a soft spot under their feet instead: one draw call for all.
+  renderer.shadowMap.enabled = true; renderer.shadowMap.autoUpdate = false;
+  const repaintShadows = () => { renderer.shadowMap.needsUpdate = true; };
+  const spots = new THREE.InstancedMesh(new THREE.CircleGeometry(0.45, 16).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#000000', transparent: true, opacity: 0.3, depthWrite: false }), 32);
+  spots.count = 0; spots.frustumCulled = false; scene.add(spots);
+  const spot = new THREE.Matrix4(); let solid = [];
   sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.04;
   Object.assign(sun.shadow.camera, { left: -48, right: 48, top: 48, bottom: -48, near: 1, far: 260 });
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(700, 700), new THREE.MeshLambertMaterial({ map: groundTexture() }));
@@ -198,7 +205,7 @@ export function createRenderer(canvas) {
     clearRound();
     if (world) { scene.remove(world); dispose(world); }
     world = new THREE.Group(); scene.add(world); mapId = map.id;
-    kegs.length = 0; textured.length = 0; ambience = null;
+    kegs.length = 0; textured.length = 0; ambience = null; solid = map.boxes.filter(b => b.kind !== 'keg'); repaintShadows();
     buildFrontier(map);
     const wood = new THREE.Group(), stone = new THREE.Group(), outline = [];
     world.add(wood, stone);
@@ -231,7 +238,10 @@ export function createRenderer(canvas) {
     ambience = createAmbience(world, { stage: scene, hemisphere, sunLight: sun, skyMesh: decor.getObjectByName('sky'), sunDisc: decor.getObjectByName('sun'), map });
     if (hour) ambience.setTimeOfDay(hour);
   }
-  const setKegs = blown => kegs.forEach((keg, i) => { keg.geometry = blown.includes(i) ? kegBlown : kegWhole; });
+  const setKegs = blown => kegs.forEach((keg, i) => {
+    const next = blown.includes(i) ? kegBlown : kegWhole;
+    if (keg.geometry !== next) { keg.geometry = next; repaintShadows(); }
+  });
   // nameOf(id) is used to label teammates; enemies never get a tag. The big screen labels everyone.
   function syncPlayers(list, localId, watchedId = null, { myTeam = null, allTags = false, nameOf = () => '' } = {}) {
     const seen = new Set();
@@ -264,6 +274,13 @@ export function createRenderer(canvas) {
       m.position.set(p.x, p.y, p.z); m.rotation.y = p.yaw;
     }
     for (const [id, m] of players) if (!seen.has(id)) { scene.remove(m); dispose(m); players.delete(id); }
+    let n = 0;
+    for (const m of players.values()) {
+      if (!m.visible || n >= 32) continue;
+      const { x, y, z } = m.position, above = y + 0.05, floor = above - rayWorld([x, above, z], [0, -1, 0], solid, above);
+      spots.setMatrixAt(n++, spot.makeTranslation(x, floor + 0.03, z));
+    }
+    spots.count = n; spots.instanceMatrix.needsUpdate = true;
   }
   // A dead cowboy tips over where they stood; the hat goes its own way (farther after a headshot).
   function fall(model, id) {
@@ -303,7 +320,7 @@ export function createRenderer(canvas) {
       addEffect(m, 0.35, (o, f) => { const t = f * 0.35; o.position.set(point[0] + v[0] * t, point[1] + v[1] * t - 4 * t * t, point[2] + v[2] * t); o.rotation.set(t * 20, t * 14, 0); });
     }
   }
-  const setTimeOfDay = name => { hour = name; ambience?.setTimeOfDay(name); };
+  const setTimeOfDay = name => { hour = name; ambience?.setTimeOfDay(name); repaintShadows(); };
   function syncDrops(list = []) {
     const seen = new Set();
     for (const d of list) {
@@ -344,7 +361,7 @@ export function createRenderer(canvas) {
   const setSway = amount => { sway = amount; };     // tipsy from whiskey
   // Shadows and wood grain cost some speed: the settings can switch them off.
   function setFancy(on) {
-    fancy = on; sun.castShadow = on;
+    fancy = on; sun.castShadow = on; repaintShadows();
     for (const [m, texture] of textured) { const map = on ? texture : null; if (m.map !== map) { m.map = map; m.needsUpdate = true; } }
   }
   const shake = amount => { shakeAmount = Math.max(shakeAmount, amount); };

@@ -19,7 +19,7 @@ import { dropGun, dropsView, tickDrops } from './drops.js';
 import { createGatlings, gatlingOf, gatlingView, tickGatlings, toggleGatling } from './gatling.js';
 import { createTrain, solidBoxes, tickTrain, trainView } from './train.js';
 import { throwLasso, tickRopes } from './lasso.js';
-import { challenge, duelDeath, duelTargets, duelView, falseStart, inDuel, resetDuel, tickDuel } from './duel.js';
+import { challenge, duelDeath, endDuelFor, duelTargets, duelView, falseStart, inDuel, resetDuel, tickDuel } from './duel.js';
 import { assignBomb, bombView, createBomb, dropIfCarrier, resetBomb, tickBomb } from './bomb.js';
 import { addMoney, roundPayout, tryBuy } from './economy.js';
 import { explosionDamage, fireHitscan, fireMelee, stepDynamite } from './combat.js';
@@ -174,7 +174,7 @@ export class Game {
     if (!p) return { ok: false, reason: 'unknown-player' };
     if (!TEAMS.includes(team)) return { ok: false, reason: 'invalid' };
     if (this.phase !== 'lobby') return { ok: false, reason: 'not-in-lobby' };
-    p.team = team; this.spawn(p); this.rosterDirty = true;
+    endDuelFor(this, p); p.team = team; this.spawn(p); this.rosterDirty = true;
     return { ok: true };
   }
   shuffleTeams() {
@@ -182,7 +182,7 @@ export class Game {
     const mix = list => { for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(this.rng() * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; } return list; };
     const all = [...this.players.values()];
     const list = [...mix(all.filter(p => !p.bot)), ...mix(all.filter(p => p.bot))];
-    list.forEach((p, i) => { p.team = TEAMS[i % 2]; });
+    list.forEach((p, i) => { endDuelFor(this, p); p.team = TEAMS[i % 2]; });
     for (const p of list) this.spawn(p);
     this.rosterDirty = true;
     return { ok: true };
@@ -191,6 +191,7 @@ export class Game {
     const p = this.players.get(id);
     if (!p) return { ok: false, reason: 'unknown-player' };
     p.idle = 0;
+    if (inDuel(this, p)) return { ok: false, reason: 'in-duel' };        // revolver and knife, nothing else
     return tryBuy(p, item, this.phase);
   }
   switchTeam(id, team) {
@@ -203,6 +204,7 @@ export class Game {
       if (!swap) return { ok: false, reason: 'unbalanced' };
       swap.team = p.team;
     }
+    endDuelFor(this, p); if (swap) endDuelFor(this, swap);
     p.team = team; this.spawn(p); if (swap) this.spawn(swap); this.rosterDirty = true;
     return { ok: true };
   }
@@ -334,10 +336,14 @@ export class Game {
     if (touched) p.idle = 0;
     p.lastYaw = cmd.yaw; p.lastPitch = cmd.pitch;
     p.yaw = cmd.yaw; p.pitch = cmd.pitch; p.lastSeq = cmd.seq;
-    const pressed = cmd.fire && !p.fireHeld; p.fireHeld = cmd.fire === true;
+    p.fireHeld = cmd.fire === true; p.rightHeld = cmd.alt === true;
     const used = cmd.use === true && !p.useKey; p.useKey = cmd.use === true;
     if (!p.alive || p.roped) return;
-    if (pressed && inDuel(this, p) && !this.duel.drawn) return falseStart(this, p);
+    if (inDuel(this, p)) {                                              // either mouse button before DRAW is a false start
+      if (!cmd.fire && !cmd.alt) p.holdover = false;
+      else if (p.holdover) cmd = { ...cmd, fire: false, alt: false };
+      else if (!this.duel.drawn) return falseStart(this, p);
+    }
     if (used) toggleGatling(this, p);
     const gatling = gatlingOf(this, p);
     if (gatling) {                                                        // behind the Gatling: look around and fire, nothing else

@@ -4,7 +4,7 @@ import { yawToward } from '../shared/physics.js';
 import { lookedAt } from './aim.js';
 import { resetLoadout } from './player.js';
 
-const OPEN_FOR = 8, DRAW_AFTER = 3, GIVE_UP = 10;
+const OPEN_FOR = 8, DRAW_AFTER = 3, GIVE_UP = 10, ASK_AGAIN = 2;
 const SPOTS = [[-23, -5.5], [-11, -5.5]];
 
 export const inDuel = (game, p) => !!game.duel && (game.duel.a === p.id || game.duel.b === p.id);
@@ -20,19 +20,27 @@ export function duelTargets(game, p, players) {
   return players.filter(q => q.id === other).map(q => ({ id: q.id, team: 'duel', alive: q.alive, x: q.x, y: q.y, z: q.z }));
 }
 
+// Teams are being changed: the duel is off and both may walk again.
+export function endDuelFor(game, p) { if (inDuel(game, p)) finish(game, null, null, 'left'); }
 // The duel key: answers an open challenge, otherwise challenges whoever is in view.
 export function challenge(game, p) {
   if (game.phase !== 'lobby' || !p.alive || game.duel) return;
   const call = game.challenges.get(p.id), other = call && game.players.get(call.from);
   if (other?.alive && call.until >= game.time) return start(game, other, p);
+  if (game.time < (p.challengeAt ?? 0)) return;                    // every challenge rings a bell for somebody: not over and over
   const target = lookedAt(game, p, DUEL_RANGE, 0.25);
   if (!target) return;
+  const open = game.challenges.get(target.id);
+  if (open?.from === p.id && open.until >= game.time) return;
+  p.challengeAt = game.time + ASK_AGAIN;
   game.challenges.set(target.id, { from: p.id, until: game.time + OPEN_FOR, botAt: target.bot ? game.time + 1 : null });
   game.events.push({ type: 'challenge', from: p.id, to: target.id });
 }
 function start(game, a, b) {
   const spots = game.map.duel ?? SPOTS;
+  for (const gun of game.gatlings) if (gun.by === a.id || gun.by === b.id) gun.by = null;
   [a, b].forEach((p, i) => {
+    p.holdover = p.fireHeld || p.rightHeld;                        // a button already down counts only once it has been let go
     resetLoadout(p); p.roped = null;
     game.spawn(p, [spots[i][0], 0, spots[i][1]]);
     p.yaw = yawToward(...spots[i], ...spots[1 - i]);

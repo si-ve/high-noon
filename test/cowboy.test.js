@@ -2,6 +2,7 @@ import { test } from 'node:test'; import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { makeCowboy, setHeld } from '../public/js/cowboy.js';
 import { bakeStatic, part } from '../public/js/merge.js';
+import { buildGatling, buildTrain } from '../public/js/frontier.js';
 
 const named = (g, n) => g.getObjectByName(n);
 const front = mesh => { mesh.geometry.computeBoundingBox(); return mesh.geometry.boundingBox.min.z; };
@@ -27,6 +28,10 @@ test('a cowboy costs few draw calls and shares its shapes with others', () => {
 test('behind the Gatling he holds it with empty hands reaching forward', () => {
   const c = makeCowboy('outlaws', 0, 0, 'revolver'); setHeld(c, 'gatling');
   assert.equal(named(c, 'held'), undefined); assert.ok(front(named(c, 'arms')) < -0.4);
+});
+test('nothing that moves casts a real shadow: the shadow map is painted once per map', () => {
+  for (const [what, model] of [['cowboy', makeCowboy('outlaws', 0, 0, 'rifle')], ['train', buildTrain({ halfWidth: 1.1, height: 3 })], ['gatling', buildGatling()]])
+    model.traverse(o => assert.ok(!o.castShadow, `${what} casts a shadow`));
 });
 test('an unknown weapon is shown as a revolver', () => {
   const c = makeCowboy('outlaws', 0, 0, 'bottle'); assert.ok(named(c, 'held'));

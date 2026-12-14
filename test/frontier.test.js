@@ -200,3 +200,82 @@ test('crate steps lead up to both Gatling roofs', () => {
     assert.equal(climber.y, gun.y, `side ${side}: reached ${climber.y} at ${climber.x.toFixed(1)},${climber.z.toFixed(1)}`);
   }
 });
+
+// ---- findings of the branch review ----
+const early = g => of(g.events, 'duelOver').map(e => e.reason);
+test('the right mouse button cannot be used to shoot before DRAW', () => {
+  const { g, a, b } = duel();
+  send(g, a, { ...toward(a, b), alt: true }); advance(g, 1);
+  assert.equal(of(g.events, 'shot').length, 0); assert.deepEqual(early(g), ['early']); assert.equal(a.deaths, 1); assert.equal(b.hp, 100);
+});
+test('a trigger held into the duel neither loses it nor shoots until it is pressed again', () => {
+  const d = challenge(), { g, a, b } = d;
+  send(g, b, { ...toward(b, a), fire: true }); g.drainEvents(); g.challenge(b.id);
+  for (let i = 0; i < 180; i++) send(g, b, { ...toward(b, a), fire: true });       // held all the way past DRAW
+  assert.equal(of(g.events, 'duelDraw').length, 1); assert.equal(of(g.events, 'shot').length, 0); assert.ok(g.duel);
+  send(g, b, toward(b, a)); send(g, b, { ...toward(b, a), fire: true });
+  assert.equal(of(g.events, 'shot').length, 1);
+});
+test('duellists can neither shop nor pick anything up', () => {
+  const { g, a } = duel();
+  assert.deepEqual(g.buy(a.id, 'shotgun'), { ok: false, reason: 'in-duel' }); assert.equal(g.buy(a.id, 'lasso').ok, false);
+  g.drops.set(7, { id: 7, weapon: 'rifle', state: { mag: 8, reserve: 8 }, x: a.x, y: a.y, z: a.z, until: g.time + 20 });
+  send(g, a, {});
+  assert.equal(a.weapons.rifle, undefined); assert.equal(a.weapons.shotgun, undefined); assert.equal(g.drops.size, 1);
+});
+test('accepting a duel takes the gunner off the Gatling, which fires no more', () => {
+  const g = new Game({ config: FAST, map: FRONTIER, rng: () => 0.5 });
+  const a = g.addPlayer('A').player, b = g.addPlayer('B').player;
+  place(a, 0, 0); place(b, 0, -10); useE(g, a);
+  send(g, b, toward(b, a)); g.challenge(b.id);
+  send(g, a, { ...toward(a, b), fire: true }); g.drainEvents(); g.challenge(a.id);
+  send(g, a, { ...toward(a, b), fire: true });
+  assert.ok(g.duel); assert.equal(g.gatlings[0].by, null); assert.equal(of(g.events, 'shot').length, 0);
+});
+test('a challenge cannot be sent over and over', () => {
+  const { g, a } = challenge();
+  for (let i = 0; i < 20; i++) g.challenge(a.id);
+  assert.equal(of(g.events, 'challenge').length, 1);
+  advance(g, 9); place(a, 0, -15); send(g, a, toward(a, g.players.get(2))); g.challenge(a.id);
+  assert.equal(of(g.events, 'challenge').length, 2, 'once the first has lapsed he may ask again');
+});
+test('shuffling or moving teams ends a duel and frees both', () => {
+  for (const change of [(g) => g.shuffleTeams(), (g, a) => g.moveToTeam(a.id, a.team === 'lawmen' ? 'outlaws' : 'lawmen'), (g, a) => g.switchTeam(a.id, a.team === 'lawmen' ? 'outlaws' : 'lawmen')]) {
+    const { g, a, b } = duel(); assert.equal(change(g, a, b).ok, true);
+    assert.equal(g.duel, null);
+    const { x, z } = a; send(g, a, { keys: { f: true } }); assert.ok(a.x !== x || a.z !== z, 'can walk again');
+  }
+});
+test('no lasso is thrown while the match is paused', () => {
+  const { game, a, b } = liveGame();
+  place(a, 0, 0); place(b, 0, -8); a.lasso = 1; send(game, a, toward(a, b)); game.setPaused(true);
+  game.lasso(a.id);
+  assert.equal(a.lasso, 1); assert.equal(b.roped ?? null, null);
+});
+test('somebody lassoed in mid-air still comes down', () => {
+  const { game, a, b } = roping(1.5); game.lasso(a.id); assert.ok(b.roped);
+  b.y = 1.2; b.onGround = false;
+  for (let i = 0; i < 20; i++) send(game, b, {});
+  assert.ok(b.roped, 'still caught'); assert.equal(b.y, 0);
+});
+test('pressing E to defuse or plant does not swap the gun for one lying there', () => {
+  const { game, a, b } = liveGame();
+  b.weapons.rifle = { mag: 8, reserve: 8 };
+  Object.assign(game.bomb, { state: 'planted', carrier: null, x: b.x, y: 0, z: b.z, explodeAt: game.time + 30 });
+  game.drops.set(1, { id: 1, weapon: 'shotgun', state: { mag: 2, reserve: 2 }, x: b.x, y: 0, z: b.z, until: Infinity });
+  send(game, b, { use: true });
+  assert.ok(b.weapons.rifle && !b.weapons.shotgun);
+  place(a, 0, 3); a.weapons.rifle = { mag: 8, reserve: 8 }; Object.assign(game.bomb, { state: 'carried', carrier: a.id });
+  game.drops.set(1, { id: 1, weapon: 'shotgun', state: { mag: 2, reserve: 2 }, x: 0, y: 0, z: 3, until: Infinity });
+  send(game, a, { use: true });
+  assert.ok(a.weapons.rifle && !a.weapons.shotgun, 'planting');
+});
+test('a gun dropped in mid-air lies on whatever is below', () => {
+  const crate = { min: [5, 0, 5], max: [6, 1, 6], color: '#888888', kind: 'cover' };
+  for (const [x, z, floor] of [[0, 0, 0], [5.5, 5.5, 1]]) {
+    const { game, a, b } = liveOn({ ...TEST_MAP, boxes: [...TEST_MAP.boxes, crate] });
+    place(a, x, z); a.y = floor + 1.1; a.weapons.rifle = { mag: 1, reserve: 1 };
+    game.applyDamage(b, a, 999, false, 'rifle');
+    assert.equal([...game.drops.values()][0].y, floor);
+  }
+});

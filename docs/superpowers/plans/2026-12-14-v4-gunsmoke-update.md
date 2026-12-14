@@ -29,7 +29,7 @@
 - [x] **T4 Sound (21–25)** `public/js/soundscape.js` (pure): `locate(yaw, from, to)`, `nearMiss(from, end, head)`, `materialAt(point, boxes)`,
       `announce(event, view)`, `lowHealth(hp)`; `audio.js` gets panning, whiz, impacts, voice, heartbeat. Test: `test/soundscape.test.js`.
 - [x] **T5 Aim, recoil, recap (11, 12, 15)** `protocol` `aim`; `public/js/recoil.js`; kill event carries `dist`, `killerHp`. Test: `test/gunplay.test.js`.
-- [ ] **T6 Pickups and wallbang (13, 14)** `server/drops.js`; `shared/map.js` marks `thin`; `combat.js` halves damage through it. Test: `test/gunplay.test.js`.
+- [x] **T6 Pickups and wallbang (13, 14)** `server/drops.js`; `shared/map.js` marks `thin`; `combat.js` halves damage through it. Test: `test/gunplay.test.js`.
 - [ ] **T7 Lasso and duel (16, 19)** `server/lasso.js`, `server/duel.js`. Test: `test/frontier.test.js`.
 - [ ] **T8 Train and Gatling (17, 18)** `shared/train.js`, `server/train.js`, `server/gatling.js`. Test: `test/frontier.test.js`.
 - [ ] **T9 Devil's Mine (20)** `shared/maps.js`, `shared/mine.js`, admin choice, client rebuild, `public/js/decor-mine.js`. Test: `test/maps.test.js`.

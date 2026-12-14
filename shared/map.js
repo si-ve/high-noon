@@ -74,6 +74,9 @@ add([-3, 5, -6], [3, 8, 6], '#6b4423', 'prop');
 const outlaws = [], lawmen = [];
 for (const x of [-34, -31]) for (const z of [-6, -2, 2, 6]) { outlaws.push([x, 0, z]); lawmen.push([-x, 0, z]); }
 
+// Fences and hitching rails are only planks: bullets go through them.
+for (const b of boxes) if (b.kind === 'prop' && b.max[1] <= 1.2 && Math.min(b.max[0] - b.min[0], b.max[2] - b.min[2]) <= 0.5) b.thin = true;
+
 export const MAP = {
   name: 'Dusty Gulch',
   size: { minX: -40, maxX: 40, minZ: -30, maxZ: 30 },

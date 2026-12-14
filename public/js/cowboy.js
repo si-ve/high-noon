@@ -56,6 +56,14 @@ const HELD = {
   dynamite: () => [...[[-0.035, 0], [0.035, 0], [0, -0.05]].map(([x, z]) => part(new THREE.CylinderGeometry(0.036, 0.036, 0.28, 8), '#c0262a', 0.35 + x, 1.2, -0.37 + z)),
     box(0.14, 0.04, 0.12, '#2a1a0e', 0.35, 1.24, -0.39)],
 };
+// A weapon by itself, lying flat: what is left behind for somebody to pick up.
+export function droppedGun(weapon) {
+  const id = HELD[weapon] ? weapon : 'revolver', gun = baked(`held-${id}`, HELD[id]), flat = new THREE.Group();
+  gun.geometry.computeBoundingBox();
+  const centre = gun.geometry.boundingBox.getCenter(new THREE.Vector3());
+  gun.position.copy(centre).negate(); flat.add(gun); flat.rotation.z = Math.PI / 2;
+  return flat;
+}
 // Puts a weapon into the cowboy's hands (arms posed to match). Anything unknown is shown as the revolver.
 export function setHeld(group, weapon) {
   const id = HELD[weapon] ? weapon : 'revolver', d = group.userData, pose = id === 'rifle' || id === 'shotgun' ? 'two' : 'one';

@@ -19,7 +19,7 @@ import { deathRecap, hitAngle, musicFor, nextSlot, roundText, streakText, surfac
 import { createRecoil } from './recoil.js';
 import { announce, locate, lowHealth, materialAt, nearMiss } from './soundscape.js';
 import { MAP } from '../../shared/map.js';
-import { EYE_HEIGHT, PHASE_RULES, TEAM_NAMES, TICK_DT, WALK_SPEED } from '../../shared/constants.js';
+import { EYE_HEIGHT, PICKUP_RANGE, PHASE_RULES, TEAM_NAMES, TICK_DT, WALK_SPEED } from '../../shared/constants.js';
 import { moveSpread, WEAPONS } from '../../shared/weapons.js';
 
 const $ = id => document.getElementById(id);
@@ -162,6 +162,7 @@ function handleEvent(e) {
     case 'wanted': hud.poster(e.id === S.id ? 'YOU' : nameOf(e.id), e.amount); audio.whistle(); break;
     case 'bounty': hud.addKill(`★ ${nameOf(e.id)} collects the $${e.amount} bounty on ${nameOf(e.target)}`); if (e.id === S.id) audio.coins(); break;
     case 'drink': if (e.id === S.id) audio.gulp(); break;
+    case 'pickup': if (e.id === S.id) audio.reload(); break;
     case 'keg': renderer.explosion(e.pos); audio.explosion(dist(e.pos), heard(e.pos)); renderer.shake(Math.max(0, 0.7 - dist(e.pos) / 20)); break;
     default: break;
   }
@@ -171,7 +172,7 @@ function onSnap(snap) {
   const prevPhase = S.phase, wasAlive = S.lastAlive, prevTeam = S.team;
   S.snap = snap; S.phase = snap.phase; S.lastAlive = snap.me.alive; S.team = snap.me.team; S.lastSnapAt = performance.now();
   interp.push(snap.time * 1000, snap.players, performance.now());
-  renderer.syncDynamites(snap.dyn);
+  renderer.syncDynamites(snap.dyn); renderer.syncDrops(snap.drops);
   renderer.setKegs(snap.kegs);
   $('game').classList.toggle('showdown', !!snap.showdown);
   const corr = predictor.reconcile(snap.me, snap.ack, { boxes: MAP.boxes, canMove: canMove() });
@@ -295,6 +296,14 @@ function objectiveTexts(me, bomb) {
   return out;
 }
 
+// Plus what can be done right here.
+function prompts(me, bomb) {
+  const out = objectiveTexts(me, bomb), b = predictor.body;
+  const gun = me.alive && (me.weapons.rifle || me.weapons.shotgun) && S.snap.drops.find(d => Math.hypot(b.x - d.x, b.z - d.z) <= PICKUP_RANGE);
+  if (gun && !out.prompt) out.prompt = `E: take the ${WEAPONS[gun.weapon].name}`;
+  return out;
+}
+
 const indoors = p => !!p && MAP.interiors.some(r => p.x >= r.min[0] && p.x <= r.max[0] && p.z >= r.min[2] && p.z <= r.max[2]);
 function playAmbientSounds(dt, me, others, bomb) {
   audio.ambient(dt, S.cam);
@@ -369,7 +378,7 @@ function frame(now) {
       spread: moveSpread(Math.hypot(body.vx, body.vz), body.onGround),
       alive: me.alive, hp: me.hp, team: me.team, current: me.current, weapons: me.weapons, money: me.money, phase: S.phase,
       timeLeft: S.snap.timeLeft, fuse: bomb.state === 'planted' && S.phase === 'live' ? bomb.timeLeft : null, round: S.snap.round, roundsToWin: S.snap.roundsToWin,
-      score: S.snap.score, reloading: me.reloading, zoomed, progress: me.alive ? bomb.progress : 0, ...objectiveTexts(me, bomb),
+      score: S.snap.score, reloading: me.reloading, zoomed, progress: me.alive ? bomb.progress : 0, ...prompts(me, bomb),
       whiskey: me.whiskey, drinking: me.drinking,
     });
     hud.fade(dt);

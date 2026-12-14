@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { buildDecor } from './decor.js';
 import { bakeParts, bakeStatic, brightenInside, part } from './merge.js';
-import { makeCowboy, setHeld, TEAM_LOOK, walk } from './cowboy.js';
+import { droppedGun, makeCowboy, setHeld, TEAM_LOOK, walk } from './cowboy.js';
 import { createAmbience } from './ambience.js';
 import { createDecals } from './decals.js';
 import { makeViewModels } from './viewmodel.js';
@@ -118,7 +118,7 @@ export function createRenderer(canvas) {
   let booming = false, flashUntil = 0, clock = 0, zoom = null, shakeAmount = 0;
 
   const matCache = new Map(), mapGroup = new THREE.Group(); scene.add(mapGroup);
-  const players = new Map(), dynamites = new Map(), effects = [];
+  const players = new Map(), dynamites = new Map(), drops = new Map(), effects = [];
   const bomb = bundle(); bomb.visible = false; scene.add(bomb);
   const decals = createDecals(scene), corpses = [], headshots = new Set();
   let ambience = null;
@@ -239,6 +239,16 @@ export function createRenderer(canvas) {
     }
   }
   const setTimeOfDay = name => ambience?.setTimeOfDay(name);
+  function syncDrops(list = []) {
+    const seen = new Set();
+    for (const d of list) {
+      seen.add(d.id);
+      if (drops.has(d.id)) continue;
+      const gun = droppedGun(d.weapon), holder = new THREE.Group().add(gun);
+      holder.position.set(d.x, d.y + 0.07, d.z); holder.rotation.y = d.id * 2.4; scene.add(holder); drops.set(d.id, holder);
+    }
+    for (const [id, m] of drops) if (!seen.has(id)) { scene.remove(m); drops.delete(id); }          // shapes are shared with the cowboys
+  }
   function syncDynamites(list) {
     const seen = new Set();
     for (const d of list) {
@@ -359,7 +369,7 @@ export function createRenderer(canvas) {
   const stats = () => ({
     remotePlayers: [...players.values()].filter(m => m.visible).length, effects: effects.length,
     nameTags: [...players.values()].filter(m => m.visible && m.userData.tag).length, bombVisible: bomb.visible, fov: camera.fov, stars: [...players.values()].filter(m => m.visible && m.userData.star).length, blownKegs: kegs.filter(k => k.geometry === kegBlown).length,
-    drawCalls: renderer.info.render.calls, holding: view.weapon, marks: marks.size, bubbles: bubbles.size, decals: decals.count, corpses: corpses.length, hour: ambience?.hour, pointLights: countPointLights(),
+    drops: drops.size, drawCalls: renderer.info.render.calls, holding: view.weapon, marks: marks.size, bubbles: bubbles.size, decals: decals.count, corpses: corpses.length, hour: ambience?.hour, pointLights: countPointLights(),
   });
-  return { buildMap, syncPlayers, syncDynamites, setBomb, setCamera, setViewModel, setViewState, setSleeve, setFancy, setZoom, setSway, setKegs, setTimeOfDay, bulletHole, noteHeadshot, clearRound, ping, say, shake, tracer, muzzleFlash, flashAt, explosion, bigExplosion, render, resize, stats };
+  return { buildMap, syncPlayers, syncDynamites, syncDrops, setBomb, setCamera, setViewModel, setViewState, setSleeve, setFancy, setZoom, setSway, setKegs, setTimeOfDay, bulletHole, noteHeadshot, clearRound, ping, say, shake, tracer, muzzleFlash, flashAt, explosion, bigExplosion, render, resize, stats };
 }

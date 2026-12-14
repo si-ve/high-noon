@@ -14,6 +14,7 @@ import { computeAwards } from './awards.js';
 import { BOT_NAMES, newBrain, thinkBot } from './bots.js';
 import { finishDrink, resetDrink, startDrink } from './whiskey.js';
 import { randomSpot } from './warmup.js';
+import { dropGun, dropsView, tickDrops } from './drops.js';
 import { assignBomb, bombView, createBomb, dropIfCarrier, resetBomb, tickBomb } from './bomb.js';
 import { addMoney, roundPayout, tryBuy } from './economy.js';
 import { explosionDamage, fireHitscan, fireMelee, stepDynamite } from './combat.js';
@@ -33,7 +34,7 @@ export class Game {
     this.time = 0; this.tickCount = 0;
     this.rounds = createRoundState(this.cfg);
     this.players = new Map(); this.dynamites = new Map(); this.bomb = createBomb();
-    this.showdown = createShowdown(); this.blownKegs = new Set();
+    this.showdown = createShowdown(); this.blownKegs = new Set(); this.drops = new Map(); this.nextDropId = 1;
     this.departed = new Map(); this.paused = false;
     this.events = []; this.rosterDirty = false;
     this.onMatchEnd = null;                       // (everyone who played, winning team)
@@ -205,7 +206,7 @@ export class Game {
         moving: p.alive && !p.sneaking && p.onGround && (p.vx !== 0 || p.vz !== 0),
       })),
       dyn: [...this.dynamites.values()].map(d => ({ id: d.id, x: d.x, y: d.y, z: d.z })),
-      bomb: bombView(this, viewer),
+      bomb: bombView(this, viewer), drops: dropsView(this),
       showdown: showdownView(this), kegs: [...this.blownKegs],
     };
   }
@@ -238,12 +239,12 @@ export class Game {
         rewardShowdown(this, e.team);
         for (const p of this.players.values()) addMoney(p, roundPayout(p.team === e.team, this.rounds.lossStreak[p.team]));
       } else if (e.type === 'phase' && e.phase === 'lobby') {
-        this.dynamites.clear();
+        this.dynamites.clear(); this.drops.clear();
         for (const p of this.players.values()) { resetLoadout(p); resetWanted(p); this.spawn(p); }
         resetBomb(this); resetShowdown(this); this.blownKegs.clear();
         this.rosterDirty = true;
       } else if (e.type === 'phase' && e.phase === 'freeze') {
-        this.dynamites.clear();
+        this.dynamites.clear(); this.drops.clear();
         for (const p of this.players.values()) {
           if (!p.alive && !p.keepLoadout) resetLoadout(p);
           p.keepLoadout = false;
@@ -290,6 +291,7 @@ export class Game {
       stepDynamite(d, dt, this.map.boxes);
       if (this.time >= d.explodeAt) this.explode(id, d);
     }
+    tickDrops(this);
     tickBomb(this, dt);
     tickShowdown(this);
     const alive = { outlaws: 0, lawmen: 0 };
@@ -353,7 +355,7 @@ export class Game {
     if (target.brain && attacker) target.brain.attacker = attacker.id;       // a bot turns on whoever hit it
     this.events.push({ type: 'hit', attacker: attacker?.id ?? null, target: target.id, damage, headshot, from });
     if (target.hp > 0) return;
-    dropIfCarrier(this, target);
+    dropIfCarrier(this, target); dropGun(this, target);
     target.hp = 0; target.alive = false; target.deaths++;
     if (attacker) { attacker.kills++; addMoney(attacker, WEAPONS[weaponId]?.killReward ?? 300); }
     if (this.phase !== 'lobby') {

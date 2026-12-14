@@ -79,7 +79,7 @@ async function refresh() {
 
 function onSnap(m) {
   snap = m; interp.push(m.time * 1000, m.players, performance.now());
-  renderer.syncDynamites(m.dyn); renderer.setKegs(m.kegs);
+  renderer.syncDynamites(m.dyn); renderer.setKegs(m.kegs); renderer.syncDrops(m.drops);
   if (phase !== m.phase) {
     phase = m.phase;
     if (phase === 'freeze' || phase === 'lobby') { renderer.clearRound(); if (phase === 'freeze') awards = []; }

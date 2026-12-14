@@ -1,0 +1,48 @@
+# High Noon – host checklist
+
+## The day before (20 minutes, needs internet once)
+
+- [ ] [Node.js](https://nodejs.org) 20 or newer is installed on the host laptop.
+- [ ] Start the server once (`start-server.bat`, `start-server.command` or `./start-server.sh`), so that it downloads what it needs. When the system asks, **allow network access** (Windows: Private networks).
+- [ ] Join from one other laptop **and** one phone over the Wi-Fi you will use. Guest networks often block this; if so, use the laptop's own hotspot.
+- [ ] Play one short match (admin page → **Quick**, **Add bot** a few times, **Start match**).
+
+## In the room
+
+- [ ] Host laptop on its **charger**, and set to never sleep while plugged in.
+- [ ] Wi-Fi profile **Private**. Close video calls, downloads, cloud sync.
+- [ ] Projector or TV shows `http://localhost:3000/screen`, facing the audience and not the players. It shows everybody's position.
+- [ ] Spare mice. Players without one are at a disadvantage.
+- [ ] Sound: players use headphones, or the room gets loud.
+
+## 15 minutes before
+
+- [ ] Start the server. Open `http://localhost:3000/admin` (only works on the host laptop).
+- [ ] Guests scan the QR code on the big screen or on the admin page, or type the address the server printed.
+- [ ] Unsure about a device? Open the address with `/check` behind it: it says whether it is ready.
+- [ ] Phones are held sideways. iPhone: Share → Add to Home Screen gives full screen.
+- [ ] Everybody rides in and tries the warm-up: **B** (phone: 🛒) gives free guns, **H** (phone: ?) explains.
+
+## Running a match (admin page)
+
+1. Pick the map and the length (**Quick**, **Standard**, **Long**).
+2. **Shuffle teams** if old hands sit together. Add bots until the teams are full enough.
+3. **Start match**. **Pause** for the pizza. **Stop match** goes back to the warm-up.
+4. After the match the big screen shows the awards; start the next one when the room is ready.
+
+## When something goes wrong
+
+| Problem | What to do |
+|---|---|
+| Nobody can reach the address | Same Wi-Fi? Firewall allowed? Guest network? Try the laptop's hotspot. |
+| One device cannot | Open `/check` on it. Try another browser. |
+| It stutters for one player | Settings (**O** or ⚙): Graphics **Low**, frame rate limit 30. Charger in. |
+| It stutters for everybody | Host on charger? Close programs on the host. Move closer to the router. |
+| A player dropped out | They open the address again with the same browser and keep team, money and score. |
+| The server window was closed | Start it again; players reload. A running match is lost. |
+| Port 3000 is taken | By an old High Noon server: the start script offers to restart it. By another program: see *Troubleshooting* in the README. |
+
+## Afterwards
+
+- [ ] Stop the server (`start-server.bat stop` or `./start-server.sh stop`).
+- [ ] The all-time list is kept in `data/leaderboard.json`.

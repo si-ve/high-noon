@@ -21,7 +21,7 @@ everything after it stays local until the user says so.
 - [x] 16 Quality presets Low/Medium/High, automatic step-down from measured frame time, FPS cap
 - [x] 6 Balance teams by device (`touch` on join, phones split evenly, mark them on the scoreboard)
 - [x] 27 `/check` page: 3D, frame rate, ping, sound button, green/red verdict
-- [ ] 28 `docs/host-checklist.md`, one printable page
+- [x] 28 `docs/host-checklist.md`, one printable page
 - [ ] 2 Real-device checklist in the README (the test itself needs people with an iPhone and an Android)
 
 ## 2. Then

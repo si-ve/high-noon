@@ -8,6 +8,8 @@ A Counter-Strike-1.6-style team shooter in a western town, for team events. One 
 
 ## Host quick start
 
+For the day itself there is a one-page [host checklist](docs/host-checklist.md).
+
 1. Install [Node.js](https://nodejs.org) 20 or newer (24 is tested).
 2. Start the server from this folder. The first start downloads two libraries, so it needs internet.
    - **Windows:** double-click `start-server.bat`.

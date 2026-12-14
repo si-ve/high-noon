@@ -69,7 +69,7 @@ const heard = p => locate(S.camYaw, S.cam, p);      // which side a sound comes 
 function useMap(id) {
   if (id === level.id) return;
   level = mapById(id);
-  renderer.buildMap(level); minimap = createMinimap($('minimap'), level); audio.setTown(level.id === 'gulch');
+  renderer.buildMap(level); minimap = createMinimap($('minimap'), level); audio.setTown(level.id === 'gulch'); freecam.setBounds(level.size);
   S.pings.clear();
 }
 function announcerView() {

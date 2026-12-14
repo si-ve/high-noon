@@ -2,15 +2,16 @@ import { test } from 'node:test'; import assert from 'node:assert/strict';
 import { Game } from '../server/game.js';
 import { createNav } from '../server/navmap.js';
 import { materialAt } from '../public/js/soundscape.js';
-import { overlapsAny, playerAabb } from '../shared/physics.js';
+import { inWater, movePlayer, overlapsAny, playerAabb } from '../shared/physics.js';
 import { rayWorld } from '../shared/raycast.js';
 import { MAPS, mapById } from '../shared/maps.js';
 import { advance, FAST } from './helpers.js';
 
 const clear = (map, x, z) => { const a = playerAabb(x, 0, z); return !overlapsAny(a.min, a.max, map.boxes); };
 
-test('there are two maps of the same size, the town first', () => {
-  assert.deepEqual(Object.keys(MAPS), ['gulch', 'mine']);
+test('there are three maps, the town first; the creek is twice as long and twice as wide', () => {
+  assert.deepEqual(Object.keys(MAPS), ['gulch', 'mine', 'creek']);
+  assert.deepEqual(MAPS.creek.size, { minX: -80, maxX: 80, minZ: -60, maxZ: 60 });
   for (const [id, map] of Object.entries(MAPS)) assert.equal(map.id, id);
   assert.deepEqual(MAPS.mine.size, MAPS.gulch.size);
   assert.equal(mapById('nowhere'), MAPS.gulch);
@@ -44,6 +45,19 @@ test('the mine is made of rock and has neither train nor Gatling', () => {
   assert.equal(materialAt([rock.min[0], 0.5, (rock.min[2] + rock.max[2]) / 2], [rock]), 'stone');
   assert.equal(mine.train, undefined); assert.equal(mine.gatlings, undefined);
   assert.ok(mine.boxes.some(b => b.kind === 'keg'));
+});
+test('the creek: wading is slow, the bridges are dry, and the computer players fight it out there too', () => {
+  const { creek } = MAPS, g = new Game({ config: FAST, map: creek, rng: () => 0.5 }), a = g.addPlayer('A').player;
+  const run = (x, z) => { Object.assign(a, { x, y: 0, z, vx: 0, vy: 0, vz: 0, onGround: true }); const from = a.x; for (let i = 0; i < 30; i++) movePlayer(a, { f: false, b: false, l: false, r: true, j: false }, 0, 1 / 30, creek.boxes); return Math.abs(a.x - from); };
+  const dry = run(-60, 45), wet = run(4, 31.5), bridge = run(-12, 0);
+  assert.ok(inWater(creek.water, 6, 31.5) && !inWater(creek.water, -11, 0) && !inWater(creek.water, 0, 0), 'water, bridge, island');
+  assert.ok(wet < dry * 0.65 && wet > dry * 0.4, `${wet} of ${dry}`); assert.ok(Math.abs(bridge - dry) < 0.2, `bridge ${bridge}`);
+  let seed = 5; const rng = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const m = new Game({ config: { ...FAST, roundTime: 150, roundsToWin: 3 }, map: creek, rng });
+  for (let i = 0; i < 8; i++) m.addBot(i % 2 ? 'lawmen' : 'outlaws');
+  m.startMatch(); advance(m, 150);
+  const events = m.drainEvents();
+  assert.ok(events.filter(e => e.type === 'kill').length > 3, 'nobody died'); assert.ok(events.some(e => e.type === 'roundWon'), 'no round ended');
 });
 test('the host picks the map in the lobby and everybody moves there', () => {
   const g = new Game({ config: FAST, rng: () => 0.5 }); const a = g.addPlayer('A').player; const bot = g.addBot('lawmen').player;

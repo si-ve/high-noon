@@ -4,6 +4,7 @@ import { bakeParts, bakeStatic, brightenInside, part, shadeFeet } from './merge.
 import { droppedGun, makeCowboy, setHeld, TEAM_LOOK, walk } from './cowboy.js';
 import { createAmbience } from './ambience.js';
 import { buildMineDecor } from './decor-mine.js';
+import { buildCreekDecor } from './decor-creek.js';
 import { createDecals } from './decals.js';
 import { makeViewModels } from './viewmodel.js';
 import { createViewLayer } from './viewlayer.js';
@@ -348,7 +349,9 @@ export function createRenderer(canvas) {
     }
     const lines = new THREE.BufferGeometry(); lines.setAttribute('position', new THREE.Float32BufferAttribute(outline, 3));
     world.add(new THREE.LineSegments(lines, new THREE.LineBasicMaterial({ color: '#2a170b', transparent: true, opacity: 0.35 })));
-    const decor = bakeStatic((map.id === 'mine' ? buildMineDecor : buildDecor)(map)); world.add(decor);
+    const decor = bakeStatic((map.id === 'mine' ? buildMineDecor : map.id === 'creek' ? buildCreekDecor : buildDecor)(map)); world.add(decor);
+    const reach = Math.max(48, (map.size.maxX - map.size.minX) / 2 + 8);              // the sun's shadows cover the whole map
+    Object.assign(sun.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach }); sun.shadow.camera.updateProjectionMatrix();
     decor.traverse(o => { if (o.isMesh && o.material.isMeshLambertMaterial) o.castShadow = o.receiveShadow = true; });
     decor.traverse(o => {
       if (!o.isMesh) return;

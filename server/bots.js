@@ -126,7 +126,11 @@ function flank(game, p, nav, to) {
   if (brain.laneRound !== round) {
     brain.laneRound = round; brain.vias = [];
     const r = game.brainRandom(), side = r < 0.34 ? -1 : r < 0.67 ? 0 : 1, size = game.map.size;
-    if (side !== 0 && size) {
+    const lane = side !== 0 && game.map.lanes?.[side < 0 ? 0 : 1];
+    if (lane !== undefined && lane !== false) {                            // a map that names its ways round: over that bridge
+      const cx = game.map.creek?.bend(lane) ?? 0, own = Math.sign(p.x) || 1, vias = [[cx + own * 22, lane], [cx, lane], [cx - own * 14, lane]];
+      if (vias.every(v => nav.walkable(...v)) && nav.path([p.x, p.z], vias[0])) brain.vias = vias;
+    } else if (side !== 0 && size) {
       const edge = side < 0 ? size.minZ : size.maxZ;
       for (const inset of [4.5, 3.5, 5.5, 2.5, 7]) {                 // the alley behind the houses, wherever it is clear
         const z = edge - side * inset, own = [p.x * 0.6, z], mid = [0, z];

@@ -50,6 +50,7 @@ export const HORSE_SPEED = 10;          // a rider is nearly twice as fast as a 
 export const HORSE_JUMP = 9;            // clears a crate or a fence
 export const HORSE_SEAT = 0.85;         // how much higher a rider sits
 export const HORSE_REACH = 2.2;
+export const WADE_FACTOR = 0.55;        // wading through the creek: this much of the usual speed, and a poor jump
 export const HORSE_TRAMPLE = 40;        // damage for an enemy ridden down at a gallop
 export const RIDE_SPREAD = 0.012;       // a saddle is no shooting rest, and worse at a gallop
 export const CALM_TIME = 6;             // a cigarette steadies the hand for this long ...

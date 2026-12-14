@@ -34,7 +34,7 @@
 - [x] **T8 Train and Gatling (17, 18)** `shared/train.js`, `server/train.js`, `server/gatling.js`. Test: `test/frontier.test.js`.
 - [x] **T9 Devil's Mine (20)** `shared/maps.js`, `shared/mine.js`, admin choice, client rebuild, `public/js/decor-mine.js`. Test: `test/maps.test.js`.
 - [x] **T10 QR code (26)** vendored `public/js/vendor/qrcode.js` (MIT), big screen shows it. Check by decoding a screenshot.
-- [ ] **T11 Finish** browser-check stages for the new features, guide/README/help texts, smoke, screenshots.
+- [x] **T11 Finish** browser-check stages for the new features, guide/README/help texts, smoke, screenshots.
 - [ ] **T12 Independent review and one fix pass.**
 
 ## Ledger

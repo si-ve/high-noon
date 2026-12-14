@@ -1,12 +1,12 @@
 // First-time tips: each appears once, when it is useful. The browser remembers which ones were shown.
 export const TIPS = {
-  welcome: 'WASD walks, the mouse looks. B opens the free shop, H explains the western tricks.',
+  welcome: 'WASD walks, the mouse looks. B opens the free shop, G challenges someone to a duel, H explains the rest.',
   shop: 'Buy time: press a number in the shop. Whiskey heals you, dynamite clears rooms.',
   carry: 'You carry the dynamite: stand in the red ring and hold E.',
   defuse: 'The dynamite is planted: stand next to it and hold E.',
   whiskey: 'Hurt? Press Q to drink your whiskey (+50 health).',
   lasso: 'Look at an enemy and press X to throw your lasso.',
-  fan: 'Right-click with the revolver to fan the hammer: fast, but wild.',
+  fan: 'Right-click with the revolver to fan the hammer: fast, but wild. Hold C to aim down the sights.',
   team: 'Z (or middle click) marks a spot for your team. V shouts to them.',
   dead: "You're down. Click to watch another teammate, F to fly around.",
 };

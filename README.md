@@ -2,9 +2,9 @@
 
 A Counter-Strike-1.6-style team shooter in a western town, for team events. One laptop runs the game server; everyone else joins in the browser over the Wi-Fi. Nothing to install for players.
 
-- Two teams: **Outlaws** vs **Lawmen**, 3D first-person, low-poly town "Dusty Gulch".
+- Two teams: **Outlaws** vs **Lawmen**, 3D first-person, two low-poly maps: the town "Dusty Gulch" and the diggings "Devil's Mine".
 - Outlaws try to blow up the middle of town with dynamite, Lawmen try to stop them. CS-style money and buy menu, up to 16 players.
-- Western extras: showdowns, wanted posters, whiskey, powder kegs, fanning the hammer. Bots fill empty seats, and a big screen shows the match to the room.
+- Western extras: showdowns, duels, wanted posters, whiskey, powder kegs, fanning the hammer, a lasso, a steam train and Gatling guns. Bots fill empty seats, and a big screen shows the match to the room.
 
 ## Host quick start
 
@@ -21,7 +21,7 @@ A Counter-Strike-1.6-style team shooter in a western town, for team events. One 
 
 ## How players join
 
-Everyone on the **same Wi-Fi** opens the printed address (e.g. `http://192.168.178.21:3000`) in Chrome, Edge or Firefox on a laptop, types a name, picks a hat and a bandana colour and clicks **Ride in**. A mouse is strongly recommended. Phones and tablets are not supported.
+Everyone on the **same Wi-Fi** opens the printed address (e.g. `http://192.168.178.21:3000`) in Chrome, Edge or Firefox on a laptop, types a name, picks a hat and a bandana colour and clicks **Ride in**. A mouse is strongly recommended. Phones and tablets are not supported (the QR code on the big screen helps to pass the address on; playing needs a computer).
 
 ## Controls
 
@@ -32,8 +32,11 @@ Everyone on the **same Wi-Fi** opens the printed address (e.g. `http://192.168.1
 | Left click | fire / throw |
 | Space | jump |
 | Shift (hold) | sneak: slow, no footstep sound |
-| E (hold) | plant / defuse the dynamite (stand still) |
-| Right mouse | zoom with the rifle (hold); fan the hammer with the revolver |
+| E | hold: plant / defuse the dynamite (stand still); tap: swap for a gun on the ground, man or leave a Gatling |
+| C (hold) | aim down the sights (any gun) |
+| Right mouse | zoom with the rifle and aim with the shotgun (hold); fan the hammer with the revolver |
+| X | throw your lasso |
+| G | warm-up: challenge the player you look at to a duel |
 | Mouse wheel | switch weapon |
 | R | reload |
 | 1–4 | weapon slots (1 rifle/shotgun, 2 revolver, 3 knife, 4 dynamite) |
@@ -45,7 +48,7 @@ Everyone on the **same Wi-Fi** opens the printed address (e.g. `http://192.168.1
 | H | guide card with the western features |
 | Tab (hold) | scoreboard |
 | M | switch team (lobby only, if teams stay balanced) |
-| O or Esc | settings: mouse sensitivity, effects and music volume (Esc also releases the mouse) |
+| O or Esc | settings: mouse sensitivity, effects and music volume, announcer, shadows and wood grain (Esc also releases the mouse) |
 
 Dead players spectate their teammates until the next round; click to switch the watched player, or press F to fly. First-time players get short tips on screen, once per browser.
 
@@ -60,6 +63,7 @@ Open `http://localhost:3000/admin` **on the host machine**. Other devices get an
 - start, stop, pause and resume the match,
 - pick a match length (**Quick**, **Standard**, **Long**) or set rounds to win, round time, buy time and the dynamite fuse,
 - choose whether dead players may fly around (turn it off if people in one room call out what they see),
+- choose the map (lobby only): **Dusty Gulch** or **Devil's Mine**,
 - add and remove bots,
 - shuffle the teams or move a single player to the other team (lobby only),
 - see all players and kick someone,
@@ -67,7 +71,7 @@ Open `http://localhost:3000/admin` **on the host machine**. Other devices get an
 
 ## Big screen (host only)
 
-Open `http://localhost:3000/screen` on the host machine and put it on a projector. It circles over the town with names, score, timer and kill feed; in the lobby it shows the join address and the hall of fame, and after a match the awards. It never shows who carries the dynamite, but it does show where everyone is, so let it face the audience, not the players. It is silent.
+Open `http://localhost:3000/screen` on the host machine and put it on a projector. It circles over the town with names, score, timer and kill feed; in the lobby it shows the join address (also as a QR code) and the hall of fame, and after a match the awards. It never shows who carries the dynamite, but it does show where everyone is, so let it face the audience, not the players. It is silent.
 
 ## Bots
 
@@ -93,7 +97,14 @@ Open `http://localhost:3000/screen` on the host machine and put it on a projecto
 - **Whiskey:** $300, hold one. **Q** drinks it (1.5 s, no shooting): +50 health, then your view sways for 4 s.
 - **Powder kegs:** the red barrels. One hit or a nearby explosion blows them up: radius 5 m, up to 80 damage to **both** teams. Back next round.
 - **Fanning:** right-click with the revolver empties the cylinder very fast and very wild.
-- **Accuracy:** running and jumping spread your shots; standing or sneaking is accurate. The crosshair shows it.
+- **Accuracy:** running and jumping spread your shots; standing or sneaking is accurate. The crosshair shows it. Aiming down the sights (C) halves the spread of revolver and shotgun. Every shot kicks the view up; it settles back unless you pull down yourself.
+- **Loose guns:** a dead player's rifle or shotgun stays on the ground with its rounds. Walk over it to take it if you carry none; **E** swaps. It is gone with the next round.
+- **Planks:** fences and hitching rails only halve a bullet's damage.
+- **Lasso:** $400, one throw. **X** catches an enemy within 12 m and drags them towards you for 0.8 s; they cannot shoot.
+- **Duel (warm-up only):** look at another player and press **G**; when they press G back, both are placed face to face. Shoot after **DRAW!** — shooting early loses.
+- **Gatling guns (town only):** one on the general store, one on the sheriff's office; crate steps in the back alley lead up. **E** mans it: 40 rounds, then 4 s of cooling.
+- **Steam train (town only):** about every 45 s through the north back alley, announced by its whistle 3 s ahead. It stops bullets and runs over whoever stands on the rails.
+- **Hearing:** shots and steps come from their side, bullets whizz past, wood, sand and stone sound different, an announcer calls the big moments, and when you are badly hurt your heart pounds.
 
 ### Match end
 
@@ -157,4 +168,4 @@ Headshots do double damage. No friendly fire, except from powder kegs and the bi
 
 ## Known limitations
 
-Lag compensation reaches back 0.3 s at most, one map, no crouching, decorations (porches, cacti, horses) can be walked through, no mobile controls, the big screen has no sound.
+Lag compensation reaches back 0.3 s at most, no crouching, decorations (porches, cacti, horses) can be walked through, no mobile controls, the big screen has no sound.

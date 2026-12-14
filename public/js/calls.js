@@ -1,5 +1,5 @@
 // Team calls (shout menu and the lines on screen) and the guide card.
-import { BOUNTY, SHOWDOWN_BONUS, SHOWDOWN_HOLD, TIPSY_TIME, WANTED_STREAK, WHISKEY_HEAL } from '../../shared/constants.js';
+import { BOUNTY, LASSO_RANGE, SHOWDOWN_BONUS, SHOWDOWN_HOLD, TIPSY_TIME, WANTED_STREAK, WHISKEY_HEAL } from '../../shared/constants.js';
 import { ITEMS } from '../../shared/weapons.js';
 
 export const SHOUTS = ['Cover me!', 'Follow me!', 'Enemy here!', 'Yee-haw!'];
@@ -11,8 +11,15 @@ const FEATURES = [
   ['🛢 Powder kegs', 'Red barrels. One hit blows them up, friend and foe alike.'],
   ['🔫 Fanning', 'Right-click with the revolver: the whole cylinder, fast and wild.'],
   ['🧨 Dynamite', 'Outlaws plant it in the red ring (hold E). Lawmen defuse it (hold E).'],
+  ['➰ Lasso', `$${ITEMS.lasso.price} in the shop. X throws it (${LASSO_RANGE} m): your enemy is dragged over and cannot shoot.`],
+  ['⚔ Duel', 'Warm-up only. Look at someone and press G; they press G back. Wait for DRAW!'],
+  ['🔫 Gatling', 'On the two north roofs, up the crate steps. E mans it; 40 rounds, then it cools.'],
+  ['🚂 Train', 'Runs through the north alley. The whistle gives you 3 seconds. It stops bullets.'],
+  ['🎯 Aiming', 'Hold C (or right mouse with shotgun and rifle) for the sights. Guns kick: pull down.'],
+  ['🪵 Planks', 'Fences and hitching rails only halve a bullet.'],
+  ['✋ Loose guns', 'A dead player’s rifle or shotgun stays. Walk over it, or press E to swap.'],
 ];
-const KEYS = [['WASD / Space', 'walk, jump'], ['Shift', 'sneak (silent, accurate)'], ['1–4 / wheel', 'weapons'], ['R', 'reload'], ['B', 'shop'], ['Z / middle click', 'mark a spot'], ['V', 'shout'], ['F', 'fly around when dead'], ['Tab', 'scores'], ['O', 'settings']];
+const KEYS = [['WASD / Space', 'walk, jump'], ['Shift', 'sneak (silent, accurate)'], ['1–4 / wheel', 'weapons'], ['R', 'reload'], ['B', 'shop'], ['C', 'aim'], ['E', 'plant, defuse, swap, Gatling'], ['X / G', 'lasso / duel'], ['Z / middle click', 'mark a spot'], ['V', 'shout'], ['F', 'fly around when dead'], ['Tab', 'scores'], ['O', 'settings']];
 
 const el = (tag, text, cls) => { const e = document.createElement(tag); if (text) e.textContent = text; if (cls) e.className = cls; return e; };
 

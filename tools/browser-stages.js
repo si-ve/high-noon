@@ -1,4 +1,5 @@
 // Stages appended after "join". Each is [name, async fn]; ctx comes from browser-check.js.
+import { lanUrls } from '../server/index.js';
 export function stages(ctx) {
   const { A, B, until, st, sleep, check, OUT, admin } = ctx;
   // A new match with everyone alive; stages that need a running round must not count on the previous one.
@@ -255,6 +256,7 @@ export function stages(ctx) {
       await sleep(500); await screen.screenshot({ path: `${OUT}/screen-live.png` });
       await admin('stop', {});
       await until(async () => (await look()).join, 3000, 'join address in the lobby');
+      check(await screen.evaluate(() => !!document.getElementById('sc-qr')) === lanUrls(Number(new URL(ctx.url).port)).length > 0, 'a QR code whenever there is an address to join');
       check(/Hall of fame/.test((await look()).board), 'hall of fame after a finished match: ' + (await look()).board);
       await sleep(400); await screen.screenshot({ path: `${OUT}/screen-lobby.png` });
       check(problems.length === 0, 'screen errors: ' + problems.join(' | '));
@@ -284,6 +286,60 @@ export function stages(ctx) {
       await until(async () => !!(await st(A)).me.weapons.rifle, 2000, 'free rifle');
       await A.screenshot({ path: `${OUT}/warmup-A.png` });
       await A.evaluate(() => window.__shoot.key('KeyB'));
+    }],
+    ['frontier', async () => {
+      // Warm-up: lasso, duel, Gatling, train, a loose gun and the second map, each driven through the real keys.
+      const game = ctx.game, ids = { a: (await st(A)).id, b: (await st(B)).id }, me = () => game.players.get(ids.a), bob = () => game.players.get(ids.b);
+      const put = (p, x, z, y = 0) => Object.assign(p, { x, y, z, vx: 0, vy: 0, vz: 0, onGround: true });
+      const send = o => A.evaluate(x => window.__shoot.input(x), o);
+      const toward = (from, to) => ({ yaw: Math.atan2(-(to.x - from.x), -(to.z - from.z)), pitch: -0.05 });
+      check(me().team !== bob().team, 'Alice and Bob are on different teams');
+
+      put(me(), -30, 2); put(bob(), -21, 2); await send({ yaw: -1.5708, pitch: -0.05 }); await sleep(500);
+      await A.evaluate(() => window.__shoot.key('KeyB')); await A.evaluate(() => window.__shoot.key('Digit5')); await A.evaluate(() => window.__shoot.key('KeyB'));
+      await until(async () => (await st(A)).me.lasso === 1, 3000, 'a lasso from the shop');
+      await A.evaluate(() => window.__shoot.key('KeyX'));
+      await until(async () => bob().x < -23, 4000, 'Bob dragged by the lasso');
+
+      put(me(), -23, -5.5); put(bob(), -11, -5.5); await send(toward(me(), bob())); await sleep(600);
+      await A.evaluate(() => window.__shoot.key('KeyG')); await sleep(400);
+      game.challenge(ids.b);
+      await until(async () => /Stand ready/.test((await st(A)).hud.center), 3000, 'the duel is set up');
+      await until(async () => game.duel?.drawn, 9000, 'DRAW');
+      await send({ ...toward(me(), bob()), fire: true });
+      await until(async () => !game.duel, 6000, 'the duel is decided');
+      await send(null); await sleep(300);
+
+      put(me(), -6.5, -11, 4); await send({ yaw: 3.1416, pitch: -0.25 });
+      await until(async () => /man the Gatling/.test((await st(A)).hud.prompt), 3000, 'Gatling prompt');
+      await send({ yaw: 3.1416, pitch: -0.25, use: true });
+      await until(async () => !!(await st(A)).me.gatling, 3000, 'Gatling manned');
+      await send({ yaw: 3.1416, pitch: -0.25, fire: true });
+      await until(async () => (await st(A)).me.gatling?.rounds < 36, 4000, 'Gatling firing');
+      check((await st(A)).render.holding === null, 'no hand weapon in view behind the Gatling');
+      await A.screenshot({ path: `${OUT}/gatling-A.png` });
+      await send({ yaw: 3.1416, pitch: -0.25 }); await sleep(200);
+      await send({ yaw: 3.1416, pitch: -0.25, use: true });
+      await until(async () => !(await st(A)).me.gatling, 3000, 'Gatling left');
+
+      put(me(), 4, -23.6); await send({ yaw: 0.9, pitch: 0 });
+      game.train.next = game.time + 3.2; game.train.dir = 1; game.train.warned = false; game.train.x = null;
+      await until(async () => /Get off the rails/.test((await st(A)).hud.center), 5000, 'whistle and warning next to the rails');
+      await until(async () => (await st(A)).render.train && game.train.x > -10, 9000, 'the train in the alley');
+      await A.screenshot({ path: `${OUT}/train-A.png` });
+
+      put(me(), -16, 0); game.drops.set(999, { id: 999, weapon: 'shotgun', state: { mag: 2, reserve: 8 }, x: -16, y: 0, z: 0, until: game.time + 20 });
+      delete me().weapons.rifle; me().current = 'revolver';
+      await until(async () => !!(await st(A)).me.weapons.shotgun, 3000, 'picked up the loose shotgun');
+
+      check((await admin('config', { map: 'mine' })).ok, 'switch to the mine');
+      await until(async () => (await st(A)).render.map === 'mine' && (await st(B)).render.map === 'mine', 8000, 'both see the mine');
+      put(me(), -33, -4); await send({ yaw: -1.5708, pitch: 0 }); await sleep(900);
+      check((await st(A)).render.drawCalls <= 80, 'draw calls in the mine: ' + (await st(A)).render.drawCalls);
+      await A.screenshot({ path: `${OUT}/mine-A.png` });
+      check((await admin('config', { map: 'gulch' })).ok, 'back to town');
+      await until(async () => (await st(A)).render.map === 'gulch', 8000, 'town again');
+      await send(null);
     }],
   ];
 }

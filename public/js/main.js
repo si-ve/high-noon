@@ -178,7 +178,7 @@ function handleEvent(e) {
     case 'pickup': if (e.id === S.id) audio.reload(); break;
     case 'trainWhistle':
       audio.steam(dist([-e.dir * 40, 2, level.train.z]), heard([-e.dir * 40, 2, level.train.z]));
-      hud.addKill('🚂 A train is coming through the north alley!');
+      if (S.snap?.me.alive && Math.abs(predictor.body.z - level.train.z) < 5) hud.center('🚂 Train! Get off the rails!', 2.5);     // the others only hear it
       break;
     case 'lasso':
       renderer.lasso(e.id, e.target, e.end, S.id); audio.shot('knife', dist(e.end), e.id === S.id ? undefined : heard(e.end));

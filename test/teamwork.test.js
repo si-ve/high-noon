@@ -67,6 +67,7 @@ test('each tip shows once, when it is useful', () => {
   assert.equal(next({ phase: 'live', team: 'lawmen', planted: true }), 'defuse');
   assert.equal(next({ phase: 'live', whiskey: 1, hp: 40 }), 'whiskey');
   assert.equal(next({ phase: 'live', alive: false }), 'dead');
+  assert.equal(next({ phase: 'live', lasso: 1 }), 'lasso');
   assert.equal(next({ phase: 'live' }), 'fan');
   assert.equal(next({ phase: 'live' }), 'team');
   for (const id of seen) assert.ok(TIPS[id]?.length > 10, 'text for ' + id);

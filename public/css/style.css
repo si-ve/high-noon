@@ -129,9 +129,9 @@ canvas#game.showdown { filter: sepia(.55) contrast(1.12); }
 #chat .line { background: #1b0f08cc; border-left: 4px solid var(--tan); padding: 3px 10px; color: var(--paper); }
 #tip { left: 50%; bottom: 74px; transform: translateX(-50%); max-width: 520px; text-align: center; background: #f4e4bcf0; color: var(--dark); border: 2px solid var(--dark); padding: 6px 16px; font-size: 16px; }
 #shouts { left: 20px; top: 45%; background: #1b0f08ee; border: 2px solid var(--tan); padding: 8px 16px; color: var(--paper); line-height: 1.6; white-space: pre; }
-#guide { left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(660px, 92vw); max-height: 86vh; overflow: hidden; background: #f4e4bcfa; color: var(--dark); border: 6px double var(--dark); padding: 14px 24px; z-index: 5; }
+#guide { left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(1000px, 96vw); max-height: 92vh; overflow: hidden; background: #f4e4bcfa; color: var(--dark); border: 6px double var(--dark); padding: 14px 24px; z-index: 5; }
 #guide, #tip { text-shadow: none; }
 #guide h3 { margin: 0 0 10px; text-align: center; }
-#guide .features { display: grid; grid-template-columns: max-content 1fr; gap: 6px 14px; font-size: 15px; }
-#guide .keys { display: grid; grid-template-columns: max-content 1fr max-content 1fr; gap: 4px 12px; margin-top: 12px; border-top: 2px dashed var(--tan); padding-top: 10px; font-size: 14px; }
+#guide .features { display: grid; grid-template-columns: max-content 1fr max-content 1fr; gap: 6px 12px; font-size: 14px; }
+#guide .keys { display: grid; grid-template-columns: repeat(3, max-content 1fr); gap: 4px 12px; margin-top: 12px; border-top: 2px dashed var(--tan); padding-top: 10px; font-size: 14px; }
 #guide kbd { justify-self: start; border: 1px solid var(--dark); border-radius: 3px; padding: 0 6px; }

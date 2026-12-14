@@ -1,0 +1,109 @@
+// Draws the hands and weapon in a second pass on top of the world (so a barrel never pokes into a wall), with the
+// things that come out of a gun: flame, powder smoke and empty brass. All positions here are camera positions.
+import * as THREE from 'three';
+import { createGunAnim } from './gunanim.js';
+
+const GUNS = new Set(['revolver', 'rifle', 'shotgun']);
+// Where the empties leave each gun (model coordinates) and what they look like.
+const PORT = { revolver: [0.05, 0.03, 0.02], rifle: [0, 0.07, -0.03], shotgun: [0, 0.07, -0.03] };
+const BRASS = { color: '#c9a227', size: [0.007, 0.028] }, SHELL = { color: '#b3262a', size: [0.012, 0.045] };
+
+export function createViewLayer(models, flashMap) {
+  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(65, 1, 0.02, 10);
+  const hemi = new THREE.HemisphereLight('#fff0d8', '#8a6a48', 1.9), sun = new THREE.DirectionalLight('#fff4dd', 1.4);
+  sun.position.set(-0.6, 1, 0.5); scene.add(hemi, sun, models.root);
+  models.root.scale.setScalar(0.85);
+  const anim = createGunAnim(), bits = [], flames = [];
+  let id = null, state = { reloading: false, rounds: 0, moving: 0, yawRate: 0, pitchRate: 0, aiming: false }, parts = {}, flash = 0, clock = 0;
+
+  // The flame: a star facing the eye and two blades reaching forward from the muzzle.
+  const flame = new THREE.Group(), glow = color => ({ map: flashMap, color, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, depthTest: false });
+  const star = new THREE.Sprite(new THREE.SpriteMaterial(glow('#ffffff'))); flame.add(star);
+  for (const roll of [0, Math.PI / 2]) {
+    const blade = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ ...glow('#ffd27a'), side: THREE.DoubleSide }));
+    blade.rotation.set(Math.PI / 2, 0, 0); blade.position.z = -0.5; const holder = new THREE.Group(); holder.add(blade); holder.rotation.z = roll; flames.push(holder); flame.add(holder);
+  }
+  flame.visible = false; scene.add(flame);
+
+  const smokeGeo = new THREE.SphereGeometry(1, 8, 6), casingGeo = new THREE.CylinderGeometry(1, 1, 1, 8);
+  const casingMats = new Map([BRASS, SHELL].map(c => [c, new THREE.MeshLambertMaterial({ color: c.color })]));
+  const local = (model, point) => { models.root.updateMatrixWorld(true); return model.localToWorld(new THREE.Vector3(...point)); };
+  function addBit(obj, life, velocity, update) {
+    scene.add(obj); bits.push({ obj, age: 0, life, v: velocity, update });
+    while (bits.length > 40) remove(bits.shift());
+  }
+  const remove = bit => { scene.remove(bit.obj); if (bit.obj.material.transparent) bit.obj.material.dispose(); };
+
+  function eject(count) {
+    const model = models.models[id], kind = id === 'shotgun' ? SHELL : BRASS;
+    for (let i = 0; i < count; i++) {
+      const m = new THREE.Mesh(casingGeo, casingMats.get(kind)); m.scale.set(kind.size[0], kind.size[1], kind.size[0]);
+      m.position.copy(local(model, PORT[id] ?? [0, 0.05, 0])); m.position.x += i * 0.03;
+      addBit(m, 0.8, [0.45 + Math.random() * 0.3 + i * 0.1, 0.55 + Math.random() * 0.35, -0.1 + Math.random() * 0.2], (b, dt) => { b.v[1] -= 4.5 * dt; b.obj.rotation.x += dt * 11; b.obj.rotation.z += dt * 7; });
+    }
+  }
+
+  return {
+    get weapon() { return id; },
+    setWeapon(next) {
+      if (next === id) return;
+      id = next;
+      for (const [k, g] of Object.entries(models.models)) g.visible = k === id;
+      const model = models.models[id];
+      parts = model ? Object.fromEntries(['cylinder', 'hammer', 'lever', 'barrels', 'shells', 'spark', 'hand-left'].map(n => [n, model.getObjectByName(n)])) : {};
+    },
+    setState(next) { state = next; },
+    setSleeve: color => models.setSleeve(color),
+    // Call once for every shot, swing or throw of the player.
+    shot() {
+      if (!id) return;
+      anim.shot(id);
+      if (!GUNS.has(id)) return;
+      flash = 0.055;
+      const tip = local(models.models[id], models.muzzle[id]);
+      flame.position.copy(tip); flame.visible = true;
+      const size = id === 'shotgun' ? 1.5 : id === 'rifle' ? 1.15 : 0.9;
+      star.material.rotation = Math.random() * Math.PI; star.scale.setScalar(0.17 * size);
+      for (const f of flames) f.children[0].scale.set(0.085 * size, 0.24 * size, 1);
+      for (const f of flames) f.children[0].position.z = -0.12 * size;
+      for (let i = 0; i < 4; i++) {
+        const puff = new THREE.Mesh(smokeGeo, new THREE.MeshBasicMaterial({ color: '#d8cfbc', transparent: true, opacity: 0.3, depthWrite: false }));
+        puff.position.copy(tip); puff.scale.setScalar(0.012);
+        addBit(puff, 0.55 + i * 0.12, [(Math.random() - 0.5) * 0.1, 0.06 + Math.random() * 0.08, -0.12 - i * 0.07], (b, dt, f) => { b.obj.scale.setScalar(0.012 + f * 0.05 * size); b.obj.material.opacity = 0.3 * (1 - f); });
+      }
+    },
+    update(dt, worldLight) {
+      clock += dt;
+      hemi.color.copy(worldLight.color); hemi.groundColor.copy(worldLight.groundColor);
+      flash = Math.max(0, flash - dt); flame.visible = flash > 0;
+      for (let i = bits.length - 1; i >= 0; i--) {
+        const b = bits[i]; b.age += dt;
+        if (b.age >= b.life) { remove(b); bits.splice(i, 1); continue; }
+        b.obj.position.x += b.v[0] * dt; b.obj.position.y += b.v[1] * dt; b.obj.position.z += b.v[2] * dt;
+        b.update(b, dt, b.age / b.life);
+      }
+      models.root.visible = !!id;
+      if (!id) return;
+      const pose = anim.update(dt, { ...state, weapon: id });
+      models.root.position.set(...pose.pos); models.root.rotation.set(...pose.rot);
+      if (parts.cylinder) parts.cylinder.rotation.z = pose.cylinder;
+      if (parts.hammer) parts.hammer.rotation.x = -pose.hammer;
+      if (parts.lever) parts.lever.rotation.x = pose.lever;
+      if (parts.barrels) parts.barrels.rotation.x = pose.barrels;
+      if (parts.shells) parts.shells.visible = pose.shells;
+      if (parts['hand-left']) {
+        if (id === 'revolver') parts['hand-left'].visible = pose.leftHand.visible;
+        parts['hand-left'].position.set(...pose.leftHand.offset);
+      }
+      if (parts.spark) { parts.spark.scale.setScalar(0.7 + Math.random() * 0.8); parts.spark.rotation.z = clock * 20; }
+      if (pose.eject) eject(pose.eject);
+    },
+    // Second pass over the finished world; only the depth is cleared, so nothing can cover the hands.
+    draw(renderer) {
+      const auto = renderer.autoClear; renderer.autoClear = false; renderer.clearDepth();
+      renderer.render(scene, camera);
+      renderer.autoClear = auto;
+    },
+    resize(aspect) { camera.aspect = aspect; camera.updateProjectionMatrix(); },
+  };
+}

@@ -17,7 +17,7 @@ import { createTips } from './tips.js';
 import { chooseSpectateTarget, nextTarget } from './spectate.js';
 import { hitAngle, musicFor, nextSlot, roundText, streakText, surfaceNormal, timeOfDay } from './logic.js';
 import { MAP } from '../../shared/map.js';
-import { EYE_HEIGHT, PHASE_RULES, TEAM_NAMES, TICK_DT } from '../../shared/constants.js';
+import { EYE_HEIGHT, PHASE_RULES, TEAM_NAMES, TICK_DT, WALK_SPEED } from '../../shared/constants.js';
 import { moveSpread, WEAPONS } from '../../shared/weapons.js';
 
 const $ = id => document.getElementById(id);
@@ -44,7 +44,7 @@ addEventListener('resize', () => renderer.resize());
 
 const S = {
   conn: null, id: null, team: null, name: null, snap: null, roster: [], phase: 'lobby', connected: false, lastAlive: false,
-  prevPos: null, spectateId: null, tabDown: false, cam: [0, 0, 0], stepTimers: new Map(), fuseTimer: 0, lastSnapAt: 0, matchWinner: null, streak: 0, lastKillAt: -1e9, pings: new Map(),
+  prevPos: null, spectateId: null, lastLook: { yaw: 0, pitch: 0 }, tabDown: false, cam: [0, 0, 0], stepTimers: new Map(), fuseTimer: 0, lastSnapAt: 0, matchWinner: null, streak: 0, lastKillAt: -1e9, pings: new Map(),
 };
 
 const WARMUP_TEXT = 'Warm-up – waiting for the host (B: free guns)';
@@ -58,6 +58,7 @@ const dist = p => Math.hypot(p[0] - S.cam[0], p[1] - S.cam[1], p[2] - S.cam[2]);
 const updateMusic = () => music.play(musicFor(S.connected ? S.phase : 'menu', S.matchWinner === S.team));
 
 function updateTeamButton() {
+  renderer.setSleeve(S.team);
   const b = $('team-switch'), other = S.team === 'outlaws' ? 'Lawmen' : 'Outlaws';
   b.hidden = S.phase !== 'lobby'; b.textContent = `Switch to ${other} (M)`;
 }
@@ -309,7 +310,6 @@ function frame(now) {
   renderer.setBomb(S.snap?.bomb);
   const zoomed = !!me?.alive && me.current === 'rifle' && input.aiming() && !me.reloading;
   renderer.setZoom(zoomed); input.setZoomFactor(zoomed ? 0.4 : 1);
-  renderer.setReloading(!!me?.alive && me.reloading);
   let spectating = '';
   if (me && me.alive) {
     const b = predictor.body, p = S.prevPos ?? b, f = acc / TICK_DT, look = input.look();
@@ -317,6 +317,12 @@ function frame(now) {
     renderer.setSway(Math.min(1, me.tipsy / 2));
     renderer.setCamera(S.cam[0], S.cam[1], S.cam[2], look.yaw, look.pitch);
     renderer.setViewModel(me.drinking ? 'bottle' : me.current);
+    const w = WEAPONS[me.current], turn = dt > 0 ? Math.atan2(Math.sin(look.yaw - S.lastLook.yaw), Math.cos(look.yaw - S.lastLook.yaw)) / dt : 0;
+    renderer.setViewState({
+      reloading: me.reloading, reloadTime: w?.reloadTime, rounds: w?.mag ? w.mag - (me.weapons[me.current]?.mag ?? 0) : 0,
+      moving: b.onGround ? Math.min(1, Math.hypot(b.vx, b.vz) / WALK_SPEED) : 0, yawRate: turn, pitchRate: dt > 0 ? (look.pitch - S.lastLook.pitch) / dt : 0, aiming: false,
+    });
+    S.lastLook = look;
   } else {
     renderer.setViewModel(null); renderer.setSway(0);
     const t = watching != null ? others.get(watching) : null;

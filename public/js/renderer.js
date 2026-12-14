@@ -4,6 +4,8 @@ import { bakeParts, bakeStatic, brightenInside, part } from './merge.js';
 import { makeCowboy, TEAM_LOOK, walk } from './cowboy.js';
 import { createAmbience } from './ambience.js';
 import { createDecals } from './decals.js';
+import { makeViewModels } from './viewmodel.js';
+import { createViewLayer } from './viewlayer.js';
 
 const BASE_FOV = 75, ZOOM_FOV = 32, MAX_EFFECTS = 180;
 const box = (w, h, d, color) => new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshLambertMaterial({ color }));
@@ -74,23 +76,10 @@ const starTexture = () => canvasTexture(64, 64, g => {
   g.closePath(); g.fill(); g.stroke();
 });
 
-function makeViewModels(flashMap) {
-  const root = new THREE.Group(), models = {}, muzzle = {};
-  const mk = (id, tip, parts) => { const g = new THREE.Group(); for (const [w, h, d, c, x, y, z] of parts) { const m = box(w, h, d, c); m.position.set(x, y, z); g.add(m); } g.visible = false; root.add(g); models[id] = g; muzzle[id] = tip; };
-  mk('revolver', [0, 0.01, -0.3], [[0.055, 0.055, 0.34, '#55585e', 0, 0.03, -0.08], [0.09, 0.1, 0.12, '#3b3d42', 0, 0.01, 0.1], [0.07, 0.17, 0.09, '#7a4a25', 0, -0.1, 0.18], [0.02, 0.04, 0.03, '#c9a227', 0, 0.08, -0.22]]);
-  mk('rifle', [0, 0.02, -0.66], [[0.05, 0.05, 0.62, '#3a3a3e', 0, 0.035, -0.3], [0.045, 0.045, 0.5, '#2b2b2b', 0, -0.02, -0.25], [0.09, 0.12, 0.24, '#8a6a35', 0, 0, 0.12], [0.09, 0.14, 0.36, '#7a4a25', 0, -0.05, 0.4], [0.04, 0.09, 0.14, '#2b2b2b', 0, -0.1, 0.16]]);
-  mk('shotgun', [0, 0.03, -0.55], [[0.06, 0.06, 0.66, '#26262a', -0.033, 0.03, -0.2], [0.06, 0.06, 0.66, '#26262a', 0.033, 0.03, -0.2], [0.13, 0.08, 0.26, '#8a5a2e', 0, -0.03, -0.1], [0.11, 0.12, 0.2, '#3b3d42', 0, 0, 0.22], [0.1, 0.13, 0.34, '#7a4a25', 0, -0.05, 0.46]]);
-  mk('knife', [0, 0, -0.3], [[0.018, 0.07, 0.34, '#dfe3e6', 0, 0.02, -0.1], [0.09, 0.09, 0.03, '#c9a227', 0, 0, 0.08], [0.05, 0.07, 0.18, '#4a3320', 0, -0.01, 0.18]]);
-  mk('bottle', [0, 0, -0.2], [[0.09, 0.22, 0.09, '#b5651d', -0.14, 0.08, 0], [0.035, 0.09, 0.035, '#d99a4e', -0.14, 0.23, 0], [0.092, 0.07, 0.092, '#f3e3c3', -0.14, 0.06, 0]]);
-  mk('dynamite', [0, 0, -0.2], [[0.08, 0.08, 0.3, '#c0262a', 0, 0, 0], [0.012, 0.012, 0.14, '#222', 0, 0.06, -0.18], [0.085, 0.085, 0.04, '#2a1a0e', 0, 0, 0.02]]);
-  const flash = new THREE.Sprite(new THREE.SpriteMaterial({ map: flashMap, blending: THREE.AdditiveBlending, depthTest: false, transparent: true }));
-  flash.scale.set(0.42, 0.42, 1); flash.visible = false; root.add(flash);
-  return { root, models, muzzle, flash };
-}
-
 export function createRenderer(canvas) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.info.autoReset = false;                      // the world and the hands are counted together
   const scene = new THREE.Scene();
   scene.background = new THREE.Color('#e8b27a');
   scene.fog = new THREE.Fog('#e8b27a', 90, 320);
@@ -105,10 +94,9 @@ export function createRenderer(canvas) {
 
   const flashMap = flashTexture(), starMap = starTexture(), kegWhole = kegGeometry(false), kegBlown = kegGeometry(true), kegs = [];
   let sway = 0;
-  const vm = makeViewModels(flashMap); camera.add(vm.root);
-  vm.root.position.set(0.3, -0.27, -0.75); vm.root.scale.setScalar(0.8);
+  const view = createViewLayer(makeViewModels(TEAM_LOOK.outlaws.body), flashMap);
   const light = new THREE.PointLight('#ffb040', 0, 9); scene.add(light);   // the only point light: muzzle flash or big explosion
-  let booming = false, flashUntil = 0, recoil = 0, viewId = null, clock = 0, zoomed = false, reloading = false, reloadAmount = 0, shakeAmount = 0;
+  let booming = false, flashUntil = 0, clock = 0, zoomed = false, shakeAmount = 0;
 
   const matCache = new Map(), mapGroup = new THREE.Group(); scene.add(mapGroup);
   const players = new Map(), dynamites = new Map(), effects = [];
@@ -248,10 +236,11 @@ export function createRenderer(canvas) {
     camera.position.set(x + (Math.random() - 0.5) * s, y + (Math.random() - 0.5) * s, z + (Math.random() - 0.5) * s);
     camera.rotation.set(pitch + (Math.random() - 0.5) * shakeAmount * 0.03 + Math.sin(clock * 1.7) * 0.02 * sway, yaw + Math.sin(clock * 1.1) * 0.03 * sway, Math.sin(clock * 2.3) * 0.06 * sway);
   }
-  const setViewModel = id => { if (id === viewId) return; viewId = id; for (const [k, g] of Object.entries(vm.models)) g.visible = k === id; };
+  const setViewModel = id => view.setWeapon(id);
+  const setViewState = state => view.setState(state);
+  const setSleeve = team => view.setSleeve((TEAM_LOOK[team] ?? TEAM_LOOK.outlaws).body);
   const setZoom = on => { zoomed = on; };
   const setSway = amount => { sway = amount; };     // tipsy from whiskey
-  const setReloading = on => { reloading = on; };
   const shake = amount => { shakeAmount = Math.max(shakeAmount, amount); };
 
   const drop = e => { if (!e.obj) return; scene.remove(e.obj); e.obj.material.dispose(); };   // effect geometry is shared
@@ -277,14 +266,14 @@ export function createRenderer(canvas) {
   function setLight(color, intensity, distance, decay) { light.color.set(color); light.intensity = intensity; light.distance = distance; light.decay = decay; }
   function muzzleFlash() {
     if (!booming) { setLight('#ffb040', 9, 9, 2); camera.updateMatrixWorld(); light.position.set(0.3, -0.1, -1).applyMatrix4(camera.matrixWorld); flashUntil = clock + 0.07; }
-    recoil = 1;
-    const tip = vm.muzzle[viewId] ?? [0, 0, -0.4];
-    vm.flash.position.set(...tip); vm.flash.material.rotation = Math.random() * Math.PI; vm.flash.visible = viewId !== 'knife' && viewId !== 'dynamite';
+    view.shot();
     addEffect(null, 0.07);
   }
   function flashAt(pos) {                     // muzzle flash of another player's gun
     const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: flashMap, blending: THREE.AdditiveBlending, transparent: true }));
     s.position.set(...pos); s.scale.set(0.9, 0.9, 1); addEffect(s, 0.07);
+    const smoke = sphere(pos, '#cfc6b4', 0.4); smoke.scale.setScalar(0.12);      // black powder hangs in the air
+    addEffect(smoke, 0.9, (o, f) => { o.position.y = pos[1] + f * 0.5; o.scale.setScalar(0.12 + f * 0.35); o.material.opacity = 0.4 * (1 - f); });
   }
   function explosion(pos) {
     const m = sphere(pos, '#ff8a1c', 0.85); m.scale.setScalar(0.5);
@@ -320,29 +309,26 @@ export function createRenderer(canvas) {
     for (const [id, b] of bubbles) if (clock >= b.until) removeBubble(id);
     ambience?.update(dt);
     animateCorpses(dt);
-    if (clock > flashUntil) { vm.flash.visible = false; if (!booming) light.intensity = 0; }
+    if (clock > flashUntil && !booming) light.intensity = 0;
     if (booming) { light.intensity = Math.max(0, light.intensity - dt * 700); booming = light.intensity > 0; }
     shakeAmount = Math.max(0, shakeAmount - dt * 2);
     const fov = zoomed ? ZOOM_FOV : BASE_FOV;
     if (Math.abs(camera.fov - fov) > 0.1) { camera.fov += (fov - camera.fov) * Math.min(1, dt * 14); camera.updateProjectionMatrix(); }
-    recoil = Math.max(0, recoil - dt * 8);
-    reloadAmount += ((reloading ? 1 : 0) - reloadAmount) * Math.min(1, dt * 9);
-    const wobble = reloading ? Math.sin(clock * 14) * 0.015 : 0;
-    vm.root.position.set(0.3, -0.27 + recoil * 0.02 - reloadAmount * 0.14 + wobble, -0.75 + recoil * 0.12);
-    vm.root.rotation.set(recoil * 0.14 - reloadAmount * 0.75, 0, reloadAmount * 0.45);
-    vm.root.visible = !(zoomed && camera.fov < 45);
+    view.update(dt, hemisphere);
+    renderer.info.reset();
     renderer.render(scene, camera);
+    if (!(zoomed && camera.fov < 45)) view.draw(renderer);
   }
   function resize() {
     const w = window.innerWidth, h = window.innerHeight;
-    renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+    renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); view.resize(w / h);
   }
   resize();
   const countPointLights = () => { let n = 0; scene.traverse(o => { if (o.isPointLight) n++; }); return n; };
   const stats = () => ({
     remotePlayers: [...players.values()].filter(m => m.visible).length, effects: effects.length,
     nameTags: [...players.values()].filter(m => m.visible && m.userData.tag).length, bombVisible: bomb.visible, fov: camera.fov, stars: [...players.values()].filter(m => m.visible && m.userData.star).length, blownKegs: kegs.filter(k => k.geometry === kegBlown).length,
-    drawCalls: renderer.info.render.calls, marks: marks.size, bubbles: bubbles.size, decals: decals.count, corpses: corpses.length, hour: ambience?.hour, pointLights: countPointLights(),
+    drawCalls: renderer.info.render.calls, holding: view.weapon, marks: marks.size, bubbles: bubbles.size, decals: decals.count, corpses: corpses.length, hour: ambience?.hour, pointLights: countPointLights(),
   });
-  return { buildMap, syncPlayers, syncDynamites, setBomb, setCamera, setViewModel, setZoom, setReloading, setSway, setKegs, setTimeOfDay, bulletHole, noteHeadshot, clearRound, ping, say, shake, tracer, muzzleFlash, flashAt, explosion, bigExplosion, render, resize, stats };
+  return { buildMap, syncPlayers, syncDynamites, setBomb, setCamera, setViewModel, setViewState, setSleeve, setZoom, setSway, setKegs, setTimeOfDay, bulletHole, noteHeadshot, clearRound, ping, say, shake, tracer, muzzleFlash, flashAt, explosion, bigExplosion, render, resize, stats };
 }

@@ -274,7 +274,6 @@ export function createRenderer(canvas, { maxPixelRatio = 2 } = {}) {
       }
     });
   }
-  let frameDt = 0.016;
   const noteReload = id => { const m = players.get(id); if (m) m.userData.reloadAt = clock; };
   function horseSmoke(i, text) {
     const h = horses[i]; if (!h) return;
@@ -582,7 +581,7 @@ export function createRenderer(canvas, { maxPixelRatio = 2 } = {}) {
     shake(2.5);
   }
   function render(dt) {
-    clock += dt; frameDt = dt;
+    clock += dt;
     for (let i = effects.length - 1; i >= 0; i--) {
       const e = effects[i], f = Math.min(1, (clock - e.start) / e.life);
       if (clock >= e.until) { drop(e); effects.splice(i, 1); continue; }

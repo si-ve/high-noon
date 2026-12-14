@@ -24,7 +24,7 @@ import { prompts } from './prompts.js';
 import { announce, locate, lowHealth, materialAt, nearMiss } from './soundscape.js';
 import { mapById } from '../../shared/maps.js';
 import { yawToward } from '../../shared/physics.js';
-import { EYE_HEIGHT, HORSE_SEAT, HORSE_SMOKE_LINE, PHASE_RULES, SMOKE_LINE, TEAM_NAMES, TICK_DT, WALK_SPEED } from '../../shared/constants.js';
+import { EYE_HEIGHT, HORSE_SEAT, HORSE_SMOKE_LINE, PHASE_RULES, SMOKE_LINE, TICK_DT, WALK_SPEED } from '../../shared/constants.js';
 import { moveSpread, WEAPONS } from '../../shared/weapons.js';
 
 const $ = id => document.getElementById(id);

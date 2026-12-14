@@ -157,7 +157,6 @@ export function stages(ctx) {
     }],
     ['hidden-tab', async () => {
       // Shots and explosions keep arriving while the tab is in the background and nothing is drawn.
-      const boom = n => A.evaluate(count => window.__shoot.feed(Array.from({ length: count }, () => ({ type: 'explode', pos: [0, 1, 0] }))), n);
       await sleep(1000);
       const added = await A.evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); const before = window.__shoot.state().render.effects; window.__shoot.feed(Array.from({ length: 100 }, () => ({ type: 'explode', pos: [0, 1, 0] }))); const n = window.__shoot.state().render.effects - before; delete document.hidden; return n; });
       check(added <= 0, 'no effects may pile up in a hidden tab, got ' + added);      // the train may still be smoking from before

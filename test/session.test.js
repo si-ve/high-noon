@@ -1,6 +1,5 @@
 import { test } from 'node:test'; import assert from 'node:assert/strict';
-import { cmd, place, advance, newGame, liveGame, FAST } from './helpers.js';
-import { TICK_DT } from '../shared/constants.js';
+import { cmd, place, advance, newGame, liveGame } from './helpers.js';
 import { parseClientMessage } from '../shared/protocol.js';
 
 let seq = 900;

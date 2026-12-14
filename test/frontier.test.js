@@ -2,7 +2,6 @@ import { test } from 'node:test'; import assert from 'node:assert/strict';
 import { Game } from '../server/game.js';
 import { MAP } from '../shared/map.js';
 import { movePlayer } from '../shared/physics.js';
-import { thinkBot } from '../server/bots.js';
 import { parseClientMessage } from '../shared/protocol.js';
 import { cmd, place, advance, newGame, liveGame, TEST_MAP, FAST } from './helpers.js';
 
@@ -75,7 +74,7 @@ test('looking at somebody and pressing the key challenges them; their press star
   assert.ok(Math.abs(Math.atan2(-(b.x - a.x), -(b.z - a.z)) - a.yaw) < 1e-6, 'facing each other');
 });
 test('duellists stand still, and only they can hurt each other', () => {
-  const { g, a, b, c } = duel(), x = a.x;
+  const { g, a, c } = duel(), x = a.x;
   send(g, a, { keys: { f: true } }); assert.equal(a.x, x);
   g.applyDamage(c, a, 50, false, 'revolver'); g.applyDamage(a, c, 50, false, 'revolver');
   assert.deepEqual([a.hp, c.hp], [100, 100]);
@@ -113,7 +112,6 @@ function liveOn(map) {
   place(a, 0, 0); place(b, 0, -10); place(c, -25, 25); place(d, 25, 25); game.drainEvents();
   return { game, a, b, c, d };
 }
-const runTrain = (game, seconds) => { game.train.next = game.time + 3.5; advance(game, 3.5 + seconds); };
 test('the train whistles three seconds ahead, then runs over whoever stands on the rails', () => {
   const { game, a, b } = liveOn(FRONTIER);
   place(a, 0, LINE.z); place(b, 0, LINE.z + 2.5);

@@ -3,7 +3,7 @@ import { test } from 'node:test'; import assert from 'node:assert/strict';
 import WebSocket from 'ws';
 import { startServer } from '../server/index.js';
 import { createInterpolator } from '../public/js/interpolation.js';
-import { advance, cmd, liveGame, newGame, place, FAST } from './helpers.js';
+import { advance, cmd, liveGame, newGame, FAST } from './helpers.js';
 
 const at = x => [{ id: 1, x, y: 0, z: 0, yaw: 0, pitch: 0 }];
 

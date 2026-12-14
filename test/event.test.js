@@ -29,7 +29,7 @@ test('headshots and keg kills count against enemies, inside a match', () => {
   game.startMatch(); assert.equal(a.headshots, 0); assert.equal(a.kegKills, 0);
 });
 test('a finished match carries awards and reports everyone who played, also those who left', () => {
-  const { game, a, b, c, d } = liveGame();
+  const { game, a, b, d } = liveGame();
   const reports = []; game.onMatchEnd = (players, winner) => reports.push({ names: players.map(p => p.name).sort(), winner });
   d.token = 'token-of-d'; game.removePlayer(d.id);
   const seen = [];

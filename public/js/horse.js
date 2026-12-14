@@ -57,7 +57,6 @@ function bodyParts(c) {
       part(new THREE.TorusGeometry(0.06, 0.013, 6, 12), '#9a9a9a', s * 0.34, 0.86, 0.02)]),                                     // flaps, stirrups
   ];
 }
-const torsoParts = (c, blaze) => [...bodyParts(c), ...headParts(c, blaze)];
 const NECK = new THREE.Vector3(0, 1.34, -0.6);              // where the neck turns on the shoulders
 // Built around the hip so that rotating the mesh swings the leg. `sock` paints the lower leg white.
 const hoof = (z, color = DARK) => part(new THREE.CylinderGeometry(0.052, 0.07, 0.09, 10), color, 0, -0.815, z);

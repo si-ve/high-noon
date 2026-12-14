@@ -42,13 +42,13 @@ test('second round win → matchWon → lobby, everybody alive', () => {
   toPhase(g, 'lobby'); assert.equal(a.alive && b.alive, true);
 });
 test('late joiner during live: dead, $800, balanced team; alive at next freeze', () => {
-  const { game, a, b, c, d } = liveGame({ ...FAST, roundTime: 0.5 });
+  const { game } = liveGame({ ...FAST, roundTime: 0.5 });
   const e = game.addPlayer('E').player;
   assert.equal(e.alive, false); assert.equal(e.money, 800); assert.equal(e.team, 'outlaws');
   toPhase(game, 'freeze'); assert.equal(e.alive, true);
 });
 test('disconnect of last alive lawman during live → outlaws win, no throw', () => {
-  const { g, a, b } = duel(); g.startMatch(); toPhase(g, 'live');
+  const { g, b } = duel(); g.startMatch(); toPhase(g, 'live');
   g.removePlayer(b.id); g.tick();
   assert.equal(g.phase, 'roundEnd'); assert.equal(g.rounds.score.outlaws, 1);
 });

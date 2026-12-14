@@ -14,7 +14,7 @@ everything after it stays local until the user says so.
 ## 1. Before the event
 - [x] 22 Browser check silent by default (mute audio, stub the speech voice, `--sound`), `--only <stage>`, stable waits
 - [x] 1 Run the emulated-phone stages, look at the screenshots, fix
-- [ ] 21 ESLint (`no-undef`, `no-redeclare`, `no-unused-vars`) as part of `npm test`
+- [x] 21 ESLint (`no-undef`, `no-redeclare`, `no-unused-vars`) as part of `npm test`
 - [ ] 11 Snapshots from ~3.8 KB to under 1 KB (integers, short keys, only changes, `perMessageDeflate`); test fails above 1.2 KB
 - [ ] 12 Even server ticks: coarse wait, then precise; `npm run perf` p99 update gap at most 40 ms (was 50-64)
 - [ ] 15 `tools/soak.js`: 16 bot clients over WebSockets, 10 minutes; bandwidth, tick spacing, memory

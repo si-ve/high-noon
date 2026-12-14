@@ -12,13 +12,13 @@ const shots = g => g.events.filter(e => e.type === 'shot');
 
 // b stands 10 m in front of a, then steps 2 m sideways.
 function sidestep() {
-  const x = liveGame(), { game: g, a, b } = x;
+  const x = liveGame(), { game: g, b } = x;
   advance(g, 0.1); const seen = g.time;          // what a's screen still shows
   place(b, 2, -10); advance(g, 0.1); g.drainEvents();
   return { ...x, seen };
 }
 test('a shot hits what the shooter saw on screen, not where the target is by now', () => {
-  const { game: g, a, b, seen } = sidestep();
+  const { game: g, a, b } = sidestep();
   send(g, a, { fire: true }); assert.equal(b.hp, 100, 'without a view time the old spot is empty');
   advance(g, 0.5); a.nextFireAt = 0; place(b, 0, -10); advance(g, 0.1); const then = g.time; place(b, 2, -10); advance(g, 0.1);
   send(g, a, { fire: true, at: then }); assert.ok(b.hp < 100, 'rewound hit');

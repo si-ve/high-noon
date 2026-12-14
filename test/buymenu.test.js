@@ -12,7 +12,7 @@ globalThis.document = { createElement: element };
 test('the shop can be tapped: an entry buys, Close closes', () => {
   const root = element(), bought = [], menu = createBuyMenu(root, { onBuy: id => bought.push(id) });
   menu.update(16000, 'freeze'); menu.open();
-  const [title, ...rows] = root.children;
+  const [, ...rows] = root.children;
   rows[2].click(); assert.deepEqual(bought, [BUYABLE[2]]);
   rows.at(-1).click(); assert.equal(menu.isOpen(), false);
 });

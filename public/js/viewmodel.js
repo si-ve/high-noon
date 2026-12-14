@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { bakeParts, part } from './merge.js';
 import { ball, bone } from './shapes.js';
 
-const SKIN = '#d9a27a', SKIN_DARK = '#c48c66', STEEL = '#6a6e77', BLUED = '#2e3036', DARK = '#191a1e', BRASS = '#c9a227', WOOD = '#7a4a25', WOOD_LIGHT = '#946033';
+const SKIN = '#d9a27a', SKIN_DARK = '#c48c66', STEEL = '#6a6e77', BLUED = '#2e3036', DARK = '#191a1e', BRASS = '#c9a227', WOOD_LIGHT = '#946033';
 const paint = new THREE.MeshLambertMaterial({ vertexColors: true });
 const UP = new THREE.Vector3(0, 1, 0);
 

@@ -24,6 +24,10 @@ test('a cowboy costs few draw calls and shares its shapes with others', () => {
   let n = 0; a.traverse(o => { if (o.isMesh) n++; }); assert.ok(n <= 6, `${n} meshes`);
   assert.equal(named(a, 'arms').geometry, named(b, 'arms').geometry);
 });
+test('behind the Gatling he holds it with empty hands reaching forward', () => {
+  const c = makeCowboy('outlaws', 0, 0, 'revolver'); setHeld(c, 'gatling');
+  assert.equal(named(c, 'held'), undefined); assert.ok(front(named(c, 'arms')) < -0.4);
+});
 test('an unknown weapon is shown as a revolver', () => {
   const c = makeCowboy('outlaws', 0, 0, 'bottle'); assert.ok(named(c, 'held'));
 });

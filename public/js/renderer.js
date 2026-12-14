@@ -7,6 +7,7 @@ import { createDecals } from './decals.js';
 import { makeViewModels } from './viewmodel.js';
 import { createViewLayer } from './viewlayer.js';
 import { LASSO_TIME } from '../../shared/constants.js';
+import { buildGatling, buildTrain } from './frontier.js';
 
 const BASE_FOV = 75, MAX_EFFECTS = 180;
 const box = (w, h, d, color) => new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshLambertMaterial({ color }));
@@ -138,7 +139,48 @@ export function createRenderer(canvas) {
     const sprite = bubble(text, '#3a2212'); sprite.renderOrder = 11; model.add(sprite); bubbles.set(id, { sprite, until: clock + 2.5 });
   }
 
+  // The train (null between its visits) and the Gatling guns, which follow their gunner's aim.
+  let rails = null, trainModel = null, trainState = null, puffAt = 0, guns = [];
+  const firedAt = new Map();
+  function buildFrontier(map) {
+    for (const old of [trainModel, ...guns]) if (old) { scene.remove(old); dispose(old); }
+    rails = map.train ?? null; trainModel = rails ? buildTrain(rails) : null; trainState = null;
+    if (trainModel) { trainModel.visible = false; trainModel.position.z = rails.z; scene.add(trainModel); }
+    guns = (map.gatlings ?? []).map(at => {
+      const g = buildGatling(); g.userData.at = at; scene.add(g); aimGun(g, Math.PI, 0); return g;        // at rest it looks down on the street
+    });
+  }
+  function aimGun(g, yaw, pitch) {
+    const { at, tilt } = g.userData;
+    g.position.set(at.x - Math.sin(yaw) * 1.05, at.y + 0.95, at.z - Math.cos(yaw) * 1.05); g.rotation.y = yaw; tilt.rotation.x = pitch;
+  }
+  function setTrain(train) {
+    trainState = train && { ...train };
+    if (!trainModel) return;
+    trainModel.visible = !!train;
+    if (train) { trainModel.position.x = train.x; trainModel.rotation.y = train.dir > 0 ? 0 : Math.PI; }
+  }
+  // list: the guns of the snapshot; aimOf(id): where that player looks.
+  function setGatlings(list, aimOf) {
+    guns.forEach((g, i) => {
+      const by = list?.[i]?.by ?? null, aim = by === null ? null : aimOf(by);
+      aimGun(g, aim ? aim.yaw : Math.PI, aim ? aim.pitch : 0); g.userData.by = by;
+    });
+  }
+  const gatlingShot = id => firedAt.set(id, clock);
+  function moveFrontier(dt) {
+    for (const g of guns) if (clock - (firedAt.get(g.userData.by) ?? -1) < 0.2) g.userData.barrels.rotation.z += dt * 24;
+    if (!trainState || !trainModel) return;
+    trainModel.position.x += trainState.dir * trainState.speed * dt;             // glide between snapshots
+    if (clock < puffAt) return;
+    puffAt = clock + 0.12;
+    const from = [trainModel.position.x + trainState.dir * 6.4, 3.3, rails.z], smoke = sphere(from, '#d9d2c4', 0.7);
+    smoke.scale.setScalar(0.3);
+    addEffect(smoke, 2.2, (o, f) => { o.position.y = from[1] + f * 3; o.scale.setScalar(0.3 + f * 1.1); o.material.opacity = 0.6 * (1 - f); });
+  }
+
   function buildMap(map) {
+    buildFrontier(map);
     mapGroup.clear();
     const outline = [];
     for (const b of map.boxes) {
@@ -366,6 +408,7 @@ export function createRenderer(canvas) {
     for (const [id, m] of marks) if (clock >= m.until) removeMark(id);
     for (const [id, b] of bubbles) if (clock >= b.until) removeBubble(id);
     ambience?.update(dt);
+    moveFrontier(dt);
     animateCorpses(dt);
     if (clock > flashUntil && !booming) light.intensity = 0;
     if (booming) { light.intensity = Math.max(0, light.intensity - dt * 700); booming = light.intensity > 0; }
@@ -386,7 +429,7 @@ export function createRenderer(canvas) {
   const stats = () => ({
     remotePlayers: [...players.values()].filter(m => m.visible).length, effects: effects.length,
     nameTags: [...players.values()].filter(m => m.visible && m.userData.tag).length, bombVisible: bomb.visible, fov: camera.fov, stars: [...players.values()].filter(m => m.visible && m.userData.star).length, blownKegs: kegs.filter(k => k.geometry === kegBlown).length,
-    drops: drops.size, drawCalls: renderer.info.render.calls, holding: view.weapon, marks: marks.size, bubbles: bubbles.size, decals: decals.count, corpses: corpses.length, hour: ambience?.hour, pointLights: countPointLights(),
+    drops: drops.size, train: !!trainModel?.visible, gatlings: guns.length, drawCalls: renderer.info.render.calls, holding: view.weapon, marks: marks.size, bubbles: bubbles.size, decals: decals.count, corpses: corpses.length, hour: ambience?.hour, pointLights: countPointLights(),
   });
-  return { buildMap, lasso, syncPlayers, syncDynamites, syncDrops, setBomb, setCamera, setViewModel, setViewState, setSleeve, setFancy, setZoom, setSway, setKegs, setTimeOfDay, bulletHole, noteHeadshot, clearRound, ping, say, shake, tracer, muzzleFlash, flashAt, explosion, bigExplosion, render, resize, stats };
+  return { buildMap, setTrain, setGatlings, gatlingShot, lasso, syncPlayers, syncDynamites, syncDrops, setBomb, setCamera, setViewModel, setViewState, setSleeve, setFancy, setZoom, setSway, setKegs, setTimeOfDay, bulletHole, noteHeadshot, clearRound, ping, say, shake, tracer, muzzleFlash, flashAt, explosion, bigExplosion, render, resize, stats };
 }

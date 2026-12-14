@@ -66,12 +66,15 @@ export function droppedGun(weapon) {
 }
 // Puts a weapon into the cowboy's hands (arms posed to match). Anything unknown is shown as the revolver.
 export function setHeld(group, weapon) {
-  const id = HELD[weapon] ? weapon : 'revolver', d = group.userData, pose = id === 'rifle' || id === 'shotgun' ? 'two' : 'one';
+  const manning = weapon === 'gatling';                      // both hands on the gun on the roof, which is drawn by itself
+  const id = manning || HELD[weapon] ? weapon : 'revolver', d = group.userData, pose = manning || id === 'rifle' || id === 'shotgun' ? 'two' : 'one';
   if (d.weapon === id) return;
   for (const name of ['arms', 'held']) group.getObjectByName(name)?.removeFromParent();
   const arms = baked(`arms-${d.team}-${pose}`, () => armParts(TEAM_LOOK[d.team] ?? TEAM_LOOK.outlaws, pose)); arms.name = 'arms';
+  group.add(arms); d.weapon = id;
+  if (manning) return;
   const held = baked(`held-${id}`, HELD[id]); held.name = 'held';
-  group.add(arms, held); d.weapon = id;
+  group.add(held);
 }
 function hatParts(style, color) {
   const band = '#5a1a12';

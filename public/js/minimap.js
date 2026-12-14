@@ -16,11 +16,13 @@ export function createMinimap(canvas, map) {
     b.fillStyle = box.kind === 'cover' || box.kind === 'prop' ? '#8a6a45' : '#d6b98a';
     b.fillRect(px(box.min[0]), pz(box.min[2]), Math.max(1, (box.max[0] - box.min[0]) * scale), Math.max(1, (box.max[2] - box.min[2]) * scale));
   }
+  if (map.train) { b.strokeStyle = '#3a2414'; b.lineWidth = 2; b.setLineDash([3, 2]); b.beginPath(); b.moveTo(0, pz(map.train.z)); b.lineTo(base.width, pz(map.train.z)); b.stroke(); b.setLineDash([]); }
   b.strokeStyle = '#ff4a3a'; b.lineWidth = 1.5; b.beginPath(); b.arc(px(map.site.x), pz(map.site.z), map.site.radius * scale, 0, Math.PI * 2); b.stroke();
 
   return {
-    draw({ me, myYaw, myId, myTeam, others, bomb, kegs = [], rival = null, pings = [] }) {
+    draw({ me, myYaw, myId, myTeam, others, bomb, kegs = [], rival = null, pings = [], train = null }) {
       g.clearRect(0, 0, canvas.width, canvas.height); g.drawImage(base, 0, 0);
+      if (train && map.train) { g.fillStyle = '#111111'; g.fillRect(px(train.x - map.train.length / 2), pz(map.train.z - map.train.halfWidth), map.train.length * scale, map.train.halfWidth * 2 * scale); }
       kegBoxes.forEach((k, i) => { g.fillStyle = kegs.includes(i) ? '#33221a' : '#d2452f'; g.fillRect(px(k.min[0]), pz(k.min[2]), 4, 4); });
       const foe = rival !== null ? others.get(rival) : null;                  // in a showdown you know where your rival is
       if (foe?.alive) { g.fillStyle = '#ff3b2f'; g.beginPath(); g.arc(px(foe.x), pz(foe.z), 4, 0, Math.PI * 2); g.fill(); }

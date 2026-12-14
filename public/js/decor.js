@@ -25,12 +25,14 @@ function textPlane(text, width, height) {
 }
 
 // One building facade on the street side. `face` is the z of the wall, `dir` +1 if the street is toward +z, -1 otherwise.
-function facade(g, { name, x0, x1, face, dir, door, windows, front }) {
+function facade(g, { name, x0, x1, face, dir, door, windows, front, low }) {
   const cx = (x0 + x1) / 2, w = x1 - x0, out = d => face + dir * d;
-  box(g, w * 0.86, 1.6, 0.14, front, cx, 4.7, out(-0.08));                    // false front above the roof
-  box(g, w * 0.9, 0.14, 0.24, '#3a2414', cx, 5.55, out(-0.08));
-  const sign = textPlane(name, Math.min(w * 0.74, 7), 1.1);
-  sign.position.set(cx, 4.7, out(0.02)); sign.rotation.y = dir > 0 ? 0 : Math.PI; g.add(sign);
+  if (!low) {                                                                   // false front above the roof
+    box(g, w * 0.86, 1.6, 0.14, front, cx, 4.7, out(-0.08));
+    box(g, w * 0.9, 0.14, 0.24, '#3a2414', cx, 5.55, out(-0.08));
+  }
+  const sign = textPlane(name, Math.min(w * 0.74, 7), low ? 0.95 : 1.1);        // low: nothing blocks the view from the roof
+  sign.position.set(cx, low ? 3.75 : 4.7, out(0.02)); sign.rotation.y = dir > 0 ? 0 : Math.PI; g.add(sign);
   for (const wx of windows) {
     box(g, 1.3, 1.2, 0.06, '#d9c79a', wx, 1.75, out(0.03));
     box(g, 1.1, 1.0, 0.06, '#27333d', wx, 1.75, out(0.055));
@@ -103,8 +105,9 @@ export function buildDecor(map) {
   const front = { w: '#8a5a33', e: '#8f887a' };
   facade(g, { name: 'SALOON', x0: -26, x1: -14, face: -10, dir: 1, door: -20, windows: [-23.5, -16.5], front: front.w });
   facade(g, { name: 'BANK', x0: 14, x1: 26, face: -10, dir: 1, door: 20, windows: [16.5, 23.5], front: front.e });
-  facade(g, { name: 'GENERAL STORE', x0: -10, x1: -3, face: -10, dir: 1, windows: [-8.6, -4.4], front: front.w });
-  facade(g, { name: 'SHERIFF', x0: 3, x1: 10, face: -10, dir: 1, windows: [4.4, 8.6], front: front.e });
+  const low = !!map.gatlings;
+  facade(g, { name: 'GENERAL STORE', low, x0: -10, x1: -3, face: -10, dir: 1, windows: [-8.6, -4.4], front: front.w });
+  facade(g, { name: 'SHERIFF', low, x0: 3, x1: 10, face: -10, dir: 1, windows: [4.4, 8.6], front: front.e });
   facade(g, { name: 'HOTEL', x0: -26, x1: -14, face: 10, dir: -1, door: -20, windows: [-23.5, -16.5], front: front.w });
   facade(g, { name: 'UNDERTAKER', x0: 14, x1: 26, face: 10, dir: -1, door: 20, windows: [16.5, 23.5], front: front.e });
   facade(g, { name: 'STABLES', x0: -10, x1: -3, face: 10, dir: -1, windows: [-8.6, -4.4], front: front.w });
@@ -119,6 +122,17 @@ export function buildDecor(map) {
   for (const x of [-20.5, 20.5]) {
     box(g, 6, 0.1, 0.3, '#3a2414', x, 1.9, -22.8); box(g, 6, 0.1, 0.3, '#3a2414', x, 2.5, -22.8);
     for (let i = 0; i < 12; i++) if (i < 5 || i > 6) box(g, 0.14, 0.34, 0.14, ['#3f7a4a', '#8a5a1e', '#6a2a2a'][i % 3], x - 2.75 + i * 0.5, 2.12, -22.8);
+  }
+
+  if (map.train) {                                                              // the railway and where it enters town
+    const { z, halfWidth } = map.train, length = map.size.maxX - map.size.minX;
+    for (const s of [-1, 1]) box(g, length, 0.07, 0.09, '#4a4c52', 0, 0.06, z + s * 0.7);
+    for (let x = map.size.minX + 0.5; x < map.size.maxX; x += 0.9) box(g, 0.24, 0.04, halfWidth * 2, '#4a2f1a', x, 0.02, z);
+    for (const x of [map.size.minX + 0.03, map.size.maxX - 0.03]) {
+      box(g, 0.06, 3.4, halfWidth * 2 + 0.3, '#0d0906', x, 1.7, z);
+      for (const s of [-1, 1]) box(g, 0.3, 3.7, 0.3, '#8f887a', x, 1.85, z + s * (halfWidth + 0.3));
+      box(g, 0.3, 0.4, halfWidth * 2 + 0.9, '#8f887a', x, 3.6, z);
+    }
   }
 
   // Wheel ruts and pebbles (deterministic)

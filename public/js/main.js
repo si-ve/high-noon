@@ -57,7 +57,7 @@ const BUY_ERRORS = {
   'not-buy-time': 'Buying is only possible during buy time and warm-up', 'not-alive': 'You are dead', 'unknown-item': 'Unknown item',
 };
 const nameOf = id => S.roster.find(p => p.id === id)?.name ?? '?';
-const weaponName = id => ({ bomb: 'Dynamite bundle', keg: 'Powder keg' }[id] ?? WEAPONS[id]?.name ?? id);
+const weaponName = id => ({ bomb: 'Dynamite bundle', keg: 'Powder keg', gatling: 'Gatling gun', train: 'Train' }[id] ?? WEAPONS[id]?.name ?? id);
 const dist = p => Math.hypot(p[0] - S.cam[0], p[1] - S.cam[1], p[2] - S.cam[2]);
 const heard = p => locate(S.camYaw, S.cam, p);      // which side a sound comes from
 function announcerView() {
@@ -76,7 +76,7 @@ function requestTeamSwitch() {
   S.conn.send({ t: 'team', team: S.team === 'outlaws' ? 'lawmen' : 'outlaws' });
 }
 const dueling = () => !!S.snap?.duel && (S.snap.duel.a === S.id || S.snap.duel.b === S.id);
-const canMove = () => !!S.snap?.me.alive && !S.snap.paused && PHASE_RULES[S.phase].move && !S.snap.me.roped && !dueling();
+const canMove = () => !!S.snap?.me.alive && !S.snap.paused && PHASE_RULES[S.phase].move && !S.snap.me.roped && !S.snap.me.gatling && !dueling();
 // C aims any gun; the right mouse button also does for the long guns (on the revolver it fans the hammer).
 function aiming() {
   const me = S.snap?.me;
@@ -112,7 +112,11 @@ function handleEvent(e) {
       const mine = e.id === S.id;
       const first = e.ends[0] ?? e.from, len = Math.hypot(first[0] - e.from[0], first[1] - e.from[1], first[2] - e.from[2]) || 1;
       let from = e.from;
-      if (mine) {
+      const gatling = e.weapon === 'gatling';
+      if (gatling) {                             // out of the barrels of the gun, not out of the gunner's eye
+        from = [0, 1, 2].map(i => e.from[i] + (first[i] - e.from[i]) / len * 1.6 - (i === 1 ? 0.42 : 0));
+        renderer.gatlingShot(e.id); renderer.flashAt(from);
+      } else if (mine) {
         const yaw = input.look().yaw;     // start own tracers at the gun, lower right of the view
         from = [e.from[0] + Math.cos(yaw) * 0.22, e.from[1] - 0.18, e.from[2] - Math.sin(yaw) * 0.22];
         renderer.muzzleFlash();
@@ -165,6 +169,10 @@ function handleEvent(e) {
     case 'bounty': hud.addKill(`★ ${nameOf(e.id)} collects the $${e.amount} bounty on ${nameOf(e.target)}`); if (e.id === S.id) audio.coins(); break;
     case 'drink': if (e.id === S.id) audio.gulp(); break;
     case 'pickup': if (e.id === S.id) audio.reload(); break;
+    case 'trainWhistle':
+      audio.steam(dist([-e.dir * 40, 2, MAP.train.z]), heard([-e.dir * 40, 2, MAP.train.z]));
+      hud.addKill('🚂 A train is coming through the north alley!');
+      break;
     case 'lasso':
       renderer.lasso(e.id, e.target, e.end, S.id); audio.shot('knife', dist(e.end), e.id === S.id ? undefined : heard(e.end));
       if (e.target === S.id) hud.center(`${nameOf(e.id)} has lassoed you!`, 1.5);
@@ -194,7 +202,7 @@ function onSnap(snap) {
   const prevPhase = S.phase, wasAlive = S.lastAlive, prevTeam = S.team;
   S.snap = snap; S.phase = snap.phase; S.lastAlive = snap.me.alive; S.team = snap.me.team; S.lastSnapAt = performance.now();
   interp.push(snap.time * 1000, snap.players, performance.now());
-  renderer.syncDynamites(snap.dyn); renderer.syncDrops(snap.drops);
+  renderer.syncDynamites(snap.dyn); renderer.syncDrops(snap.drops); renderer.setTrain(snap.train);
   renderer.setKegs(snap.kegs);
   $('game').classList.toggle('showdown', !!snap.showdown);
   const corr = predictor.reconcile(snap.me, snap.ack, { boxes: MAP.boxes, canMove: canMove() });
@@ -325,10 +333,19 @@ function prompts(me, bomb) {
   const out = objectiveTexts(me, bomb), b = predictor.body;
   const gun = me.alive && (me.weapons.rifle || me.weapons.shotgun) && S.snap.drops.find(d => Math.hypot(b.x - d.x, b.z - d.z) <= PICKUP_RANGE);
   if (gun && !out.prompt) out.prompt = `E: take the ${WEAPONS[gun.weapon].name}`;
+  if (me.gatling) out.prompt = me.gatling.cooling ? 'Gatling cooling down… · E: leave it' : `Gatling: ${me.gatling.rounds} rounds · E: leave it`;
+  else if (me.alive && !out.prompt && MAP.gatlings.some((g, i) => S.snap.gatlings[i]?.by === null && Math.hypot(b.x - g.x, b.z - g.z) <= 1.6 && Math.abs(b.y - g.y) < 0.6)) out.prompt = 'E: man the Gatling gun';
   return out;
 }
 
 const indoors = p => !!p && MAP.interiors.some(r => p.x >= r.min[0] && p.x <= r.max[0] && p.z >= r.min[2] && p.z <= r.max[2]);
+let chugIn = 0;
+function chug(dt) {
+  const t = S.snap?.train;
+  if (!t || (chugIn -= dt) > 0) return;
+  chugIn = 0.22;
+  const at = [t.x, 1, MAP.train.z]; audio.chug(dist(at), heard(at));
+}
 function playAmbientSounds(dt, me, others, bomb) {
   audio.ambient(dt, S.cam);
   const walkers = [...others].filter(([id, q]) => id !== S.id && q.alive && q.moving).map(([id, q]) => [id, dist([q.x, q.y + 1, q.z])]);
@@ -363,6 +380,8 @@ function frame(now) {
   const watching = me && !me.alive && S.phase !== 'lobby' && !freecam.on ? chooseSpectateTarget(S.snap.players, S.team, S.id, S.spectateId) : null;
   S.spectateId = watching;
   renderer.syncPlayers(others, S.id, watching, { myTeam: S.team, nameOf });
+  renderer.setGatlings(S.snap?.gatlings, id => (id === S.id ? input.look() : others.get(id)));
+  chug(dt);
   renderer.setBomb(S.snap?.bomb);
   const sights = aiming(), zoomed = sights && me.current === 'rifle';       // only the rifle has a scope to look through
   renderer.setZoom(zoomed ? 32 : sights ? 56 : null); input.setZoomFactor(zoomed ? 0.4 : sights ? 0.7 : 1);
@@ -373,7 +392,7 @@ function frame(now) {
     S.cam = [p.x + (b.x - p.x) * f, p.y + (b.y - p.y) * f + EYE_HEIGHT, p.z + (b.z - p.z) * f];
     renderer.setSway(Math.min(1, me.tipsy / 2));
     renderer.setCamera(S.cam[0], S.cam[1], S.cam[2], look.yaw, look.pitch); S.camYaw = look.yaw;
-    renderer.setViewModel(me.drinking ? 'bottle' : me.current);
+    renderer.setViewModel(me.gatling ? null : me.drinking ? 'bottle' : me.current);
     const w = WEAPONS[me.current], turn = dt > 0 ? Math.atan2(Math.sin(look.yaw - S.lastLook.yaw), Math.cos(look.yaw - S.lastLook.yaw)) / dt : 0;
     renderer.setViewState({
       reloading: me.reloading, reloadTime: w?.reloadTime, rounds: w?.mag ? w.mag - (me.weapons[me.current]?.mag ?? 0) : 0,
@@ -412,7 +431,7 @@ function frame(now) {
     $('paused').hidden = !S.snap.paused;
     hud.showScoreboard(S.tabDown && !endScreen.isOpen(), S.roster, S.snap.score);
     const duel = S.snap.showdown?.ids;
-    minimap.draw({ me: { ...predictor.body, alive: me.alive }, myYaw: input.look().yaw, myId: S.id, myTeam: S.team, others, bomb, kegs: S.snap.kegs, pings: [...S.pings.values()], rival: duel?.includes(S.id) ? duel.find(id => id !== S.id) : null });
+    minimap.draw({ train: S.snap.train, me: { ...predictor.body, alive: me.alive }, myYaw: input.look().yaw, myId: S.id, myTeam: S.team, others, bomb, kegs: S.snap.kegs, pings: [...S.pings.values()], rival: duel?.includes(S.id) ? duel.find(id => id !== S.id) : null });
   }
   renderer.render(dt);
 }

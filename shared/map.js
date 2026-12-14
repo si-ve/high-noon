@@ -48,9 +48,12 @@ function half(sign, T) {
   box(-8, -5, 0, 0.9, -8, -7, T.trough, 'cover'); box(-8, -5, 0, 0.9, 7, 8, T.trough, 'cover');
   box(-6, -5, 0, 1, 3, 4, T.crate, 'cover'); box(-6, -5, 0, 1, -4, -3, T.crate, 'cover');
   // Alley cover
-  box(-8, -7, 0, 1, -27, -26, T.crate, 'cover'); box(-8, -7, 0, 0.9, 26, 27, '#8a2a1a', 'keg');
-  box(-2, -1, 0, 1, -28, -27, T.crate, 'cover'); box(-2, -1, 0, 1, 27, 28, T.crate, 'cover');
-  box(-13, -12, 0, 0.9, -27, -26, '#8a2a1a', 'keg'); box(-13, -12, 0, 1, 26, 27, T.crate, 'cover');
+  // (the north alley keeps its cover against the houses: the train runs along its far side)
+  box(-8, -7, 0, 0.9, 26, 27, '#8a2a1a', 'keg');
+  box(-2, -1, 0, 1, -25, -24, T.crate, 'cover'); box(-2, -1, 0, 1, 27, 28, T.crate, 'cover');
+  box(-13, -12, 0, 0.9, -25, -24, '#8a2a1a', 'keg'); box(-13, -12, 0, 1, 26, 27, T.crate, 'cover');
+  // Crate steps behind the north house, up to the roof with the Gatling gun
+  for (const [x, h] of [[-9.6, 1], [-8.4, 2], [-7.2, 3]]) box(x, x + 1.2, 0, h, -23.2, -22, T.crate, 'cover');
   // Spawn-side fences and corral
   box(-38, -29, 0, 1, -14, -13.8, T.fence, 'prop'); box(-38, -29, 0, 1, 13.8, 14, T.fence, 'prop');
   box(-30, -29.8, 0, 1, -20, -14, T.fence, 'prop'); box(-30, -29.8, 0, 1, 14, 20, T.fence, 'prop');
@@ -85,4 +88,6 @@ export const MAP = {
   spawns: { outlaws, lawmen },
   overview: { pos: [0, 42, 38], yaw: 0, pitch: -0.95 },
   site: { x: 0, z: 0, radius: 7 },   // where the dynamite bundle can be planted (under the water tower)
+  train: { z: -27.5, halfWidth: 1.1, height: 3, length: 16 },       // rails through the north back alley
+  gatlings: [{ x: -6.5, y: 4, z: -11 }, { x: 6.5, y: 4, z: -11 }],   // on the roofs of the two north houses
 };

@@ -4,6 +4,7 @@ const SHOTS = {
   revolver: { gain: 0.9, crack: 4200, body: { dur: 0.2, f0: 2600, f1: 380 }, thump: { f0: 190, f1: 48, dur: 0.2 }, echo: 0.22 },
   rifle: { gain: 1.0, crack: 5200, body: { dur: 0.32, f0: 3600, f1: 260 }, thump: { f0: 150, f1: 38, dur: 0.3 }, echo: 0.35 },
   shotgun: { gain: 1.3, crack: 3000, body: { dur: 0.45, f0: 2000, f1: 150 }, thump: { f0: 120, f1: 30, dur: 0.45 }, echo: 0.3 },
+  gatling: { gain: 0.6, crack: 4600, body: { dur: 0.09, f0: 3000, f1: 420 }, thump: { f0: 170, f1: 60, dur: 0.08 }, echo: 0.08 },
 };
 const attenuate = d => 1 / (1 + Math.max(0, d) / 15);
 const SALOON = [-20, -17], HORSES = [[-38.8, -18], [-38.8, 18], [38.8, -18], [38.8, 18]];
@@ -79,6 +80,16 @@ export function createAudio() {
       tone({ freq: s.thump.f1 * 1.5, freq2: 28, dur: s.thump.dur * 1.3, gain: 0.7 * v, wave: 'triangle', out });
       burst({ dur: 0.3, f0: 1100, f1: 200, gain: s.echo * v, delay: 0.13 });       // the canyon answers from all round
       burst({ dur: 0.45, f0: 700, f1: 120, gain: s.echo * 0.55 * v, delay: 0.29 });
+    }),
+    steam: safe((distance = 0, place) => {                // the locomotive's two-note whistle
+      const v = attenuate(distance / 3), out = from(place);
+      for (const freq of [587, 740, 880]) tone({ freq, freq2: freq * 0.97, dur: 1.4, gain: 0.16 * v, wave: 'sawtooth', out });
+      burst({ dur: 1.2, type: 'bandpass', f0: 2400, f1: 1600, q: 1.5, gain: 0.3 * v, out });
+    }),
+    chug: safe((distance = 0, place) => {
+      const v = attenuate(distance), out = from(place);
+      burst({ dur: 0.14, type: 'lowpass', f0: 900, f1: 160, gain: 1.1 * v, out });
+      tone({ freq: 70, freq2: 40, dur: 0.12, gain: 0.6 * v, out });
     }),
     whiz: safe(place => {
       const out = from(place);

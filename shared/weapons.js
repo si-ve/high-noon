@@ -5,6 +5,8 @@ export const WEAPONS = {
   knife: { id: 'knife', name: 'Bowie Knife', slot: 3, kind: 'melee', price: 0, killReward: 1500, damage: 55, interval: 0.6, range: 2.0 },
   dynamite: { id: 'dynamite', name: 'Dynamite', slot: 4, kind: 'throw', price: 300, killReward: 300, damage: 100, interval: 1.0, fuse: 2.5, radius: 6, throwSpeed: 14, maxCarry: 1 },
 };
+// Not carried: it stands on a roof, see server/gatling.js.
+export const GATLING = Object.freeze({ id: 'gatling', name: 'Gatling Gun', kind: 'hitscan', killReward: 300, damage: 14, interval: 0.09, range: 70, mag: 40, coolTime: 4, spread: 0.03, pellets: 1 });
 // Shop goods that are not weapons.
 export const ITEMS = { whiskey: { id: 'whiskey', name: 'Whiskey (+50 health)', price: 300 }, lasso: { id: 'lasso', name: 'Lasso (X drags an enemy)', price: 400 } };
 export const BUYABLE = ['rifle', 'shotgun', 'dynamite', 'whiskey', 'lasso'];

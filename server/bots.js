@@ -5,6 +5,7 @@ import { rayWorld } from '../shared/raycast.js';
 import { WEAPONS } from '../shared/weapons.js';
 import { navFor } from './navmap.js';
 import { botDuelInput, inDuel } from './duel.js';
+import { solidBoxes, trainDue } from './train.js';
 
 export const BOT_NAMES = ['Billy', 'Jesse', 'Calamity', 'Doc', 'Wyatt', 'Annie', 'Butch', 'Sundance', 'Belle', 'Hank', 'Clem', 'Rosie', 'Dusty', 'Slim', 'Tex', 'Mae'];
 const SIGHT = 50, HALF_VIEW = 1.4, TURN_RATE = 7;
@@ -19,7 +20,7 @@ function visible(game, p, q) {
   const eye = [p.x, p.y + EYE_HEIGHT, p.z];
   return [1.2, 1.65].some(h => {
     const d = [q.x - eye[0], q.y + h - eye[1], q.z - eye[2]], len = Math.hypot(...d);
-    return len < 0.1 || rayWorld(eye, d.map(v => v / len), game.map.boxes, len) >= len - 0.05;
+    return len < 0.1 || rayWorld(eye, d.map(v => v / len), solidBoxes(game), len) >= len - 0.05;
   });
 }
 // The nearest enemy the bot can actually see: in front of it, close by, or the one who just shot it.
@@ -114,6 +115,10 @@ export function thinkBot(game, p, dt) {
       game.rosterDirty = true;
     }
     brain.path = null; return cmd;
+  }
+  const rails = game.map.train;
+  if (rails && trainDue(game) && p.y < rails.height && Math.abs(p.z - rails.z) < rails.halfWidth + 1.2) {     // off the track, to the town side
+    brain.path = null; cmd.yaw = yawToward(p.x, p.z, p.x, rails.z + rails.halfWidth + 1.2); cmd.pitch = 0; cmd.keys.f = true; return cmd;
   }
   chooseWeapon(p, cmd);
   if (game.time >= brain.lookAt) { brain.seen = spot(game, p)?.id ?? null; brain.lookAt = game.time + 0.15; }

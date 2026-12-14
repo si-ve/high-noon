@@ -1,5 +1,8 @@
 import { test } from 'node:test'; import assert from 'node:assert/strict';
 import { Game } from '../server/game.js';
+import { MAP } from '../shared/map.js';
+import { movePlayer } from '../shared/physics.js';
+import { thinkBot } from '../server/bots.js';
 import { parseClientMessage } from '../shared/protocol.js';
 import { cmd, place, advance, newGame, liveGame, TEST_MAP, FAST } from './helpers.js';
 
@@ -98,4 +101,102 @@ test('a bot accepts a challenge, and starting the match ends a duel', () => {
 });
 test('the new actions come through from the browser', () => {
   for (const t of ['lasso', 'duel']) assert.deepEqual(parseClientMessage(JSON.stringify({ t })), { t });
+});
+
+// ---- train ----
+const LINE = { z: -20, halfWidth: 1.1, height: 3, length: 16 };
+const FRONTIER = { ...TEST_MAP, train: LINE, gatlings: [{ x: 0, y: 0, z: 0 }] };
+function liveOn(map) {
+  const game = new Game({ config: FAST, map, rng: () => 0.5 });
+  const [a, b, c, d] = ['A', 'B', 'C', 'D'].map(n => game.addPlayer(n).player);
+  game.startMatch(); advance(game, 0.2);
+  place(a, 0, 0); place(b, 0, -10); place(c, -25, 25); place(d, 25, 25); game.drainEvents();
+  return { game, a, b, c, d };
+}
+const runTrain = (game, seconds) => { game.train.next = game.time + 3.5; advance(game, 3.5 + seconds); };
+test('the train whistles three seconds ahead, then runs over whoever stands on the rails', () => {
+  const { game, a, b } = liveOn(FRONTIER);
+  place(a, 0, LINE.z); place(b, 0, LINE.z + 2.5);
+  game.train.next = game.time + 3.5;
+  advance(game, 0.3); assert.equal(of(game.events, 'trainWhistle').length, 0);
+  advance(game, 0.4); assert.equal(of(game.events, 'trainWhistle').length, 1);
+  assert.equal(game.snapshotFor(a.id).train, null); assert.equal(a.alive, true);
+  advance(game, 3.2); assert.ok(game.snapshotFor(a.id).train, 'the train is in town');
+  advance(game, 3);
+  assert.equal(a.alive, false); assert.equal(b.alive, true);
+  assert.equal(of(game.events, 'kill')[0].weapon, 'train'); assert.equal(of(game.events, 'kill')[0].killer, null);
+  advance(game, 5); assert.equal(game.snapshotFor(a.id).train, null, 'it has left town');
+  assert.equal(of(game.events, 'trainWhistle').length, 1);
+});
+test('the train stops bullets', () => {
+  const { game, a, b } = liveOn(FRONTIER);
+  place(a, 0, -14); place(b, 0, -26);
+  send(game, a, toward(a, b)); advance(game, 0.1);
+  send(game, a, { ...toward(a, b), fire: true }); assert.ok(b.hp < 100, 'a clear shot hits');
+  const hp = b.hp; a.nextFireAt = 0;
+  game.train.x = 0; game.train.warned = true; game.train.next = game.time;
+  send(game, a, { ...toward(a, b), fire: false }); send(game, a, { ...toward(a, b), fire: true });
+  assert.equal(of(game.events, 'shot').length, 2); assert.equal(b.hp, hp);
+});
+test('a computer player steps off the rails when the whistle blows', () => {
+  const game = new Game({ config: FAST, map: FRONTIER, rng: () => 0.5 });
+  const bot = game.addBot('lawmen').player;
+  game.addPlayer('A'); place(bot, 5, LINE.z);
+  game.train.next = game.time + 3.5;
+  advance(game, 0.6);
+  advance(game, 2.6);
+  assert.ok(bot.z - 0.4 > LINE.z + LINE.halfWidth, `still on the rails at z ${bot.z}`);
+  assert.equal(bot.alive, true);
+});
+test('the rails of Dusty Gulch are clear of crates and kegs', () => {
+  const { z, halfWidth } = MAP.train;
+  const inTheWay = MAP.boxes.filter(b => b.kind !== 'wall' && b.max[2] > z - halfWidth && b.min[2] < z + halfWidth);
+  assert.deepEqual(inTheWay, []);
+});
+
+// ---- Gatling gun ----
+const useE = (g, p) => { send(g, p, { yaw: p.yaw, pitch: p.pitch }); send(g, p, { use: true, yaw: p.yaw, pitch: p.pitch }); send(g, p, { yaw: p.yaw, pitch: p.pitch }); };
+function gunner() {
+  const live = liveOn(FRONTIER);
+  place(live.a, 1, 0); place(live.b, 0, -10); live.b.hp = 100000;
+  useE(live.game, live.a);
+  return live;
+}
+test('E mans the Gatling gun, one player at a time, and E leaves it', () => {
+  const { game, a, c } = gunner();
+  assert.deepEqual([a.x, a.z], [0, 0]); assert.equal(game.snapshotFor(a.id).gatlings[0].by, a.id);
+  assert.equal(game.snapshotFor(a.id).me.gatling.rounds, 40);
+  assert.equal(game.snapshotFor(a.id).players.find(p => p.id === a.id).weapon, 'gatling');
+  place(c, 1, 0); useE(game, c); assert.equal(game.snapshotFor(a.id).gatlings[0].by, a.id);
+  send(game, a, { keys: { f: true } }); assert.deepEqual([a.x, a.z], [0, 0], 'the gunner stays put');
+  useE(game, a); assert.equal(game.snapshotFor(a.id).me.gatling, null);
+});
+test('the Gatling fires fast, then has to cool down', () => {
+  const { game, a, b } = gunner(); game.drainEvents();
+  const hold = seconds => { for (let i = 0; i < Math.round(seconds * 30); i++) send(game, a, { ...toward(a, b), fire: true }); };
+  hold(1); const inOneSecond = of(game.events, 'shot').length;
+  assert.ok(inOneSecond >= 8, `${inOneSecond} shots`); assert.equal(of(game.events, 'shot')[0].weapon, 'gatling');
+  hold(4); assert.equal(of(game.events, 'shot').length, 40); assert.equal(game.snapshotFor(a.id).me.gatling.cooling, true);
+  assert.ok(b.hp < 100000, 'it hits');
+  hold(4.5); assert.ok(of(game.events, 'shot').length > 40, 'and fires again once cool');
+});
+test('a Gatling is free again when its gunner dies or the round starts over', () => {
+  const { game, a, b } = gunner();
+  game.applyDamage(b, a, 500, false, 'rifle'); game.tick();
+  assert.equal(game.snapshotFor(b.id).gatlings[0].by, null);
+  const next = gunner();
+  next.a.x = 9; next.game.tick();
+  assert.equal(next.game.snapshotFor(next.a.id).gatlings[0].by, null);
+});
+test('crate steps lead up to both Gatling roofs', () => {
+  for (const gun of MAP.gatlings) {
+    const side = Math.sign(gun.x), climber = { x: side * 10.6, y: 0, z: -22.6, vx: 0, vy: 0, vz: 0, onGround: true };
+    const hop = yaw => movePlayer(climber, { f: true, j: climber.onGround }, yaw, 1 / 30, MAP.boxes);
+    // Along the steps towards the middle of town until standing on the highest, then over the edge onto the roof.
+    for (let i = 0; i < 90 && !(climber.onGround && climber.y === 3); i++) hop(side < 0 ? -Math.PI / 2 : Math.PI / 2);
+    assert.equal(climber.y, 3, `side ${side}: on the steps at ${climber.x.toFixed(1)}, height ${climber.y}`);
+    for (let i = 0; i < 25; i++) hop(Math.PI);
+    for (let i = 0; i < 40; i++) movePlayer(climber, {}, 0, 1 / 30, MAP.boxes);     // land
+    assert.equal(climber.y, gun.y, `side ${side}: reached ${climber.y} at ${climber.x.toFixed(1)},${climber.z.toFixed(1)}`);
+  }
 });

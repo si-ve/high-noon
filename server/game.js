@@ -1,6 +1,6 @@
 import {
   ABANDON_GRACE, BOMB_TIME, DEFUSE_TIME, EYE_HEIGHT, FREEZE_TIME, INPUT_QUEUE_MAX, MATCH_END_TIME, MAX_HP, MAX_INPUTS_PER_TICK,
-  FAN_INTERVAL, FAN_SPREAD, PHASE_RULES, PLANT_TIME, ROUND_END_TIME, ROUND_TIME, ROUNDS_TO_WIN, SILENT_USE_TICKS, START_MONEY, TEAMS, TICK_DT, WARMUP_RESPAWN,
+  FAN_INTERVAL, FAN_SPREAD, PHASE_RULES, PLANT_TIME, ROUND_END_TIME, ROUND_TIME, ROUNDS_TO_WIN, SILENT_USE_TICKS, START_MONEY, TEAMS, TICK_DT,
 } from '../shared/constants.js';
 import { MAP } from '../shared/map.js';
 import { viewDir, yawToward, movePlayer } from '../shared/physics.js';
@@ -13,6 +13,7 @@ import { ping, shout } from './teamwork.js';
 import { computeAwards } from './awards.js';
 import { BOT_NAMES, newBrain, thinkBot } from './bots.js';
 import { finishDrink, resetDrink, startDrink } from './whiskey.js';
+import { randomSpot } from './warmup.js';
 import { assignBomb, bombView, createBomb, dropIfCarrier, resetBomb, tickBomb } from './bomb.js';
 import { addMoney, roundPayout, tryBuy } from './economy.js';
 import { explosionDamage, fireHitscan, fireMelee, stepDynamite } from './combat.js';
@@ -104,10 +105,10 @@ export class Game {
       else this.applyRoundEvents(roundsStop(this.rounds));
     }
   }
-  spawn(p) {
+  spawn(p, spot) {
     const list = this.map.spawns[p.team];
     const mates = [...this.players.values()].filter(q => q.team === p.team);
-    const s = list[mates.indexOf(p) % list.length];
+    const s = spot ?? list[mates.indexOf(p) % list.length];
     Object.assign(p, { nextPingAt: 0, nextShoutAt: 0, x: s[0], y: s[1], z: s[2], vx: 0, vy: 0, vz: 0, onGround: true, alive: true, hp: MAX_HP, pitch: 0, nextFireAt: 0, reloadUntil: 0, using: false, sneaking: false, fanning: false, history: [] });
     resetDrink(p);
     p.yaw = yawToward(s[0], s[2], 0, 0);
@@ -259,7 +260,7 @@ export class Game {
 
   // ---- simulation ----
   tickWarmup() {
-    for (const p of this.players.values()) if (!p.alive && this.time >= (p.respawnAt ?? 0)) { resetLoadout(p); this.spawn(p); this.rosterDirty = true; }
+    for (const p of this.players.values()) if (!p.alive) { resetLoadout(p); this.spawn(p, randomSpot(this, p)); this.rosterDirty = true; }
     if (this.blownKegs.size && this.time >= this.kegsBackAt) this.blownKegs.clear();
   }
   tick(dt = TICK_DT) {
@@ -352,7 +353,7 @@ export class Game {
     this.events.push({ type: 'hit', attacker: attacker?.id ?? null, target: target.id, damage, headshot, from });
     if (target.hp > 0) return;
     dropIfCarrier(this, target);
-    target.hp = 0; target.alive = false; target.deaths++; target.respawnAt = this.time + WARMUP_RESPAWN;
+    target.hp = 0; target.alive = false; target.deaths++;
     if (attacker) { attacker.kills++; addMoney(attacker, WEAPONS[weaponId]?.killReward ?? 300); }
     if (this.phase !== 'lobby') {
       noteKill(this, attacker, target);

@@ -49,7 +49,7 @@ Everyone on the **same Wi-Fi** opens the printed address (e.g. `http://192.168.1
 
 Dead players spectate their teammates until the next round; click to switch the watched player, or press F to fly. First-time players get short tips on screen, once per browser.
 
-**Warm-up:** while the lobby waits for the host, everyone can move, shoot and take any gun for free, and comes back 3 s after dying. None of it counts.
+**Warm-up:** while the lobby waits for the host, everyone can move, shoot and take any gun for free. Whoever is shot is back at once, somewhere random in town (teammates still cannot hurt each other). None of it counts.
 
 **Dropped out?** Join again from the same browser during the same match and you get your team, money, score and (if you were alive) your guns back.
 

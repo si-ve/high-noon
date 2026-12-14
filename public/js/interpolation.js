@@ -38,6 +38,7 @@ export function createInterpolator(delayMs = INTERP_DELAY_MS) {
       for (const [id, pb] of b.players) {
         const pa = a.players.get(id);
         if (!pa) { out.set(id, { ...pb }); continue; }
+        if (!pa.alive && pb.alive) { out.set(id, { ...pa }); continue; }     // a respawn is a jump, not a walk
         out.set(id, { ...pb, x: lerp(pa.x, pb.x, f), y: lerp(pa.y, pb.y, f), z: lerp(pa.z, pb.z, f), yaw: lerpAngle(pa.yaw, pb.yaw, f), pitch: lerp(pa.pitch, pb.pitch, f) });
       }
       return out;

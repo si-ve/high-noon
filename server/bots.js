@@ -3,14 +3,12 @@ import { DEFUSE_RANGE, EYE_HEIGHT } from '../shared/constants.js';
 import { yawToward } from '../shared/physics.js';
 import { rayWorld } from '../shared/raycast.js';
 import { WEAPONS } from '../shared/weapons.js';
-import { createNav } from './navmap.js';
+import { navFor } from './navmap.js';
 
 export const BOT_NAMES = ['Billy', 'Jesse', 'Calamity', 'Doc', 'Wyatt', 'Annie', 'Butch', 'Sundance', 'Belle', 'Hank', 'Clem', 'Rosie', 'Dusty', 'Slim', 'Tex', 'Mae'];
 const SIGHT = 50, HALF_VIEW = 1.4, TURN_RATE = 7;
 const FIGHT_RANGE = { rifle: 45, revolver: 26, shotgun: 12, knife: 2 };    // farther than this they close in first
 const BUSY_RANGE = 14;                                                     // planting and defusing come before distant enemies
-const navs = new WeakMap();                               // one grid per map, built when the first bot needs it
-const navFor = map => { if (!navs.has(map)) navs.set(map, createNav(map)); return navs.get(map); };
 const turnTo = (from, to) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 

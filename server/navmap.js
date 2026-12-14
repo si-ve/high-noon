@@ -87,3 +87,6 @@ export function createNav(map) {
   }
   return { walkable, clear, path };
 }
+
+const navs = new WeakMap();                               // one grid per map, built when first needed
+export const navFor = map => { if (!navs.has(map)) navs.set(map, createNav(map)); return navs.get(map); };

@@ -128,7 +128,7 @@ function handleEvent(e) {
       const killer = e.killer === null ? '' : nameOf(e.killer);
       hud.addKill(`${killer} [${weaponName(e.weapon)}] ${nameOf(e.victim)}${e.headshot ? ' ✶' : ''}`.trim());
       if (e.victim === S.id) {
-        hud.center(S.phase === 'lobby' ? 'You are down – back in a moment' : 'You are dead – next round soon', 3);
+        hud.center(S.phase === 'lobby' ? 'You went down – back in the fight!' : 'You are dead – next round soon', S.phase === 'lobby' ? 1.5 : 3);
         if (S.phase !== 'lobby') hud.setDeathInfo(e.killer === null ? (e.weapon === 'keg' ? 'Blown up by a powder keg' : 'Blown up by the dynamite') : `Killed by ${killer} with ${weaponName(e.weapon)}${e.headshot ? ' (headshot)' : ''}`);
       }
       break;

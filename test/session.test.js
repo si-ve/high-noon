@@ -1,6 +1,6 @@
 import { test } from 'node:test'; import assert from 'node:assert/strict';
 import { cmd, place, advance, newGame, liveGame, FAST } from './helpers.js';
-import { TICK_DT, WARMUP_RESPAWN } from '../shared/constants.js';
+import { TICK_DT } from '../shared/constants.js';
 import { parseClientMessage } from '../shared/protocol.js';
 
 let seq = 900;
@@ -10,11 +10,11 @@ function lobby() {
   const g = newGame(); const a = g.addPlayer('A').player, b = g.addPlayer('B').player;
   place(a, 0, 0); place(b, 0, -10); g.drainEvents(); return { g, a, b };
 }
-test('warm-up: you can shoot in the lobby, the dead return after a moment, and nothing counts', () => {
+test('warm-up: you can shoot in the lobby, the dead return at once, and nothing counts', () => {
   const { g, a, b } = lobby();
   send(g, a, { fire: true }); assert.ok(b.hp < 100);
-  g.applyDamage(a, b, 999, false, 'revolver'); assert.equal(b.alive, false); advance(g, WARMUP_RESPAWN + 0.2); assert.equal(b.alive, true); assert.equal(b.hp, 100);
-  for (let i = 0; i < 4; i++) { g.applyDamage(a, b, 999, false, 'revolver'); advance(g, WARMUP_RESPAWN + 0.2); }
+  g.applyDamage(a, b, 999, false, 'revolver'); assert.equal(b.alive, false); g.tick(); assert.equal(b.alive, true); assert.equal(b.hp, 100);
+  for (let i = 0; i < 4; i++) { g.applyDamage(a, b, 999, false, 'revolver'); g.tick(); }
   assert.equal(a.wanted, false, 'no bounties in warm-up');
   g.startMatch(); assert.equal(a.kills, 0); assert.equal(a.money, 800); assert.equal(b.deaths, 0);
 });

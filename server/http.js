@@ -3,6 +3,8 @@ import path from 'node:path';
 import { lanUrls } from './index.js';
 
 export const isLoopback = addr => addr === '127.0.0.1' || addr === '::1' || addr === '::ffff:127.0.0.1';
+// A request that came through a tunnel or proxy on this machine looks local but is not: those add forwarding headers.
+export const isLocal = req => isLoopback(req.socket.remoteAddress) && !['x-forwarded-for', 'cf-connecting-ip', 'x-real-ip', 'forwarded'].some(h => req.headers[h]);
 
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.svg': 'image/svg+xml', '.json': 'application/json', '.mp3': 'audio/mpeg' };
 
@@ -60,7 +62,7 @@ export function createHttpHandler({ game, net, board, rootDir, getPort = () => 0
       let pathname;
       try { pathname = decodeURIComponent(new URL(req.url, 'http://x').pathname); } catch { return send(res, 404, 'Not found', 'text/plain'); }
       const isAdmin = pathname === '/admin' || pathname === '/screen' || pathname.startsWith('/api/admin/');
-      if (isAdmin && !isLoopback(req.socket.remoteAddress)) return send(res, 403, 'Admin is only available on the server machine', 'text/plain');
+      if (isAdmin && !isLocal(req)) return send(res, 403, 'Admin is only available on the server machine', 'text/plain');
       if (pathname === '/') return sendFile(res, path.join(pub, 'index.html'));
       if (pathname === '/admin') return sendFile(res, path.join(pub, 'admin.html'));
       if (pathname === '/screen') return sendFile(res, path.join(pub, 'screen.html'));

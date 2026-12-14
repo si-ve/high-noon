@@ -158,7 +158,7 @@ Headshots do double damage. No friendly fire, except from powder kegs and the bi
 - `npm test`: unit and integration tests.
 - `npm run smoke`: headless 6-bot full match against a real server.
 - `npm run perf` (add `-- low` or `-- high` to pick the graphics chip): frame times and the arrival of server updates with 16 players. Run it before and after changing the graphics.
-- `npm run check:browser`: real Chromium pages play through the features, the big screen included; screenshots land in `test-output/` (needs `npx playwright install chromium` once).
+- `npm run check:browser`: real Chromium pages play through the features, the big screen included; screenshots land in `test-output/` (needs `npx playwright install chromium` once). It is silent; add `-- --sound` to hear it, or `-- --only western,hosting` to run single stages.
 
 ## Playtest checklist (do this with 2+ real devices)
 

@@ -11,7 +11,7 @@ import { blastKegs, shootKegs } from './kegs.js';
 import { armShowdown, createShowdown, holdFire, resetShowdown, rewardShowdown, showdownView, tickShowdown } from './showdown.js';
 import { noteKill, resetWanted } from './wanted.js';
 import { ping, shout, smoke } from './teamwork.js';
-import { armCombos, atPeace, resetCombos, resetRound } from './combos.js';
+import { armCombos, atPeace, payBounties, resetCombos, resetRound, tickCombos } from './combos.js';
 import { computeAwards } from './awards.js';
 import { BOT_NAMES, newBrain, thinkBot } from './bots.js';
 import { finishDrink, resetDrink, startDrink } from './whiskey.js';
@@ -272,6 +272,7 @@ export class Game {
         try { this.onMatchEnd?.([...this.players.values()].filter(p => !p.bot).concat(gone), e.team); } catch (err) { console.error('match report failed', err); }
       } else if (e.type === 'roundWon') {
         rewardShowdown(this, e.team);
+        payBounties(this);
         for (const p of this.players.values()) addMoney(p, roundPayout(p.team === e.team, this.rounds.lossStreak[p.team]));
       } else if (e.type === 'phase' && e.phase === 'lobby') {
         this.dynamites.clear(); this.drops.clear(); this.gatlings = createGatlings(this.map); this.horses = createHorses(this.map);
@@ -334,6 +335,7 @@ export class Game {
     tickTrain(this, dt);
     tickBomb(this, dt);
     tickShowdown(this);
+    tickCombos(this);
     const alive = { outlaws: 0, lawmen: 0 };
     for (const p of this.players.values()) if (p.alive) alive[p.team]++;
     const objective = ['planted', 'exploded', 'defused'].includes(this.bomb.state) ? this.bomb.state : 'none';

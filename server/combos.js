@@ -1,12 +1,17 @@
 // Hidden cigarette combos: every trigger, limit and number lives here. Each fires once per player per match.
 import { CALM_EVERY, MAX_HP } from '../shared/constants.js';
 import { inWater, yawToward } from '../shared/physics.js';
+import { rayWorld } from '../shared/raycast.js';
+import { addMoney } from './economy.js';
+import { holdFire } from './showdown.js';
 
 export const LIT_TIME = 6;          // "smoking" means this long after lighting up
 const LAST_SMOKE_CALM = 12, FLASH_TIME = 2, COUGH_AT = 3;
 const LIGHT_REACH = 2.5, LIGHT_HEAL = 15;
 const PEACE_REACH = 4, PEACE_ANGLE = Math.PI / 6, PEACE_TIME = 6;
 const MATCH_WINDOW = 5, REVEAL_TIME = 3;
+const FLAME_ODDS = 0.75, FLAME_REACH = 3, FLAME_ANGLE = Math.PI / 4, FLAME_DAMAGE = 30, SINGE_DAMAGE = 15;
+const BOUNTY_BONUS = 200, STARE_SWAY = 4;
 
 const live = game => game.phase === 'live' || game.phase === 'roundEnd';      // not in the warm-up, not in buy time
 const rivals = team => (team === 'outlaws' ? 'lawmen' : 'outlaws');
@@ -26,10 +31,16 @@ export function fire(game, p, combo) {
 
 // ---- what lasts no longer than a round ----
 export function resetRound(p) { Object.assign(p, { litUntil: 0, smokes: 0, wet: false, shortFuse: false, peace: null, boozeUntil: 0, gallop: false }); }
-export function resetCombos(game) { game.startCount = { outlaws: 0, lawmen: 0 }; game.lights = []; }
+export function resetCombos(game) { game.startCount = { outlaws: 0, lawmen: 0 }; game.lights = []; game.stares = []; }
 export function armCombos(game) {          // at the start of the fight
   resetCombos(game);
   for (const p of game.players.values()) if (p.alive) game.startCount[p.team]++;
+}
+
+// A cigarette's own harm (flame, singed lips) never kills.
+export function singe(game, attacker, target, amount, weaponId) {
+  const damage = Math.min(amount, target.hp - 1);
+  if (damage > 0) game.applyDamage(attacker, target, damage, false, weaponId);
 }
 
 // ---- lighting up ----
@@ -73,6 +84,51 @@ function threeOnAMatch(game, p) {
   if (before.size === 2 && !before.has(p.id) && fire(game, p, 'threeOnAMatch')) game.events.push({ type: 'reveal', id: p.id, seconds: REVEAL_TIME, only: rivals(p.team) });
 }
 
+function ropeBurn(game, p) {
+  if (p.roped && fire(game, p, 'ropeBurn')) p.roped = null;
+}
+function walled(game, from, q) {
+  const to = [q.x - from[0], q.y + 1.1 - from[1], q.z - from[2]], far = Math.hypot(...to);
+  return rayWorld(from, to.map(v => v / far), game.map.boxes, far) < far;
+}
+// Whiskey on the breath and a match in the mouth.
+function firewater(game, p) {
+  if (!(p.boozeUntil > game.time) || !fire(game, p, 'firewater')) return;
+  if (game.rng() >= FLAME_ODDS) { singe(game, null, p, SINGE_DAMAGE, 'flame'); return; }
+  game.events.push({ type: 'flame', id: p.id });
+  const eye = game.eye(p);
+  for (const q of others(game, p)) {
+    if (!q.alive || q.team === p.team || !near(p, q, FLAME_REACH) || offAim(p, q) > FLAME_ANGLE || atPeace(game, p, q) || walled(game, eye, q)) continue;
+    singe(game, p, q, FLAME_DAMAGE, 'flame'); tell(game, q, 'firewater');
+  }
+}
+function playingItCool(game, p) {
+  if (p.wanted && fire(game, p, 'playingItCool')) p.bountyBonus = BOUNTY_BONUS;
+}
+// Call when a round is won: the Wanted who smoked and lived keep the extra.
+export function payBounties(game) {
+  for (const p of game.players.values()) {
+    if (!p.alive || !p.bountyBonus) continue;
+    addMoney(p, p.bountyBonus); p.bountyBonus = 0; game.rosterDirty = true;
+  }
+}
+// Lighting up in the showdown countdown: from DRAW on somebody's view sways.
+function stareDown(game, p) {
+  if (!holdFire(game) || !game.showdown.ids.includes(p.id)) return;
+  const rival = game.players.get(game.showdown.ids.find(id => id !== p.id));
+  if (!rival || !fire(game, p, 'stareDown')) return;
+  const target = game.rng() < 0.5 ? rival : p;
+  if (target === rival) tell(game, rival, 'stareDown');
+  game.stares.push({ id: target.id, at: game.showdown.until });
+}
+export function tickCombos(game) {
+  for (const s of game.stares.filter(x => game.time >= x.at)) {
+    const p = game.players.get(s.id);
+    if (p?.alive) p.tipsyUntil = game.time + STARE_SWAY;
+  }
+  game.stares = game.stares.filter(x => game.time < x.at);
+}
+
 // Every combo that starts with the player's own cigarette.
 export function lightUp(game, p) {
   if (!live(game)) return;
@@ -82,4 +138,8 @@ export function lightUp(game, p) {
   gotALight(game, p);
   peacePipe(game, p);
   threeOnAMatch(game, p);
+  ropeBurn(game, p);
+  firewater(game, p);
+  playingItCool(game, p);
+  stareDown(game, p);
 }

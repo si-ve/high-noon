@@ -2,13 +2,14 @@
 import { BOUNTY, WANTED_STREAK } from '../shared/constants.js';
 import { addMoney } from './economy.js';
 
-export function resetWanted(p) { p.streak = 0; p.wanted = false; }
+export function resetWanted(p) { p.streak = 0; p.wanted = false; p.bountyBonus = 0; }
 
 // Call for every death; `killer` is null when the town itself got them (keg, big explosion).
 export function noteKill(game, killer, victim) {
   if (victim.wanted && killer && killer !== victim) {
-    addMoney(killer, BOUNTY);
-    game.events.push({ type: 'bounty', id: killer.id, target: victim.id, amount: BOUNTY });
+    const amount = BOUNTY + (victim.bountyBonus ?? 0);      // more, if they played it cool
+    addMoney(killer, amount);
+    game.events.push({ type: 'bounty', id: killer.id, target: victim.id, amount });
   }
   resetWanted(victim);
   if (!killer || killer === victim) return;

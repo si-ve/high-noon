@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { FAST, TEST_MAP, advance, liveGame, newGame, place } from './helpers.js';
 import { Game } from '../server/game.js';
 import { visibleTo } from '../server/net.js';
+import { finishDrink } from '../server/whiskey.js';
 
 const light = (game, p) => { p.nextSmokeAt = 0; game.smoke(p.id); };
 const popups = (game, p) => game.events.filter(e => e.type === 'combo' && e.onlyId === p.id).map(e => e.combo);
@@ -147,4 +148,81 @@ test('three on a match needs three in a hurry', () => {
   const { game, a, c } = liveGame(); const e = thirdOutlaw(game);
   light(game, a); light(game, c); advance(game, 5.1); light(game, e);
   assert.deepEqual(popups(game, e), []);
+});
+
+// ---- lasso, whiskey, bounty, showdown ----
+test('a cigarette burns through the lasso', () => {
+  const { game, a, b } = liveGame(); a.roped = { by: b.id, until: game.time + 1 };
+  light(game, a);
+  assert.equal(a.roped, null); assert.deepEqual(popups(game, a), ['ropeBurn']);
+});
+
+test('a swallowed whiskey leaves booze on the breath', () => {
+  const { game, a } = liveGame(); Object.assign(a, { whiskey: 1, hp: 50, drinkUntil: game.time });
+  finishDrink(game, a);
+  assert.ok(a.boozeUntil > game.time);
+});
+
+test('firewater: the flame hits the enemy in front, not behind, and never kills', () => {
+  const { game, a, b, d } = liveGame(); a.boozeUntil = game.time + 4; place(b, 0, -2); place(d, 0, 2);
+  light(game, a);
+  assert.deepEqual([a.hp, b.hp, d.hp], [100, 70, 100]);
+  assert.deepEqual(popups(game, b), ['firewater']);
+  assert.ok(game.events.some(e => e.type === 'flame' && e.id === a.id));
+  const weak = liveGame(); weak.a.boozeUntil = weak.game.time + 4; place(weak.b, 0, -2); weak.b.hp = 10;
+  light(weak.game, weak.a);
+  assert.deepEqual([weak.b.hp, weak.b.alive], [1, true]);
+});
+
+test('firewater does not go through walls', () => {
+  const { game, a, b } = liveGame(); a.boozeUntil = game.time + 4; place(a, 0, 3, Math.PI); place(b, 0, 5.6);
+  light(game, a);
+  assert.equal(b.hp, 100);
+});
+
+test('firewater: sometimes it singes the smoker', () => {
+  const { game, a } = liveGame(); game.rng = () => 0.9; a.boozeUntil = game.time + 4;
+  light(game, a);
+  assert.equal(a.hp, 85);
+});
+
+test('playing it cool: 800 for the hunter', () => {
+  const { game, a, b } = liveGame(); a.wanted = true;
+  light(game, a); game.applyDamage(b, a, 200, false, 'revolver');
+  assert.equal(game.events.find(e => e.type === 'bounty').amount, 800);
+  assert.equal(a.bountyBonus, 0);
+});
+
+test('playing it cool: 200 extra for surviving the round', () => {
+  const { game, a, b, c, d } = liveGame(); a.wanted = true; light(game, a);
+  b.alive = false; d.alive = false; advance(game, 0.05);
+  assert.equal(game.phase, 'roundEnd');
+  assert.equal(a.money - c.money, 200);
+  assert.equal(a.bountyBonus, 0);
+});
+
+const showdown = (game, a, b) => Object.assign(game.showdown, { active: true, done: true, ids: [a.id, b.id], until: game.time + 3 });
+test('stare-down: the rival sways from DRAW on', () => {
+  const { game, a, b } = liveGame(); showdown(game, a, b); game.rng = () => 0.1;
+  light(game, a);
+  assert.equal(b.tipsyUntil, 0);
+  assert.deepEqual([popups(game, a), popups(game, b)], [['stareDown'], ['stareDown']]);
+  advance(game, 3.1);
+  assert.ok(b.tipsyUntil - game.time > 3); assert.equal(a.tipsyUntil, 0);
+});
+
+test('stare-down can backfire, and only during the countdown', () => {
+  const own = liveGame(); showdown(own.game, own.a, own.b); own.game.rng = () => 0.9;
+  light(own.game, own.a); advance(own.game, 3.1);
+  assert.ok(own.a.tipsyUntil > own.game.time); assert.equal(own.b.tipsyUntil, 0);
+  assert.deepEqual(popups(own.game, own.b), []);
+  const late = liveGame(); showdown(late.game, late.a, late.b); late.game.showdown.until = late.game.time - 1;
+  light(late.game, late.a);
+  assert.equal(popups(late.game, late.a).includes('stareDown'), false);
+});
+
+test('stare-down with a rival who left', () => {
+  const { game, a, b } = liveGame(); showdown(game, a, b); game.rng = () => 0.1;
+  light(game, a); game.removePlayer(b.id); advance(game, 3.1);
+  assert.equal(a.alive, true);
 });

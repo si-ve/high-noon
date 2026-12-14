@@ -2,8 +2,9 @@
 
 A Counter-Strike-1.6-style team shooter in a western town, for team events. One laptop runs the game server; everyone else joins in the browser over the Wi-Fi. Nothing to install for players.
 
-- Two teams: **Outlaws** vs **Lawmen**, 3D first-person, low-poly town "Dusty Gulch".
+- Two teams: **Outlaws** vs **Lawmen**, 3D first-person, two low-poly maps: the town "Dusty Gulch" and the diggings "Devil's Mine".
 - Outlaws try to blow up the middle of town with dynamite, Lawmen try to stop them. CS-style money and buy menu, up to 16 players.
+- Western extras: showdowns, duels, wanted posters, whiskey, powder kegs, fanning the hammer, a lasso, a steam train and Gatling guns. Bots fill empty seats, and a big screen shows the match to the room.
 
 ## Host quick start
 
@@ -15,11 +16,12 @@ A Counter-Strike-1.6-style team shooter in a western town, for team events. One 
    High Noon server running. Players join at:
      http://192.168.178.21:3000
    Admin: http://localhost:3000/admin
+   Big screen: http://localhost:3000/screen
    ```
 
 ## How players join
 
-Everyone on the **same Wi-Fi** opens the printed address (e.g. `http://192.168.178.21:3000`) in Chrome, Edge or Firefox on a laptop, types a name and clicks **Ride in**. A mouse is strongly recommended. Phones and tablets are not supported.
+Everyone on the **same Wi-Fi** opens the printed address (e.g. `http://192.168.178.21:3000`) in Chrome, Edge or Firefox on a laptop, types a name, picks a hat and a bandana colour and clicks **Ride in**. A mouse is strongly recommended. Phones and tablets are not supported (the QR code on the big screen helps to pass the address on; playing needs a computer).
 
 ## Controls
 
@@ -30,26 +32,50 @@ Everyone on the **same Wi-Fi** opens the printed address (e.g. `http://192.168.1
 | Left click | fire / throw |
 | Space | jump |
 | Shift (hold) | sneak: slow, no footstep sound |
-| E (hold) | plant / defuse the dynamite (stand still) |
-| Right mouse (hold) | zoom with the rifle |
+| E | hold: plant / defuse the dynamite (stand still); tap: swap for a gun on the ground, man or leave a Gatling |
+| C (hold) | aim down the sights (any gun) |
+| Right mouse | zoom with the rifle and aim with the shotgun (hold); fan the hammer with the revolver |
+| X | throw your lasso |
+| G | warm-up: challenge the player you look at to a duel |
 | Mouse wheel | switch weapon |
 | R | reload |
 | 1–4 | weapon slots (1 rifle/shotgun, 2 revolver, 3 knife, 4 dynamite) |
-| B | buy menu (freeze time only), then 1–3 to buy, 0 to close |
+| Q | drink your whiskey |
+| B | buy menu (freeze time and warm-up), then 1–4 to buy, 0 to close |
+| Z or middle click | mark a spot for your team |
+| V, then 1–4 | shout: Cover me! / Follow me! / Enemy here! / Yee-haw! |
+| F | fly around while dead |
+| H | guide card with the western features |
 | Tab (hold) | scoreboard |
 | M | switch team (lobby only, if teams stay balanced) |
-| O or Esc | settings: mouse sensitivity, effects and music volume (Esc also releases the mouse) |
+| O or Esc | settings: mouse sensitivity, effects and music volume, announcer, shadows and wood grain (Esc also releases the mouse) |
 
-Dead players spectate their teammates until the next round; click to switch the watched player.
+Dead players spectate their teammates until the next round; click to switch the watched player, or press F to fly. First-time players get short tips on screen, once per browser.
+
+**Warm-up:** while the lobby waits for the host, everyone can move, shoot and take any gun for free. Whoever is shot is back at once, somewhere random in town (teammates still cannot hurt each other). None of it counts.
+
+**Dropped out?** Join again from the same browser during the same match and you get your team, money, score and (if you were alive) your guns back.
 
 ## Admin page (host only)
 
 Open `http://localhost:3000/admin` **on the host machine**. Other devices get an error. From there you can:
 
-- start or stop the match,
-- set rounds to win, round time, buy time and the dynamite fuse,
+- start, stop, pause and resume the match,
+- pick a match length (**Quick**, **Standard**, **Long**) or set rounds to win, round time, buy time and the dynamite fuse,
+- choose whether dead players may fly around (turn it off if people in one room call out what they see),
+- choose the map (lobby only): **Dusty Gulch** or **Devil's Mine**,
+- add and remove bots,
 - shuffle the teams or move a single player to the other team (lobby only),
-- see all players and kick someone.
+- see all players and kick someone,
+- see the all-time list and reset it.
+
+## Big screen (host only)
+
+Open `http://localhost:3000/screen` on the host machine and put it on a projector. It circles over the town with names, score, timer and kill feed; in the lobby it shows the join address (also as a QR code) and the hall of fame, and after a match the awards. It never shows who carries the dynamite, but it does show where everyone is, so let it face the audience, not the players. It is silent.
+
+## Bots
+
+**Add bot** on the admin page puts a computer player on the smaller team (their names end in "bot"). They walk, shoot what they see, buy rifles, plant and defuse. A person joining a full game takes a bot's place, bots hold their fire in the warm-up, and they carry the dynamite only if no person can.
 
 ## Rules
 
@@ -63,6 +89,26 @@ Open `http://localhost:3000/admin` **on the host machine**. Other devices get an
 - If the carrier does not touch mouse or keyboard for 15 s (walked off, other window), the bundle goes to another Outlaw.
 - If the Lawmen are all shot while it is planted, it still blows up before the next round starts, so run.
 - Planting and defusing each pay $300.
+
+### Western features
+
+- **Showdown:** when a round comes down to one against one (both teams started with at least two), the bell tolls, nobody can shoot for 3 s, then **DRAW!** Surviving it for the win pays $500 extra. The two see each other on the minimap.
+- **Wanted:** three kills without dying put a star over your head for everyone to see. Whoever gets you collects $600.
+- **Whiskey:** $300, hold one. **Q** drinks it (1.5 s, no shooting): +50 health, then your view sways for 4 s.
+- **Powder kegs:** the red barrels. One hit or a nearby explosion blows them up: radius 5 m, up to 80 damage to **both** teams. Back next round.
+- **Fanning:** right-click with the revolver empties the cylinder very fast and very wild.
+- **Accuracy:** running and jumping spread your shots; standing or sneaking is accurate. The crosshair shows it. Aiming down the sights (C) halves the spread of revolver and shotgun. Every shot kicks the view up; it settles back unless you pull down yourself.
+- **Loose guns:** a dead player's rifle or shotgun stays on the ground with its rounds. Walk over it to take it if you carry none; **E** swaps. It is gone with the next round.
+- **Planks:** fences and hitching rails only halve a bullet's damage.
+- **Lasso:** $400, one throw. **X** catches an enemy within 12 m and drags them towards you for 0.8 s; they cannot shoot.
+- **Duel (warm-up only):** look at another player and press **G**; when they press G back, both are placed face to face with revolver and knife. Shoot after **DRAW!** — either mouse button before that loses, and there is no shopping during a duel.
+- **Gatling guns (town only):** one on the general store, one on the sheriff's office; crate steps in the back alley lead up. **E** mans it: 40 rounds, then 4 s of cooling.
+- **Steam train (town only):** about every 45 s through the north back alley, announced by its whistle 3 s ahead. It stops bullets and runs over whoever stands on the rails.
+- **Hearing:** shots and steps come from their side, bullets whizz past, wood, sand and stone sound different, an announcer calls the big moments, and when you are badly hurt your heart pounds.
+
+### Match end
+
+Awards go to the Sharpshooter (headshots), Demolition expert (plants and defuses), Gunslinger (kills), Boot Hill regular (deaths) and Powder monkey (keg kills). Wins, kills, deaths and headshots of all matches are kept by name in `data/leaderboard.json` on the host.
 
 ### Rounds and money
 
@@ -79,11 +125,13 @@ Open `http://localhost:3000/admin` **on the host machine**. Other devices get an
 | Lever-Action Rifle | 1 | $2700 | 45 | accurate, long range | $300 |
 | Double-Barrel Shotgun | 1 | $1800 | 14 × 9 pellets | close range, 2 shots | $900 |
 | Dynamite | 4 | $300 | up to 100 | thrown, explodes after 2.5 s, 6 m radius | $300 |
+| Whiskey | – | $300 | heals 50 | drink with Q | – |
 
-Headshots do double damage. No friendly fire.
+Headshots do double damage. No friendly fire, except from powder kegs and the big explosion.
 
 ## Troubleshooting the Wi-Fi
 
+- **A laptop stutters:** press **O** and switch off shadows and wood grain.
 - **Windows Firewall:** when Node.js asks for network access on first start, allow it for **Private networks**. If you missed the prompt, allow "Node.js JavaScript Runtime" for Private networks in Windows Defender Firewall settings.
 - Set the Wi-Fi network profile on the host laptop to **Private** (Settings → Network → your Wi-Fi → Network profile type).
 - **Guest Wi-Fi** networks often isolate devices from each other, so players cannot reach the host. Use the normal company network or turn on the host laptop's mobile hotspot.
@@ -94,7 +142,7 @@ Headshots do double damage. No friendly fire.
 
 - `npm test`: unit and integration tests.
 - `npm run smoke`: headless 6-bot full match against a real server.
-- `npm run check:browser`: two real Chromium pages join, buy, move and shoot; screenshots land in `test-output/` (needs `npx playwright install chromium` once).
+- `npm run check:browser`: real Chromium pages play through the features, the big screen included; screenshots land in `test-output/` (needs `npx playwright install chromium` once).
 
 ## Playtest checklist (do this with 2+ real devices)
 
@@ -109,6 +157,9 @@ Headshots do double damage. No friendly fire.
 - [ ] Menu music plays and is silent during the fight.
 - [ ] The match ends and everyone returns to the lobby.
 - [ ] Kicking a player works.
+- [ ] Pings and shouts reach your own team only.
+- [ ] Bots can be added, play, and be removed.
+- [ ] The big screen runs on the projector.
 - [ ] Sound plays.
 - [ ] Movement and aiming feel smooth.
 
@@ -118,4 +169,4 @@ Headshots do double damage. No friendly fire.
 
 ## Known limitations
 
-No lag compensation (fine on a LAN), no bots, one map, no crouching, decorations (porches, cacti, horses) can be walked through, no mobile controls.
+Lag compensation reaches back 0.3 s at most, no crouching, decorations (porches, cacti, horses) can be walked through, no mobile controls, the big screen has no sound.

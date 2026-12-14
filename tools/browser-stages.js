@@ -1,6 +1,13 @@
 // Stages appended after "join". Each is [name, async fn]; ctx comes from browser-check.js.
+import { lanUrls } from '../server/index.js';
 export function stages(ctx) {
   const { A, B, until, st, sleep, check, OUT, admin } = ctx;
+  // A new match with everyone alive; stages that need a running round must not count on the previous one.
+  const freshRound = async () => {
+    await admin('stop', {}); check((await admin('start', {})).ok, 'start a fresh match');
+    await until(async () => (await st(A)).phase === 'freeze', 5000, 'freeze of the new match');   // the old round may still be showing
+    await until(async () => (await st(A)).phase === 'live' && (await st(A)).me.alive, 12000, 'live round');
+  };
   return [
     ['render', async () => {
       await sleep(1000);
@@ -30,7 +37,8 @@ export function stages(ctx) {
       await until(async () => (await st(A)).phase === 'live' && (await st(B)).phase === 'live', 8000, 'live phase');
       const start = (await st(A)).me;
       await A.evaluate(() => window.__shoot.input({ keys: { f: true } }));
-      await sleep(1000);
+      const far = async () => { const me = (await st(A)).me; return Math.hypot(me.x - start.x, me.z - start.z) >= 3; };
+      await until(far, 6000, 'A walking 3 m');
       await A.evaluate(() => window.__shoot.input(null));
       await sleep(500);
       const a = await st(A);
@@ -113,6 +121,25 @@ export function stages(ctx) {
       await until(async () => (await st(B)).bomb.state === 'defused', 7000, 'defused');
       await B.evaluate(() => window.__shoot.input(null));
     }],
+    ['match-end', async () => {
+      await until(async () => (await st(A)).endScreenOpen && (await st(B)).endScreenOpen, 8000, 'end screen');
+      await sleep(600);
+      check(/Gunslinger:|Demolition expert:/.test(await A.evaluate(() => document.getElementById('endscreen').textContent)), 'awards on the result screen');
+      const a = await st(A), b = await st(B);
+      check(a.music.track === 'failure' && b.music.track === 'cowboys', `result music: A ${a.music.track}, B ${b.music.track}`);
+      await A.screenshot({ path: `${OUT}/end-A.png` });
+      await until(async () => (await st(A)).phase === 'lobby', 15000, 'back in lobby');
+      await sleep(300);
+      check((await st(A)).music.track === 'cowboys', 'lobby music');
+      // The settings lie on top of the result screen, so Esc must close them first.
+      check((await st(A)).endScreenOpen, 'result screen stays open in the lobby');
+      await A.evaluate(() => window.__shoot.key('KeyO')); await sleep(350);
+      await A.evaluate(() => window.__shoot.key('Escape'));
+      const open = await st(A);
+      check(!open.settingsOpen && open.endScreenOpen, `Esc closes the settings first (settings ${open.settingsOpen}, result ${open.endScreenOpen})`);
+      await A.evaluate(() => window.__shoot.key('Escape'));
+      check(!(await st(A)).endScreenOpen, 'a second Esc closes the result screen');
+    }],
     ['settings', async () => {
       await A.evaluate(() => window.__shoot.key('KeyO'));
       await sleep(300);
@@ -137,16 +164,6 @@ export function stages(ctx) {
       const flood = await A.evaluate(() => { window.__shoot.feed(Array.from({ length: 400 }, () => ({ type: 'explode', pos: [0, 1, 0] }))); return window.__shoot.state().render.effects; });
       check(flood <= 200, 'effects must be capped, got ' + flood);
     }],
-    ['match-end', async () => {
-      await until(async () => (await st(A)).endScreenOpen && (await st(B)).endScreenOpen, 8000, 'end screen');
-      await sleep(600);
-      const a = await st(A), b = await st(B);
-      check(a.music.track === 'failure' && b.music.track === 'cowboys', `result music: A ${a.music.track}, B ${b.music.track}`);
-      await A.screenshot({ path: `${OUT}/end-A.png` });
-      await until(async () => (await st(A)).phase === 'lobby', 15000, 'back in lobby');
-      await sleep(300);
-      check((await st(A)).music.track === 'cowboys', 'lobby music');
-    }],
     ['explosion', async () => {
       const game = ctx.game, id = (await st(A)).id;
       check((await admin('start', {})).ok, 'start second match');
@@ -159,6 +176,170 @@ export function stages(ctx) {
       await sleep(250); await A.screenshot({ path: `${OUT}/explosion-A.png` });
       check((await st(A)).render.effects > 20, 'big explosion effects');
       await A.evaluate(() => window.__shoot.input(null));
+    }],
+    ['western', async () => {
+      const game = ctx.game, ids = { a: (await st(A)).id, b: (await st(B)).id };
+      await freshRound();
+      const a = game.players.get(ids.a);
+      a.whiskey = 1; a.hp = 40; await A.evaluate(() => window.__shoot.input({ drink: true }));      // held: a short tap can fall between two slow frames
+      await until(async () => (await st(A)).me.drinking, 3000, 'drinking');
+      await A.evaluate(() => window.__shoot.input(null));
+      await A.screenshot({ path: `${OUT}/whiskey-A.png` });
+      await until(async () => (await st(A)).me.hp === 90, 3000, 'healed by whiskey');
+      game.players.get(ids.b).wanted = true; await sleep(300);
+      check((await st(A)).render.stars === 1, 'the wanted player carries a star');
+      await A.evaluate(id => window.__shoot.feed([{ type: 'wanted', id, amount: 600 }]), ids.b);
+      check(/WANTED.*Bob/.test((await st(A)).hud.poster), 'poster: ' + (await st(A)).hud.poster);
+      game.blownKegs.add(0); await sleep(300);
+      check((await st(A)).render.blownKegs === 1, 'keg shown as blown');
+      Object.assign(a, { x: -16, y: 0, z: -1, vx: 0, vz: 0 });
+      await A.evaluate(() => window.__shoot.input({ yaw: -1.57, pitch: -0.08 })); await sleep(500);
+      await A.screenshot({ path: `${OUT}/western-A.png` });
+      await A.evaluate(() => window.__shoot.input(null));
+      game.players.get(ids.b).wanted = false; game.blownKegs.clear();
+    }],
+    ['vibe', async () => {
+      const game = ctx.game, ids = { a: (await st(A)).id, b: (await st(B)).id };
+      await freshRound();
+      const bob = game.players.get(ids.b), alice = game.players.get(ids.a);
+      Object.assign(alice, { x: -16, y: 0, z: 0.5, vx: 0, vz: 0 }); Object.assign(bob, { x: -12, y: 0, z: 0.5, vx: 0, vz: 0 });
+      await A.evaluate(() => window.__shoot.input({ yaw: 0.6, pitch: 0, fire: true })); await sleep(900);
+      await A.evaluate(() => window.__shoot.input({ yaw: 0.6, pitch: 0 })); await sleep(300);
+      check((await st(A)).render.decals > 0, 'bullet holes on the wall');
+      await A.screenshot({ path: `${OUT}/holes-A.png` });
+      await A.evaluate(() => window.__shoot.input({ yaw: -1.5708, pitch: -0.1 })); await sleep(600);
+      await A.screenshot({ path: `${OUT}/cowboy-A.png` });
+      game.applyDamage(alice, bob, 999, true, 'revolver');
+      await until(async () => (await st(A)).render.corpses >= 1, 2000, 'a body falls');
+      await sleep(700); await A.screenshot({ path: `${OUT}/fallen-A.png` });
+      await A.evaluate(() => window.__shoot.input(null));
+      check((await st(A)).render.hour === 'morning', 'time of day in round 1: ' + (await st(A)).render.hour);
+    }],
+    ['calls', async () => {
+      const game = ctx.game, ids = { a: (await st(A)).id, b: (await st(B)).id };
+      const mate = [...game.players.values()].find(p => p.name === 'Carol');
+      await freshRound();
+      check(game.players.get(ids.a).team === mate.team, 'Carol is on the same team as Alice');
+      Object.assign(game.players.get(ids.a), { x: -16, y: 0, z: 0.5, vx: 0, vz: 0 }); Object.assign(mate, { x: -12, y: 0, z: 0.5, vx: 0, vz: 0, yaw: 1.5708 });
+      await A.evaluate(() => window.__shoot.input({ yaw: -1.5708, pitch: -0.12 })); await sleep(600);
+      await A.evaluate(() => window.__shoot.key('KeyZ'));
+      await until(async () => (await st(A)).render.marks === 1, 2000, 'ping marker');
+      game.shout(mate.id, 1);
+      await until(async () => /Carol: Cover me!/.test((await st(A)).hud.chat), 2000, 'teammate shout on screen');
+      check((await st(A)).render.bubbles === 1, 'speech bubble over the teammate');
+      check((await st(B)).hud.chat === '' && (await st(B)).render.marks === 0, 'the enemy gets neither');
+      await A.evaluate(() => window.__shoot.key('KeyV'));
+      check((await st(A)).shoutsOpen, 'V opens the shout menu');
+      await sleep(300); await A.screenshot({ path: `${OUT}/calls-A.png` });
+      await A.evaluate(() => window.__shoot.key('Digit4'));
+      await until(async () => /You: Yee-haw!/.test((await st(A)).hud.chat), 2000, 'own shout');
+      check(!(await st(A)).shoutsOpen, 'choosing closes the menu');
+      await A.evaluate(() => window.__shoot.key('KeyH'));
+      check((await st(A)).guideOpen, 'H opens the guide');
+      await sleep(300); await A.screenshot({ path: `${OUT}/guide-A.png` });
+      await A.evaluate(() => window.__shoot.key('Escape'));
+      check(!(await st(A)).guideOpen, 'Esc closes the guide');
+      await A.evaluate(() => window.__shoot.input(null));
+    }],
+    ['big-screen', async () => {
+      const screen = await (await A.context().browser().newContext({ viewport: { width: 1280, height: 720 } })).newPage();
+      const problems = []; screen.on('pageerror', e => problems.push(e.message)); screen.on('console', m => { if (m.type() === 'error') problems.push(m.text()); });
+      const look = () => screen.evaluate(() => window.__screen?.());
+      await freshRound();
+      await screen.goto(`${ctx.url}/screen?debug=1`);
+      await until(async () => (await look())?.roster >= 2, 20000, 'screen has the roster');
+      await until(async () => (await look()).render.remotePlayers >= 2, 20000, 'screen draws the players');
+      check((await look()).render.nameTags >= 2, 'the big screen names everyone');
+      const [a, b] = await Promise.all([st(A), st(B)]);
+      ctx.game.applyDamage(ctx.game.players.get(a.id), ctx.game.players.get(b.id), 999, true, 'revolver');
+      await until(async () => (await look()).feed >= 1, 3000, 'kill on the big screen');
+      await sleep(500); await screen.screenshot({ path: `${OUT}/screen-live.png` });
+      await admin('stop', {});
+      await until(async () => (await look()).join, 3000, 'join address in the lobby');
+      check(await screen.evaluate(() => !!document.getElementById('sc-qr')) === lanUrls(Number(new URL(ctx.url).port)).length > 0, 'a QR code whenever there is an address to join');
+      check(/Hall of fame/.test((await look()).board), 'hall of fame after a finished match: ' + (await look()).board);
+      await sleep(400); await screen.screenshot({ path: `${OUT}/screen-lobby.png` });
+      check(problems.length === 0, 'screen errors: ' + problems.join(' | '));
+      await screen.context().close();
+    }],
+    ['hosting', async () => {
+      const game = ctx.game, id = (await st(A)).id, me = () => game.players.get(id);
+      const shown = sel => A.evaluate(x => !document.querySelector(x).hidden, sel);
+      check((await admin('stop', {})).ok, 'stop'); check((await admin('start', {})).ok, 'start');
+      await until(async () => (await st(A)).phase === 'live', 10000, 'live');
+      check((await admin('pause', { on: true })).ok, 'pause'); await sleep(300);
+      check(await shown('#paused'), 'PAUSED banner');
+      await admin('pause', { on: false }); await sleep(300); check(!await shown('#paused'), 'banner gone');
+      game.applyDamage(null, me(), 999, false, 'keg');
+      await until(async () => (await st(A)).me.alive === false, 2000, 'dead');
+      await sleep(300); check(/F to fly/.test((await st(A)).hud.spectating), 'offer to fly: ' + (await st(A)).hud.spectating);
+      await A.evaluate(() => window.__shoot.key('KeyF'));
+      await A.evaluate(() => window.__shoot.input({ keys: { j: true }, yaw: -1.57, pitch: -0.5 })); await sleep(900);
+      check(/Free camera/.test((await st(A)).hud.spectating), 'free camera: ' + (await st(A)).hud.spectating);
+      await A.screenshot({ path: `${OUT}/freecam-A.png` });
+      await A.evaluate(() => window.__shoot.input(null));
+      await admin('stop', {}); await sleep(600);
+      check(/Warm-up/.test((await st(A)).hud.center), 'warm-up text: ' + (await st(A)).hud.center);
+      await A.evaluate(() => window.__shoot.key('KeyB')); await sleep(200);
+      check((await st(A)).buyMenuOpen, 'free shop in the warm-up');
+      await A.evaluate(() => window.__shoot.key('Digit1'));
+      await until(async () => !!(await st(A)).me.weapons.rifle, 2000, 'free rifle');
+      await A.screenshot({ path: `${OUT}/warmup-A.png` });
+      await A.evaluate(() => window.__shoot.key('KeyB'));
+    }],
+    ['frontier', async () => {
+      // Warm-up: lasso, duel, Gatling, train, a loose gun and the second map, each driven through the real keys.
+      const game = ctx.game, ids = { a: (await st(A)).id, b: (await st(B)).id }, me = () => game.players.get(ids.a), bob = () => game.players.get(ids.b);
+      const put = (p, x, z, y = 0) => Object.assign(p, { x, y, z, vx: 0, vy: 0, vz: 0, onGround: true });
+      const send = o => A.evaluate(x => window.__shoot.input(x), o);
+      const toward = (from, to) => ({ yaw: Math.atan2(-(to.x - from.x), -(to.z - from.z)), pitch: -0.05 });
+      check(me().team !== bob().team, 'Alice and Bob are on different teams');
+
+      put(me(), -30, 2); put(bob(), -21, 2); await send({ yaw: -1.5708, pitch: -0.05 }); await sleep(500);
+      await A.evaluate(() => window.__shoot.key('KeyB')); await A.evaluate(() => window.__shoot.key('Digit5')); await A.evaluate(() => window.__shoot.key('KeyB'));
+      await until(async () => (await st(A)).me.lasso === 1, 3000, 'a lasso from the shop');
+      await A.evaluate(() => window.__shoot.key('KeyX'));
+      await until(async () => bob().x < -23, 4000, 'Bob dragged by the lasso');
+
+      put(me(), -23, -5.5); put(bob(), -11, -5.5); await send(toward(me(), bob())); await sleep(600);
+      await A.evaluate(() => window.__shoot.key('KeyG')); await sleep(400);
+      game.challenge(ids.b);
+      await until(async () => /Stand ready/.test((await st(A)).hud.center), 3000, 'the duel is set up');
+      await until(async () => game.duel?.drawn, 9000, 'DRAW');
+      await send({ ...toward(me(), bob()), fire: true });
+      await until(async () => !game.duel, 6000, 'the duel is decided');
+      await send(null); await sleep(300);
+
+      put(me(), -6.5, -11, 4); await send({ yaw: 3.1416, pitch: -0.25 });
+      await until(async () => /man the Gatling/.test((await st(A)).hud.prompt), 3000, 'Gatling prompt');
+      await send({ yaw: 3.1416, pitch: -0.25, use: true });
+      await until(async () => !!(await st(A)).me.gatling, 3000, 'Gatling manned');
+      await send({ yaw: 3.1416, pitch: -0.25, fire: true });
+      await until(async () => (await st(A)).me.gatling?.rounds < 36, 4000, 'Gatling firing');
+      check((await st(A)).render.holding === null, 'no hand weapon in view behind the Gatling');
+      await A.screenshot({ path: `${OUT}/gatling-A.png` });
+      await send({ yaw: 3.1416, pitch: -0.25 }); await sleep(200);
+      await send({ yaw: 3.1416, pitch: -0.25, use: true });
+      await until(async () => !(await st(A)).me.gatling, 3000, 'Gatling left');
+
+      put(me(), 4, -23.6); await send({ yaw: 0.9, pitch: 0 });
+      game.train.next = game.time + 3.2; game.train.dir = 1; game.train.warned = false; game.train.x = null;
+      await until(async () => /Get off the rails/.test((await st(A)).hud.center), 5000, 'whistle and warning next to the rails');
+      await until(async () => (await st(A)).render.train && game.train.x > -10, 9000, 'the train in the alley');
+      await A.screenshot({ path: `${OUT}/train-A.png` });
+
+      put(me(), -16, 0); game.drops.set(999, { id: 999, weapon: 'shotgun', state: { mag: 2, reserve: 8 }, x: -16, y: 0, z: 0, until: game.time + 20 });
+      delete me().weapons.rifle; me().current = 'revolver';
+      await until(async () => !!(await st(A)).me.weapons.shotgun, 3000, 'picked up the loose shotgun');
+
+      check((await admin('config', { map: 'mine' })).ok, 'switch to the mine');
+      await until(async () => (await st(A)).render.map === 'mine' && (await st(B)).render.map === 'mine', 8000, 'both see the mine');
+      put(me(), -33, -4); await send({ yaw: -1.5708, pitch: 0 }); await sleep(900);
+      check((await st(A)).render.drawCalls <= 80, 'draw calls in the mine: ' + (await st(A)).render.drawCalls);
+      await A.screenshot({ path: `${OUT}/mine-A.png` });
+      check((await admin('config', { map: 'gulch' })).ok, 'back to town');
+      await until(async () => (await st(A)).render.map === 'gulch', 8000, 'town again');
+      await send(null);
     }],
   ];
 }

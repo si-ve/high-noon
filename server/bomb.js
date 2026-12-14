@@ -3,6 +3,7 @@ import {
   BOMB_DAMAGE, BOMB_RADIUS, CARRIER_IDLE, DEFUSE_RANGE, DEFUSE_REWARD, PICKUP_RANGE, PLANT_REWARD,
 } from '../shared/constants.js';
 import { addMoney } from './economy.js';
+import { blastKegs } from './kegs.js';
 
 const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const still = p => p.vx === 0 && p.vz === 0 && p.onGround;
@@ -19,8 +20,10 @@ export function assignBomb(game) {
   const outlaws = [...game.players.values()].filter(p => p.team === 'outlaws' && p.alive);
   if (!outlaws.length) return;
   const active = outlaws.filter(p => p.idle < CARRIER_IDLE);
-  b.state = 'carried'; b.carrier = pick(game, active.length ? active : outlaws).id;
+  b.state = 'carried'; b.carrier = pick(game, preferPeople(active.length ? active : outlaws)).id;
 }
+// The objective is the fun part: bots only carry it when no person can.
+const preferPeople = list => { const people = list.filter(p => !p.bot); return people.length ? people : list; };
 const pick = (game, list) => list[Math.floor(game.rng() * list.length)];
 
 // A carrier who has walked off (or left the tab in the background) must not take the objective out of the round.
@@ -28,7 +31,7 @@ function handOverIfAbsent(game) {
   const b = game.bomb, carrier = game.players.get(b.carrier);
   if (!carrier || carrier.idle < CARRIER_IDLE) return;
   const active = [...game.players.values()].filter(p => p.team === 'outlaws' && p.alive && p.idle < CARRIER_IDLE);
-  if (active.length) { b.carrier = pick(game, active).id; b.actor = null; b.progress = 0; }
+  if (active.length) { b.carrier = pick(game, preferPeople(active)).id; b.actor = null; b.progress = 0; }
 }
 
 // Call when a player dies or leaves (before the player object is discarded).
@@ -88,6 +91,7 @@ function explode(game) {
   const b = game.bomb;
   b.state = 'exploded'; b.progress = 0; b.actor = null;
   game.events.push({ type: 'bombExplode', pos: [b.x, b.y, b.z] });
+  blastKegs(game, [b.x, b.y, b.z], BOMB_RADIUS, null);
   for (const p of [...game.players.values()]) {
     if (!p.alive) continue;
     const d = Math.hypot(p.x - b.x, p.y + 0.9 - b.y, p.z - b.z);

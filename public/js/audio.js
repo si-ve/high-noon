@@ -4,19 +4,26 @@ const SHOTS = {
   revolver: { gain: 0.9, crack: 4200, body: { dur: 0.2, f0: 2600, f1: 380 }, thump: { f0: 190, f1: 48, dur: 0.2 }, echo: 0.22 },
   rifle: { gain: 1.0, crack: 5200, body: { dur: 0.32, f0: 3600, f1: 260 }, thump: { f0: 150, f1: 38, dur: 0.3 }, echo: 0.35 },
   shotgun: { gain: 1.3, crack: 3000, body: { dur: 0.45, f0: 2000, f1: 150 }, thump: { f0: 120, f1: 30, dur: 0.45 }, echo: 0.3 },
+  gatling: { gain: 0.6, crack: 4600, body: { dur: 0.09, f0: 3000, f1: 420 }, thump: { f0: 170, f1: 60, dur: 0.08 }, echo: 0.08 },
 };
 const attenuate = d => 1 / (1 + Math.max(0, d) / 15);
+const SALOON = [-20, -17], HORSES = [[-38.8, -18], [-38.8, 18], [38.8, -18], [38.8, 18]];
+// A little saloon rag: bass note, chord, bass note, chord, with a melody on top.
+const RAG = [[131, 659], [330, 392, 523], [98, 587], [294, 392, 494], [131, 523], [330, 392, 440], [98, 392], [294, 349, 494],
+  [175, 698], [349, 440, 523], [131, 659], [330, 392, 523], [98, 587], [294, 392, 494], [131, 523], [330, 392, 523]];
 
 export function createAudio() {
-  let ctx = null, master = null, noise = null, drive = null, volume = 0.8;
+  let town = true, ctx = null, master = null, noise = null, drive = null, volume = 0.8, wind = null, beat = 0, beatIn = 0, gustIn = 0, neighIn = 10;
+  let muffle = null, comp = null, heartIn = 0, announcer = true, said = '';
 
   function unlock() {
     try {
       if (!ctx) {
         const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
         ctx = new AC(); master = ctx.createGain(); master.gain.value = volume * 0.6;
-        const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 6;
-        master.connect(comp); comp.connect(ctx.destination);
+        comp = ctx.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 6;
+        muffle = ctx.createBiquadFilter(); muffle.type = 'lowpass'; muffle.frequency.value = 20000;   // closes when badly hurt
+        master.connect(muffle); muffle.connect(comp); comp.connect(ctx.destination);
         noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
         const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
         drive = ctx.createWaveShaper();                       // soft clipping gives the shots their grit
@@ -35,29 +42,87 @@ export function createAudio() {
     const g = ctx.createGain(); g.gain.setValueAtTime(Math.max(0.001, gain), t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
     src.connect(f); f.connect(g); g.connect(out); src.start(t, Math.random(), dur + 0.05);
   }
-  function tone({ freq, freq2, dur, gain, wave = 'sine', delay = 0, lp }) {
+  // Where a sound goes into the mix so that it comes from the right side; duller from behind.
+  function from(place) {
+    if (!place || !ctx.createStereoPanner) return master;
+    const pan = ctx.createStereoPanner(); pan.pan.value = Math.max(-1, Math.min(1, place.pan * 0.85)); pan.connect(master);
+    if (place.behind < 0.25) return pan;
+    const dull = ctx.createBiquadFilter(); dull.type = 'lowpass'; dull.frequency.value = 6000 - 4200 * place.behind; dull.connect(pan);
+    return dull;
+  }
+  function tone({ freq, freq2, dur, gain, wave = 'sine', delay = 0, lp, out = master }) {
     const t = ctx.currentTime + delay, o = ctx.createOscillator(); o.type = wave;
     o.frequency.setValueAtTime(freq, t); if (freq2) o.frequency.exponentialRampToValueAtTime(freq2, t + dur);
     const g = ctx.createGain(); g.gain.setValueAtTime(Math.max(0.001, gain), t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
     let node = o; if (lp) { const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = lp; o.connect(f); node = f; }
-    node.connect(g); g.connect(master); o.start(t); o.stop(t + dur + 0.02);
+    node.connect(g); g.connect(out); o.start(t); o.stop(t + dur + 0.02);
+  }
+  function startWind() {
+    const src = ctx.createBufferSource(); src.buffer = noise; src.loop = true;
+    const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 420; f.Q.value = 0.6;
+    const g = ctx.createGain(); g.gain.value = 0.02;
+    src.connect(f); f.connect(g); g.connect(master); src.start();
+    wind = { f, g };
   }
   const safe = fn => (...a) => { if (!ready()) return; try { fn(...a); } catch { /* never let audio break the game */ } };
 
   return {
     unlock,
     setVolume(v) { volume = v; if (master) master.gain.value = v * 0.6; },
-    shot: safe((weaponId, distance = 0) => {
-      const s = SHOTS[weaponId];
-      if (!s) { burst({ dur: 0.14, type: 'bandpass', f0: 3500, f1: 1200, q: 1.2, gain: 0.25 * attenuate(distance) }); return; }  // knife / throw whoosh
-      const v = attenuate(distance) * s.gain, muffle = 1 / (1 + distance / 30);
-      burst({ dur: 0.018, type: 'highpass', f0: s.crack, gain: 1.1 * v * muffle });
-      burst({ ...s.body, f0: s.body.f0 * muffle + 200, gain: 1.2 * v, out: drive });
-      tone({ freq: s.thump.f0, freq2: s.thump.f1, dur: s.thump.dur, gain: 1.1 * v });
-      tone({ freq: s.thump.f1 * 1.5, freq2: 28, dur: s.thump.dur * 1.3, gain: 0.7 * v, wave: 'triangle' });
-      burst({ dur: 0.3, f0: 1100, f1: 200, gain: s.echo * v, delay: 0.13 });
+    shot: safe((weaponId, distance = 0, place) => {
+      const s = SHOTS[weaponId], out = from(place);
+      if (!s) { burst({ dur: 0.14, type: 'bandpass', f0: 3500, f1: 1200, q: 1.2, gain: 0.25 * attenuate(distance), out }); return; }  // knife / throw whoosh
+      const v = attenuate(distance) * s.gain, dim = 1 / (1 + distance / 30), body = from(place);
+      burst({ dur: 0.018, type: 'highpass', f0: s.crack, gain: 1.1 * v * dim, out });
+      // The driven part loses its side in the shaper, so far shots skip it.
+      burst({ ...s.body, f0: s.body.f0 * dim + 200, gain: 1.2 * v, out: distance < 3 ? drive : body });
+      tone({ freq: s.thump.f0, freq2: s.thump.f1, dur: s.thump.dur, gain: 1.1 * v, out });
+      tone({ freq: s.thump.f1 * 1.5, freq2: 28, dur: s.thump.dur * 1.3, gain: 0.7 * v, wave: 'triangle', out });
+      burst({ dur: 0.3, f0: 1100, f1: 200, gain: s.echo * v, delay: 0.13 });       // the canyon answers from all round
       burst({ dur: 0.45, f0: 700, f1: 120, gain: s.echo * 0.55 * v, delay: 0.29 });
     }),
+    steam: safe((distance = 0, place) => {                // the locomotive's two-note whistle
+      const v = attenuate(distance / 3), out = from(place);
+      for (const freq of [587, 740, 880]) tone({ freq, freq2: freq * 0.97, dur: 1.4, gain: 0.16 * v, wave: 'sawtooth', out });
+      burst({ dur: 1.2, type: 'bandpass', f0: 2400, f1: 1600, q: 1.5, gain: 0.3 * v, out });
+    }),
+    chug: safe((distance = 0, place) => {
+      const v = attenuate(distance), out = from(place);
+      burst({ dur: 0.14, type: 'lowpass', f0: 900, f1: 160, gain: 1.1 * v, out });
+      tone({ freq: 70, freq2: 40, dur: 0.12, gain: 0.6 * v, out });
+    }),
+    whiz: safe(place => {
+      const out = from(place);
+      burst({ dur: 0.16, type: 'bandpass', f0: 5200, f1: 900, q: 6, gain: 1.4, out });
+      tone({ freq: 2600, freq2: 700, dur: 0.14, gain: 0.12, wave: 'sawtooth', out });
+    }),
+    impact: safe((material, distance = 0, place) => {
+      const v = attenuate(distance), out = from(place);
+      if (material === 'wood') { tone({ freq: 190, freq2: 80, dur: 0.09, gain: 0.7 * v, wave: 'triangle', out }); burst({ dur: 0.06, type: 'bandpass', f0: 1300, q: 2, gain: 0.8 * v, out }); }
+      else if (material === 'metal') { [1870, 2790, 4120].forEach((freq, i) => tone({ freq, dur: 0.4 - i * 0.08, gain: (0.3 - i * 0.07) * v, out })); }
+      else if (material === 'stone') { burst({ dur: 0.02, type: 'highpass', f0: 3200, gain: 0.8 * v, out }); tone({ freq: 2900, freq2: 900, dur: 0.22, gain: 0.18 * v, delay: 0.02, out }); }
+      else if (material === 'sand') burst({ dur: 0.1, f0: 650, f1: 160, gain: 0.6 * v, out });
+    }),
+    // Call every frame with 0 (fine) … 1 (nearly dead): a heartbeat, and the rest of the world goes dull.
+    heartbeat: safe((dt, intensity) => {
+      const open = intensity > 0 ? 5000 - 4200 * intensity : 20000;
+      muffle.frequency.setTargetAtTime(open, ctx.currentTime, 0.2);
+      if (!intensity) { heartIn = 0; return; }
+      if ((heartIn -= dt) > 0) return;
+      heartIn = 1.05 - 0.55 * intensity;
+      for (const [delay, gain] of [[0, 1], [0.17, 0.65]]) tone({ freq: 68, freq2: 38, dur: 0.13, gain: gain * (0.6 + intensity * 0.6), delay, out: comp });
+    }),
+    // The announcer: the browser's own voice, low and slow.
+    say(text) {
+      said = text;
+      try {
+        const speech = window.speechSynthesis; if (!announcer || !speech || volume <= 0) return;
+        const u = new SpeechSynthesisUtterance(text); u.lang = 'en-US'; u.rate = 0.95; u.pitch = 0.6; u.volume = Math.min(1, volume);
+        speech.cancel(); speech.speak(u);
+      } catch { /* no voice on this machine */ }
+    },
+    setAnnouncer(on) { announcer = on; },
+    get said() { return said; },
     hit: safe(headshot => {
       tone({ freq: 1200, dur: 0.05, gain: 0.25, wave: 'square', lp: 3000 });
       if (headshot) tone({ freq: 1900, dur: 0.2, gain: 0.3, delay: 0.04 });
@@ -69,12 +134,48 @@ export function createAudio() {
     reload: safe(() => {
       [0, 0.28, 0.5].forEach((delay, i) => burst({ dur: 0.045, type: 'bandpass', f0: 2600 - i * 500, q: 3, gain: 0.7, delay }));
     }),
-    footstep: safe((distance = 0) => burst({ dur: 0.08, f0: 520, f1: 180, gain: 0.3 * attenuate(distance) })),
-    explosion: safe((distance = 0) => {
-      const v = attenuate(distance);
-      burst({ dur: 0.05, type: 'highpass', f0: 2500, gain: 0.8 * v });
+    footstep: safe((distance = 0, wooden = false, place) => {
+      const out = from(place);
+      burst({ dur: 0.08, f0: wooden ? 1100 : 520, f1: wooden ? 300 : 180, gain: 0.3 * attenuate(distance), out });
+      if (wooden) tone({ freq: 140, freq2: 90, dur: 0.07, gain: 0.22 * attenuate(distance), wave: 'triangle', out });
+    }),
+    spur: safe(() => { tone({ freq: 4700, dur: 0.07, gain: 0.035, delay: 0.03 }); tone({ freq: 6100, dur: 0.05, gain: 0.025, delay: 0.06 }); }),
+    ping: safe(() => { tone({ freq: 880, dur: 0.1, gain: 0.3, wave: 'triangle' }); tone({ freq: 1320, dur: 0.18, gain: 0.25, wave: 'triangle', delay: 0.09 }); }),
+    // A wordless holler for each of the four shouts.
+    shout: safe(n => {
+      const calls = [[[330, 392], [392, 330]], [[262, 330], [330, 440]], [[440, 440], [440, 440], [440, 370]], [[330, 700], [700, 260]]][n - 1] ?? [];
+      calls.forEach(([freq, freq2], i) => tone({ freq, freq2, dur: n === 4 ? 0.32 : 0.14, gain: 0.3, wave: 'sawtooth', lp: 1500, delay: i * (n === 4 ? 0.34 : 0.16) }));
+    }),
+    ding: safe(() => { tone({ freq: 1760, dur: 0.5, gain: 0.35 }); tone({ freq: 2637, dur: 0.35, gain: 0.2 }); }),
+    fanfare: safe(() => { [392, 523, 659, 784].forEach((f, i) => tone({ freq: f, dur: 0.16, gain: 0.25, wave: 'square', lp: 2200, delay: i * 0.07 })); }),
+    // The piano and the horses only exist in town.
+    setTown(on) { town = on; },
+    // Wind, the piano in the saloon and the horses; call every frame with the camera position.
+    ambient: safe((dt, at) => {
+      if (!wind) startWind();
+      if ((gustIn -= dt) <= 0) {
+        gustIn = 1.5 + Math.random() * 3;
+        wind.g.gain.linearRampToValueAtTime(0.012 + Math.random() * 0.035, ctx.currentTime + gustIn);
+        wind.f.frequency.linearRampToValueAtTime(300 + Math.random() * 400, ctx.currentTime + gustIn);
+      }
+      if (!town) return;
+      const piano = Math.hypot(at[0] - SALOON[0], at[2] - SALOON[1]);
+      if ((beatIn -= dt) <= 0) {
+        beatIn = 0.24;
+        if (piano < 30) RAG[beat % RAG.length].forEach(freq => tone({ freq: freq * (1 + Math.random() * 0.006), dur: 0.3, gain: 0.09 * (1 - piano / 30), wave: 'triangle' }));
+        beat++;
+      }
+      const horse = Math.min(...HORSES.map(h => Math.hypot(at[0] - h[0], at[2] - h[1])));
+      if ((neighIn -= dt) <= 0) {
+        neighIn = 14 + Math.random() * 20;
+        if (horse < 35) for (let i = 0; i < 6; i++) tone({ freq: 950 - i * 90 + (i % 2) * 160, freq2: 700 - i * 80, dur: 0.14, gain: 0.12 * (1 - horse / 40), wave: 'sawtooth', lp: 2200, delay: i * 0.11 });
+      }
+    }),
+    explosion: safe((distance = 0, place) => {
+      const v = attenuate(distance), out = from(place);
+      burst({ dur: 0.05, type: 'highpass', f0: 2500, gain: 0.8 * v, out });
       burst({ dur: 1.4, f0: 1200, f1: 60, q: 0.5, gain: 1.6 * v, out: drive });
-      tone({ freq: 80, freq2: 24, dur: 1.1, gain: 1.2 * v });
+      tone({ freq: 80, freq2: 24, dur: 1.1, gain: 1.2 * v, out });
     }),
     bigExplosion: safe(() => {                                 // heard everywhere at full force
       burst({ dur: 0.08, type: 'highpass', f0: 2000, gain: 1.4 });
@@ -84,6 +185,12 @@ export function createAudio() {
       tone({ freq: 55, freq2: 18, dur: 3.2, gain: 1.4, wave: 'triangle', delay: 0.05 });
       for (let i = 0; i < 14; i++) burst({ dur: 0.05, type: 'bandpass', f0: 800 + Math.random() * 2500, q: 2, gain: 0.5 * Math.random(), delay: 0.4 + Math.random() * 1.8 });
     }),
+    bell: safe(() => {                                          // church bell for the showdown
+      [0, 1.1, 2.2].forEach(delay => [[196, 0.55], [392, 0.3], [523, 0.22], [787, 0.1]].forEach(([freq, gain]) => tone({ freq, dur: 1.6, gain, delay, wave: 'sine' })));
+    }),
+    whistle: safe(() => { tone({ freq: 900, freq2: 1500, dur: 0.18, gain: 0.35 }); tone({ freq: 1500, freq2: 700, dur: 0.45, gain: 0.35, delay: 0.18 }); }),
+    coins: safe(() => { [0, 0.07, 0.15, 0.24].forEach((delay, i) => tone({ freq: 2100 + i * 260, dur: 0.12, gain: 0.22, delay, wave: 'triangle' })); }),
+    gulp: safe(() => { [0, 0.3, 0.6].forEach(delay => tone({ freq: 340, freq2: 130, dur: 0.14, gain: 0.4, delay })); }),
     fuse: safe((urgent, distance = 0) => {
       const v = 0.4 + 0.6 * attenuate(distance);
       burst({ dur: urgent ? 0.1 : 0.18, type: 'highpass', f0: 3800, gain: 0.3 * v });

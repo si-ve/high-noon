@@ -70,10 +70,10 @@ canvas#game { position: fixed; inset: 0; width: 100%; height: 100%; display: blo
 #scope::before, #scope::after { content: ''; position: absolute; background: #000c; }
 #scope::before { left: 50%; top: 14vh; bottom: 14vh; width: 1px; }
 #scope::after { top: 50%; left: calc(50% - 36vh); right: calc(50% - 36vh); height: 1px; }
-#endscreen { left: 50%; top: 50%; transform: translate(-50%, -50%); background: #1b0f08ee; border: 4px double var(--tan); padding: 18px 30px; text-align: center; min-width: 560px; max-height: 80vh; overflow: hidden; z-index: 4; }
+#endscreen { left: 50%; top: 50%; transform: translate(-50%, -50%); background: #1b0f08ee; border: 4px double var(--tan); padding: 18px 30px; text-align: center; min-width: 560px; max-height: 80vh; overflow: auto; z-index: 4; }
 #endscreen h2 { margin: 0 0 4px; font-size: 34px; letter-spacing: 2px; }
 #endscreen h2.outlaws { color: #ff8a7a; } #endscreen h2.lawmen { color: #9cc4ff; }
-#endscreen .mvp { color: #ffe36b; font-size: 20px; margin: 10px 0; }
+#endscreen .awards { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 18px; color: #ffe36b; font-size: 16px; margin: 10px 0; } #endscreen .awards .me { text-decoration: underline; }
 #endscreen table { width: 100%; border-collapse: collapse; text-align: left; font-size: 15px; }
 #endscreen th, #endscreen td { padding: 2px 8px; } #endscreen tr.me { background: #c8a16533; }
 #settings { left: 50%; top: 50%; transform: translate(-50%, -50%); background: #1b0f08f2; border: 4px double var(--tan); padding: 16px 28px; pointer-events: auto; min-width: 340px; z-index: 6; }
@@ -82,3 +82,56 @@ canvas#game { position: fixed; inset: 0; width: 100%; height: 100%; display: blo
 #settings button { width: 100%; margin-top: 10px; font: inherit; padding: 8px; background: var(--red); color: var(--paper); border: 2px solid var(--tan); cursor: pointer; }
 #center { z-index: 3; }
 #deathinfo:empty, #prompt:empty, #reloading:empty, #objective:empty, #team-badge:empty, #round:empty { display: none; }
+#crosshair { transition: transform .12s; }
+#endscreen { pointer-events: auto; }
+#endscreen button { margin-top: 12px; font: inherit; padding: 6px 18px; background: var(--red); color: var(--paper); border: 2px solid var(--tan); cursor: pointer; }
+#whiskey { right: 20px; bottom: 190px; font-size: 17px; color: #ffcf7a; }
+#poster { right: 24px; top: 150px; width: 230px; padding: 12px 14px; text-align: center; color: #3b2416; text-shadow: none; background: #e9d3a3; border: 3px solid #5a3a20; box-shadow: 0 6px 18px #000a, inset 0 0 30px #a5782f88; transform: rotate(2deg); animation: nail .35s ease-out; }
+#poster .title { font-size: 40px; letter-spacing: 5px; border-bottom: 3px double #5a3a20; }
+#poster .sub { font-size: 12px; letter-spacing: 3px; margin: 3px 0 10px; }
+#poster .name { font-size: 26px; color: #8b1e1e; word-break: break-word; }
+#poster .reward { font-size: 18px; margin-top: 8px; border-top: 3px double #5a3a20; padding-top: 4px; }
+@keyframes nail { from { transform: scale(1.5) rotate(-8deg); opacity: 0; } }
+canvas#game.showdown { filter: sepia(.55) contrast(1.12); }
+#whiskey:empty { display: none; }
+#paused { left: 50%; top: 42%; transform: translateX(-50%); font-size: 54px; letter-spacing: 10px; background: #000c; border: 4px double var(--tan); padding: 8px 40px; z-index: 5; }
+
+/* wood and leather */
+:root { --wood: repeating-linear-gradient(90deg, #0000 0 22px, #0003 22px 23px), repeating-linear-gradient(2deg, #5a3820ee 0 3px, #4a2d18ee 3px 7px, #54331dee 7px 9px); }
+#timer, #score, #team-badge, #scoreboard, #buymenu, #endscreen, #settings, #weapons div, #killfeed div, #spectating, #team-switch {
+  background: var(--wood); border: 2px solid var(--tan); box-shadow: inset 0 0 0 1px #2a1608, inset 0 0 14px #0007, 0 2px 8px #0008; }
+#timer { border-radius: 4px; } #team-badge.outlaws { border-color: #c0392b; } #team-badge.lawmen { border-color: #3b7bd8; }
+#weapons div.current { border-right: 6px solid #ffd27a; }
+#timer.fuse { border-color: #ff5a3a; }
+#cylinder { right: 160px; bottom: 34px; }
+#cylinder.revolver { width: 78px; height: 78px; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #8a8f97, #3a3d44 70%); border: 3px solid #2a2a2e; box-shadow: 0 2px 8px #000a; }
+#cylinder.revolver::after { content: ''; position: absolute; left: 31px; top: 31px; width: 10px; height: 10px; border-radius: 50%; background: #222; }
+#cylinder.revolver i { position: absolute; width: 14px; height: 14px; margin: -1px; border-radius: 50%; background: #111; box-shadow: inset 0 0 3px #000; }
+#cylinder.revolver i.loaded { background: radial-gradient(circle, #fff0b0 0 2px, #d4a017 3px, #8a6410 100%); }
+#cylinder.rifle, #cylinder.shotgun { display: flex; gap: 4px; }
+#cylinder.rifle i, #cylinder.shotgun i { width: 9px; height: 30px; border-radius: 5px 5px 1px 1px; background: #0008; border: 1px solid #0009; }
+#cylinder.shotgun i { width: 16px; }
+#cylinder.rifle i.loaded { background: linear-gradient(#c9c9c9 0 28%, #d4a017 28%); }
+#cylinder.shotgun i.loaded { background: linear-gradient(#a82a1a 0 70%, #d4a017 70%); }
+#cylinder:empty { display: none; }
+#killmark { left: 50%; top: 50%; margin: -62px 0 0 -18px; width: 36px; text-align: center; font-size: 34px; color: #ffd27a; }
+#killmark.pop { animation: pop .35s ease-out; }
+@keyframes pop { from { transform: scale(2.6); opacity: 0; } }
+#streak { left: 50%; top: 38%; transform: translateX(-50%); font-size: 28px; color: #ffd27a; white-space: nowrap; letter-spacing: 2px; }
+#streak:empty { display: none; }
+#look .row { display: flex; gap: 8px; justify-content: center; margin-top: 10px; }
+#look button { width: auto; margin: 0; font-size: 15px; letter-spacing: 0; padding: 4px 12px; background: #fff8e8; color: var(--dark); border: 2px solid var(--tan); }
+#look button.chosen { border-color: var(--dark); background: var(--tan); box-shadow: 0 0 0 2px var(--dark); }
+#look button.swatch { width: 30px; height: 30px; border-radius: 50%; padding: 0; }
+
+/* team calls, tips and the guide card */
+#chat { left: 20px; bottom: 130px; display: flex; flex-direction: column; gap: 4px; }
+#chat .line { background: #1b0f08cc; border-left: 4px solid var(--tan); padding: 3px 10px; color: var(--paper); }
+#tip { left: 50%; bottom: 74px; transform: translateX(-50%); max-width: 520px; text-align: center; background: #f4e4bcf0; color: var(--dark); border: 2px solid var(--dark); padding: 6px 16px; font-size: 16px; }
+#shouts { left: 20px; top: 45%; background: #1b0f08ee; border: 2px solid var(--tan); padding: 8px 16px; color: var(--paper); line-height: 1.6; white-space: pre; }
+#guide { left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(1000px, 96vw); max-height: 92vh; overflow: hidden; background: #f4e4bcfa; color: var(--dark); border: 6px double var(--dark); padding: 14px 24px; z-index: 5; }
+#guide, #tip { text-shadow: none; }
+#guide h3 { margin: 0 0 10px; text-align: center; }
+#guide .features { display: grid; grid-template-columns: max-content 1fr max-content 1fr; gap: 6px 12px; font-size: 14px; }
+#guide .keys { display: grid; grid-template-columns: repeat(3, max-content 1fr); gap: 4px 12px; margin-top: 12px; border-top: 2px dashed var(--tan); padding-top: 10px; font-size: 14px; }
+#guide kbd { justify-self: start; border: 1px solid var(--dark); border-radius: 3px; padding: 0 6px; }

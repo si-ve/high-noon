@@ -1,8 +1,19 @@
 import { WebSocketServer } from 'ws';
 import { parseClientMessage } from '../shared/protocol.js';
+import { isLoopback } from './http.js';
 
 const JOIN_TIMEOUT_MS = 10000;
 const MAX_BUFFERED = 256 * 1024;
+const TAKEOVER_WAIT_MS = 1000;
+
+// Does the other end still answer? A browser replies to a ping even from a background tab.
+const answers = ws => new Promise(resolve => {
+  const done = alive => { clearTimeout(timer); ws.off('pong', pong); resolve(alive); };
+  const pong = () => done(true);
+  const timer = setTimeout(() => done(false), TAKEOVER_WAIT_MS);
+  ws.once('pong', pong);
+  try { ws.ping(); } catch { done(false); }
+});
 
 export function attachNet(httpServer, game, { heartbeatMs = 5000 } = {}) {
   const wss = new WebSocketServer({ server: httpServer, maxPayload: 64 * 1024 });
@@ -19,25 +30,47 @@ export function attachNet(httpServer, game, { heartbeatMs = 5000 } = {}) {
     }
   }, heartbeatMs);
 
-  wss.on('connection', ws => {
+  wss.on('connection', (ws, req) => {
     ws.isAlive = true; ws.on('pong', () => { ws.isAlive = true; });
-    const s = { id: null, timer: setTimeout(() => { if (s.id === null) ws.close(); }, JOIN_TIMEOUT_MS) };
+    const s = { id: null, token: null, joining: false, watching: false, timer: setTimeout(() => { if (s.id === null && !s.watching) ws.close(); }, JOIN_TIMEOUT_MS) };
     sessions.set(ws, s);
+    const admit = m => {
+      const r = game.addPlayer(m.name, m.token, m.look);
+      if (!r.ok) { sendJson(ws, { t: 'reject', reason: r.reason }); ws.close(); return; }
+      s.id = r.player.id; s.token = m.token ?? null; byId.set(s.id, ws); clearTimeout(s.timer);
+      sendJson(ws, { t: 'welcome', id: s.id, team: r.player.team, name: r.player.name, roundsToWin: game.cfg.roundsToWin });
+    };
+    // The same browser is already playing: either a second window, or a connection that died without telling us.
+    const rejoin = async (m, other, held) => {
+      s.joining = true;
+      const alive = await answers(other);
+      s.joining = false;
+      if (ws.readyState !== 1) return;
+      if (!alive && held.id !== null) { byId.delete(held.id); game.removePlayer(held.id); held.id = null; other.terminate(); }
+      admit(m);
+    };
     ws.on('message', data => {
       ws.isAlive = true;
       try {
         const m = parseClientMessage(data);
         if (!m) return;
+        if (s.watching || s.joining) return;          // the big screen only listens
         if (s.id === null) {
+          if (m.t === 'watch' && isLoopback(req.socket.remoteAddress)) {
+            s.watching = true; clearTimeout(s.timer); sendJson(ws, { t: 'roster', players: game.rosterList() }); return;
+          }
           if (m.t !== 'join') return;
-          const r = game.addPlayer(m.name);
-          if (!r.ok) { sendJson(ws, { t: 'reject', reason: r.reason }); ws.close(); return; }
-          s.id = r.player.id; byId.set(s.id, ws); clearTimeout(s.timer);
-          sendJson(ws, { t: 'welcome', id: s.id, team: r.player.team, name: r.player.name, roundsToWin: game.cfg.roundsToWin });
+          const holder = m.token && [...sessions].find(([other, o]) => other !== ws && o.id !== null && o.token === m.token);
+          if (holder) rejoin(m, ...holder).catch(err => console.error('rejoin error', err));
+          else admit(m);
           return;
         }
         if (m.t === 'input') game.queueInput(s.id, m);
         else if (m.t === 'buy') sendJson(ws, { t: 'buyResult', item: m.item, ...game.buy(s.id, m.item) });
+        else if (m.t === 'ping') game.ping(s.id);
+        else if (m.t === 'lasso') game.lasso(s.id);
+        else if (m.t === 'duel') game.challenge(s.id);
+        else if (m.t === 'shout') game.shout(s.id, m.n);
         else if (m.t === 'team') {
           const r = game.switchTeam(s.id, m.team);
           sendJson(ws, { t: 'teamResult', team: game.players.get(s.id)?.team, ...r });
@@ -57,18 +90,19 @@ export function attachNet(httpServer, game, { heartbeatMs = 5000 } = {}) {
         const ev = game.drainEvents();
         if (game.rosterDirty) {
           const roster = { t: 'roster', players: game.roster() };
-          for (const [ws, s] of sessions) if (s.id !== null) sendJson(ws, roster);
+          for (const [ws, s] of sessions) if (s.id !== null || s.watching) sendJson(ws, roster);
         }
         for (const [ws, s] of sessions) {
-          if (s.id === null || ws.bufferedAmount > MAX_BUFFERED) continue;
-          const snap = game.snapshotFor(s.id);
-          if (snap) { snap.ev = ev; sendJson(ws, snap); }
+          if ((s.id === null && !s.watching) || ws.bufferedAmount > MAX_BUFFERED) continue;
+          const snap = s.watching ? game.spectatorSnapshot() : game.snapshotFor(s.id);
+          // Team calls (`only`) go to that team alone.
+          if (snap) { snap.ev = ev.filter(e => !e.only || e.only === snap.me?.team); sendJson(ws, snap); }
         }
       } catch (err) { console.error('broadcast error', err); }
     },
     kick(id) {
       const ws = byId.get(id);
-      if (!ws) return false;
+      if (!ws) return game.removeBot(id);
       game.removePlayer(id); ws.close(4000, 'kicked'); return true;
     },
     close() { clearInterval(heartbeat); for (const ws of wss.clients) ws.terminate(); wss.close(); },

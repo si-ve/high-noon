@@ -1,0 +1,67 @@
+// Life in the town (all purely visual): tumbleweeds, drifting dust, circling vultures and the time of day.
+import * as THREE from 'three';
+import { bakeParts, part } from './merge.js';
+import { paintSky } from './decor.js';
+
+const HOURS = {
+  morning: { top: '#7fb2d9', mid: '#ffd9c2', low: '#f4c6a0', sky: '#ffe6e0', ground: '#a8866a', fill: 1.55, sun: '#ffe0c8', power: 1.3, from: [80, 35, -10], disc: '#fff0d8' },
+  noon: { top: '#5f93c9', mid: '#f2c48c', low: '#e8b27a', sky: '#fff0d8', ground: '#b08a60', fill: 1.7, sun: '#fff4dd', power: 1.5, from: [45, 80, 30], disc: '#fff3c4' },
+  sunset: { top: '#4a4f8f', mid: '#ff8a4a', low: '#d9603a', sky: '#ffc9a0', ground: '#8a5a48', fill: 1.45, sun: '#ff9a50', power: 1.7, from: [-80, 25, 20], disc: '#ff7a3a' },
+  dusk: { top: '#1c2348', mid: '#6a4a7a', low: '#9a5a5a', sky: '#b8bce8', ground: '#5a4a58', fill: 1.35, sun: '#a8b4ff', power: 0.9, from: [-30, 60, -40], disc: '#e8ecff' },
+};
+
+function tumbleweed() {
+  const geo = new THREE.EdgesGeometry(new THREE.IcosahedronGeometry(0.45, 1), 1);
+  const mat = new THREE.LineBasicMaterial({ color: '#7a5a2a' });
+  const outer = new THREE.LineSegments(geo, mat), inner = new THREE.LineSegments(geo, mat);
+  inner.scale.setScalar(0.7); inner.rotation.set(1, 2, 0.5); outer.add(inner);
+  return outer;
+}
+
+// Everything that moves goes into `scene` (the map's own group); `stage` is the real scene with the sky colour and fog.
+export function createAmbience(scene, { stage = scene, hemisphere, sunLight, skyMesh, sunDisc, map }) {
+  const { minX, maxX, minZ, maxZ } = map.size;
+  const weeds = (map.id === 'mine' ? [] : [-26, -4, 3, 22, -18]).map((z, i) => {
+    const mesh = tumbleweed(); scene.add(mesh);
+    const scale = 0.7 + (i % 3) * 0.25; mesh.scale.setScalar(scale);
+    return { mesh, z: z + 0.4, x: minX + i * 17, speed: 1.6 + (i % 4) * 0.6, radius: 0.45 * scale };
+  });
+  const dust = new Float32Array(160 * 3);
+  for (let i = 0; i < 160; i++) dust.set([minX + Math.random() * (maxX - minX), 0.1 + Math.random() * 1.8, minZ + Math.random() * (maxZ - minZ)], i * 3);
+  const dustGeo = new THREE.BufferGeometry(); dustGeo.setAttribute('position', new THREE.BufferAttribute(dust, 3));
+  const motes = new THREE.Points(dustGeo, new THREE.PointsMaterial({ color: '#f0dcb0', size: 0.06, transparent: true, opacity: 0.7, depthWrite: false }));
+  motes.frustumCulled = false; scene.add(motes);
+  const wing = (x, tilt) => { const m = part(new THREE.BoxGeometry(1.1, 0.06, 0.4), '#241a14', x, 0, 0); m.rotation.z = tilt; return m; };
+  const birdGeo = bakeParts([wing(-0.5, -0.25), wing(0.5, 0.25), part(new THREE.BoxGeometry(0.22, 0.18, 0.7), '#241a14')]);
+  const birdMat = new THREE.MeshLambertMaterial({ vertexColors: true });
+  const birds = [0, 1, 2].map(i => { const mesh = new THREE.Mesh(birdGeo, birdMat); scene.add(mesh); return { mesh, angle: i * 2.1, radius: 16 + i * 6, height: 24 + i * 3 }; });
+
+  let time = 0, hour = null;
+  return {
+    update(dt) {
+      time += dt;
+      for (const w of weeds) {
+        w.x += w.speed * dt; if (w.x > maxX) w.x = minX;
+        w.mesh.position.set(w.x, w.radius + Math.abs(Math.sin(time * 2.4 + w.z)) * 0.35, w.z + Math.sin(time * 0.5 + w.x * 0.1) * 0.8);
+        w.mesh.rotation.z = -w.x / w.radius; w.mesh.rotation.x = time * 0.4;
+      }
+      for (let i = 0; i < 160; i++) { dust[i * 3] += dt * (0.8 + (i % 5) * 0.2); if (dust[i * 3] > maxX) dust[i * 3] = minX; }
+      dustGeo.attributes.position.needsUpdate = true;
+      for (const b of birds) {
+        b.angle += dt * 0.22;
+        b.mesh.position.set(Math.cos(b.angle) * b.radius, b.height, Math.sin(b.angle) * b.radius);
+        b.mesh.rotation.set(0, -b.angle, -0.25);
+      }
+    },
+    setTimeOfDay(name) {
+      if (name === hour || !HOURS[name]) return;
+      hour = name; const h = HOURS[name];
+      paintSky(skyMesh.geometry, h.top, h.mid, h.low); skyMesh.geometry.attributes.color.needsUpdate = true;
+      stage.background = new THREE.Color(h.low); stage.fog.color.set(h.low);
+      hemisphere.color.set(h.sky); hemisphere.groundColor.set(h.ground); hemisphere.intensity = h.fill;
+      sunLight.color.set(h.sun); sunLight.intensity = h.power; sunLight.position.set(...h.from);
+      sunDisc.material.color.set(h.disc); sunDisc.position.set(h.from[0], Math.max(18, h.from[1]), h.from[2]).setLength(270); sunDisc.lookAt(0, 0, 0);   // same distance as before, so it keeps its size
+    },
+    get hour() { return hour; },
+  };
+}

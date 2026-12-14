@@ -1,0 +1,20 @@
+// Wanted: a killing streak puts a bounty on your head.
+import { BOUNTY, WANTED_STREAK } from '../shared/constants.js';
+import { addMoney } from './economy.js';
+
+export function resetWanted(p) { p.streak = 0; p.wanted = false; }
+
+// Call for every death; `killer` is null when the town itself got them (keg, big explosion).
+export function noteKill(game, killer, victim) {
+  if (victim.wanted && killer && killer !== victim) {
+    addMoney(killer, BOUNTY);
+    game.events.push({ type: 'bounty', id: killer.id, target: victim.id, amount: BOUNTY });
+  }
+  resetWanted(victim);
+  if (!killer || killer === victim) return;
+  killer.streak = (killer.streak ?? 0) + 1;
+  if (killer.streak >= WANTED_STREAK && !killer.wanted && killer.alive) {
+    killer.wanted = true;
+    game.events.push({ type: 'wanted', id: killer.id, amount: BOUNTY });
+  }
+}

@@ -1,0 +1,101 @@
+// How the held weapon moves: drawing, bobbing, trailing, kicking, working the action and reloading.
+// Pure: it only turns what happened into numbers; renderer.js applies them to the model.
+const REST = [0.23, -0.19, -0.6], AIM = [0, -0.128, -0.55];
+const DRAW_TIME = 0.3, COCKED = -0.55, DOWN = 0;
+const KICK = { revolver: 1, rifle: 1.3, shotgun: 2, knife: 0, dynamite: 0, bottle: 0 };
+const ACTION = { revolver: 0.4, rifle: 0.65, shotgun: 0.3, knife: 0.4, dynamite: 0.55 };
+
+const clamp = v => Math.max(0, Math.min(1, v));
+const ease = v => v * v * (3 - 2 * v);
+// 0 → 1 → 0 between a and b.
+const hump = (t, a, b) => (t <= a || t >= b ? 0 : Math.sin((t - a) / (b - a) * Math.PI));
+// Rises over a..b, stays, falls over c..d.
+const hold = (t, a, b, c, d) => ease(clamp((t - a) / (b - a))) * (1 - ease(clamp((t - c) / (d - c))));
+
+export function createGunAnim() {
+  let weapon = null, drawn = 0, kick = 0, shotAt = null, chambers = 0, turn = 0, bobPhase = 0, bobAmount = 0, swayX = 0, swayY = 0, aim = 0;
+  let reload = null, clock = 0;
+  const events = { ejected: false };
+
+  return {
+    shot(id) {
+      shotAt = 0; events.ejected = false; kick = Math.max(kick, KICK[id] ?? 0);
+      if (id === 'revolver') chambers++;
+    },
+    update(dt, s) {
+      clock += dt;
+      if (s.weapon !== weapon) { if (weapon !== null) drawn = 0; else drawn = DRAW_TIME; weapon = s.weapon; shotAt = null; reload = null; kick = 0; }
+      drawn = Math.min(DRAW_TIME, drawn + dt);
+      kick = Math.max(0, kick - dt * 7);
+      aim += ((s.aiming ? 1 : 0) - aim) * Math.min(1, dt * 14);
+      bobAmount += (s.moving - bobAmount) * Math.min(1, dt * 8); bobPhase += dt * 11 * Math.max(0.3, s.moving);
+      const trail = Math.min(1, dt * 10);
+      swayX += (Math.max(-0.07, Math.min(0.07, s.yawRate * 0.022)) - swayX) * trail;
+      swayY += (Math.max(-0.05, Math.min(0.05, -s.pitchRate * 0.022)) - swayY) * trail;
+      turn += (chambers * Math.PI / 3 - turn) * Math.min(1, dt * 20); if (Math.abs(chambers * Math.PI / 3 - turn) < 1e-9) turn = chambers * Math.PI / 3;
+
+      const lower = 1 - ease(drawn / DRAW_TIME), steady = 1 - aim * 0.75;
+      const pos = REST.map((v, i) => v + (AIM[i] - v) * aim), rot = [0, 0.04 * (1 - aim), 0];
+      pos[0] += (swayX + Math.sin(bobPhase * 0.5) * 0.016 * bobAmount) * steady;
+      pos[1] += (swayY + Math.sin(bobPhase) * 0.016 * bobAmount + Math.sin(clock * 1.6) * 0.0015) * steady - lower * 0.32;
+      pos[2] += kick * 0.085;
+      rot[0] += kick * 0.16 - lower * 0.9; rot[1] += swayX * 0.8 * steady; rot[2] += swayX * -0.6 * steady;
+
+      const pose = { pos, rot, cylinder: turn, hammer: COCKED, lever: 0, barrels: 0, shells: false, eject: 0, leftHand: { visible: false, push: 0, offset: [0, 0, 0] } };
+
+      // ---- the action after a shot ----
+      if (shotAt !== null) {
+        shotAt += dt;
+        const t = shotAt;
+        if (weapon === 'revolver') pose.hammer = t < 0.16 ? DOWN : DOWN + (COCKED - DOWN) * ease(clamp((t - 0.16) / 0.2));
+        if (weapon === 'shotgun') pose.hammer = DOWN;
+        if (weapon === 'rifle') {
+          pose.lever = hold(t, 0.12, 0.3, 0.36, 0.58) * 0.85;
+          pose.rot[2] += hump(t, 0.12, 0.6) * 0.12; pose.rot[0] += hump(t, 0.15, 0.55) * 0.08;
+          if (t >= 0.3 && !events.ejected) { events.ejected = true; pose.eject = 1; }
+        }
+        if (weapon === 'knife') {
+          const swing = hump(t, 0, 0.38);
+          pose.rot[0] -= swing * 0.55; pose.rot[1] += swing * 0.9; pose.pos[0] -= swing * 0.22; pose.pos[2] -= swing * 0.2;
+        }
+        if (weapon === 'dynamite') {
+          const back = hump(t, 0, 0.18), forward = hump(t, 0.12, 0.55);
+          pose.rot[0] += back * 0.5 - forward * 1.1; pose.pos[2] += back * 0.12 - forward * 0.35; pose.pos[1] += forward * 0.12;
+        }
+        if (t > ACTION[weapon]) shotAt = null;
+      }
+
+      // ---- reloading ----
+      if (s.reloading) {
+        reload ??= { t: 0, dumped: false, rounds: Math.max(1, s.rounds), time: s.reloadTime || 2.2 };
+        reload.t += dt;
+        const f = clamp(reload.t / reload.time), tilt = hold(f, 0, 0.12, 0.9, 1), hand = pose.leftHand;
+        hand.visible = true;
+        if (weapon === 'shotgun') {
+          pose.barrels = -0.75 * hold(f, 0.04, 0.18, 0.78, 0.9);
+          pose.rot[0] += tilt * 0.3; pose.rot[2] += tilt * 0.25; pose.pos[0] -= tilt * 0.08;
+          if (f >= 0.22 && !reload.dumped) { reload.dumped = true; pose.eject = 2; }
+          pose.shells = f >= 0.58 && f < 0.86;
+          hand.push = hump(f, 0.42, 0.7);
+          const away = 1 - hold(f, 0.08, 0.3, 0.8, 0.96);
+          hand.offset = [-0.04 * (1 - away) - 0.02 * hand.push, -0.16 * (hump(f, 0.14, 0.5)) + 0.07 * hand.push, 0.2 * hand.push];
+        } else {
+          // One trip per round: down to the belt and back up into the gun.
+          const beat = clamp((f - 0.12) / 0.78) * reload.rounds, step = beat % 1, loading = f > 0.12 && f < 0.9;
+          hand.push = loading ? hump(step, 0.3, 0.95) : 0;
+          const drop = loading ? 1 - hand.push : 1;
+          if (weapon === 'rifle') {
+            pose.rot[2] -= tilt * 0.5; pose.rot[0] += tilt * 0.15; pose.pos[0] -= tilt * 0.06;
+            hand.offset = [0.02 * hand.push - 0.04 * drop, 0.02 - 0.16 * drop, 0.24 * tilt - 0.06 * hand.push];
+          } else {
+            pose.rot[1] += tilt * 0.5; pose.rot[2] -= tilt * 0.45; pose.rot[0] += tilt * 0.2; pose.pos[0] -= tilt * 0.08;
+            pose.cylinder += Math.floor(beat) * Math.PI / 3;
+            hand.offset = [0.045 * hand.push - 0.03 * drop, 0.028 * hand.push - 0.15 * drop, -0.015 * hand.push];
+          }
+          pose.pos[1] -= hand.push * 0.006;
+        }
+      } else reload = null;
+      return pose;
+    },
+  };
+}

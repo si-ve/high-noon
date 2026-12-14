@@ -52,10 +52,37 @@ export const TEAMS = ['outlaws', 'lawmen'];
 export const TEAM_NAMES = { outlaws: 'Outlaws', lawmen: 'Lawmen' };
 
 export const PHASE_RULES = {
-  lobby: { move: true, fire: false, buy: false },
+  lobby: { move: true, fire: true, buy: true },      // warm-up
   freeze: { move: false, fire: false, buy: true },
   live: { move: true, fire: true, buy: false },
   roundEnd: { move: true, fire: true, buy: false },
   matchEnd: { move: false, fire: false, buy: false },
 };
 export const CARRIER_IDLE = 15;       // seconds without any key or mouse movement before the bundle moves to another outlaw
+export const MAX_REWIND = 0.3;       // lag compensation: how far back a shot may look
+export const FAN_INTERVAL = 0.12;    // fanning the hammer: seconds between shots
+export const FAN_SPREAD = 0.075;
+
+// Western features
+export const SHOWDOWN_HOLD = 3;      // seconds of no firing before "DRAW!"
+export const SHOWDOWN_BONUS = 500;
+export const WANTED_STREAK = 3;
+export const BOUNTY = 600;
+export const DRINK_TIME = 1.5;
+export const WHISKEY_HEAL = 50;
+export const TIPSY_TIME = 4;
+export const KEG_DAMAGE = 80;
+export const KEG_RADIUS = 5;
+export const LASSO_RANGE = 12;
+export const LASSO_TIME = 0.8;     // seconds of being dragged
+export const DUEL_RANGE = 20;      // how far a challenge carries
+export const HATS = 3;
+export const SCARF_COLORS = ['#c0392b', '#2e86c1', '#27ae60', '#f1c40f', '#8e44ad'];
+
+export const ABANDON_GRACE = 90;       // seconds a match waits when every person has dropped out
+
+// team calls
+export const PING_INTERVAL = 1.5;
+export const PING_RANGE = 90;
+export const SHOUT_INTERVAL = 2;
+export const SHOUT_COUNT = 4;

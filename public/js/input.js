@@ -1,11 +1,13 @@
 const SENSITIVITY = 0.0022;
 const PITCH_LIMIT = 1.5;
+import { wheelStep } from './logic.js';
+
 const MOVE_KEYS = { KeyW: 'f', KeyS: 'b', KeyA: 'l', KeyD: 'r', Space: 'j', ShiftLeft: 'walk', ShiftRight: 'walk' };
 
 export function createInput(canvas) {
   const down = new Set();
-  const listeners = [], wheelListeners = [];
-  let yaw = 0, pitch = 0, firing = false, aiming = false, reloadEdge = false, slotEdge = 0, override = null, sens = 1, zoomFactor = 1;
+  const listeners = [], wheelListeners = [], wheel = {};
+  let yaw = 0, pitch = 0, moved = 0, firing = false, aiming = false, reloadEdge = false, drinkEdge = false, slotEdge = 0, override = null, sens = 1, zoomFactor = 1;
   const locked = () => document.pointerLockElement === canvas;
 
   canvas.addEventListener('click', () => { if (!locked()) canvas.requestPointerLock?.(); });
@@ -13,12 +15,16 @@ export function createInput(canvas) {
     if (!locked()) return;
     const k = SENSITIVITY * sens * zoomFactor;
     yaw -= e.movementX * k;
-    pitch = Math.max(-PITCH_LIMIT, Math.min(PITCH_LIMIT, pitch - e.movementY * k));
+    const before = pitch; pitch = Math.max(-PITCH_LIMIT, Math.min(PITCH_LIMIT, pitch - e.movementY * k)); moved += pitch - before;
   });
-  document.addEventListener('mousedown', e => { if (!locked()) return; if (e.button === 0) firing = true; if (e.button === 2) aiming = true; });
+  document.addEventListener('mousedown', e => { if (!locked()) return; if (e.button === 1) { e.preventDefault(); handleKey('MouseMiddle'); } if (e.button === 0) firing = true; if (e.button === 2) aiming = true; });
   document.addEventListener('mouseup', e => { if (e.button === 0) firing = false; if (e.button === 2) aiming = false; });
   document.addEventListener('contextmenu', e => e.preventDefault());
-  document.addEventListener('wheel', e => { if (locked() && e.deltaY) wheelListeners.forEach(fn => fn(Math.sign(e.deltaY))); }, { passive: true });
+  document.addEventListener('wheel', e => {
+    if (!locked() || !e.deltaY) return;
+    const dir = wheelStep(wheel, e.deltaMode === 1 ? e.deltaY * 40 : e.deltaY, performance.now());   // Firefox counts lines
+    if (dir) wheelListeners.forEach(fn => fn(dir));
+  }, { passive: true });
   addEventListener('blur', () => { down.clear(); firing = false; aiming = false; listeners.forEach(fn => fn('Tab', false)); });
   document.addEventListener('pointerlockchange', () => { if (!locked()) { firing = false; aiming = false; } });
   addEventListener('keydown', e => {
@@ -28,6 +34,7 @@ export function createInput(canvas) {
     if (handleKey(e.code)) return;
     down.add(e.code);
     if (e.code === 'KeyR') reloadEdge = true;
+    if (e.code === 'KeyQ') drinkEdge = true;
   });
   addEventListener('keyup', e => { down.delete(e.code); listeners.forEach(fn => fn(e.code, false)); });
 
@@ -42,6 +49,9 @@ export function createInput(canvas) {
   return {
     look: () => ({ yaw: override?.yaw ?? yaw, pitch: override?.pitch ?? pitch }),
     setLook(y, p) { yaw = y; pitch = p; },
+    addPitch(d) { pitch = Math.max(-PITCH_LIMIT, Math.min(PITCH_LIMIT, pitch + d)); },       // recoil
+    takeMousePitch() { const m = moved; moved = 0; return m; },
+    aimKey: () => down.has('KeyC') || !!override?.aim,
     locked, lock: () => canvas.requestPointerLock?.(), unlock: () => document.exitPointerLock?.(),
     onKey: fn => listeners.push(fn), onWheel: fn => wheelListeners.push(fn), press: handleKey,
     selectSlot: n => { slotEdge = n; },
@@ -50,6 +60,7 @@ export function createInput(canvas) {
     setZoomFactor: v => { zoomFactor = v; },
     aiming: () => aiming || !!override?.zoom,
     using: () => down.has('KeyE') || !!override?.use,
+    moveKeys() { const keys = {}; for (const [code, k] of Object.entries(MOVE_KEYS)) if (down.has(code)) keys[k] = true; return { ...keys, ...override?.keys }; },
     sample() {
       const keys = { f: false, b: false, l: false, r: false, j: false, walk: false };
       for (const [code, k] of Object.entries(MOVE_KEYS)) if (down.has(code)) keys[k] = true;
@@ -57,9 +68,9 @@ export function createInput(canvas) {
       if (o?.keys) Object.assign(keys, o.keys);
       const s = {
         keys, yaw: o?.yaw ?? yaw, pitch: o?.pitch ?? pitch,
-        fire: firing || !!o?.fire, reload: reloadEdge || !!o?.reload, slot: o?.slot || slotEdge, use: down.has('KeyE') || !!o?.use,
+        fire: firing || !!o?.fire, alt: aiming || !!o?.alt, reload: reloadEdge || !!o?.reload, slot: o?.slot || slotEdge, use: down.has('KeyE') || !!o?.use, drink: drinkEdge || !!o?.drink,
       };
-      reloadEdge = false; slotEdge = 0;
+      reloadEdge = false; drinkEdge = false; slotEdge = 0;
       return s;
     },
   };

@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>High Noon – Big screen</title>
+<link rel="stylesheet" href="/css/style.css">
+<link rel="stylesheet" href="/css/screen.css">
+<script type="importmap">{"imports":{"three":"/vendor/three/three.module.js"}}</script>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="screen">
+  <div id="sc-top" class="wood"><span id="sc-outlaws">Outlaws 0</span><span id="sc-timer">HIGH NOON</span><span id="sc-lawmen">0 Lawmen</span></div>
+  <div id="sc-banner"></div>
+  <div id="sc-feed"></div>
+  <div id="sc-team-outlaws" class="sc-team wood"></div>
+  <div id="sc-team-lawmen" class="sc-team wood"></div>
+  <div id="sc-card">
+    <div id="sc-join" class="sc-panel" hidden></div>
+    <div id="sc-awards" class="sc-panel" hidden></div>
+    <div id="sc-board" class="sc-panel" hidden></div>
+  </div>
+</div>
+<script type="module" src="/js/screen.js"></script>
+</body>
+</html>

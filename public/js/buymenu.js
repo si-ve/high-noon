@@ -1,15 +1,18 @@
-import { BUYABLE, WEAPONS } from '../../shared/weapons.js';
+import { BUYABLE, ITEMS, WEAPONS } from '../../shared/weapons.js';
+
+const SHOP = { ...WEAPONS, ...ITEMS };
 
 // CS-1.6-style number-key buy menu.
 export function createBuyMenu(root, { onBuy }) {
   let open = false, money = 0, owned = [];
+  let warmup = false;
   const render = () => {
     root.replaceChildren();
-    const h = document.createElement('h3'); h.textContent = 'BUY – freeze time'; root.append(h);
+    const h = document.createElement('h3'); h.textContent = warmup ? 'WARM-UP – everything is free' : 'BUY – freeze time'; root.append(h);
     BUYABLE.forEach((id, i) => {
-      const w = WEAPONS[id], d = document.createElement('div');
-      d.className = 'item' + (money < w.price || owned.includes(id) || owned.some(o => WEAPONS[o]?.slot === w.slot) ? ' off' : '');
-      d.textContent = `${i + 1}  ${w.name}  $${w.price}`; root.append(d);
+      const w = SHOP[id], d = document.createElement('div');
+      d.className = 'item' + (owned.includes(id) || (!warmup && (money < w.price || (w.slot && owned.some(o => WEAPONS[o]?.slot === w.slot)))) ? ' off' : '');
+      d.textContent = `${i + 1}  ${w.name}  ${warmup ? 'free' : '$' + w.price}`; root.append(d);
     });
     const c = document.createElement('div'); c.className = 'item'; c.textContent = '0  Close'; root.append(c);
   };
@@ -19,7 +22,8 @@ export function createBuyMenu(root, { onBuy }) {
     toggle() { open ? api.close() : api.open(); },
     isOpen: () => open,
     update(m, phase, ownedIds = []) {
-      if (phase !== 'freeze') { if (open) api.close(); return; }
+      if (phase !== 'freeze' && phase !== 'lobby') { if (open) api.close(); return; }
+      if (warmup !== (phase === 'lobby')) { warmup = phase === 'lobby'; if (open) api.close(); }
       if (m !== money || ownedIds.join() !== owned.join()) { money = m; owned = ownedIds; if (open) render(); }
     },
     handleDigit(n) {

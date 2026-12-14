@@ -1,10 +1,15 @@
 const $ = id => document.getElementById(id);
 const post = (path, body) => fetch('/api/admin/' + path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body ?? {}) }).then(r => r.json());
-const REASONS = { 'not-in-lobby': 'Only possible in the lobby (stop the match first).', 'no-players': 'No players have joined yet.', invalid: 'Value out of range.' };
+const REASONS = { 'server-full': 'The town is full.', 'no-bots': 'There are no bots to remove.', 'not-in-lobby': 'Only possible in the lobby (stop the match first).', 'no-players': 'No players have joined yet.', invalid: 'Value out of range.' };
 const msg = r => { $('msg').textContent = r.ok ? '' : (REASONS[r.reason] ?? 'Failed: ' + r.reason); };
 const FIELDS = ['roundsToWin', 'roundTime', 'freezeTime', 'bombTime'];
 const TEAM = { outlaws: 'Outlaws', lawmen: 'Lawmen' };
-let editing = false;
+let editing = false, paused = false;
+const PRESETS = {
+  quick: { roundsToWin: 5, roundTime: 90, freezeTime: 10, bombTime: 35 },
+  standard: { roundsToWin: 8, roundTime: 120, freezeTime: 12, bombTime: 40 },
+  long: { roundsToWin: 13, roundTime: 150, freezeTime: 15, bombTime: 45 },
+};
 
 const button = (label, cls, onclick) => { const b = document.createElement('button'); b.textContent = label; b.className = cls; b.onclick = onclick; return b; };
 async function refresh() {
@@ -13,6 +18,10 @@ async function refresh() {
     $('status').textContent = `Phase: ${s.phase} · Round ${s.round} · Outlaws ${s.score.outlaws} – ${s.score.lawmen} Lawmen`;
     $('urls').textContent = 'Players join at: ' + (s.urls.length ? s.urls.join('  or  ') : 'http://localhost:' + location.port);
     if (!editing) for (const f of FIELDS) $(f).value = s.config[f];
+    $('deadCam').checked = s.config.deadCam;
+    if (document.activeElement !== $('map')) $('map').value = s.config.map;
+    $('map').disabled = s.phase !== 'lobby';
+    paused = s.paused; $('pause').textContent = paused ? 'Resume' : 'Pause';
     $('players').replaceChildren(...s.players.map(p => {
       const tr = document.createElement('tr');
       for (const v of [p.name, TEAM[p.team], p.kills, p.deaths, '$' + p.money, p.alive ? 'yes' : 'no']) { const td = document.createElement('td'); td.textContent = v; tr.append(td); }
@@ -21,11 +30,23 @@ async function refresh() {
       if (s.phase === 'lobby') td.append(button(`→ ${TEAM[other]}`, 'kick', () => post('team', { id: p.id, team: other }).then(r => { msg(r); refresh(); })), ' ');
       td.append(button('Kick', 'kick', () => post('kick', { id: p.id }).then(refresh))); tr.append(td); return tr;
     }));
+    $('board').replaceChildren(...(await (await fetch('/api/admin/leaderboard')).json()).map(e => {
+      const tr = document.createElement('tr');
+      for (const v of [e.name, e.matches, e.wins, e.kills, e.deaths, e.headshots]) { const td = document.createElement('td'); td.textContent = v; tr.append(td); }
+      return tr;
+    }));
   } catch { $('status').textContent = 'Server unreachable'; }
 }
 $('start').onclick = () => post('start').then(r => { msg(r); refresh(); });
 $('stop').onclick = () => post('stop').then(() => { msg({ ok: true }); refresh(); });
+$('pause').onclick = () => post('pause', { on: !paused }).then(r => { msg(r); refresh(); });
+$('map').onchange = () => { post('config', { map: $('map').value }).then(r => { msg(r); refresh(); }); $('map').blur(); };
+$('deadCam').onchange = () => post('config', { deadCam: $('deadCam').checked }).then(r => { msg(r); refresh(); });
+for (const b of document.querySelectorAll('[data-preset]')) b.onclick = () => post('config', PRESETS[b.dataset.preset]).then(r => { msg(r); editing = false; refresh(); });
 $('shuffle').onclick = () => post('shuffle').then(r => { msg(r); refresh(); });
 $('save').onclick = () => post('config', Object.fromEntries(FIELDS.map(f => [f, Number($(f).value)]))).then(r => { msg(r); editing = false; refresh(); });
+$('reset-board').onclick = () => { if (confirm('Delete the all-time list?')) post('leaderboard-reset').then(refresh); };
+$('bot-add').onclick = () => post('bot-add').then(r => { msg(r); refresh(); });
+$('bot-remove').onclick = () => post('bot-remove').then(r => { msg(r); refresh(); });
 for (const f of FIELDS) $(f).oninput = () => { editing = true; };
 refresh(); setInterval(refresh, 1000);

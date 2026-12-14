@@ -1,16 +1,21 @@
 import * as THREE from 'three';
 import { buildDecor } from './decor.js';
-import { bakeStatic, brightenInside, mergeColored } from './merge.js';
+import { bakeParts, bakeStatic, brightenInside, part } from './merge.js';
+import { droppedGun, makeCowboy, setHeld, TEAM_LOOK, walk } from './cowboy.js';
+import { createAmbience } from './ambience.js';
+import { buildMineDecor } from './decor-mine.js';
+import { createDecals } from './decals.js';
+import { makeViewModels } from './viewmodel.js';
+import { createViewLayer } from './viewlayer.js';
+import { LASSO_TIME } from '../../shared/constants.js';
+import { rayWorld } from '../../shared/raycast.js';
+import { buildGatling, buildTrain } from './frontier.js';
 
-const TEAM_LOOK = {
-  outlaws: { body: '#c0392b', hat: '#161616', accent: '#1c1c1c', legs: '#2f241d', tag: '#ff9a8a' },
-  lawmen: { body: '#3b7bd8', hat: '#e0bd7c', accent: '#ffd21f', legs: '#2b3648', tag: '#9cc4ff' },
-};
-const BASE_FOV = 75, ZOOM_FOV = 32, MAX_EFFECTS = 180;
+const BASE_FOV = 75, MAX_EFFECTS = 180;
 const box = (w, h, d, color) => new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshLambertMaterial({ color }));
 // Sprites share one geometry inside three.js and player models share theirs per team: neither may be disposed with one object.
 const dispose = obj => obj.traverse(o => { if (o.userData.shared) return; if (!o.isSprite) o.geometry?.dispose(); o.material?.map?.dispose(); o.material?.dispose(); });
-const UNIT_SPHERE = new THREE.SphereGeometry(1, 16, 12), UNIT_BOX = new THREE.BoxGeometry(1, 1, 1);
+const UNIT_SPHERE = new THREE.SphereGeometry(1, 16, 12), UNIT_BOX = new THREE.BoxGeometry(1, 1, 1), LOOP = new THREE.TorusGeometry(0.45, 0.025, 6, 16);
 
 function canvasTexture(w, h, draw) {
   const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'));
@@ -22,6 +27,33 @@ function groundTexture() {
     for (let i = 0; i < 700; i++) { const v = 160 + Math.random() * 60; g.fillStyle = `rgba(${v},${v - 40},${v - 90},0.25)`; g.fillRect(Math.random() * 128, Math.random() * 128, 2 + Math.random() * 3, 2 + Math.random() * 3); }
   });
   t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(40, 30); return t;
+}
+// Pale planks with seams, multiplied onto the walls' own colours. 256 px are 2 m.
+function grainTexture() {
+  const t = canvasTexture(256, 256, g => {
+    g.fillStyle = '#ffffff'; g.fillRect(0, 0, 256, 256);
+    let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    for (let row = 0; row < 8; row++) {
+      const y = row * 32;
+      g.fillStyle = `rgba(0,0,0,${0.02 + rnd() * 0.12})`; g.fillRect(0, y, 256, 32);
+      g.fillStyle = 'rgba(0,0,0,0.38)'; g.fillRect(0, y, 256, 2); g.fillRect(rnd() * 256, y, 2, 32);
+      g.fillStyle = 'rgba(0,0,0,0.13)'; for (let k = 0; k < 16; k++) g.fillRect(rnd() * 256, y + 4 + rnd() * 26, 12 + rnd() * 40, 1);
+    }
+  });
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(0.5, 0.5); t.colorSpace = THREE.NoColorSpace; t.anisotropy = 4;
+  return t;
+}
+// Blotches and cracks for the mine's rock, multiplied onto its colours like the planks in town.
+function rockTexture() {
+  const t = canvasTexture(256, 256, g => {
+    g.fillStyle = '#ffffff'; g.fillRect(0, 0, 256, 256);
+    let seed = 5; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    for (let i = 0; i < 260; i++) { g.fillStyle = `rgba(0,0,0,${0.03 + rnd() * 0.13})`; g.beginPath(); g.ellipse(rnd() * 256, rnd() * 256, 4 + rnd() * 24, 3 + rnd() * 12, rnd() * 3, 0, Math.PI * 2); g.fill(); }
+    g.strokeStyle = 'rgba(0,0,0,0.3)'; g.lineWidth = 2;
+    for (let i = 0; i < 18; i++) { let x = rnd() * 256, y = rnd() * 256; g.beginPath(); g.moveTo(x, y); for (let k = 0; k < 4; k++) g.lineTo(x += rnd() * 40 - 20, y += rnd() * 30); g.stroke(); }
+  });
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(0.35, 0.35); t.colorSpace = THREE.NoColorSpace; t.anisotropy = 4;
+  return t;
 }
 const flashTexture = () => canvasTexture(64, 64, g => {
   const r = g.createRadialGradient(32, 32, 2, 32, 32, 30);
@@ -38,28 +70,19 @@ function nameTag(name, color) {
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true })); s.scale.set(1.7, 0.425, 1); s.position.y = 2.3; return s;
 }
 
-const modelGeometry = new Map(), modelMaterial = new THREE.MeshLambertMaterial({ vertexColors: true });
-// One mesh per player (16 players of 15 boxes each would be 240 draw calls).
-function makePlayerModel(team) {
-  if (!modelGeometry.has(team)) { const parts = playerParts(team); parts.updateMatrixWorld(true); modelGeometry.set(team, mergeColored(parts.children)); dispose(parts); }
-  const mesh = new THREE.Mesh(modelGeometry.get(team), modelMaterial); mesh.userData.shared = true;
-  return new THREE.Group().add(mesh);
+// Words over a teammate's head, and the marker for a spot somebody pointed at (both seen through walls).
+function bubble(text, color) {
+  const map = canvasTexture(384, 80, g => {
+    g.fillStyle = 'rgba(245,230,196,0.95)'; g.strokeStyle = '#3a2212'; g.lineWidth = 5; g.beginPath(); g.roundRect(4, 4, 376, 72, 22); g.fill(); g.stroke();
+    g.font = 'bold 40px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = color; g.fillText(text, 192, 42);
+  });
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map, depthTest: false })); s.scale.set(1.5, 0.32, 1); s.position.y = 2.7; return s;
 }
-function playerParts(team) {
-  const look = TEAM_LOOK[team] ?? TEAM_LOOK.outlaws, g = new THREE.Group();
-  const add = (m, x, y, z) => { m.position.set(x, y, z); g.add(m); return m; };
-  for (const x of [-0.12, 0.12]) { add(box(0.18, 0.78, 0.24, look.legs), x, 0.39, 0); add(box(0.2, 0.12, 0.34, '#24160c'), x, 0.06, -0.04); }
-  add(box(0.58, 0.7, 0.32, look.body), 0, 1.12, 0);
-  add(box(0.6, 0.09, 0.34, '#24160c'), 0, 0.8, 0);                                // belt
-  for (const x of [-0.37, 0.37]) add(box(0.14, 0.66, 0.18, look.body), x, 1.12, 0);
-  add(box(0.3, 0.3, 0.3, '#e8b88c'), 0, 1.62, 0);
-  add(box(0.66, 0.04, 0.66, look.hat), 0, 1.76, 0);
-  add(box(0.34, 0.22, 0.34, look.hat), 0, 1.88, 0);
-  add(box(0.32, 0.09, 0.05, look.accent), 0, 1.49, -0.16);
-  if (team === 'lawmen') add(box(0.13, 0.13, 0.03, look.accent), 0.14, 1.26, -0.17);
-  add(box(0.07, 0.1, 0.55, '#2b2b2b'), 0.37, 1.05, -0.3);
-  return g;
-}
+const markTexture = () => canvasTexture(64, 64, g => {
+  g.fillStyle = '#ffe36b'; g.strokeStyle = '#3a1a00'; g.lineWidth = 5; g.beginPath();
+  g.moveTo(32, 62); g.lineTo(12, 26); g.arc(32, 24, 20, Math.PI, 0); g.closePath(); g.fill(); g.stroke();
+  g.fillStyle = '#3a1a00'; g.beginPath(); g.arc(32, 24, 7, 0, Math.PI * 2); g.fill();
+});
 
 function bundle() {
   const g = new THREE.Group();
@@ -71,84 +94,242 @@ function bundle() {
   return g;
 }
 
-function makeViewModels(flashMap) {
-  const root = new THREE.Group(), models = {}, muzzle = {};
-  const mk = (id, tip, parts) => { const g = new THREE.Group(); for (const [w, h, d, c, x, y, z] of parts) { const m = box(w, h, d, c); m.position.set(x, y, z); g.add(m); } g.visible = false; root.add(g); models[id] = g; muzzle[id] = tip; };
-  mk('revolver', [0, 0.01, -0.3], [[0.055, 0.055, 0.34, '#55585e', 0, 0.03, -0.08], [0.09, 0.1, 0.12, '#3b3d42', 0, 0.01, 0.1], [0.07, 0.17, 0.09, '#7a4a25', 0, -0.1, 0.18], [0.02, 0.04, 0.03, '#c9a227', 0, 0.08, -0.22]]);
-  mk('rifle', [0, 0.02, -0.66], [[0.05, 0.05, 0.62, '#3a3a3e', 0, 0.035, -0.3], [0.045, 0.045, 0.5, '#2b2b2b', 0, -0.02, -0.25], [0.09, 0.12, 0.24, '#8a6a35', 0, 0, 0.12], [0.09, 0.14, 0.36, '#7a4a25', 0, -0.05, 0.4], [0.04, 0.09, 0.14, '#2b2b2b', 0, -0.1, 0.16]]);
-  mk('shotgun', [0, 0.03, -0.55], [[0.06, 0.06, 0.66, '#26262a', -0.033, 0.03, -0.2], [0.06, 0.06, 0.66, '#26262a', 0.033, 0.03, -0.2], [0.13, 0.08, 0.26, '#8a5a2e', 0, -0.03, -0.1], [0.11, 0.12, 0.2, '#3b3d42', 0, 0, 0.22], [0.1, 0.13, 0.34, '#7a4a25', 0, -0.05, 0.46]]);
-  mk('knife', [0, 0, -0.3], [[0.018, 0.07, 0.34, '#dfe3e6', 0, 0.02, -0.1], [0.09, 0.09, 0.03, '#c9a227', 0, 0, 0.08], [0.05, 0.07, 0.18, '#4a3320', 0, -0.01, 0.18]]);
-  mk('dynamite', [0, 0, -0.2], [[0.08, 0.08, 0.3, '#c0262a', 0, 0, 0], [0.012, 0.012, 0.14, '#222', 0, 0.06, -0.18], [0.085, 0.085, 0.04, '#2a1a0e', 0, 0, 0.02]]);
-  const flash = new THREE.Sprite(new THREE.SpriteMaterial({ map: flashMap, blending: THREE.AdditiveBlending, depthTest: false, transparent: true }));
-  flash.scale.set(0.42, 0.42, 1); flash.visible = false; root.add(flash);
-  return { root, models, muzzle, flash };
+const modelMaterial = new THREE.MeshLambertMaterial({ vertexColors: true });
+// A powder keg, whole and blown apart. Same footprint as its collision box.
+function kegGeometry(blown) {
+  const tube = (top, bottom, h, color, y) => part(new THREE.CylinderGeometry(top, bottom, h, 12), color, 0, y, 0);
+  if (blown) return bakeParts([tube(0.5, 0.46, 0.22, '#241610', 0.11), ...[0, 1, 2, 3, 4].map(i => { const m = part(new THREE.BoxGeometry(0.12, 0.7, 0.05), '#35231a', Math.cos(i * 1.3) * 0.4, 0.45, Math.sin(i * 1.3) * 0.4); m.rotation.set(Math.sin(i) * 0.3, i, Math.cos(i * 2) * 0.3); return m; })]);
+  return bakeParts([tube(0.46, 0.46, 0.9, '#8a5a2e', 0.45), tube(0.52, 0.52, 0.42, '#a82a1a', 0.45), tube(0.49, 0.49, 0.07, '#2a2a2a', 0.1), tube(0.49, 0.49, 0.07, '#2a2a2a', 0.8), tube(0.05, 0.05, 0.16, '#111111', 0.98)]);
 }
+const starTexture = () => canvasTexture(64, 64, g => {
+  g.fillStyle = '#ffd21f'; g.strokeStyle = '#3a1a00'; g.lineWidth = 4; g.beginPath();
+  for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5 - Math.PI / 2, d = i % 2 ? 13 : 29; g.lineTo(32 + Math.cos(a) * d, 34 + Math.sin(a) * d); }
+  g.closePath(); g.fill(); g.stroke();
+});
 
 export function createRenderer(canvas) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.info.autoReset = false;                      // the world and the hands are counted together
   const scene = new THREE.Scene();
   scene.background = new THREE.Color('#e8b27a');
   scene.fog = new THREE.Fog('#e8b27a', 90, 320);
   const camera = new THREE.PerspectiveCamera(BASE_FOV, 1, 0.05, 700);
   camera.rotation.order = 'YXZ'; scene.add(camera);
 
-  scene.add(new THREE.HemisphereLight('#fff0d8', '#b08a60', 1.7));
+  const hemisphere = new THREE.HemisphereLight('#fff0d8', '#b08a60', 1.7); scene.add(hemisphere);
   const sun = new THREE.DirectionalLight('#fff4dd', 1.5); sun.position.set(45, 80, 30); scene.add(sun);
   const fill = new THREE.DirectionalLight('#ffd9b0', 0.55); fill.position.set(-50, 30, -40); scene.add(fill);
+  // Only the town casts shadows and it never moves, so the shadow map is painted once and again only when something
+  // about it changes. People and other moving things get a soft spot under their feet instead: one draw call for all.
+  renderer.shadowMap.enabled = true; renderer.shadowMap.autoUpdate = false;
+  const repaintShadows = () => { renderer.shadowMap.needsUpdate = true; };
+  const spots = new THREE.InstancedMesh(new THREE.CircleGeometry(0.45, 16).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#000000', transparent: true, opacity: 0.3, depthWrite: false }), 32);
+  spots.count = 0; spots.frustumCulled = false; scene.add(spots);
+  const spot = new THREE.Matrix4(); let solid = [];
+  sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.04;
+  Object.assign(sun.shadow.camera, { left: -48, right: 48, top: 48, bottom: -48, near: 1, far: 260 });
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(700, 700), new THREE.MeshLambertMaterial({ map: groundTexture() }));
-  ground.rotation.x = -Math.PI / 2; scene.add(ground);
+  ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+  const grain = grainTexture(), rock = rockTexture(), textured = [];       // [material, its texture]
+  let fancy = true, world = null, mapId = null, hour = null;                // world: everything that belongs to the current map
 
-  const flashMap = flashTexture();
-  const vm = makeViewModels(flashMap); camera.add(vm.root);
-  vm.root.position.set(0.3, -0.27, -0.75); vm.root.scale.setScalar(0.8);
+  const flashMap = flashTexture(), starMap = starTexture(), kegWhole = kegGeometry(false), kegBlown = kegGeometry(true), kegs = [];
+  let sway = 0;
+  const view = createViewLayer(makeViewModels(TEAM_LOOK.outlaws.body), flashMap);
   const light = new THREE.PointLight('#ffb040', 0, 9); scene.add(light);   // the only point light: muzzle flash or big explosion
-  let booming = false, flashUntil = 0, recoil = 0, viewId = null, clock = 0, zoomed = false, reloading = false, reloadAmount = 0, shakeAmount = 0;
+  let booming = false, flashUntil = 0, clock = 0, zoom = null, shakeAmount = 0;
 
-  const matCache = new Map(), mapGroup = new THREE.Group(); scene.add(mapGroup);
-  const players = new Map(), dynamites = new Map(), effects = [];
+  const matCache = new Map();
+  const players = new Map(), dynamites = new Map(), drops = new Map(), effects = [];
   const bomb = bundle(); bomb.visible = false; scene.add(bomb);
+  const decals = createDecals(scene), corpses = [], headshots = new Set();
+  let ambience = null;
+  const markMap = markTexture(), marks = new Map(), bubbles = new Map();        // one of each per player
+  const removeMark = id => { const m = marks.get(id); if (m) { scene.remove(m.sprite); m.sprite.material.dispose(); marks.delete(id); } };
+  const removeBubble = id => { const b = bubbles.get(id); if (b) { b.sprite.removeFromParent(); dispose(b.sprite); bubbles.delete(id); } };
+  function ping(id, pos) {
+    removeMark(id);
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: markMap, depthTest: false, sizeAttenuation: false }));
+    sprite.scale.set(0.05, 0.05, 1); sprite.center.set(0.5, 0); sprite.position.set(...pos); sprite.renderOrder = 10;
+    scene.add(sprite); marks.set(id, { sprite, until: clock + 5 });
+  }
+  function say(id, text) {
+    removeBubble(id);
+    const model = players.get(id); if (!model) return;
+    const sprite = bubble(text, '#3a2212'); sprite.renderOrder = 11; model.add(sprite); bubbles.set(id, { sprite, until: clock + 2.5 });
+  }
 
+  // The train (null between its visits) and the Gatling guns, which follow their gunner's aim.
+  let rails = null, trainModel = null, trainState = null, puffAt = 0, guns = [];
+  const firedAt = new Map();
+  function buildFrontier(map) {
+    for (const old of [trainModel, ...guns]) if (old) { scene.remove(old); dispose(old); }
+    rails = map.train ?? null; trainModel = rails ? buildTrain(rails) : null; trainState = null;
+    if (trainModel) { trainModel.visible = false; trainModel.position.z = rails.z; scene.add(trainModel); }
+    guns = (map.gatlings ?? []).map(at => {
+      const g = buildGatling(); g.userData.at = at; scene.add(g); aimGun(g, Math.PI, 0); return g;        // at rest it looks down on the street
+    });
+  }
+  function aimGun(g, yaw, pitch) {
+    const { at, tilt } = g.userData;
+    g.position.set(at.x - Math.sin(yaw) * 1.05, at.y + 0.95, at.z - Math.cos(yaw) * 1.05); g.rotation.y = yaw; tilt.rotation.x = pitch;
+  }
+  function setTrain(train) {
+    trainState = train && { ...train };
+    if (!trainModel) return;
+    trainModel.visible = !!train;
+    if (train) { trainModel.position.x = train.x; trainModel.rotation.y = train.dir > 0 ? 0 : Math.PI; }
+  }
+  // list: the guns of the snapshot; aimOf(id): where that player looks.
+  function setGatlings(list, aimOf) {
+    guns.forEach((g, i) => {
+      const by = list?.[i]?.by ?? null, aim = by === null ? null : aimOf(by);
+      aimGun(g, aim ? aim.yaw : Math.PI, aim ? aim.pitch : 0); g.userData.by = by;
+    });
+  }
+  const gatlingShot = id => firedAt.set(id, clock);
+  function moveFrontier(dt) {
+    for (const g of guns) if (clock - (firedAt.get(g.userData.by) ?? -1) < 0.2) g.userData.barrels.rotation.z += dt * 24;
+    if (!trainState || !trainModel) return;
+    trainModel.position.x += trainState.dir * trainState.speed * dt;             // glide between snapshots
+    if (clock < puffAt) return;
+    puffAt = clock + 0.12;
+    const from = [trainModel.position.x + trainState.dir * 6.4, 3.3, rails.z], smoke = sphere(from, '#d9d2c4', 0.7);
+    smoke.scale.setScalar(0.3);
+    addEffect(smoke, 2.2, (o, f) => { o.position.y = from[1] + f * 3; o.scale.setScalar(0.3 + f * 1.1); o.material.opacity = 0.6 * (1 - f); });
+  }
+
+  // May be called again when the host picks another map: everything of the old one goes first.
   function buildMap(map) {
-    mapGroup.clear();
-    const outline = [];
+    clearRound();
+    if (world) { scene.remove(world); dispose(world); }
+    world = new THREE.Group(); scene.add(world); mapId = map.id;
+    kegs.length = 0; textured.length = 0; ambience = null; solid = map.boxes.filter(b => b.kind !== 'keg'); repaintShadows();
+    buildFrontier(map);
+    const wood = new THREE.Group(), stone = new THREE.Group(), outline = [];
+    world.add(wood, stone);
     for (const b of map.boxes) {
+      if (b.kind === 'keg') {
+        const keg = new THREE.Mesh(kegWhole, modelMaterial); keg.castShadow = true; keg.position.set((b.min[0] + b.max[0]) / 2, b.min[1], (b.min[2] + b.max[2]) / 2); keg.userData.shared = true; world.add(keg); kegs.push(keg); continue;
+      }
       const size = b.max.map((v, i) => v - b.min[i]);
       if (!matCache.has(b.color)) matCache.set(b.color, new THREE.MeshLambertMaterial({ color: b.color }));
       const m = new THREE.Mesh(new THREE.BoxGeometry(size[0], size[1], size[2]), matCache.get(b.color));
       m.position.set(b.min[0] + size[0] / 2, b.min[1] + size[1] / 2, b.min[2] + size[2] / 2);
-      mapGroup.add(m);
+      (b.kind === 'rock' || (b.kind === 'wall' && map.id === 'mine') ? stone : wood).add(m);
       const edges = new THREE.EdgesGeometry(m.geometry).translate(m.position.x, m.position.y, m.position.z);
       for (const v of edges.attributes.position.array) outline.push(v);
       edges.dispose();
     }
-    bakeStatic(mapGroup);
-    for (const m of mapGroup.children) brightenInside(m.geometry, map.interiors, 1.9);
+    for (const [group, texture] of [[wood, grain], [stone, rock]]) {
+      if (!group.children.length) continue;
+      bakeStatic(group);
+      for (const m of group.children) {
+        brightenInside(m.geometry, map.interiors, 1.9);
+        m.castShadow = m.receiveShadow = true;
+        if (m.material.vertexColors) { m.material.map = fancy ? texture : null; textured.push([m.material, texture]); }
+      }
+    }
     const lines = new THREE.BufferGeometry(); lines.setAttribute('position', new THREE.Float32BufferAttribute(outline, 3));
-    mapGroup.add(new THREE.LineSegments(lines, new THREE.LineBasicMaterial({ color: '#2a170b', transparent: true, opacity: 0.35 })));
-    scene.add(bakeStatic(buildDecor(map)));
+    world.add(new THREE.LineSegments(lines, new THREE.LineBasicMaterial({ color: '#2a170b', transparent: true, opacity: 0.35 })));
+    const decor = bakeStatic((map.id === 'mine' ? buildMineDecor : buildDecor)(map)); world.add(decor);
+    decor.traverse(o => { if (o.isMesh && o.material.isMeshLambertMaterial) o.castShadow = o.receiveShadow = true; });
+    ambience = createAmbience(world, { stage: scene, hemisphere, sunLight: sun, skyMesh: decor.getObjectByName('sky'), sunDisc: decor.getObjectByName('sun'), map });
+    if (hour) ambience.setTimeOfDay(hour);
   }
-  // nameOf(id) is used to label teammates; enemies never get a tag.
-  function syncPlayers(list, localId, watchedId = null, { myTeam = null, nameOf = () => '' } = {}) {
+  const setKegs = blown => kegs.forEach((keg, i) => {
+    const next = blown.includes(i) ? kegBlown : kegWhole;
+    if (keg.geometry !== next) { keg.geometry = next; repaintShadows(); }
+  });
+  // nameOf(id) is used to label teammates; enemies never get a tag. The big screen labels everyone.
+  function syncPlayers(list, localId, watchedId = null, { myTeam = null, allTags = false, nameOf = () => '' } = {}) {
     const seen = new Set();
     for (const [id, p] of list) {
       if (id === localId) continue;
       seen.add(id);
       let m = players.get(id);
-      if (!m || m.userData.team !== p.team) {
+      if (!m || m.userData.team !== p.team || m.userData.hat !== p.hat || m.userData.scarf !== p.scarf) {
         if (m) { scene.remove(m); dispose(m); }
-        m = makePlayerModel(p.team); m.userData.team = p.team; scene.add(m); players.set(id, m);
+        m = makeCowboy(p.team, p.hat, p.scarf, p.weapon); scene.add(m); players.set(id, m);
       }
-      const label = p.team === myTeam ? nameOf(id) : '';
+      setHeld(m, p.weapon);
+      if (m.userData.wasAlive && !p.alive) fall(m, id);
+      m.userData.wasAlive = p.alive;
+      walk(m, p.moving, clock);
+      const label = allTags || p.team === myTeam ? nameOf(id) : '';
       if (m.userData.label !== label) {
         if (m.userData.tag) { m.remove(m.userData.tag); dispose(m.userData.tag); m.userData.tag = null; }
-        if (label) { m.userData.tag = nameTag(label, TEAM_LOOK[p.team].tag); m.add(m.userData.tag); }
+        if (label) {
+          m.userData.tag = nameTag(label, TEAM_LOOK[p.team].tag); m.add(m.userData.tag);
+          if (allTags) { m.userData.tag.material.sizeAttenuation = false; m.userData.tag.material.depthTest = false; m.userData.tag.scale.set(0.15, 0.0375, 1); }   // readable across a room
+        }
         m.userData.label = label;
+      }
+      if (!!p.wanted !== !!m.userData.star) {                      // everyone can see who has a price on their head
+        if (p.wanted) { m.userData.star = new THREE.Sprite(new THREE.SpriteMaterial({ map: starMap })); m.userData.star.scale.set(0.45, 0.45, 1); m.userData.star.position.y = 2.75; m.userData.star.userData.shared = true; m.add(m.userData.star); }
+        else { m.remove(m.userData.star); m.userData.star.material.dispose(); m.userData.star = null; }
       }
       m.visible = p.alive && id !== watchedId;   // never draw the player whose eyes we are looking through
       m.position.set(p.x, p.y, p.z); m.rotation.y = p.yaw;
     }
     for (const [id, m] of players) if (!seen.has(id)) { scene.remove(m); dispose(m); players.delete(id); }
+    let n = 0;
+    for (const m of players.values()) {
+      if (!m.visible || n >= 32) continue;
+      const { x, y, z } = m.position, above = y + 0.05, floor = above - rayWorld([x, above, z], [0, -1, 0], solid, above);
+      spots.setMatrixAt(n++, spot.makeTranslation(x, floor + 0.03, z));
+    }
+    spots.count = n; spots.instanceMatrix.needsUpdate = true;
+  }
+  // A dead cowboy tips over where they stood; the hat goes its own way (farther after a headshot).
+  function fall(model, id) {
+    const d = model.userData, headshot = headshots.delete(id);
+    const body = makeCowboy(d.team, d.hat, d.scarf, d.weapon); body.userData.hatMesh.visible = false;
+    body.position.copy(model.position); body.rotation.order = 'YXZ'; body.rotation.y = model.rotation.y; scene.add(body);
+    const hat = makeCowboy(d.team, d.hat, d.scarf).userData.hatMesh;
+    hat.geometry.computeBoundingBox();
+    const centre = hat.geometry.boundingBox.getCenter(new THREE.Vector3());
+    const holder = new THREE.Group().add(hat); hat.position.copy(centre).negate();
+    holder.position.copy(model.position).add(centre); scene.add(holder);
+    const force = headshot ? 4 : 1.4;
+    corpses.push({ body, hat: holder, age: 0, y: model.position.y, v: [Math.sin(model.rotation.y) * force, headshot ? 6 : 2.5, Math.cos(model.rotation.y) * force] });
+    while (corpses.length > 16) removeCorpse(corpses.shift());
+  }
+  const removeCorpse = c => scene.remove(c.body, c.hat);
+  const clearRound = () => { corpses.splice(0).forEach(removeCorpse); decals.clear(); headshots.clear(); [...marks.keys()].forEach(removeMark); };
+  function animateCorpses(dt) {
+    for (const c of corpses) {
+      c.age += dt;
+      const f = Math.min(1, c.age / 0.45), floor = c.y + 0.13;
+      c.body.rotation.x = Math.PI / 2 * f * f; c.body.position.y = c.y + 0.18 * f;
+      if (c.hat.position.y <= floor && c.v[1] <= 0) continue;
+      c.v[1] -= 12 * dt;
+      c.hat.position.x += c.v[0] * dt; c.hat.position.y = Math.max(floor, c.hat.position.y + c.v[1] * dt); c.hat.position.z += c.v[2] * dt;
+      c.hat.rotation.x += 7 * dt; c.hat.rotation.z += 4 * dt;
+      if (c.hat.position.y <= floor) c.hat.rotation.set(0, c.hat.rotation.y, 0);
+    }
+  }
+  const noteHeadshot = id => headshots.add(id);
+  function bulletHole(point, normal) {
+    if (document.hidden) return;
+    decals.add(point, normal);
+    for (let i = 0; i < 3; i++) {                                 // splinters
+      const m = new THREE.Mesh(UNIT_BOX, new THREE.MeshBasicMaterial({ color: '#c9a06a' })); m.scale.set(0.02, 0.02, 0.07); m.position.set(...point);
+      const v = [0, 1, 2].map(k => normal[k] * 1.6 + (Math.random() - 0.5) * 1.8);
+      addEffect(m, 0.35, (o, f) => { const t = f * 0.35; o.position.set(point[0] + v[0] * t, point[1] + v[1] * t - 4 * t * t, point[2] + v[2] * t); o.rotation.set(t * 20, t * 14, 0); });
+    }
+  }
+  const setTimeOfDay = name => { hour = name; ambience?.setTimeOfDay(name); repaintShadows(); };
+  function syncDrops(list = []) {
+    const seen = new Set();
+    for (const d of list) {
+      seen.add(d.id);
+      if (drops.has(d.id)) continue;
+      const gun = droppedGun(d.weapon), holder = new THREE.Group().add(gun);
+      holder.position.set(d.x, d.y + 0.07, d.z); holder.rotation.y = d.id * 2.4; scene.add(holder); drops.set(d.id, holder);
+    }
+    for (const [id, m] of drops) if (!seen.has(id)) { scene.remove(m); drops.delete(id); }          // shapes are shared with the cowboys
   }
   function syncDynamites(list) {
     const seen = new Set();
@@ -171,11 +352,18 @@ export function createRenderer(canvas) {
   function setCamera(x, y, z, yaw, pitch) {
     const s = shakeAmount * 0.12;
     camera.position.set(x + (Math.random() - 0.5) * s, y + (Math.random() - 0.5) * s, z + (Math.random() - 0.5) * s);
-    camera.rotation.set(pitch + (Math.random() - 0.5) * shakeAmount * 0.03, yaw, 0);
+    camera.rotation.set(pitch + (Math.random() - 0.5) * shakeAmount * 0.03 + Math.sin(clock * 1.7) * 0.02 * sway, yaw + Math.sin(clock * 1.1) * 0.03 * sway, Math.sin(clock * 2.3) * 0.06 * sway);
   }
-  const setViewModel = id => { if (id === viewId) return; viewId = id; for (const [k, g] of Object.entries(vm.models)) g.visible = k === id; };
-  const setZoom = on => { zoomed = on; };
-  const setReloading = on => { reloading = on; };
+  const setViewModel = id => view.setWeapon(id);
+  const setViewState = state => view.setState(state);
+  const setSleeve = team => view.setSleeve((TEAM_LOOK[team] ?? TEAM_LOOK.outlaws).body);
+  const setZoom = fov => { zoom = fov; };      // null: normal view
+  const setSway = amount => { sway = amount; };     // tipsy from whiskey
+  // Shadows and wood grain cost some speed: the settings can switch them off.
+  function setFancy(on) {
+    fancy = on; sun.castShadow = on; repaintShadows();
+    for (const [m, texture] of textured) { const map = on ? texture : null; if (m.map !== map) { m.map = map; m.needsUpdate = true; } }
+  }
   const shake = amount => { shakeAmount = Math.max(shakeAmount, amount); };
 
   const drop = e => { if (!e.obj) return; scene.remove(e.obj); e.obj.material.dispose(); };   // effect geometry is shared
@@ -198,17 +386,33 @@ export function createRenderer(canvas) {
     const puff = sphere(to, '#d8c39a', 0.7); puff.scale.setScalar(0.04);
     addEffect(puff, 0.3, (o, f) => { o.scale.setScalar(0.04 + f * 0.22); o.material.opacity = 0.7 * (1 - f); });
   }
+  // A rope from one player to another (or to where the throw ran out). The local player is where the camera is.
+  function lasso(fromId, toId, end, localId) {
+    const rope = new THREE.Group(); rope.material = new THREE.MeshBasicMaterial({ color: '#c9a45a' });   // drop() disposes obj.material
+    const line = new THREE.Mesh(UNIT_BOX, rope.material), loop = new THREE.Mesh(LOOP, rope.material);
+    loop.rotation.x = Math.PI / 2; rope.add(line, loop);
+    const hand = () => (fromId === localId ? new THREE.Vector3(0.25, -0.3, -0.5).applyMatrix4(camera.matrixWorld) : players.get(fromId)?.position.clone().add(new THREE.Vector3(0, 1.2, 0)));
+    const caught = () => (toId === null ? new THREE.Vector3(...end) : toId === localId ? camera.position.clone().add(new THREE.Vector3(0, -0.55, 0)) : players.get(toId)?.position.clone().add(new THREE.Vector3(0, 1.15, 0)));
+    addEffect(rope, toId === null ? 0.35 : LASSO_TIME, (o, f) => {
+      camera.updateMatrixWorld();
+      const a = hand(), b = caught(); o.visible = !!a && !!b;
+      if (!o.visible) return;
+      if (toId === null) b.lerpVectors(a, b, Math.min(1, f * 2.5));                 // flies out and falls short
+      line.position.copy(a).add(b).multiplyScalar(0.5); line.lookAt(b); line.scale.set(0.03, 0.03, Math.max(0.01, a.distanceTo(b)));
+      loop.position.copy(b);
+    });
+  }
   function setLight(color, intensity, distance, decay) { light.color.set(color); light.intensity = intensity; light.distance = distance; light.decay = decay; }
   function muzzleFlash() {
     if (!booming) { setLight('#ffb040', 9, 9, 2); camera.updateMatrixWorld(); light.position.set(0.3, -0.1, -1).applyMatrix4(camera.matrixWorld); flashUntil = clock + 0.07; }
-    recoil = 1;
-    const tip = vm.muzzle[viewId] ?? [0, 0, -0.4];
-    vm.flash.position.set(...tip); vm.flash.material.rotation = Math.random() * Math.PI; vm.flash.visible = viewId !== 'knife' && viewId !== 'dynamite';
+    view.shot();
     addEffect(null, 0.07);
   }
   function flashAt(pos) {                     // muzzle flash of another player's gun
     const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: flashMap, blending: THREE.AdditiveBlending, transparent: true }));
     s.position.set(...pos); s.scale.set(0.9, 0.9, 1); addEffect(s, 0.07);
+    const smoke = sphere(pos, '#cfc6b4', 0.4); smoke.scale.setScalar(0.12);      // black powder hangs in the air
+    addEffect(smoke, 0.9, (o, f) => { o.position.y = pos[1] + f * 0.5; o.scale.setScalar(0.12 + f * 0.35); o.material.opacity = 0.4 * (1 - f); });
   }
   function explosion(pos) {
     const m = sphere(pos, '#ff8a1c', 0.85); m.scale.setScalar(0.5);
@@ -240,29 +444,31 @@ export function createRenderer(canvas) {
       if (clock >= e.until) { drop(e); effects.splice(i, 1); continue; }
       e.update?.(e.obj, f);
     }
-    if (clock > flashUntil) { vm.flash.visible = false; if (!booming) light.intensity = 0; }
+    for (const [id, m] of marks) if (clock >= m.until) removeMark(id);
+    for (const [id, b] of bubbles) if (clock >= b.until) removeBubble(id);
+    ambience?.update(dt);
+    moveFrontier(dt);
+    animateCorpses(dt);
+    if (clock > flashUntil && !booming) light.intensity = 0;
     if (booming) { light.intensity = Math.max(0, light.intensity - dt * 700); booming = light.intensity > 0; }
     shakeAmount = Math.max(0, shakeAmount - dt * 2);
-    const fov = zoomed ? ZOOM_FOV : BASE_FOV;
+    const fov = zoom ?? BASE_FOV;
     if (Math.abs(camera.fov - fov) > 0.1) { camera.fov += (fov - camera.fov) * Math.min(1, dt * 14); camera.updateProjectionMatrix(); }
-    recoil = Math.max(0, recoil - dt * 8);
-    reloadAmount += ((reloading ? 1 : 0) - reloadAmount) * Math.min(1, dt * 9);
-    const wobble = reloading ? Math.sin(clock * 14) * 0.015 : 0;
-    vm.root.position.set(0.3, -0.27 + recoil * 0.02 - reloadAmount * 0.14 + wobble, -0.75 + recoil * 0.12);
-    vm.root.rotation.set(recoil * 0.14 - reloadAmount * 0.75, 0, reloadAmount * 0.45);
-    vm.root.visible = !(zoomed && camera.fov < 45);
+    view.update(dt, hemisphere);
+    renderer.info.reset();
     renderer.render(scene, camera);
+    if (!(zoom !== null && camera.fov < 45)) view.draw(renderer);      // behind the scope there are no hands
   }
   function resize() {
     const w = window.innerWidth, h = window.innerHeight;
-    renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+    renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); view.resize(w / h);
   }
   resize();
   const countPointLights = () => { let n = 0; scene.traverse(o => { if (o.isPointLight) n++; }); return n; };
   const stats = () => ({
     remotePlayers: [...players.values()].filter(m => m.visible).length, effects: effects.length,
-    nameTags: [...players.values()].filter(m => m.visible && m.userData.tag).length, bombVisible: bomb.visible, fov: camera.fov,
-    drawCalls: renderer.info.render.calls, pointLights: countPointLights(),
+    nameTags: [...players.values()].filter(m => m.visible && m.userData.tag).length, bombVisible: bomb.visible, fov: camera.fov, stars: [...players.values()].filter(m => m.visible && m.userData.star).length, blownKegs: kegs.filter(k => k.geometry === kegBlown).length,
+    map: mapId, drops: drops.size, train: !!trainModel?.visible, gatlings: guns.length, drawCalls: renderer.info.render.calls, holding: view.weapon, marks: marks.size, bubbles: bubbles.size, decals: decals.count, corpses: corpses.length, hour: ambience?.hour, pointLights: countPointLights(),
   });
-  return { buildMap, syncPlayers, syncDynamites, setBomb, setCamera, setViewModel, setZoom, setReloading, shake, tracer, muzzleFlash, flashAt, explosion, bigExplosion, render, resize, stats };
+  return { buildMap, setTrain, setGatlings, gatlingShot, lasso, syncPlayers, syncDynamites, syncDrops, setBomb, setCamera, setViewModel, setViewState, setSleeve, setFancy, setZoom, setSway, setKegs, setTimeOfDay, bulletHole, noteHeadshot, clearRound, ping, say, shake, tracer, muzzleFlash, flashAt, explosion, bigExplosion, render, resize, stats };
 }

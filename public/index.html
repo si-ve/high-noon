@@ -13,15 +13,16 @@
 <div id="join">
   <div class="card">
     <h1>HIGH NOON</h1>
-    <p class="sub">Outlaws vs Lawmen &mdash; Dusty Gulch</p>
+    <p class="sub">Outlaws vs Lawmen</p>
     <input id="name" maxlength="16" placeholder="Your name" autocomplete="off" autofocus>
+    <div id="look"></div>
     <button id="join-btn">Ride in</button>
     <div id="join-error"></div>
     <div id="howto">
       <b>How to play</b><br>
       <b>Outlaws</b> plant the dynamite in the red ring (hold <kbd>E</kbd>). <b>Lawmen</b> stop them, or defuse it (hold <kbd>E</kbd>).<br>
       Wiping out the other team also wins the round. Buy better guns at the start of each round.<br>
-      <kbd>WASD</kbd> move &middot; mouse aim &middot; click shoot &middot; right-click zoom (rifle) &middot; <kbd>Shift</kbd> sneak &middot; <kbd>B</kbd> shop
+      <kbd>WASD</kbd> move &middot; mouse aim &middot; click shoot &middot; <kbd>C</kbd> sights &middot; right-click zoom (rifle) or fan (revolver) &middot; <kbd>Shift</kbd> sneak &middot; <kbd>B</kbd> shop &middot; <kbd>H</kbd> guide in game
     </div>
     <div class="credits">Music: "Wild West Music" by Umplix (CC0)</div>
   </div>
@@ -38,6 +39,8 @@
   <div id="prompt"></div>
   <div id="progress" hidden><div id="progress-fill"></div></div>
   <div id="weapons"></div>
+  <div id="whiskey"></div>
+  <div id="poster" hidden></div>
   <div id="reloading"></div>
   <div id="deathinfo"></div>
   <div id="netwarn" hidden>Connection lost &ndash; press F5 to rejoin</div>
@@ -47,16 +50,24 @@
   <div id="score"></div>
   <div id="hp"></div>
   <div id="ammo"></div>
+  <div id="cylinder"></div>
+  <div id="killmark" hidden>☠</div>
+  <div id="streak"></div>
   <div id="money"></div>
   <div id="killfeed"></div>
   <div id="center"></div>
+  <div id="paused" hidden>PAUSED</div>
+  <div id="chat"></div>
+  <div id="tip" hidden></div>
+  <div id="shouts" hidden></div>
+  <div id="guide" hidden></div>
   <div id="spectating"></div>
   <div id="scoreboard" hidden></div>
   <div id="buymenu" hidden></div>
   <div id="endscreen" hidden></div>
   <div id="settings" hidden></div>
   <button id="team-switch" tabindex="-1" hidden></button>
-  <div id="help">E plant/defuse &middot; Shift sneak &middot; R reload &middot; B buy &middot; Tab scores &middot; O settings</div>
+  <div id="help">E use &middot; B buy &middot; C aim &middot; Z mark &middot; V shout &middot; H guide &middot; O settings</div>
 </div>
 
 <script type="module" src="/js/main.js"></script>

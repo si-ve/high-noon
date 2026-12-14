@@ -1,0 +1,61 @@
+import { test } from 'node:test'; import assert from 'node:assert/strict';
+import { aimFriction, isTouchMode, runLocks, stickKeys, touchText } from '../public/js/touch.js';
+
+const R = 60;
+const held = keys => Object.keys(keys).filter(k => keys[k]).sort().join(',');
+
+test('a finger as the main pointer switches the touch controls on; the address can overrule it', () => {
+  assert.equal(isTouchMode('', true), true); assert.equal(isTouchMode('', false), false);
+  assert.equal(isTouchMode('?touch=1', false), true); assert.equal(isTouchMode('?debug=1&touch=0', true), false);
+});
+
+test('the stick: nothing near its middle, a light push sneaks, a full push runs', () => {
+  assert.equal(held(stickKeys(0, 0, R)), ''); assert.equal(held(stickKeys(6, -6, R)), '', 'a resting thumb does not walk');
+  assert.equal(held(stickKeys(0, -0.4 * R, R)), 'f,walk');
+  assert.equal(held(stickKeys(0, -R, R)), 'f');
+  assert.equal(held(stickKeys(0, -5 * R, R)), 'f', 'past the rim it is still running');
+});
+test('the stick: eight directions, up on the screen is forward', () => {
+  const at = degrees => held(stickKeys(Math.sin(degrees * Math.PI / 180) * R, -Math.cos(degrees * Math.PI / 180) * R, R));
+  assert.deepEqual([0, 45, 90, 135, 180, 225, 270, 315].map(at), ['f', 'f,r', 'r', 'b,r', 'b', 'b,l', 'l', 'f,l']);
+  assert.equal(at(15), 'f', 'a little off still goes straight'); assert.equal(at(30), 'f,r'); assert.equal(at(-30), 'f,l');
+});
+test('dragging far up locks the run; up and aside does not', () => {
+  assert.equal(runLocks(0, -2 * R, R), true); assert.equal(runLocks(0, -R, R), false);
+  assert.equal(runLocks(1.5 * R, -2 * R, R), false); assert.equal(runLocks(0, 2 * R, R), false);
+});
+
+const eye = [0, 1.6, 0], foe = { x: 0, y: 0, z: -10, alive: true };          // yaw 0 looks along -z
+test('aim assist slows the view on an enemy in the crosshair, and only there', () => {
+  assert.ok(aimFriction(eye, 0, -0.04, [foe], []) < 0.6);
+  assert.equal(aimFriction(eye, 0.4, -0.04, [foe], []), 1, 'looking past him');
+  assert.equal(aimFriction(eye, Math.PI, -0.04, [foe], []), 1, 'looking the other way');
+  assert.ok(aimFriction(eye, -Math.PI / 2, -0.04, [{ ...foe, x: 10, z: 0 }], []) < 0.6, 'yaw turns the same way as the game does');
+});
+test('aim assist never works through a wall or on the dead, and not from across the map', () => {
+  const wall = [{ min: [-2, 0, -6], max: [2, 3, -5] }];
+  assert.equal(aimFriction(eye, 0, -0.04, [foe], wall), 1);
+  assert.equal(aimFriction(eye, 0, -0.04, [{ ...foe, alive: false }], []), 1);
+  assert.equal(aimFriction(eye, 0, -0.01, [{ ...foe, z: -90 }], []), 1);
+});
+test('a rider is aimed at where he sits', () => {
+  assert.ok(aimFriction(eye, 0, 0.045, [{ ...foe, riding: true }], []) < 0.6);
+  assert.equal(aimFriction(eye, 0, 0.2, [foe], []), 1, 'on foot nothing is that high');
+});
+
+test('texts name the buttons on a phone, not the keys', () => {
+  const cases = {
+    'Hold E to plant (stand still)': 'Hold PLANT (stand still)',
+    'Hold E to defuse (stand still)': 'Hold DEFUSE (stand still)',
+    'E: take the Winchester Rifle': 'TAKE: the Winchester Rifle',
+    'E: ride the horse · E again to get off': 'RIDE the horse',
+    'Gatling: 40 rounds · E: leave it': 'Gatling: 40 rounds',
+    'Gatling cooling down… · E: leave it': 'Gatling cooling down…',
+    'Warm-up – waiting for the host (B: free guns)': 'Warm-up – waiting for the host (🛒 free guns)',
+    'Ada challenges you to a duel – press G': 'Ada challenges you to a duel – tap ⚔',
+    'Spectating Bo – click for next, F to fly': 'Spectating Bo – tap for next, 🕊 to fly',
+    'Free camera – F to follow your team again': 'Free camera – 🕊 to follow your team again',
+  };
+  for (const [desk, phone] of Object.entries(cases)) assert.equal(touchText(desk), phone);
+  assert.equal(touchText('Draw!'), 'Draw!'); assert.equal(touchText(''), '');
+});

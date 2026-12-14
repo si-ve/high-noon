@@ -18,10 +18,11 @@ import { createTips } from './tips.js';
 import { chooseSpectateTarget, nextTarget } from './spectate.js';
 import { deathRecap, hitAngle, musicFor, nextSlot, roundText, streakText, surfaceNormal, timeOfDay } from './logic.js';
 import { createRecoil } from './recoil.js';
+import { prompts } from './prompts.js';
 import { announce, locate, lowHealth, materialAt, nearMiss } from './soundscape.js';
 import { mapById } from '../../shared/maps.js';
 import { yawToward } from '../../shared/physics.js';
-import { EYE_HEIGHT, HORSE_REACH, HORSE_SEAT, HORSE_SMOKE_LINE, PICKUP_RANGE, PHASE_RULES, SMOKE_LINE, TEAM_NAMES, TICK_DT, WALK_SPEED } from '../../shared/constants.js';
+import { EYE_HEIGHT, HORSE_SEAT, HORSE_SMOKE_LINE, PHASE_RULES, SMOKE_LINE, TEAM_NAMES, TICK_DT, WALK_SPEED } from '../../shared/constants.js';
 import { moveSpread, WEAPONS } from '../../shared/weapons.js';
 
 const $ = id => document.getElementById(id);
@@ -330,36 +331,6 @@ function step() {
   if (S.snap.me.alive) predictor.apply(cmd, { boxes: level.boxes, canMove: canMove() });
 }
 
-// Texts for the dynamite objective, from what this player is allowed to know.
-function objectiveTexts(me, bomb) {
-  const out = { objective: '', prompt: '' };
-  if (S.phase !== 'live' && S.phase !== 'freeze') return out;
-  const near = (p, r) => Math.hypot(predictor.body.x - p.x, predictor.body.z - p.z) <= r;
-  if (me.team === 'outlaws') {
-    if (bomb.state === 'planted') out.objective = 'Planted! Keep the Lawmen away';
-    else if (bomb.mine) out.objective = '🧨 You carry the dynamite – plant it in the red ring';
-    else if (bomb.state === 'dropped') out.objective = 'The dynamite was dropped – pick it up!';
-    else if (bomb.carrier !== null) out.objective = `Protect ${nameOf(bomb.carrier)}, who carries the dynamite`;
-    if (S.phase === 'live' && me.alive && bomb.mine && near(level.site, level.site.radius)) out.prompt = bomb.progress > 0 ? 'Planting…' : 'Hold E to plant (stand still)';
-  } else {
-    out.objective = bomb.state === 'planted' ? '🧨 Defuse the dynamite before it blows!' : 'Stop the Outlaws from planting in the middle';
-    if (S.phase === 'live' && me.alive && bomb.state === 'planted' && near(bomb, 1.8)) out.prompt = bomb.progress > 0 ? 'Defusing…' : 'Hold E to defuse (stand still)';
-  }
-  if (bomb.state === 'exploded' || bomb.state === 'defused') out.objective = '';
-  return out;
-}
-
-// Plus what can be done right here.
-function prompts(me, bomb) {
-  const out = objectiveTexts(me, bomb), b = predictor.body;
-  const gun = me.alive && (me.weapons.rifle || me.weapons.shotgun) && S.snap.drops.find(d => Math.hypot(b.x - d.x, b.z - d.z) <= PICKUP_RANGE);
-  if (gun && !out.prompt) out.prompt = `E: take the ${WEAPONS[gun.weapon].name}`;
-  if (me.gatling) out.prompt = me.gatling.cooling ? 'Gatling cooling down… · E: leave it' : `Gatling: ${me.gatling.rounds} rounds · E: leave it`;
-  else if (me.alive && !me.riding && !out.prompt && S.snap.horses?.some(h => h.by === null && Math.hypot(b.x - h.x, b.z - h.z) <= HORSE_REACH && Math.abs(b.y - h.y) < 0.8)) out.prompt = 'E: ride the horse · E again to get off';
-  else if (me.alive && !out.prompt && level.gatlings?.some((g, i) => S.snap.gatlings[i]?.by === null && Math.hypot(b.x - g.x, b.z - g.z) <= 1.6 && Math.abs(b.y - g.y) < 0.6)) out.prompt = 'E: man the Gatling gun';
-  return out;
-}
-
 const indoors = p => !!p && level.interiors.some(r => p.x >= r.min[0] && p.x <= r.max[0] && p.z >= r.min[2] && p.z <= r.max[2]);
 let chugIn = 0;
 function chug(dt) {
@@ -454,6 +425,7 @@ function frame(now) {
     if (S.wasRiding && !me.riding && me.alive && S.phase !== 'freeze' && performance.now() - (S.usedAt ?? 0) > 700) hud.center('Too low for a rider – you got off', 2.5);
     S.wasRiding = me.riding; if (input.using()) S.usedAt = performance.now();
     const bomb = S.snap.bomb;
+    const here = prompts({ me, bomb, snap: S.snap, body: predictor.body, level, phase: S.phase, nameOf });
     playAmbientSounds(dt, me, others, bomb);
     audio.heartbeat(dt, lowHealth(me.hp, me.alive));
     const body = predictor.body;
@@ -461,7 +433,7 @@ function frame(now) {
       spread: moveSpread(Math.hypot(body.vx, body.vz), body.onGround),
       alive: me.alive, hp: me.hp, team: me.team, current: me.current, weapons: me.weapons, money: me.money, phase: S.phase,
       timeLeft: S.snap.timeLeft, fuse: bomb.state === 'planted' && S.phase === 'live' ? bomb.timeLeft : null, round: S.snap.round, roundsToWin: S.snap.roundsToWin,
-      score: S.snap.score, reloading: me.reloading, zoomed, progress: me.alive ? bomb.progress : 0, ...prompts(me, bomb),
+      score: S.snap.score, reloading: me.reloading, zoomed, progress: me.alive ? bomb.progress : 0, objective: here.objective, prompt: here.prompt,
       whiskey: me.whiskey, lasso: me.lasso, drinking: me.drinking,
     });
     hud.fade(dt);

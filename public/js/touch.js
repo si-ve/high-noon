@@ -1,0 +1,53 @@
+// Phone controls, the arithmetic: what a thumb on the glass means. The buttons themselves are in touch-controls.js.
+import { HORSE_SEAT } from '../../shared/constants.js';
+import { rayWorld } from '../../shared/raycast.js';
+
+// A finger as the main pointer means a phone or tablet; a laptop with a touch screen stays a laptop. ?touch=1 / 0 overrules.
+export function isTouchMode(search, coarsePointer) {
+  const forced = new URLSearchParams(search).get('touch');
+  return forced === null ? coarsePointer : forced !== '0';
+}
+
+const DEAD = 0.18, SNEAK = 0.6;            // share of the stick's radius: a resting thumb, and where sneaking turns into running
+const SIDE = Math.cos(67.5 * Math.PI / 180);      // each direction also counts in the neighbouring diagonal
+
+// Offset of the thumb from the middle of the stick (screen pixels, y down) as the game's movement keys.
+export function stickKeys(dx, dy, radius) {
+  const keys = { f: false, b: false, l: false, r: false, walk: false };
+  const length = Math.hypot(dx, dy);
+  if (length < radius * DEAD) return keys;
+  const forward = -dy / length, right = dx / length;
+  keys.f = forward > SIDE; keys.b = forward < -SIDE; keys.r = right > SIDE; keys.l = right < -SIDE;
+  keys.walk = length < radius * SNEAK;
+  return keys;
+}
+// Dragged far up and let go: keep running (PUBG's sprint lock).
+export const runLocks = (dx, dy, radius) => dy < -1.7 * radius && Math.abs(dx) < radius;
+
+const ASSIST = 0.45, ASSIST_RANGE = 60;
+// How fast a swipe turns the view: slower while the crosshair is on or next to an enemy you can see.
+export function aimFriction(eye, yaw, pitch, targets, boxes) {
+  const look = [-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch)];
+  for (const p of targets) {
+    if (!p.alive) continue;
+    const to = [p.x - eye[0], p.y + 1.2 + (p.riding ? HORSE_SEAT : 0) - eye[1], p.z - eye[2]];
+    const far = Math.hypot(...to);
+    if (far < 0.5 || far > ASSIST_RANGE) continue;
+    const dir = to.map(v => v / far), angle = Math.acos(Math.min(1, look[0] * dir[0] + look[1] * dir[1] + look[2] * dir[2]));
+    if (angle <= Math.atan(0.7 / far) && rayWorld(eye, dir, boxes, far) >= far - 0.1) return ASSIST;
+  }
+  return 1;
+}
+
+// The game's messages name keys; a phone has buttons.
+const TEXTS = [
+  [/^Hold E to (plant|defuse)/, (_, what) => `Hold ${what.toUpperCase()}`],
+  [/^E: take the /, 'TAKE: the '],
+  [/^E: ride the horse.*$/, 'RIDE the horse'],
+  [/ · E: leave it$/, ''],
+  [/\(B: free guns\)/, '(🛒 free guns)'],
+  [/press G$/, 'tap ⚔'],
+  [/click for next/, 'tap for next'],
+  [/\bF to (fly|follow)/, '🕊 to $1'],
+];
+export const touchText = text => TEXTS.reduce((out, [from, to]) => out.replace(from, to), text);

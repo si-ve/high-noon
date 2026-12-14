@@ -1,10 +1,12 @@
 const SENSITIVITY = 0.0022;
 const PITCH_LIMIT = 1.5;
+const TOUCH_LOOK = 0.0052;             // radians per swiped pixel: half a phone screen turns about 125 degrees
 import { wheelStep } from './logic.js';
 
 const MOVE_KEYS = { KeyW: 'f', KeyS: 'b', KeyA: 'l', KeyD: 'r', Space: 'j', ShiftLeft: 'walk', ShiftRight: 'walk' };
 
-export function createInput(canvas) {
+// touch: a phone. Its buttons feed the same commands (input.touch), and it has no mouse to capture.
+export function createInput(canvas, { touch = false } = {}) {
   const down = new Set();
   const listeners = [], wheelListeners = [], wheel = {};
   let yaw = 0, pitch = 0, moved = 0, firing = false, aiming = false, reloadEdge = false, drinkEdge = false, slotEdge = 0, override = null, sens = 1, zoomFactor = 1;
@@ -12,13 +14,27 @@ export function createInput(canvas) {
   const real = e => remap[e.code] ?? e.code;
   let aimLatch = false, aimTapAt = 0;                 // a short tap on C keeps the sights up until the next tap (for trackpads)
   const locked = () => document.pointerLockElement === canvas;
+  const lock = () => { if (!touch) canvas.requestPointerLock?.(); };
+  // What the thumbs hold. `tapped` keeps a press that was over before the next input step.
+  const finger = { move: {}, held: new Set(), tapped: new Set(), sneak: false };
+  let touchSens = 1;
+  const on = name => finger.held.has(name) || finger.tapped.has(name);
+  const letGo = () => { finger.move = {}; finger.held.clear(); finger.tapped.clear(); };
+  const turn = (dx, dy, k) => {
+    yaw -= dx * k;
+    const before = pitch; pitch = Math.max(-PITCH_LIMIT, Math.min(PITCH_LIMIT, pitch - dy * k)); moved += pitch - before;
+  };
+  const fingerKeys = keys => {
+    for (const [k, down] of Object.entries(finger.move)) if (down) keys[k] = true;
+    if (finger.sneak) keys.walk = true;
+    if (on('jump')) keys.j = true;
+    return keys;
+  };
 
-  canvas.addEventListener('click', () => { if (!locked()) canvas.requestPointerLock?.(); });
+  canvas.addEventListener('click', () => { if (!locked()) lock(); });
   document.addEventListener('mousemove', e => {
     if (!locked()) return;
-    const k = SENSITIVITY * sens * zoomFactor;
-    yaw -= e.movementX * k;
-    const before = pitch; pitch = Math.max(-PITCH_LIMIT, Math.min(PITCH_LIMIT, pitch - e.movementY * k)); moved += pitch - before;
+    turn(e.movementX, e.movementY, SENSITIVITY * sens * zoomFactor);
   });
   document.addEventListener('mousedown', e => { if (!locked()) return; if (e.button === 1) { e.preventDefault(); handleKey('MouseMiddle'); } if (e.button === 0) firing = true; if (e.button === 2) aiming = true; });
   document.addEventListener('mouseup', e => { if (e.button === 0) firing = false; if (e.button === 2) aiming = false; });
@@ -28,7 +44,7 @@ export function createInput(canvas) {
     const dir = wheelStep(wheel, e.deltaMode === 1 ? e.deltaY * 40 : e.deltaY, performance.now());   // Firefox counts lines
     if (dir) wheelListeners.forEach(fn => fn(dir));
   }, { passive: true });
-  addEventListener('blur', () => { down.clear(); firing = false; aiming = false; aimLatch = false; listeners.forEach(fn => fn('Tab', false)); });
+  addEventListener('blur', () => { down.clear(); letGo(); firing = false; aiming = false; aimLatch = false; listeners.forEach(fn => fn('Tab', false)); });
   document.addEventListener('pointerlockchange', () => { if (!locked()) { firing = false; aiming = false; aimLatch = false; } });
   addEventListener('keydown', e => {
     if (e.target instanceof HTMLInputElement && e.target.type !== 'range') return;   // typing a name, not a focused slider
@@ -57,26 +73,38 @@ export function createInput(canvas) {
     addPitch(d) { pitch = Math.max(-PITCH_LIMIT, Math.min(PITCH_LIMIT, pitch + d)); },       // recoil
     takeMousePitch() { const m = moved; moved = 0; return m; },
     aimKey: () => down.has('KeyC') || aimLatch || !!override?.aim,
-    locked, lock: () => canvas.requestPointerLock?.(), unlock: () => document.exitPointerLock?.(),
+    locked, lock, unlock: () => document.exitPointerLock?.(),
     onKey: fn => listeners.push(fn), onWheel: fn => wheelListeners.push(fn), press: handleKey,
+    unpress: code => listeners.forEach(fn => fn(code, false)),
+    setTouchSensitivity: v => { touchSens = v; },
+    touch: {
+      move: keys => { finger.move = keys; },
+      button(name, held) { if (held) { finger.held.add(name); finger.tapped.add(name); } else finger.held.delete(name); },
+      turn: (dx, dy, slow = 1) => turn(dx, dy, TOUCH_LOOK * touchSens * zoomFactor * slow),
+      toggleAim() { aimLatch = !aimLatch; return aimLatch; },
+      toggleSneak() { finger.sneak = !finger.sneak; return finger.sneak; },
+      reload: () => { reloadEdge = true; }, drink: () => { drinkEdge = true; },
+      release: letGo,
+    },
     selectSlot: n => { slotEdge = n; },
     setOverride: o => { override = o; },
     setSensitivity: v => { sens = v; },
     setBindings: map => { remap = map ?? {}; down.clear(); },
     setZoomFactor: v => { zoomFactor = v; },
-    aiming: () => aiming || !!override?.zoom,
-    using: () => down.has('KeyE') || !!override?.use,
-    moveKeys() { const keys = {}; for (const [code, k] of Object.entries(MOVE_KEYS)) if (down.has(code)) keys[k] = true; return { ...keys, ...override?.keys }; },
+    aiming: () => aiming || on('alt') || !!override?.zoom,
+    using: () => down.has('KeyE') || on('use') || !!override?.use,
+    moveKeys() { const keys = {}; for (const [code, k] of Object.entries(MOVE_KEYS)) if (down.has(code)) keys[k] = true; return { ...fingerKeys(keys), ...override?.keys }; },
     sample() {
       const keys = { f: false, b: false, l: false, r: false, j: false, walk: false };
       for (const [code, k] of Object.entries(MOVE_KEYS)) if (down.has(code)) keys[k] = true;
+      fingerKeys(keys);
       const o = override;
       if (o?.keys) Object.assign(keys, o.keys);
       const s = {
         keys, yaw: o?.yaw ?? yaw, pitch: o?.pitch ?? pitch,
-        fire: firing || !!o?.fire, alt: aiming || !!o?.alt, reload: reloadEdge || !!o?.reload, slot: o?.slot || slotEdge, use: down.has('KeyE') || !!o?.use, drink: drinkEdge || !!o?.drink,
+        fire: firing || on('fire') || !!o?.fire, alt: aiming || on('alt') || !!o?.alt, reload: reloadEdge || !!o?.reload, slot: o?.slot || slotEdge, use: down.has('KeyE') || on('use') || !!o?.use, drink: drinkEdge || !!o?.drink,
       };
-      reloadEdge = false; drinkEdge = false; slotEdge = 0;
+      reloadEdge = false; drinkEdge = false; slotEdge = 0; finger.tapped.clear();
       return s;
     },
   };

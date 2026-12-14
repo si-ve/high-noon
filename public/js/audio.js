@@ -81,6 +81,22 @@ export function createAudio() {
       burst({ dur: 0.3, f0: 1100, f1: 200, gain: s.echo * v, delay: 0.13 });       // the canyon answers from all round
       burst({ dur: 0.45, f0: 700, f1: 120, gain: s.echo * 0.55 * v, delay: 0.29 });
     }),
+    cough: safe((distance = 0, place) => {                 // two short barks and a long one
+      const v = attenuate(distance), out = from(place);
+      for (const [delay, dur] of [[0, 0.15], [0.22, 0.12], [0.4, 0.24]]) {
+        burst({ dur, type: 'bandpass', f0: 1000, f1: 320, q: 1.4, gain: 1.3 * v, delay, out });
+        tone({ freq: 190, freq2: 90, dur, gain: 0.35 * v, wave: 'sawtooth', lp: 900, delay, out });
+      }
+    }),
+    flame: safe((distance = 0, place) => {                 // a whoosh of burning breath
+      const v = attenuate(distance), out = from(place);
+      burst({ dur: 0.7, f0: 2600, f1: 220, gain: 0.9 * v, out });
+      tone({ freq: 120, freq2: 55, dur: 0.5, gain: 0.3 * v, wave: 'triangle', out });
+    }),
+    hiss: safe((distance = 0, place) => {                  // a fuse in a barrel
+      const v = attenuate(distance), out = from(place);
+      burst({ dur: 3, type: 'highpass', f0: 3800, f1: 5200, gain: 0.45 * v, out });
+    }),
     steam: safe((distance = 0, place) => {                // the locomotive's two-note whistle
       const v = attenuate(distance / 3), out = from(place);
       for (const freq of [587, 740, 880]) tone({ freq, freq2: freq * 0.97, dur: 1.4, gain: 0.16 * v, wave: 'sawtooth', out });

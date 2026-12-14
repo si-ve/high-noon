@@ -138,6 +138,12 @@ function kegGeometry(blown) {
   if (blown) return bakeParts([tube(0.5, 0.46, 0.22, '#241610', 0.11), ...[0, 1, 2, 3, 4].map(i => { const m = part(new THREE.BoxGeometry(0.12, 0.7, 0.05), '#35231a', Math.cos(i * 1.3) * 0.4, 0.45, Math.sin(i * 1.3) * 0.4); m.rotation.set(Math.sin(i) * 0.3, i, Math.cos(i * 2) * 0.3); return m; })]);
   return bakeParts([tube(0.46, 0.46, 0.9, '#8a5a2e', 0.45), tube(0.52, 0.52, 0.42, '#a82a1a', 0.45), tube(0.49, 0.49, 0.07, '#2a2a2a', 0.1), tube(0.49, 0.49, 0.07, '#2a2a2a', 0.8), tube(0.05, 0.05, 0.16, '#111111', 0.98)]);
 }
+// Over the head of whoever lit the third match: an eye that walls do not hide.
+const eyeTexture = () => canvasTexture(64, 64, g => {
+  g.fillStyle = '#ff3b2f'; g.strokeStyle = '#2a0a00'; g.lineWidth = 5; g.beginPath();
+  g.moveTo(4, 32); g.quadraticCurveTo(32, 2, 60, 32); g.quadraticCurveTo(32, 62, 4, 32); g.fill(); g.stroke();
+  g.fillStyle = '#fff3c4'; g.beginPath(); g.arc(32, 32, 9, 0, Math.PI * 2); g.fill();
+});
 const starTexture = () => canvasTexture(64, 64, g => {
   g.fillStyle = '#ffd21f'; g.strokeStyle = '#3a1a00'; g.lineWidth = 4; g.beginPath();
   for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5 - Math.PI / 2, d = i % 2 ? 13 : 29; g.lineTo(32 + Math.cos(a) * d, 34 + Math.sin(a) * d); }
@@ -187,6 +193,7 @@ export function createRenderer(canvas) {
   const decals = createDecals(scene), corpses = [], headshots = new Set();
   let ambience = null;
   const markMap = markTexture(), marks = new Map(), bubbles = new Map();        // one of each per player
+  const eyeMap = eyeTexture(), reveals = new Map();
   const removeMark = id => { const m = marks.get(id); if (m) { scene.remove(m.sprite); m.sprite.material.dispose(); marks.delete(id); } };
   const removeBubble = id => { const b = bubbles.get(id); if (b) { b.sprite.removeFromParent(); dispose(b.sprite); bubbles.delete(id); } };
   function ping(id, pos) {
@@ -199,6 +206,43 @@ export function createRenderer(canvas) {
     removeBubble(id);
     const model = players.get(id); if (!model) return;
     const sprite = bubble(text, '#3a2212'); sprite.renderOrder = 11; model.add(sprite); bubbles.set(id, { sprite, until: clock + 2.5 });
+  }
+
+  // ---- cigarette combos ----
+  const removeReveal = id => { const r = reveals.get(id); if (r) { r.sprite.removeFromParent(); r.sprite.material.dispose(); reveals.delete(id); } };
+  function reveal(id, seconds) {
+    removeReveal(id);
+    const model = players.get(id); if (!model) return;
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: eyeMap, depthTest: false, sizeAttenuation: false, toneMapped: false }));
+    sprite.scale.set(0.06, 0.06, 1); sprite.position.y = 1.3; sprite.renderOrder = 12; sprite.userData.shared = true;
+    model.add(sprite); reveals.set(id, { sprite, until: clock + seconds });
+  }
+  // Unlike say(): walls hide this one, or a cough would show the enemy where you are.
+  function cough(id, text) {
+    const model = players.get(id); if (!model) return;
+    removeBubble(id);
+    const sprite = bubble(text, '#3a2212'); sprite.material.depthTest = true; model.add(sprite); bubbles.set(id, { sprite, until: clock + 2 });
+  }
+  // Burning breath: tongues of fire three metres ahead of the mouth.
+  function flame(id, own) {
+    const model = players.get(id); if (!own && !model) return;
+    camera.updateMatrixWorld();
+    const mouth = own ? new THREE.Vector3(0.1, -0.18, -0.6).applyMatrix4(camera.matrixWorld) : model.position.clone().add(new THREE.Vector3(0, 1.6, 0));
+    const ahead = own ? new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion) : new THREE.Vector3(-Math.sin(model.rotation.y), 0, -Math.cos(model.rotation.y));
+    const from = [mouth.x, mouth.y, mouth.z], size = own ? 0.5 : 1;
+    for (let i = 0; i < 16; i++) {
+      const reach = 1 + Math.random() * 2, stray = [Math.random() - 0.5, Math.random() - 0.3, Math.random() - 0.5];
+      const to = [ahead.x * reach + stray[0], ahead.y * reach + stray[1] * 0.6, ahead.z * reach + stray[2]];
+      const lick = sphere(from, i % 3 ? '#ff7a1a' : '#ffd23a', 0.9);
+      lick.scale.setScalar(0.05 * size);
+      addEffect(lick, 0.35 + Math.random() * 0.3, (o, f) => { o.position.set(from[0] + to[0] * f, from[1] + to[1] * f, from[2] + to[2] * f); o.scale.setScalar((0.05 + f * 0.32) * size); o.material.opacity = 0.9 * (1 - f); });
+    }
+  }
+  // Sparks spitting out of the top of a keg.
+  function hiss(pos, seconds) {
+    const top = [pos[0], pos[1] + 1.1, pos[2]], spark = sphere(top, '#ffd23a', 0.95);
+    spark.scale.setScalar(0.12);
+    addEffect(spark, seconds, o => { o.scale.setScalar(0.08 + Math.random() * 0.16); o.position.set(top[0] + (Math.random() - 0.5) * 0.15, top[1] + Math.random() * 0.15, top[2] + (Math.random() - 0.5) * 0.15); o.material.opacity = 0.6 + Math.random() * 0.4; });
   }
 
   // Cigarette smoke: a few seconds of small grey puffs from the smoker's mouth (your own drift up in front of you).
@@ -592,6 +636,7 @@ export function createRenderer(canvas) {
     }
     for (const [id, m] of marks) if (clock >= m.until) removeMark(id);
     for (const [id, b] of bubbles) if (clock >= b.until) removeBubble(id);
+    for (const [id, r] of reveals) if (clock >= r.until) removeReveal(id);
     puffSmokers();
     smokeCloud.begin();
     for (const e of effects) if (e.obj?.isPuff) smokeCloud.push(e.obj.position.x, e.obj.position.y, e.obj.position.z, e.obj.scale.x * 1.3, e.obj.color, e.obj.material.opacity);
@@ -626,7 +671,7 @@ export function createRenderer(canvas) {
     pixelRatio: renderer.getPixelRatio(), shadows: sun.castShadow,
     remotePlayers: [...players.values()].filter(m => m.visible).length, effects: effects.length,
     nameTags: [...players.values()].filter(m => m.visible && m.userData.tag).length, bombVisible: bomb.visible, fov: camera.fov, stars: [...players.values()].filter(m => m.visible && m.userData.star).length, blownKegs: kegs.filter(k => k.geometry === kegBlown).length,
-    map: mapId, drops: drops.size, train: !!trainModel?.visible, gatlings: guns.length, drawCalls: renderer.info.render.calls, triangles: renderer.info.render.triangles, holding: view.weapon, marks: marks.size, bubbles: bubbles.size, smokers: smokers.size, decals: decals.count, corpses: corpses.length, hour: ambience?.hour, pointLights: countPointLights(),
+    map: mapId, drops: drops.size, train: !!trainModel?.visible, gatlings: guns.length, drawCalls: renderer.info.render.calls, triangles: renderer.info.render.triangles, holding: view.weapon, marks: marks.size, bubbles: bubbles.size, smokers: smokers.size, reveals: reveals.size, decals: decals.count, corpses: corpses.length, hour: ambience?.hour, pointLights: countPointLights(),
   });
-  return { smoke, buildMap, setTrain, setHorses, horseSmoke, noteReload, setPost, setResolution, horses: () => horses, setGatlings, gatlingShot, lasso, syncPlayers, syncDynamites, syncDrops, setBomb, setCamera, setViewModel, setViewState, setSleeve, setFancy, setZoom, setSway, setKegs, setTimeOfDay, bulletHole, noteHeadshot, clearRound, ping, say, shake, tracer, muzzleFlash, flashAt, explosion, bigExplosion, render, resize, stats };
+  return { smoke, reveal, cough, flame, hiss, buildMap, setTrain, setHorses, horseSmoke, noteReload, setPost, setResolution, horses: () => horses, setGatlings, gatlingShot, lasso, syncPlayers, syncDynamites, syncDrops, setBomb, setCamera, setViewModel, setViewState, setSleeve, setFancy, setZoom, setSway, setKegs, setTimeOfDay, bulletHole, noteHeadshot, clearRound, ping, say, shake, tracer, muzzleFlash, flashAt, explosion, bigExplosion, render, resize, stats };
 }

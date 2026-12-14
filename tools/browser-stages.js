@@ -357,5 +357,24 @@ export function stages(ctx) {
       await until(async () => (await st(A)).render.map === 'gulch', 8000, 'town again');
       await send(null);
     }],
+    ['combos', async () => {
+      await freshRound();
+      const a = await st(A), b = await st(B), p = ctx.game.players.get(a.id);
+      const light = () => { p.nextSmokeAt = 0; ctx.game.smoke(a.id); };
+      light();
+      if (a.team !== b.team) await until(async () => (await st(B)).render.smokers >= 1, 2000, 'the enemy sees the puffs');
+      light(); light();
+      await until(async () => (await st(A)).hud.combo.includes('KOFF'), 3000, 'cough pop-up');
+      check(!(await st(B)).hud.combo.includes('KOFF'), 'B must not see the pop-up of A');
+      await sleep(400);
+      await A.screenshot({ path: `${OUT}/combo-A.png` });
+      await A.evaluate(id => window.__shoot.feed([{ type: 'flash', seconds: 2 }, { type: 'reveal', id, seconds: 3 }, { type: 'flame', id }, { type: 'hiss', pos: [0, 0, 0] }, { type: 'cough', id }]), b.id);
+      await until(async () => (await st(A)).render.reveals === 1, 2000, 'reveal marker');
+      check((await st(A)).render.effects > 0, 'no flame or hiss was drawn');
+      await sleep(150);
+      await A.screenshot({ path: `${OUT}/combo-effects-A.png` });
+      await until(async () => (await st(A)).render.reveals === 0, 5000, 'the marker goes away');
+      await until(async () => (await st(A)).hud.combo === '', 6000, 'the pop-up goes away');
+    }],
   ];
 }

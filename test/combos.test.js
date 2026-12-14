@@ -226,3 +226,73 @@ test('stare-down with a rival who left', () => {
   light(game, a); game.removePlayer(b.id); advance(game, 3.1);
   assert.equal(a.alive, true);
 });
+
+// ---- dynamite and kegs ----
+const planted = (game, inSeconds) => Object.assign(game.bomb, { state: 'planted', carrier: null, x: 0, y: 0, z: 0, explodeAt: game.time + inSeconds, progress: 0, actor: null });
+
+test('cool guys do not look at explosions', () => {
+  const { game, a, c } = liveGame(); place(a, 0, -3, 0); place(c, 0, 3, Math.PI); planted(game, 1);
+  light(game, a); advance(game, 1.1);
+  assert.deepEqual([a.alive, a.hp], [true, 100]);
+  assert.ok(c.hp < 100);                                                   // back turned, but no cigarette
+  assert.deepEqual(popups(game, a), ['coolGuys']);
+});
+
+test('looking at it, or smoking too early, does not help', () => {
+  const looking = liveGame(); place(looking.a, 0, -3, Math.PI); planted(looking.game, 1);
+  light(looking.game, looking.a); advance(looking.game, 1.1);
+  assert.ok(looking.a.hp < 100); assert.equal(looking.a.used.has('coolGuys'), false);
+  const early = liveGame(); place(early.a, 0, -3, 0); planted(early.game, 6.5);
+  light(early.game, early.a); advance(early.game, 6.6);
+  assert.ok(early.a.hp < 100);
+});
+
+const KEG = { min: [0.7, 0, -0.3], max: [1.3, 0.9, 0.3], color: '#884422', kind: 'keg' };
+const withKeg = () => onMap({ boxes: [...TEST_MAP.boxes, KEG] });
+
+test('lighting up by a keg sets it off after 3 s', () => {
+  const { game, a, c } = withKeg(); place(c, 1, 1.5);
+  light(game, a);
+  assert.deepEqual(popups(game, a), ['noSmoking']);
+  assert.ok(game.events.some(e => e.type === 'hiss'));
+  light(game, c);                                                          // already hissing: not used up
+  assert.equal(c.used.has('noSmoking'), false);
+  advance(game, 2.9); assert.equal(game.blownKegs.has(0), false);
+  advance(game, 0.2); assert.equal(game.blownKegs.has(0), true);
+  assert.ok(a.hp < 100);
+});
+
+test('a hissing keg does not survive into the next round', () => {
+  const { game, a, b, d } = withKeg(); light(game, a);
+  b.alive = false; d.alive = false; advance(game, 4);
+  assert.equal(game.blownKegs.size, 0);
+});
+
+test('the keg still blows if the smoker left', () => {
+  const { game, a } = withKeg(); light(game, a); game.removePlayer(a.id); advance(game, 3.1);
+  assert.equal(game.blownKegs.has(0), true);
+});
+
+const holdStick = p => Object.assign(p, { weapons: { ...p.weapons, dynamite: { count: 1 } }, current: 'dynamite' });
+const thrown = game => [...game.dynamites][0];
+const atFeet = (stick, p) => Object.assign(stick, { x: p.x, y: 0.5, z: p.z });
+
+test('short fuse: earlier, wider, and it can hurt you', () => {
+  const { game, a } = liveGame(); holdStick(a);
+  light(game, a);
+  assert.deepEqual(popups(game, a), ['shortFuse']);
+  game.tryFire(a);
+  const [id, stick] = thrown(game);
+  assert.ok(Math.abs(stick.explodeAt - game.time - 1.2) < 1e-6);
+  assert.deepEqual([stick.radius, stick.hurtsOwner, a.shortFuse], [8, true, false]);
+  game.explode(id, atFeet(stick, a));
+  assert.ok(a.hp < 100); assert.equal(a.kills, 0);
+});
+
+test('an ordinary stick is unchanged', () => {
+  const { game, a } = liveGame(); holdStick(a); game.tryFire(a);
+  const [id, stick] = thrown(game);
+  assert.ok(Math.abs(stick.explodeAt - game.time - 2.5) < 1e-6);
+  game.explode(id, atFeet(stick, a));
+  assert.equal(a.hp, 100);
+});

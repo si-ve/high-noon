@@ -3,6 +3,7 @@ import { CALM_EVERY, MAX_HP } from '../shared/constants.js';
 import { inWater, yawToward } from '../shared/physics.js';
 import { rayWorld } from '../shared/raycast.js';
 import { addMoney } from './economy.js';
+import { blowKeg, kegBoxes } from './kegs.js';
 import { holdFire } from './showdown.js';
 
 export const LIT_TIME = 6;          // "smoking" means this long after lighting up
@@ -12,6 +13,8 @@ const PEACE_REACH = 4, PEACE_ANGLE = Math.PI / 6, PEACE_TIME = 6;
 const MATCH_WINDOW = 5, REVEAL_TIME = 3;
 const FLAME_ODDS = 0.75, FLAME_REACH = 3, FLAME_ANGLE = Math.PI / 4, FLAME_DAMAGE = 30, SINGE_DAMAGE = 15;
 const BOUNTY_BONUS = 200, STARE_SWAY = 4;
+const KEG_NEAR = 2, KEG_FUSE = 3;
+const SHORT_FUSE = Object.freeze({ fuse: 1.2, radius: 8 });
 
 const live = game => game.phase === 'live' || game.phase === 'roundEnd';      // not in the warm-up, not in buy time
 const rivals = team => (team === 'outlaws' ? 'lawmen' : 'outlaws');
@@ -31,7 +34,7 @@ export function fire(game, p, combo) {
 
 // ---- what lasts no longer than a round ----
 export function resetRound(p) { Object.assign(p, { litUntil: 0, smokes: 0, wet: false, shortFuse: false, peace: null, boozeUntil: 0, gallop: false }); }
-export function resetCombos(game) { game.startCount = { outlaws: 0, lawmen: 0 }; game.lights = []; game.stares = []; }
+export function resetCombos(game) { game.startCount = { outlaws: 0, lawmen: 0 }; game.lights = []; game.stares = []; game.kegFuses = []; }
 export function armCombos(game) {          // at the start of the fight
   resetCombos(game);
   for (const p of game.players.values()) if (p.alive) game.startCount[p.team]++;
@@ -121,7 +124,30 @@ function stareDown(game, p) {
   if (target === rival) tell(game, rival, 'stareDown');
   game.stares.push({ id: target.id, at: game.showdown.until });
 }
+// A lit match and a barrel of powder.
+function noSmoking(game, p) {
+  if (!canFire(game, p, 'noSmoking')) return;
+  const kegs = kegBoxes(game.map).map(k => ({ x: (k.min[0] + k.max[0]) / 2, y: k.min[1], z: (k.min[2] + k.max[2]) / 2 }));
+  const i = kegs.findIndex((k, n) => !game.blownKegs.has(n) && !game.kegFuses.some(f => f.i === n) && near(p, k, KEG_NEAR));
+  if (i < 0 || !fire(game, p, 'noSmoking')) return;
+  game.kegFuses.push({ i, by: p.id, at: game.time + KEG_FUSE });
+  game.events.push({ type: 'hiss', pos: [kegs[i].x, kegs[i].y, kegs[i].z] });
+}
+function shortFuse(game, p) {
+  if (p.current === 'dynamite' && fire(game, p, 'shortFuse')) p.shortFuse = true;
+}
+// The throw that follows: what is different about the stick, or null.
+export function takeShortFuse(p) {
+  if (!p.shortFuse) return null;
+  p.shortFuse = false; return SHORT_FUSE;
+}
+// The bundle blows: whoever just lit up and is not even looking walks away unhurt.
+export const walksAway = (game, p, bomb) => smoking(game, p) && offAim(p, bomb) > Math.PI / 2 && fire(game, p, 'coolGuys');
+
 export function tickCombos(game) {
+  const due = game.kegFuses.filter(f => game.time >= f.at);
+  game.kegFuses = game.kegFuses.filter(f => game.time < f.at);
+  for (const f of due) blowKeg(game, f.i, game.players.get(f.by) ?? null);
   for (const s of game.stares.filter(x => game.time >= x.at)) {
     const p = game.players.get(s.id);
     if (p?.alive) p.tipsyUntil = game.time + STARE_SWAY;
@@ -142,4 +168,6 @@ export function lightUp(game, p) {
   firewater(game, p);
   playingItCool(game, p);
   stareDown(game, p);
+  noSmoking(game, p);
+  shortFuse(game, p);
 }

@@ -11,7 +11,7 @@ import { blastKegs, shootKegs } from './kegs.js';
 import { armShowdown, createShowdown, holdFire, resetShowdown, rewardShowdown, showdownView, tickShowdown } from './showdown.js';
 import { noteKill, resetWanted } from './wanted.js';
 import { ping, shout, smoke } from './teamwork.js';
-import { armCombos, atPeace, payBounties, resetCombos, resetRound, tickCombos } from './combos.js';
+import { armCombos, atPeace, payBounties, resetCombos, resetRound, takeShortFuse, tickCombos } from './combos.js';
 import { computeAwards } from './awards.js';
 import { BOT_NAMES, newBrain, thinkBot } from './bots.js';
 import { finishDrink, resetDrink, startDrink } from './whiskey.js';
@@ -409,8 +409,8 @@ export class Game {
       const st = p.weapons[w.id]; if (!st || st.count <= 0) return;
       st.count--; if (st.count <= 0) { delete p.weapons[w.id]; switchToSlot(p, 2); }
       p.nextFireAt = this.time + w.interval;
-      const dir = viewDir(p.yaw, p.pitch), o = args.origin, id = this.nextDynId++;
-      this.dynamites.set(id, { id, owner: p.id, team: p.team, x: o[0], y: o[1], z: o[2], vx: dir[0] * w.throwSpeed, vy: dir[1] * w.throwSpeed, vz: dir[2] * w.throwSpeed, stuck: false, explodeAt: this.time + w.fuse });
+      const dir = viewDir(p.yaw, p.pitch), o = args.origin, id = this.nextDynId++, short = takeShortFuse(p);
+      this.dynamites.set(id, { id, owner: p.id, team: p.team, x: o[0], y: o[1], z: o[2], vx: dir[0] * w.throwSpeed, vy: dir[1] * w.throwSpeed, vz: dir[2] * w.throwSpeed, stuck: false, explodeAt: this.time + (short?.fuse ?? w.fuse), ...(short && { radius: short.radius, hurtsOwner: true }) });
       this.events.push({ type: 'throw', id: p.id });
       return;
     }
@@ -452,9 +452,12 @@ export class Game {
     const pos = [d.x, d.y, d.z];
     this.events.push({ type: 'explode', pos });
     const owner = this.players.get(d.owner) ?? { id: d.owner, team: d.team, kills: 0, money: 0 };
-    for (const hit of explosionDamage(pos, WEAPONS.dynamite, [...this.players.values()], d.team)) {
+    const blast = { ...WEAPONS.dynamite, radius: d.radius ?? WEAPONS.dynamite.radius };
+    for (const hit of explosionDamage(pos, blast, [...this.players.values()], d.team)) {
       this.applyDamage(owner, this.players.get(hit.targetId), hit.damage, false, 'dynamite', pos);
     }
-    blastKegs(this, pos, WEAPONS.dynamite.radius, this.players.get(d.owner) ?? null);
+    const thrower = d.hurtsOwner && this.players.get(d.owner);        // a short-fused stick spares nobody who is too close
+    if (thrower) for (const hit of explosionDamage(pos, blast, [thrower], null)) this.applyDamage(null, thrower, hit.damage, false, 'dynamite', pos);
+    blastKegs(this, pos, blast.radius, this.players.get(d.owner) ?? null);
   }
 }

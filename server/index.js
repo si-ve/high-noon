@@ -11,11 +11,15 @@ import { createLeaderboard } from './leaderboard.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
-export function lanUrls(port) {
-  const urls = [];
-  for (const list of Object.values(os.networkInterfaces()))
-    for (const i of list ?? []) if (i.family === 'IPv4' && !i.internal) urls.push(`http://${i.address}:${port}`);
-  return urls;
+// Best first: the big screen puts the first address into its QR code.
+const VIRTUAL = /vethernet|virtualbox|vmware|vmnet|wsl|hyper-v|docker|tailscale|zerotier|vpn|^tap|^tun/i;
+const rank = (name, address) => (address.startsWith('169.254.') ? 3 : VIRTUAL.test(name) || address.startsWith('192.168.56.') ? 2 : /^(192\.168|10)\./.test(address) ? 0 : 1);
+
+export function lanUrls(port, interfaces = os.networkInterfaces()) {
+  const found = [];
+  for (const [name, list] of Object.entries(interfaces))
+    for (const i of list ?? []) if (i.family === 'IPv4' && !i.internal) found.push({ rank: rank(name, i.address), url: `http://${i.address}:${port}` });
+  return found.sort((a, b) => a.rank - b.rank).map(f => f.url);
 }
 
 export async function startServer({ port = DEFAULT_PORT, host = '0.0.0.0', config, heartbeatMs, leaderboardFile = null, log = console.log } = {}) {

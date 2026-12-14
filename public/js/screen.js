@@ -1,6 +1,7 @@
 // The big screen: watches the match with a circling camera. It receives no secrets (see Game.spectatorSnapshot).
 import { createRenderer } from './renderer.js';
 import { createInterpolator } from './interpolation.js';
+import { qrCanvas } from './qr.js';
 import { awardText, roundText, surfaceNormal, timeOfDay } from './logic.js';
 import { mapById } from '../../shared/maps.js';
 import { TEAM_NAMES, TEAMS } from '../../shared/constants.js';
@@ -52,9 +53,15 @@ function table(head, rows) {
   return t;
 }
 function panel(id, show, build) { const p = $(id); p.hidden = !show; if (show) p.replaceChildren(...build()); }
+let code = { url: null, canvas: null };                  // drawn once per address
+function joinCode(url) {
+  if (code.url !== url) code = { url, canvas: Object.assign(qrCanvas(url), { id: 'sc-qr' }) };
+  return code.canvas;
+}
 function drawCards() {
   const lobby = phase === 'lobby', end = phase === 'matchEnd';
-  panel('sc-join', lobby, () => [el('h2', 'Join the game'), ...(info.urls.length ? info.urls : [location.origin]).map(u => el('div', u, 'url')), el('div', `${roster.length} in town`)]);
+  panel('sc-join', lobby, () => [el('h2', 'Join the game'), ...(info.urls.length ? [joinCode(info.urls[0])] : []),        // a code for localhost would lead nowhere
+    ...(info.urls.length ? info.urls : [location.origin]).map(u => el('div', u, 'url')), el('div', 'Play on a computer with mouse and keyboard', 'hint'), el('div', `${roster.length} in town`)]);
   panel('sc-awards', end && awards.length > 0, () => [el('h2', 'Awards'), ...awards.map(a => el('div', awardText(a)))]);
   panel('sc-board', (lobby || end) && info.board.length > 0, () => [el('h2', 'Hall of fame'),
     table(['', 'Name', 'Wins', 'Kills', 'Deaths'], info.board.map((e, i) => [i + 1, e.name, e.wins, e.kills, e.deaths]))]);

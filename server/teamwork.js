@@ -1,5 +1,5 @@
-// Pings and shouts. Both carry `only: team`, so the network layer keeps them from the enemy.
-import { EYE_HEIGHT, PING_INTERVAL, PING_RANGE, SHOUT_INTERVAL } from '../shared/constants.js';
+// Pings, shouts and cigarettes. All carry `only: team`, so the network layer keeps them from the enemy.
+import { EYE_HEIGHT, PING_INTERVAL, CALM_EVERY, CALM_TIME, HORSE_REACH, PING_RANGE, SHOUT_INTERVAL, SMOKE_INTERVAL } from '../shared/constants.js';
 import { viewDir } from '../shared/physics.js';
 import { rayWorld } from '../shared/raycast.js';
 
@@ -21,4 +21,16 @@ export function shout(game, id, n) {
   if (!mayCall(game, p) || game.time < (p.nextShoutAt ?? 0)) return;
   p.nextShoutAt = game.time + SHOUT_INTERVAL;
   game.events.push({ type: 'shout', only: p.team, id, n });
+}
+
+// A cigarette does nothing but look good: the smoker says their line and puffs for a while.
+export function smoke(game, id) {
+  const p = game.players.get(id);
+  if (!mayCall(game, p) || game.time < (p.nextSmokeAt ?? 0)) return;
+  p.nextSmokeAt = game.time + SMOKE_INTERVAL;
+  // Standing by a horse, the cigarette goes to the horse (the nearest one).
+  let horse = -1, best = HORSE_REACH;
+  if (!p.riding) (game.horses ?? []).forEach((h, i) => { const d = Math.hypot(p.x - h.x, p.z - h.z); if (d <= best && Math.abs(p.y - h.y) < 0.8) { best = d; horse = i; } });
+  if (horse < 0 && game.time >= (p.nextCalmAt ?? 0)) { p.calmUntil = game.time + CALM_TIME; p.nextCalmAt = game.time + CALM_EVERY; }     // their own cigarette steadies the hand
+  game.events.push(horse < 0 ? { type: 'smoke', only: p.team, id } : { type: 'smoke', only: p.team, id, horse });
 }

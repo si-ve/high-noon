@@ -64,6 +64,7 @@ export const MINE = {
   interiors,
   spawns: { outlaws, lawmen },
   overview: { pos: [0, 42, 38], yaw: 0, pitch: -0.95 },
+  horses: [{ x: -33, z: -12, yaw: -Math.PI / 2 }, { x: -33, z: 12, yaw: -Math.PI / 2 }, { x: 33, z: -12, yaw: Math.PI / 2 }, { x: 33, z: 12, yaw: Math.PI / 2 }],   // saddled and waiting near both camps (E to ride)
   site: { x: 0, z: 0, radius: 7 },
   duel: [[-23, -5], [-11, -5]],
 };

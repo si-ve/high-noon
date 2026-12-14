@@ -2,6 +2,7 @@
 // things that come out of a gun: flame, powder smoke and empty brass. All positions here are camera positions.
 import * as THREE from 'three';
 import { createGunAnim } from './gunanim.js';
+import { createBillboards, puff as softPuff } from './billboards.js';
 
 const GUNS = new Set(['revolver', 'rifle', 'shotgun']);
 // Where the empties leave each gun (model coordinates) and what they look like.
@@ -25,14 +26,15 @@ export function createViewLayer(models, flashMap) {
   }
   flame.visible = false; scene.add(flame);
 
-  const smokeGeo = new THREE.SphereGeometry(1, 8, 6), casingGeo = new THREE.CylinderGeometry(1, 1, 1, 8);
+  const smoke = createBillboards(16); scene.add(smoke.mesh);
+  const casingGeo = new THREE.CylinderGeometry(1, 1, 1, 8);
   const casingMats = new Map([BRASS, SHELL].map(c => [c, new THREE.MeshLambertMaterial({ color: c.color })]));
   const local = (model, point) => { models.root.updateMatrixWorld(true); return model.localToWorld(new THREE.Vector3(...point)); };
   function addBit(obj, life, velocity, update) {
-    scene.add(obj); bits.push({ obj, age: 0, life, v: velocity, update });
+    if (!obj.isPuff) scene.add(obj); bits.push({ obj, age: 0, life, v: velocity, update });
     while (bits.length > 40) remove(bits.shift());
   }
-  const remove = bit => { scene.remove(bit.obj); if (bit.obj.material.transparent) bit.obj.material.dispose(); };
+  const remove = bit => { if (!bit.obj.isPuff) scene.remove(bit.obj); };          // casings share their material
 
   function eject(count) {
     const model = models.models[id], kind = id === 'shotgun' ? SHELL : BRASS;
@@ -67,9 +69,9 @@ export function createViewLayer(models, flashMap) {
       for (const f of flames) f.children[0].scale.set(0.085 * size, 0.24 * size, 1);
       for (const f of flames) f.children[0].position.z = -0.12 * size;
       for (let i = 0; i < 4; i++) {
-        const puff = new THREE.Mesh(smokeGeo, new THREE.MeshBasicMaterial({ color: '#d8cfbc', transparent: true, opacity: 0.3, depthWrite: false }));
-        puff.position.copy(tip); puff.scale.setScalar(0.012);
-        addBit(puff, 0.55 + i * 0.12, [(Math.random() - 0.5) * 0.1, 0.06 + Math.random() * 0.08, -0.12 - i * 0.07], (b, dt, f) => { b.obj.scale.setScalar(0.012 + f * 0.05 * size); b.obj.material.opacity = 0.3 * (1 - f); });
+        const puff = softPuff([tip.x, tip.y, tip.z], '#d8cfbc', 0.4);
+        puff.scale.setScalar(0.012);
+        addBit(puff, 0.55 + i * 0.12, [(Math.random() - 0.5) * 0.1, 0.06 + Math.random() * 0.08, -0.12 - i * 0.07], (b, dt, f) => { b.obj.scale.setScalar(0.012 + f * 0.05 * size); b.obj.material.opacity = 0.4 * (1 - f); });
       }
     },
     update(dt, worldLight) {
@@ -82,6 +84,9 @@ export function createViewLayer(models, flashMap) {
         b.obj.position.x += b.v[0] * dt; b.obj.position.y += b.v[1] * dt; b.obj.position.z += b.v[2] * dt;
         b.update(b, dt, b.age / b.life);
       }
+      smoke.begin();
+      for (const b of bits) if (b.obj.isPuff) smoke.push(b.obj.position.x, b.obj.position.y, b.obj.position.z, b.obj.scale.x * 1.3, b.obj.color, b.obj.material.opacity);
+      smoke.end();
       models.root.visible = !!id;
       if (!id) return;
       const pose = anim.update(dt, { ...state, weapon: id });

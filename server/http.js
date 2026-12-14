@@ -3,6 +3,8 @@ import path from 'node:path';
 import { lanUrls } from './index.js';
 
 export const isLoopback = addr => addr === '127.0.0.1' || addr === '::1' || addr === '::ffff:127.0.0.1';
+// A request that came through a tunnel or proxy on this machine looks local but is not: those add forwarding headers.
+export const isLocal = req => isLoopback(req.socket.remoteAddress) && !['x-forwarded-for', 'cf-connecting-ip', 'x-real-ip', 'forwarded'].some(h => req.headers[h]);
 
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.svg': 'image/svg+xml', '.json': 'application/json', '.mp3': 'audio/mpeg' };
 
@@ -34,7 +36,7 @@ export function createHttpHandler({ game, net, board, rootDir, getPort = () => 0
       const r = game.rounds;
       return send(res, 200, {
         phase: r.phase, round: r.round, score: r.score, roundsToWin: game.cfg.roundsToWin, urls: lanUrls(getPort()),
-        config: { map: game.map.id, roundsToWin: game.cfg.roundsToWin, roundTime: game.cfg.roundTime, freezeTime: game.cfg.freezeTime, bombTime: game.cfg.bombTime, deadCam: game.cfg.deadCam }, paused: game.paused,
+        config: { map: game.map.id, roundsToWin: game.cfg.roundsToWin, roundTime: game.cfg.roundTime, freezeTime: game.cfg.freezeTime, bombTime: game.cfg.bombTime, deadCam: game.cfg.deadCam, botSkill: game.cfg.botSkill }, paused: game.paused,
         players: [...game.players.values()].map(p => ({ id: p.id, name: p.name, team: p.team, kills: p.kills, deaths: p.deaths, money: p.money, alive: p.alive, bot: !!p.bot })),
       });
     }
@@ -60,7 +62,7 @@ export function createHttpHandler({ game, net, board, rootDir, getPort = () => 0
       let pathname;
       try { pathname = decodeURIComponent(new URL(req.url, 'http://x').pathname); } catch { return send(res, 404, 'Not found', 'text/plain'); }
       const isAdmin = pathname === '/admin' || pathname === '/screen' || pathname.startsWith('/api/admin/');
-      if (isAdmin && !isLoopback(req.socket.remoteAddress)) return send(res, 403, 'Admin is only available on the server machine', 'text/plain');
+      if (isAdmin && !isLocal(req)) return send(res, 403, 'Admin is only available on the server machine', 'text/plain');
       if (pathname === '/') return sendFile(res, path.join(pub, 'index.html'));
       if (pathname === '/admin') return sendFile(res, path.join(pub, 'admin.html'));
       if (pathname === '/screen') return sendFile(res, path.join(pub, 'screen.html'));

@@ -121,6 +121,16 @@ export function createAudio() {
         speech.cancel(); speech.speak(u);
       } catch { /* no voice on this machine */ }
     },
+    // Lighting up: the match, then the smoker's line in the browser's German voice.
+    smoke(text) {
+      said = text;
+      safe(() => { burst({ dur: 0.06, type: 'bandpass', f0: 3200, q: 2, gain: 0.5 }); burst({ dur: 0.35, f0: 1800, f1: 500, gain: 0.18, delay: 0.07 }); })();
+      try {
+        const speech = window.speechSynthesis; if (!speech || volume <= 0) return;
+        const u = new SpeechSynthesisUtterance(text); u.lang = 'de-DE'; u.rate = 0.85; u.pitch = 0.5; u.volume = Math.min(1, volume);
+        speech.cancel(); speech.speak(u);
+      } catch { /* no voice on this machine */ }
+    },
     setAnnouncer(on) { announcer = on; },
     get said() { return said; },
     hit: safe(headshot => {

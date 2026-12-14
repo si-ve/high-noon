@@ -159,8 +159,8 @@ export function stages(ctx) {
       // Shots and explosions keep arriving while the tab is in the background and nothing is drawn.
       const boom = n => A.evaluate(count => window.__shoot.feed(Array.from({ length: count }, () => ({ type: 'explode', pos: [0, 1, 0] }))), n);
       await sleep(1000);
-      const hidden = await A.evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); window.__shoot.feed(Array.from({ length: 100 }, () => ({ type: 'explode', pos: [0, 1, 0] }))); const n = window.__shoot.state().render.effects; delete document.hidden; return n; });
-      check(hidden === 0, 'no effects may pile up in a hidden tab, got ' + hidden);
+      const added = await A.evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); const before = window.__shoot.state().render.effects; window.__shoot.feed(Array.from({ length: 100 }, () => ({ type: 'explode', pos: [0, 1, 0] }))); const n = window.__shoot.state().render.effects - before; delete document.hidden; return n; });
+      check(added <= 0, 'no effects may pile up in a hidden tab, got ' + added);      // the train may still be smoking from before
       const flood = await A.evaluate(() => { window.__shoot.feed(Array.from({ length: 400 }, () => ({ type: 'explode', pos: [0, 1, 0] }))); return window.__shoot.state().render.effects; });
       check(flood <= 200, 'effects must be capped, got ' + flood);
     }],
@@ -222,7 +222,7 @@ export function stages(ctx) {
       check(game.players.get(ids.a).team === mate.team, 'Carol is on the same team as Alice');
       Object.assign(game.players.get(ids.a), { x: -16, y: 0, z: 0.5, vx: 0, vz: 0 }); Object.assign(mate, { x: -12, y: 0, z: 0.5, vx: 0, vz: 0, yaw: 1.5708 });
       await A.evaluate(() => window.__shoot.input({ yaw: -1.5708, pitch: -0.12 })); await sleep(600);
-      await A.evaluate(() => window.__shoot.key('KeyZ'));
+      await A.evaluate(() => window.__shoot.key('KeyT'));
       await until(async () => (await st(A)).render.marks === 1, 2000, 'ping marker');
       game.shout(mate.id, 1);
       await until(async () => /Carol: Cover me!/.test((await st(A)).hud.chat), 2000, 'teammate shout on screen');

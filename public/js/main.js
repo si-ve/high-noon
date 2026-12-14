@@ -10,7 +10,7 @@ import { createBuyMenu } from './buymenu.js';
 import { createAudio } from './audio.js';
 import { createMusic } from './music.js';
 import { createMinimap } from './minimap.js';
-import { createEndScreen, createSettings } from './overlays.js';
+import { createEndScreen, createSettings, keyRemap } from './overlays.js';
 import { createFreeCam } from './freecam.js';
 import { createLookPicker } from './lookpicker.js';
 import { createCalls, SHOUTS } from './calls.js';
@@ -21,7 +21,7 @@ import { createRecoil } from './recoil.js';
 import { announce, locate, lowHealth, materialAt, nearMiss } from './soundscape.js';
 import { mapById } from '../../shared/maps.js';
 import { yawToward } from '../../shared/physics.js';
-import { EYE_HEIGHT, PICKUP_RANGE, PHASE_RULES, TEAM_NAMES, TICK_DT, WALK_SPEED } from '../../shared/constants.js';
+import { EYE_HEIGHT, HORSE_REACH, HORSE_SEAT, HORSE_SMOKE_LINE, PICKUP_RANGE, PHASE_RULES, SMOKE_LINE, TEAM_NAMES, TICK_DT, WALK_SPEED } from '../../shared/constants.js';
 import { moveSpread, WEAPONS } from '../../shared/weapons.js';
 
 const $ = id => document.getElementById(id);
@@ -42,8 +42,13 @@ const lookPicker = createLookPicker($('look'));
 const calls = createCalls({ menu: $('shouts'), chat: $('chat'), guide: $('guide') });
 const tips = createTips($('tip'));
 const buyMenu = createBuyMenu($('buymenu'), { onBuy: item => S.conn?.send({ t: 'buy', item }) });
+let hudFromUrl = new URLSearchParams(location.search).get('hud');
 const settings = createSettings($('settings'), {
-  onChange: v => { input.setSensitivity(v.sensitivity); audio.setVolume(v.sfx); audio.setAnnouncer(v.announcer); music.setVolume(v.music); renderer.setFancy(v.fancy); },
+  onChange: v => {
+    input.setSensitivity(v.sensitivity); audio.setVolume(v.sfx); audio.setAnnouncer(v.announcer); music.setVolume(v.music); renderer.setFancy(v.fancy); renderer.setPost(v.post);
+    input.setBindings(keyRemap(v.keys)); $('fps').hidden = !v.fps;
+    hud.setStyle(hudFromUrl ?? v.hud); hudFromUrl = null;                 // the address picks the look once; after that the settings do
+  },
   onResume: () => input.lock(),
 });
 addEventListener('resize', () => renderer.resize());
@@ -59,13 +64,13 @@ const BUY_ERRORS = {
   'not-buy-time': 'Buying is only possible during buy time and warm-up', 'not-alive': 'You are dead', 'unknown-item': 'Unknown item', 'in-duel': 'Not during a duel',
 };
 const nameOf = id => S.roster.find(p => p.id === id)?.name ?? '?';
-const weaponName = id => ({ bomb: 'Dynamite bundle', keg: 'Powder keg', gatling: 'Gatling gun', train: 'Train' }[id] ?? WEAPONS[id]?.name ?? id);
+const weaponName = id => ({ bomb: 'Dynamite bundle', keg: 'Powder keg', gatling: 'Gatling gun', train: 'Train', horse: 'Horse' }[id] ?? WEAPONS[id]?.name ?? id);
 const dist = p => Math.hypot(p[0] - S.cam[0], p[1] - S.cam[1], p[2] - S.cam[2]);
 const heard = p => locate(S.camYaw, S.cam, p);      // which side a sound comes from
 function useMap(id) {
   if (id === level.id) return;
   level = mapById(id);
-  renderer.buildMap(level); minimap = createMinimap($('minimap'), level); audio.setTown(level.id === 'gulch');
+  renderer.buildMap(level); minimap = createMinimap($('minimap'), level); audio.setTown(level.id === 'gulch'); freecam.setBounds(level.size);
   S.pings.clear();
 }
 function announcerView() {
@@ -103,6 +108,10 @@ function handleEvent(e) {
       calls.line(e.id === S.id ? 'You' : nameOf(e.id), text); renderer.say(e.id, text); audio.shout(e.n);
       break;
     }
+    case 'smoke':
+      if (e.horse !== undefined) { calls.line('Gaul', `🚬 ${HORSE_SMOKE_LINE}`); renderer.horseSmoke(e.horse, HORSE_SMOKE_LINE); audio.smoke(HORSE_SMOKE_LINE); break; }
+      calls.line(e.id === S.id ? 'You' : nameOf(e.id), `🚬 ${SMOKE_LINE}`); renderer.say(e.id, SMOKE_LINE); renderer.smoke(e.id, e.id === S.id); audio.smoke(SMOKE_LINE);
+      break;
     case 'phase':
       if (e.phase === 'freeze') { hud.center(S.team === 'outlaws' ? 'Buy time! Then plant the dynamite' : 'Buy time! Then guard the middle', 4); hud.setDeathInfo(''); endScreen.hide(); }
       else if (e.phase === 'live') { hud.center('Draw!', 1.5); audio.roundStart(); }
@@ -146,14 +155,14 @@ function handleEvent(e) {
     }
     case 'throw': audio.shot('dynamite', 0); break;
     case 'hit':
-      if (e.attacker === S.id) { hud.hitMarker(); audio.hit(e.headshot); }
+      if (e.attacker === S.id) { hud.hitMarker(e.damage, e.headshot); audio.hit(e.headshot); }
       if (e.target === S.id) {
         const angle = e.from ? hitAngle(input.look().yaw, predictor.body, e.from) : null;
         hud.damaged(e.damage, angle); renderer.shake(0.35); audio.pain();
       }
       break;
     case 'explode': renderer.explosion(e.pos); audio.explosion(dist(e.pos), heard(e.pos)); renderer.shake(Math.max(0, 0.8 - dist(e.pos) / 20)); break;
-    case 'reload': if (e.id === S.id) audio.reload(); break;
+    case 'reload': if (e.id === S.id) audio.reload(); else renderer.noteReload(e.id); break;
     case 'kill': {
       if (e.headshot) { renderer.noteHeadshot(e.victim); if (e.killer === S.id) audio.ding(); }
       if (e.killer === S.id && e.victim !== S.id) {
@@ -276,9 +285,12 @@ input.onKey((code, isDown) => {
   if (endScreen.isOpen() && (code === 'Enter' || code === 'Escape' || code === 'Space')) { endScreen.hide(); return true; }
   if (code === 'KeyM') { requestTeamSwitch(); return true; }
   // KeyY as well: on a German keyboard the key labelled Z sits there.
-  if (code === 'KeyZ' || code === 'KeyY' || code === 'MouseMiddle') { if (S.snap?.me.alive) S.conn.send({ t: 'ping' }); return true; }
+  if (code === 'KeyZ' || code === 'KeyY') { if (S.snap?.me.alive) S.conn.send({ t: 'smoke' }); return true; }
+  if (code === 'KeyT' || code === 'MouseMiddle') { if (S.snap?.me.alive) S.conn.send({ t: 'ping' }); return true; }
   if (code === 'KeyV') { if (S.snap?.me.alive) calls.toggleMenu(); return true; }
   if (code === 'KeyH') { calls.toggleGuide(); return true; }
+  if (code === 'F9') { settings.set('fps', !settings.values().fps); return true; }
+  if (code === 'F8') { const next = hud.nextStyle(); settings.set('hud', next); hud.center(`HUD: ${next}`, 1.5); return true; }
   if (code === 'KeyG') { if (S.snap?.me.alive && S.phase === 'lobby') S.conn.send({ t: 'duel' }); else hud.center('Duels are for the warm-up', 2); return true; }
   if (code === 'KeyX') { if (S.snap?.me.alive) { if (S.snap.me.lasso) S.conn.send({ t: 'lasso' }); else hud.center('No lasso – buy one with B', 2); } return true; }
   if (code === 'KeyF' && canFly()) { freecam.toggle(S.cam); return true; }
@@ -343,6 +355,7 @@ function prompts(me, bomb) {
   const gun = me.alive && (me.weapons.rifle || me.weapons.shotgun) && S.snap.drops.find(d => Math.hypot(b.x - d.x, b.z - d.z) <= PICKUP_RANGE);
   if (gun && !out.prompt) out.prompt = `E: take the ${WEAPONS[gun.weapon].name}`;
   if (me.gatling) out.prompt = me.gatling.cooling ? 'Gatling cooling down… · E: leave it' : `Gatling: ${me.gatling.rounds} rounds · E: leave it`;
+  else if (me.alive && !me.riding && !out.prompt && S.snap.horses?.some(h => h.by === null && Math.hypot(b.x - h.x, b.z - h.z) <= HORSE_REACH && Math.abs(b.y - h.y) < 0.8)) out.prompt = 'E: ride the horse · E again to get off';
   else if (me.alive && !out.prompt && level.gatlings?.some((g, i) => S.snap.gatlings[i]?.by === null && Math.hypot(b.x - g.x, b.z - g.z) <= 1.6 && Math.abs(b.y - g.y) < 0.6)) out.prompt = 'E: man the Gatling gun';
   return out;
 }
@@ -359,13 +372,14 @@ function playAmbientSounds(dt, me, others, bomb) {
   audio.ambient(dt, S.cam);
   const walkers = [...others].filter(([id, q]) => id !== S.id && q.alive && q.moving).map(([id, q]) => [id, dist([q.x, q.y + 1, q.z])]);
   const b = predictor.body, speed = Math.hypot(b.vx, b.vz);
+  const mounted = id => (id === S.id ? me.riding : others.get(id)?.riding);
   if (me.alive && b.onGround && speed > 3.5) walkers.push([S.id, 0]);      // sneaking is silent
   for (const [id, d] of walkers) {
     const left = (S.stepTimers.get(id) ?? 0) - dt;
     if (left <= 0) {
       const who = id === S.id ? predictor.body : others.get(id);
-      audio.footstep(d, indoors(who), id === S.id ? undefined : heard([who.x, who.y, who.z])); if (id === S.id) audio.spur();
-      S.stepTimers.set(id, 0.4);
+      audio.footstep(d, indoors(who), id === S.id ? undefined : heard([who.x, who.y, who.z])); if (id === S.id && !mounted(id)) audio.spur();
+      S.stepTimers.set(id, mounted(id) ? (S.hoof = !S.hoof) ? 0.11 : 0.24 : 0.4);            // hooves: da-dum, da-dum
     } else S.stepTimers.set(id, left);
   }
   if (bomb.state === 'planted') {
@@ -378,9 +392,18 @@ function playAmbientSounds(dt, me, others, bomb) {
 const stepper = createStepper(step, TICK_DT);
 const advance = () => stepper.pump(performance.now(), S.connected && !!S.snap && !document.hidden);      // a hidden tab stays quiet
 setInterval(advance, TICK_DT * 500);
+// Frames per second in the corner (F9 hides it), averaged over half a second.
+let fpsFrames = 0, fpsSince = performance.now();
+function countFrame(now) {
+  fpsFrames++;
+  if (now - fpsSince < 500) return;
+  if (!$('fps').hidden) $('fps').textContent = `${Math.round(fpsFrames * 1000 / (now - fpsSince))} FPS`;
+  fpsFrames = 0; fpsSince = now;
+}
 
 function frame(now) {
   requestAnimationFrame(frame);
+  countFrame(now);
   const dt = Math.min(0.1, (now - last) / 1000); last = now;
   const between = advance();
   if (S.connected && S.snap) {
@@ -401,7 +424,8 @@ function frame(now) {
   let spectating = '';
   if (me && me.alive) {
     const b = predictor.body, p = S.prevPos ?? b, f = between, look = input.look();
-    S.cam = [p.x + (b.x - p.x) * f, p.y + (b.y - p.y) * f + EYE_HEIGHT, p.z + (b.z - p.z) * f];
+    const seat = me.riding ? HORSE_SEAT : 0; S.seat = (S.seat ?? 0) + (seat - (S.seat ?? 0)) * Math.min(1, dt * 10);        // swing up into the saddle
+    S.cam = [p.x + (b.x - p.x) * f, p.y + (b.y - p.y) * f + EYE_HEIGHT + S.seat, p.z + (b.z - p.z) * f];
     renderer.setSway(Math.min(1, me.tipsy / 2));
     renderer.setCamera(S.cam[0], S.cam[1], S.cam[2], look.yaw, look.pitch); S.camYaw = look.yaw;
     renderer.setViewModel(me.gatling ? null : me.drinking ? 'bottle' : me.current);
@@ -417,14 +441,18 @@ function frame(now) {
     if (freecam.on && canFly()) {
       const look = input.look(); S.cam = freecam.move(input.moveKeys(), look.yaw, look.pitch, dt);
       renderer.setCamera(S.cam[0], S.cam[1], S.cam[2], look.yaw, look.pitch); S.camYaw = look.yaw; spectating = 'Free camera – F to follow your team again';
-    } else if (t) { S.cam = [t.x, t.y + EYE_HEIGHT, t.z]; S.camYaw = t.yaw; renderer.setCamera(t.x, t.y + EYE_HEIGHT, t.z, t.yaw, t.pitch); spectating = `Spectating ${nameOf(watching)} – click for next${S.snap.deadCam && S.phase !== 'lobby' ? ', F to fly' : ''}`; }
+    } else if (t) { const ey = t.y + EYE_HEIGHT + (t.riding ? HORSE_SEAT : 0); S.cam = [t.x, ey, t.z]; S.camYaw = t.yaw; renderer.setCamera(t.x, ey, t.z, t.yaw, t.pitch); spectating = `Spectating ${nameOf(watching)} – click for next${S.snap.deadCam && S.phase !== 'lobby' ? ', F to fly' : ''}`; }
     else {
       const o = level.overview; S.cam = o.pos; renderer.setCamera(o.pos[0], o.pos[1], o.pos[2], o.yaw, o.pitch);
       if (me && S.phase !== 'lobby') spectating = 'Waiting for the next round';
       else if (me && !me.alive) spectating = 'Back in a moment…';
     }
   }
+  renderer.setHorses(S.snap?.horses, id => (id === S.id ? (me?.alive ? { x: S.cam[0], y: S.cam[1] - EYE_HEIGHT - (S.seat ?? 0), z: S.cam[2], yaw: input.look().yaw, onGround: predictor.body.onGround, duck: Math.max(aiming() ? 1 : 0, Math.min(1, (-input.look().pitch - 0.08) / 0.4)) } : null) : others.get(id) ?? null), dt);
   if (me) {
+    hud.calm(me.alive ? me.calm : 0);
+    if (S.wasRiding && !me.riding && me.alive && S.phase !== 'freeze' && performance.now() - (S.usedAt ?? 0) > 700) hud.center('Too low for a rider – you got off', 2.5);
+    S.wasRiding = me.riding; if (input.using()) S.usedAt = performance.now();
     const bomb = S.snap.bomb;
     playAmbientSounds(dt, me, others, bomb);
     audio.heartbeat(dt, lowHealth(me.hp, me.alive));
@@ -443,7 +471,7 @@ function frame(now) {
     $('paused').hidden = !S.snap.paused;
     hud.showScoreboard(S.tabDown && !endScreen.isOpen(), S.roster, S.snap.score);
     const duel = S.snap.showdown?.ids;
-    minimap.draw({ train: S.snap.train, me: { ...predictor.body, alive: me.alive }, myYaw: input.look().yaw, myId: S.id, myTeam: S.team, others, bomb, kegs: S.snap.kegs, pings: [...S.pings.values()], rival: duel?.includes(S.id) ? duel.find(id => id !== S.id) : null });
+    minimap.draw({ train: S.snap.train, me: { ...predictor.body, alive: me.alive }, myYaw: input.look().yaw, myId: S.id, myTeam: S.team, others, bomb, kegs: S.snap.kegs, pings: [...S.pings.values()], horses: (S.snap.horses ?? []).filter(h => h.by === null), rival: duel?.includes(S.id) ? duel.find(id => id !== S.id) : null });
   }
   renderer.render(dt);
 }

@@ -10,8 +10,11 @@ const errors = [];
 let stage = 'setup';
 const fail = reason => { console.log(`BROWSER FAIL: ${stage}: ${reason}`); process.exitCode = 1; };
 const check = (cond, msg) => { if (!cond) throw new Error(msg); };
+// The waits are written for a quick picture. The software renderer used here takes a quarter of a second a frame with
+// several pages open, so each gets three times as long (a wait still ends as soon as its condition holds).
+const PATIENCE = 3;
 async function until(fn, timeout = 8000, what = 'condition') {
-  const end = Date.now() + timeout; let v;
+  const end = Date.now() + timeout * PATIENCE; let v;
   while (Date.now() < end) { v = await fn(); if (v) return v; await sleep(50); }
   throw new Error('timeout waiting for ' + what);
 }

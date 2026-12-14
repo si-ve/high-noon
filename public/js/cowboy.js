@@ -62,16 +62,39 @@ function armParts(look, pose) {
       ...bone(h, [h[0] - Math.sign(h[0] || 1) * 0.02, h[1] + 0.05, h[2] - 0.03], 0.022, 0.015, SKIN, 6)];  // thumb
   });
 }
-const tubeZ = (r, length, color, x, y, z) => { const m = part(new THREE.CylinderGeometry(r, r, length, 12), color, x, y, z); m.rotation.x = Math.PI / 2; return m; };
+const tubeZ = (r, length, color, x, y, z) => { const m = part(new THREE.CylinderGeometry(r, r, length, 8), color, x, y, z); m.rotation.x = Math.PI / 2; return m; };
+const tubeX = (r, length, color, x, y, z) => { const m = part(new THREE.CylinderGeometry(r, r, length, 8), color, x, y, z); m.rotation.z = Math.PI / 2; return m; };
+const tilted = (m, rx) => { m.rotation.x = rx; return m; };
+const STEEL = '#3b3d42', BLUED = '#2b2e36', WOOD = '#7a4a25', GRAIN = '#946033';
+// What the others see in a cowboy's hands: the same guns as in first person, with fewer parts.
 const HELD = {
-  revolver: () => [tubeZ(0.022, 0.24, '#5a5e66', 0.35, 1.22, -0.5), tubeZ(0.042, 0.09, '#3b3d42', 0.35, 1.2, -0.36), ...bone([0.35, 1.17, -0.32], [0.35, 1.09, -0.28], 0.026, 0.028, '#7a4a25', 8)],
-  rifle: () => [tubeZ(0.022, 0.62, '#2b2e36', 0.1, 1.25, -0.63), tubeZ(0.018, 0.5, '#191a1e', 0.1, 1.2, -0.6), ...bone([0.1, 1.2, -0.64], [0.1, 1.2, -0.38], 0.028, 0.034, '#946033', 8),
-    box(0.07, 0.11, 0.24, '#c9a227', 0.1, 1.21, -0.22), ...bone([0.11, 1.19, -0.1], [0.15, 1.15, 0.18], 0.038, 0.062, '#7a4a25', 8)],
-  shotgun: () => [tubeZ(0.033, 0.6, '#2b2e36', 0.066, 1.25, -0.55), tubeZ(0.033, 0.6, '#2b2e36', 0.134, 1.25, -0.55), ...bone([0.1, 1.2, -0.56], [0.1, 1.2, -0.36], 0.036, 0.045, '#946033', 8),
-    box(0.12, 0.11, 0.16, '#6a6e77', 0.1, 1.21, -0.2), ...bone([0.11, 1.19, -0.1], [0.15, 1.14, 0.18], 0.042, 0.066, '#7a4a25', 8)],
-  knife: () => [box(0.015, 0.07, 0.3, '#d7dde2', 0.35, 1.16, -0.54), box(0.04, 0.11, 0.03, '#c9a227', 0.35, 1.15, -0.39), ...bone([0.35, 1.14, -0.38], [0.35, 1.14, -0.27], 0.022, 0.026, '#4a3320', 8)],
-  dynamite: () => [...[[-0.035, 0], [0.035, 0], [0, -0.05]].map(([x, z]) => part(new THREE.CylinderGeometry(0.036, 0.036, 0.28, 10), '#c0262a', 0.35 + x, 1.2, -0.37 + z)),
-    box(0.14, 0.04, 0.12, '#2a1a0e', 0.35, 1.24, -0.39)],
+  revolver: () => { const x = 0.35; return [
+    tubeZ(0.02, 0.25, '#5a5e66', x, 1.225, -0.5), tubeZ(0.012, 0.2, STEEL, x, 1.195, -0.47), box(0.012, 0.03, 0.02, STEEL, x, 1.252, -0.61),       // barrel, ejector rod, front sight
+    box(0.05, 0.085, 0.13, '#474b54', x, 1.2, -0.36), tubeZ(0.044, 0.09, STEEL, x, 1.2, -0.36),                                                // frame, cylinder
+    ...[0, 1, 2, 3, 4, 5].map(i => tubeZ(0.012, 0.094, '#202226', x + Math.cos(i * Math.PI / 3) * 0.028, 1.2 + Math.sin(i * Math.PI / 3) * 0.028, -0.36)),   // chambers
+    tilted(box(0.018, 0.05, 0.03, STEEL, x, 1.262, -0.285), -0.5), box(0.01, 0.012, 0.03, STEEL, x, 1.246, -0.3),                              // hammer, rear notch
+    tilted(box(0.042, 0.15, 0.065, WOOD, x, 1.115, -0.292), 0.35), box(0.046, 0.02, 0.07, BRASS, x, 1.05, -0.268),                             // grip, butt plate
+    tilted(box(0.008, 0.04, 0.012, STEEL, x, 1.14, -0.345), 0.3), box(0.012, 0.008, 0.07, BRASS, x, 1.118, -0.35), box(0.012, 0.035, 0.008, BRASS, x, 1.134, -0.385),   // trigger and guard
+  ]; },
+  rifle: () => { const x = 0.1; return [
+    tubeZ(0.02, 0.66, BLUED, x, 1.25, -0.66), tubeZ(0.017, 0.5, '#191a1e', x, 1.207, -0.6), box(0.01, 0.028, 0.016, STEEL, x, 1.278, -0.97), box(0.05, 0.05, 0.03, BLUED, x, 1.225, -0.83),   // barrel, magazine, sight, band
+    box(0.055, 0.06, 0.3, GRAIN, x, 1.19, -0.5), box(0.062, 0.105, 0.24, BRASS, x, 1.215, -0.22), box(0.064, 0.05, 0.1, STEEL, x, 1.235, -0.14),   // fore-end, receiver, bolt
+    tilted(box(0.016, 0.045, 0.026, STEEL, x, 1.285, -0.115), -0.5), box(0.03, 0.02, 0.04, STEEL, x, 1.275, -0.27),                               // hammer, rear sight
+    box(0.014, 0.012, 0.16, BRASS, x, 1.14, -0.17), box(0.014, 0.045, 0.012, BRASS, x, 1.16, -0.25), box(0.014, 0.05, 0.012, BRASS, x, 1.16, -0.09), tilted(box(0.008, 0.035, 0.01, STEEL, x, 1.16, -0.2), 0.3),   // lever loop, trigger
+    tilted(box(0.058, 0.09, 0.16, WOOD, x + 0.02, 1.185, -0.03), -0.22), tilted(box(0.06, 0.12, 0.26, WOOD, x + 0.04, 1.15, 0.14), -0.12), box(0.064, 0.13, 0.02, BRASS, x + 0.05, 1.135, 0.275),   // wrist, stock, butt plate
+  ]; },
+  shotgun: () => { const x = 0.1; return [
+    tubeZ(0.031, 0.62, BLUED, x - 0.033, 1.25, -0.56), tubeZ(0.031, 0.62, BLUED, x + 0.033, 1.25, -0.56), box(0.014, 0.014, 0.6, BLUED, x, 1.275, -0.56), box(0.012, 0.016, 0.012, BRASS, x, 1.29, -0.85),   // barrels, rib, bead
+    box(0.1, 0.055, 0.26, GRAIN, x, 1.2, -0.47), box(0.115, 0.1, 0.15, '#6a6e77', x, 1.225, -0.2), tubeX(0.012, 0.13, STEEL, x, 1.2, -0.27),       // fore-end, action, hinge pin
+    ...[-1, 1].map(k => tilted(box(0.016, 0.045, 0.024, STEEL, x + k * 0.033, 1.29, -0.135), -0.5)), box(0.02, 0.012, 0.05, STEEL, x, 1.282, -0.2),   // two hammers, top lever
+    box(0.014, 0.01, 0.1, STEEL, x, 1.15, -0.17), box(0.014, 0.035, 0.01, STEEL, x, 1.165, -0.22), ...[-0.012, 0.014].map(k => tilted(box(0.008, 0.032, 0.01, STEEL, x, 1.167, -0.17 + k), 0.3)),   // guard, two triggers
+    tilted(box(0.07, 0.09, 0.16, WOOD, x + 0.02, 1.18, -0.04), -0.22), tilted(box(0.072, 0.125, 0.27, WOOD, x + 0.04, 1.145, 0.14), -0.12), box(0.076, 0.135, 0.02, '#2a1a0e', x + 0.05, 1.13, 0.28),   // wrist, stock, pad
+  ]; },
+  knife: () => [box(0.012, 0.06, 0.26, '#d7dde2', 0.35, 1.16, -0.55), tilted(box(0.012, 0.045, 0.09, '#d7dde2', 0.35, 1.172, -0.7), 0.35), box(0.004, 0.01, 0.2, '#8a9299', 0.35, 1.18, -0.54),   // blade, clip point, fuller
+    box(0.05, 0.12, 0.025, BRASS, 0.35, 1.155, -0.405), box(0.036, 0.048, 0.12, '#4a3320', 0.35, 1.15, -0.335), box(0.04, 0.054, 0.02, BRASS, 0.35, 1.15, -0.27)],
+  dynamite: () => [...[[-0.035, 0], [0.035, 0], [0, -0.05]].flatMap(([x, z]) => [part(new THREE.CylinderGeometry(0.036, 0.036, 0.28, 8), '#c0262a', 0.35 + x, 1.2, -0.37 + z),
+    part(new THREE.CylinderGeometry(0.037, 0.037, 0.03, 8), '#e9dcc0', 0.35 + x, 1.33, -0.37 + z), part(new THREE.CylinderGeometry(0.004, 0.004, 0.08, 4), '#3a3a3a', 0.35 + x, 1.38, -0.37 + z)]),
+    box(0.15, 0.03, 0.13, '#2a1a0e', 0.35, 1.25, -0.39), box(0.15, 0.03, 0.13, '#2a1a0e', 0.35, 1.14, -0.39)],
 };
 // A weapon by itself, lying flat: what is left behind for somebody to pick up.
 export function droppedGun(weapon) {
@@ -171,16 +194,27 @@ export function prepareCowboys() {
 }
 export const builtShapes = () => cache.size;
 
+const ease = (from, to, k) => from + (to - from) * Math.min(1, k);
 // Call every frame: the stride fades in and out, and a standing man breathes.
-export function walk(model, moving, time) {
+// riding: astride a horse. reloading: 0..1 through a reload, when the gun goes down to the belt and back.
+export function walk(model, moving, time, { riding = false, reloading = 0 } = {}) {
   const d = model.userData, dt = Math.min(0.1, Math.max(0, time - (d.walkedAt ?? time - 0.016)));
   d.walkedAt = time;
-  d.gait += ((moving ? 1 : 0) - d.gait) * Math.min(1, dt * 9);
-  const phase = time * 10, [, thighL, shinL, thighR, shinR] = d.bones;
-  for (const [thigh, shin, p] of [[thighL, shinL, phase], [thighR, shinR, phase + Math.PI]]) {
-    thigh.rotation.x = Math.sin(p) * 0.6 * d.gait;
-    shin.rotation.x = -Math.max(0, Math.cos(p)) * 0.95 * d.gait;                // lifts the foot while the leg swings forward
+  d.gait = ease(d.gait, moving ? 1 : 0, dt * 9);
+  const seat = d.seat = ease(d.seat ?? 0, riding ? 1 : 0, dt * 9), stride = d.gait * (1 - seat), gallop = d.gait * seat;
+  const phase = time * 10 + (d.offset ??= (model.id % 7) * 0.9), [, thighL, shinL, thighR, shinR] = d.bones;      // not all in step
+  for (const [thigh, shin, p, side] of [[thighL, shinL, phase, -1], [thighR, shinR, phase + Math.PI, 1]]) {
+    thigh.rotation.x = Math.sin(p) * 0.6 * stride + 1.15 * seat;
+    thigh.rotation.z = side * 0.5 * seat;                                       // knees out round the horse
+    shin.rotation.x = -Math.max(0, Math.cos(p)) * 0.95 * stride - 1.0 * seat;    // lifts the foot while the leg swings forward
   }
-  d.upper.position.y = Math.abs(Math.sin(phase)) * 0.035 * d.gait - 0.015 * d.gait + Math.sin(time * 2) * 0.004 * (1 - d.gait);
-  d.upper.rotation.x = -0.06 * d.gait;                                          // leans into the walk
+  const bounce = Math.abs(Math.sin(phase)) * 0.035 * stride - 0.015 * stride + Math.abs(Math.sin(time * 8.5)) * 0.07 * gallop;
+  d.upper.position.y = bounce + Math.sin(time * 2 + d.offset) * 0.004 * (1 - d.gait);
+  d.upper.rotation.x = -0.06 * stride - 0.12 * gallop;                           // leans into the walk, or the gallop
+  d.upper.rotation.z = Math.sin(phase) * 0.015 * stride;
+  const dip = reloading > 0 ? Math.sin(Math.min(1, reloading) * Math.PI) : 0;
+  for (const name of ['arms', 'held']) {
+    const o = model.getObjectByName(name);
+    if (o) { o.position.set(0, -dip * 0.16, dip * 0.05); o.rotation.x = dip * 0.12; }
+  }
 }

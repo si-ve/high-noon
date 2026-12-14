@@ -59,6 +59,14 @@ export function shadeBases(geometry, factor = 0.7) {
   for (let i = 0; i < pos.count; i++) if (pos.getY(i) < 0.05) color.setXYZ(i, color.getX(i) * factor, color.getY(i) * factor, color.getZ(i) * factor);
 }
 
+// Where the lamps are: whatever solid thing on the map gives off light (still water only shimmers).
+export function lampsOf(root) {
+  const lamps = [];
+  root.updateMatrixWorld(true);
+  root.traverse(o => { if (o.isMesh && !o.material.transparent && o.material.emissive?.getHex()) lamps.push({ at: o.getWorldPosition(new THREE.Vector3()), color: o.material.emissive.clone() }); });
+  return lamps;
+}
+
 // Small helpers to build a baked shape out of coloured parts.
 export const part = (geometry, color, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(geometry, new THREE.MeshLambertMaterial({ color })); m.position.set(x, y, z); return m; };
 export function bakeParts(parts) {

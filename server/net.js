@@ -1,6 +1,6 @@
 import { WebSocketServer } from 'ws';
 import { parseClientMessage } from '../shared/protocol.js';
-import { isLoopback } from './http.js';
+import { isLocal } from './http.js';
 
 const JOIN_TIMEOUT_MS = 10000;
 const MAX_BUFFERED = 256 * 1024;
@@ -56,7 +56,7 @@ export function attachNet(httpServer, game, { heartbeatMs = 5000 } = {}) {
         if (!m) return;
         if (s.watching || s.joining) return;          // the big screen only listens
         if (s.id === null) {
-          if (m.t === 'watch' && isLoopback(req.socket.remoteAddress)) {
+          if (m.t === 'watch' && isLocal(req)) {
             s.watching = true; clearTimeout(s.timer); sendJson(ws, { t: 'roster', players: game.rosterList() }); return;
           }
           if (m.t !== 'join') return;
@@ -71,6 +71,7 @@ export function attachNet(httpServer, game, { heartbeatMs = 5000 } = {}) {
         else if (m.t === 'lasso') game.lasso(s.id);
         else if (m.t === 'duel') game.challenge(s.id);
         else if (m.t === 'shout') game.shout(s.id, m.n);
+        else if (m.t === 'smoke') game.smoke(s.id);
         else if (m.t === 'team') {
           const r = game.switchTeam(s.id, m.team);
           sendJson(ws, { t: 'teamResult', team: game.players.get(s.id)?.team, ...r });

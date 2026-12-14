@@ -16,12 +16,23 @@ export function createNav(map) {
       for (let j = 0; j < nz; j++) { const z = centre(i, j)[1]; if (z > b.min[2] - MARGIN && z < b.max[2] + MARGIN) free[i * nz + j] = 0; }
     }
   }
+  // Water (map.water) can be waded but is slow and open: a path only goes through it when there is no dry way.
+  const wet = new Uint8Array(nx * nz);
+  for (const [x0, x1, z0, z1] of map.water ?? []) {
+    for (let i = Math.max(0, Math.floor((x0 - minX) / CELL)); i < nx && centre(i, 0)[0] < x1; i++) { if (centre(i, 0)[0] <= x0) continue;
+      for (let j = Math.max(0, Math.floor((z0 - minZ) / CELL)); j < nz && centre(0, j)[1] < z1; j++) if (centre(0, j)[1] > z0) wet[i * nz + j] = 1; }
+  }
+  const WADE = 12;
   const cellOf = (x, z) => [Math.floor((x - minX) / CELL), Math.floor((z - minZ) / CELL)];
   const open = (i, j) => i >= 0 && j >= 0 && i < nx && j < nz && free[i * nz + j] === 1;
   const walkable = (x, z) => open(...cellOf(x, z));
+  const wading = (x, z) => { const [i, j] = cellOf(x, z); return i >= 0 && j >= 0 && i < nx && j < nz && wet[i * nz + j] === 1; };
   function clear(a, b) {
-    const d = Math.hypot(b[0] - a[0], b[1] - a[1]), steps = Math.max(1, Math.ceil(d / 0.2));
-    for (let s = 1; s <= steps; s++) if (!walkable(a[0] + (b[0] - a[0]) * s / steps, a[1] + (b[1] - a[1]) * s / steps)) return false;
+    const d = Math.hypot(b[0] - a[0], b[1] - a[1]), steps = Math.max(1, Math.ceil(d / 0.2)), dry = !(wading(...a) && wading(...b));
+    for (let s = 1; s <= steps; s++) {
+      const x = a[0] + (b[0] - a[0]) * s / steps, z = a[1] + (b[1] - a[1]) * s / steps;
+      if (!walkable(x, z) || (dry && wading(x, z))) return false;          // no short cut through the creek
+    }
     return true;
   }
   // The closest open cell, for positions that lean against something.
@@ -61,7 +72,7 @@ export function createNav(map) {
       for (const [di, dj, len] of DIRS) {
         const a = i + di, b = j + dj;
         if (!open(a, b) || (di && dj && (!open(i + di, j) || !open(i, j + dj)))) continue;    // no cutting corners
-        const next = a * nz + b, c = cost[at] + len;
+        const next = a * nz + b, c = cost[at] + len * (wet[next] ? WADE : 1);
         if (c >= cost[next]) continue;
         cost[next] = c; parent[next] = at;
         push([c + Math.hypot(a - goal[0], b - goal[1]), next]);

@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { builtShapes, freeCowboy, makeCowboy, prepareCowboys, walk } from '../public/js/cowboy.js';
 import { makeViewModels } from '../public/js/viewmodel.js';
 import { animateHorse, makeHorse } from '../public/js/horse.js';
-import { bakeStatic, part, shadeBases } from '../public/js/merge.js';
+import { bakeStatic, lampsOf, part, shadeBases } from '../public/js/merge.js';
 import { groundShadows } from '../public/js/ground.js';
 import { HEAD_BOTTOM, HEAD_HALF_WIDTH, PLAYER_HALF_WIDTH, PLAYER_HEIGHT } from '../shared/constants.js';
 import { MAP } from '../shared/map.js';
@@ -53,14 +53,44 @@ test('your own hands are rounded, within a sensible budget', () => {
   for (const [id, g] of Object.entries(vm.models)) assert.ok(triangles(g) <= 14000, `${id}: ${triangles(g)}`);
   assert.ok(triangles(vm.models.revolver.getObjectByName('hand-right')) > 1500, 'still box fingers');
 });
-test('a horse stands on the ground, costs three draw calls and moves its head and tail', () => {
-  const h = makeHorse('#6e4023');
-  assert.ok(meshes(h).length <= 3); assert.ok(triangles(h) <= 6000, `${triangles(h)}`);
+const seen = root => { const out = []; root.traverseVisible(o => { if (o.isMesh) out.push(o); }); return out; };
+const pose = (h, state, seconds = 12) => { const neck = [], tail = []; for (let t = 0; t < seconds; t += 0.05) { animateHorse(h, state, 0.05, t); neck.push(h.userData.neck.rotation.x); tail.push(h.userData.tail.rotation.z); } return { neck, tail }; };
+test('a horse stands on the ground, is cheap while it stands and looks alive', () => {
+  const h = makeHorse('#7a4a2a');
+  assert.ok(seen(h).length <= 3, `${seen(h).length} draw calls`); assert.ok(seen(h).reduce((n, m) => n + triangles(m), 0) <= 14000, `${seen(h).reduce((n, m) => n + triangles(m), 0)}`);
   h.updateMatrixWorld(true);
   assert.ok(Math.abs(new THREE.Box3().setFromObject(h).min.y) < 0.03);
-  const neck = h.getObjectByName('neck'), tail = h.getObjectByName('tail'), poses = new Set();
-  for (let t = 0; t < 10; t += 0.5) { animateHorse(h, t); poses.add(`${neck.rotation.x.toFixed(2)} ${tail.rotation.z.toFixed(2)}`); }
-  assert.ok(poses.size > 5);
+  const { tail } = pose(h, {});
+  assert.ok(new Set(tail.map(v => v.toFixed(1))).size > 2, 'the tail swishes');
+});
+test('a horse left to itself puts its head down to graze now and then, one on the move does not', () => {
+  const idle = pose(makeHorse(), { graze: true }, 40).neck;
+  assert.ok(Math.min(...idle) < -0.7, `head down ${Math.min(...idle)}`); assert.ok(Math.max(...idle) > -0.15, 'and up again');
+  assert.ok(Math.min(...pose(makeHorse(), { graze: true, speed: 8 }, 40).neck) > -0.4);
+  assert.ok(Math.min(...pose(makeHorse(), {}, 40).neck) > -0.4, 'a ridden or waiting horse only when asked');
+});
+test('in the saddle he sits astride and does not walk', () => {
+  const c = makeCowboy('outlaws'), bone = name => c.userData.bones.find(b => b.name === name);
+  const at = t => { walk(c, true, t, { riding: true }); return [bone('thigh-left'), bone('shin-left'), bone('thigh-right'), bone('shin-right')].map(b => [b.rotation.x, b.rotation.z]); };
+  let first; for (let t = 0; t < 1; t += 0.016) first = at(t);
+  const later = at(1.21);
+  assert.ok(first[0][0] > 0.8 && first[2][0] > 0.8, `thighs forward ${first[0][0]}`);
+  assert.ok(first[1][0] < -0.6 && first[3][0] < -0.6, `knees bent ${first[1][0]}`);
+  assert.ok(first[0][1] < -0.3 && first[2][1] > 0.3, 'knees out round the horse');
+  assert.deepEqual(later.map(v => v.map(n => n.toFixed(2))), first.map(v => v.map(n => n.toFixed(2))));
+  for (let t = 1.22; t < 2; t += 0.016) walk(c, false, t);
+  assert.ok(Math.abs(bone('thigh-left').rotation.z) < 0.01 && Math.abs(bone('thigh-left').rotation.x) < 0.02, 'off the horse he stands straight again');
+});
+test('reloading takes the gun down to the belt and brings it back', () => {
+  const c = makeCowboy('lawmen', 0, 0, 'rifle'), held = () => c.getObjectByName('held').position.y, arms = () => c.getObjectByName('arms').position.y;
+  walk(c, false, 0, { reloading: 0.5 }); assert.ok(held() < -0.1 && arms() < -0.1, `${held()}`);
+  walk(c, false, 0.1); assert.ok(Math.abs(held()) < 0.01 && Math.abs(arms()) < 0.01);
+});
+test('lamps glow, the faintly glowing water does not', () => {
+  const root = new THREE.Group(), lit = (opts, x) => { const m = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial({ emissive: '#ffb23c', ...opts })); m.position.set(x, 2, 0); root.add(m); };
+  lit({}, 3); lit({ transparent: true, opacity: 0.8 }, 9); root.add(new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial()));
+  const lamps = lampsOf(root);
+  assert.equal(lamps.length, 1); assert.deepEqual(lamps[0].at.toArray(), [3, 2, 0]);
 });
 test('walls get darker towards the ground', () => {
   const g = new THREE.Group(); g.add(part(new THREE.BoxGeometry(4, 3, 1), '#808080', 0, 1.5, 0));
@@ -81,4 +111,21 @@ test('every look is built before the match, so nobody new costs a frame', () => 
   for (const team of ['outlaws', 'lawmen']) for (let hat = 0; hat < 3; hat++) for (let scarf = 0; scarf < 5; scarf++)
     for (const w of ['revolver', 'rifle', 'shotgun', 'knife', 'dynamite', 'gatling']) makeCowboy(team, hat, scarf, w);
   assert.equal(builtShapes(), built);
+});
+test('the reins stay in the saddle whatever the neck does', () => {
+  for (const [name, how] of [['standing', {}], ['grazing', { graze: true }], ['ducking under the rider\'s aim', { duck: 1 }], ['galloping', { speed: 9 }]]) {
+    const horse = makeHorse();
+    for (let i = 0; i < 60; i++) animateHorse(horse, { speed: 0, ...how }, 0.1, Math.PI / 2 / 0.35);
+    horse.updateMatrixWorld(true);
+    horse.position.set(0, 0, 0);
+    let nearest = Infinity;
+    const horn = new THREE.Vector3(0.05, 1.68, -0.24), at = new THREE.Vector3(), rig = horse.userData.rig;
+    horn.applyMatrix4(rig.matrixWorld);                        // the saddle moves with the gait, and so must the rein
+    horse.traverseVisible(o => {
+      if (!o.isMesh) return;
+      const p = o.geometry.attributes.position;
+      for (let i = 0; i < p.count; i++) nearest = Math.min(nearest, at.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld).distanceTo(horn));
+    });
+    assert.ok(nearest < 0.013, `${name}: the reins end ${(nearest * 100).toFixed(0)} cm from the saddle horn`);
+  }
 });

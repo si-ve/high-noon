@@ -27,7 +27,20 @@ export function createEndScreen(root) {
   return api;
 }
 
-const DEFAULTS = { sensitivity: 1, sfx: 0.8, music: 0.5, fancy: true, announcer: true };
+const DEFAULTS = { sensitivity: 1, sfx: 0.8, music: 0.5, fancy: true, post: false, announcer: true, fps: true, hud: 'western', keys: {} };
+// What can be put on another key: [action, label, the key it has by default].
+export const ACTIONS = [
+  ['forward', 'Forward', 'KeyW'], ['back', 'Back', 'KeyS'], ['left', 'Left', 'KeyA'], ['right', 'Right', 'KeyD'], ['jump', 'Jump', 'Space'], ['sneak', 'Sneak', 'ShiftLeft'],
+  ['use', 'Use / ride', 'KeyE'], ['aim', 'Aim', 'KeyC'], ['reload', 'Reload', 'KeyR'], ['drink', 'Whiskey', 'KeyQ'], ['buy', 'Buy', 'KeyB'], ['mark', 'Mark', 'KeyT'],
+  ['smoke', 'Smoke', 'KeyZ'], ['shout', 'Shout', 'KeyV'], ['lasso', 'Lasso', 'KeyX'], ['duel', 'Duel', 'KeyG'], ['guide', 'Guide', 'KeyH'], ['team', 'Switch team', 'KeyM'],
+];
+const keyName = code => code.replace(/^Key|^Digit/, '').replace('ShiftLeft', 'Shift').replace('ShiftRight', 'Shift (right)').replace('ControlLeft', 'Ctrl').replace('AltLeft', 'Alt').replace(/^Arrow/, '');
+// The game only knows the default keys. This says which default key a pressed key stands for (a key given away means nothing).
+export function keyRemap(keys = {}) {
+  const now = Object.fromEntries(ACTIONS.map(([id, , def]) => [id, keys[id] ?? def])), used = new Set(Object.values(now)), map = {};
+  for (const [id, , def] of ACTIONS) { if (now[id] !== def) map[now[id]] = def; if (!used.has(def)) map[def] = 'Unbound'; }
+  return map;
+}
 export function createSettings(root, { onChange, onResume }) {
   let values = { ...DEFAULTS };
   try { values = { ...DEFAULTS, ...JSON.parse(localStorage.getItem('highnoon-settings') ?? '{}') }; } catch {}
@@ -39,15 +52,50 @@ export function createSettings(root, { onChange, onResume }) {
     input.addEventListener('input', () => { values[key] = Number(input.value); save(); onChange(values); });
     row.append(input); root.append(row);
   }
-  for (const [key, label] of [['fancy', 'Shadows and wood grain'], ['announcer', 'Announcer voice']]) {
+  const controls = {};
+  for (const [key, label] of [['fancy', 'Shadows and wood grain'], ['post', 'Glow and film colours (slower)'], ['announcer', 'Announcer voice'], ['fps', 'Show frame rate (F9)']]) {
     const row = el('label', label, 'check'), input = el('input');
     input.type = 'checkbox'; input.checked = values[key]; input.id = 'set-' + key; input.tabIndex = -1;
     input.addEventListener('change', () => { values[key] = input.checked; save(); onChange(values); input.blur(); });
-    row.append(input); root.append(row);
+    row.append(input); root.append(row); controls[key] = v => { input.checked = v; };
   }
+  {
+    const row = el('label', 'HUD style (F8)'), select = el('select'); select.id = 'set-hud'; select.tabIndex = -1;
+    for (const name of ['western', 'minimal']) { const o = el('option', name); o.value = name; select.append(o); }
+    select.value = values.hud;
+    select.addEventListener('change', () => { values.hud = select.value; save(); onChange(values); select.blur(); });
+    row.append(select); root.append(row); controls.hud = v => { select.value = v; };
+  }
+  // Keys: click one, then press the key it should be on. A key that was taken swaps with the one given up.
+  const keysBox = el('div', '', 'keys'); let waiting = null;
+  const bound = id => values.keys[id] ?? ACTIONS.find(a => a[0] === id)[2];
+  function drawKeys() {
+    keysBox.replaceChildren(...ACTIONS.map(([id, label]) => {
+      const b = el('button', waiting === id ? `${label}: press a key…` : `${label}: ${keyName(bound(id))}`, waiting === id ? 'key waiting' : 'key'); b.tabIndex = -1; b.type = 'button';
+      b.addEventListener('click', () => { waiting = waiting === id ? null : id; drawKeys(); });
+      return b;
+    }));
+  }
+  addEventListener('keydown', e => {
+    if (!waiting || root.hidden) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    if (e.code !== 'Escape' && !/^(Digit[1-4]|Tab|F\d+|KeyO|Meta|OS)/.test(e.code)) {
+      const other = ACTIONS.find(([id]) => id !== waiting && bound(id) === e.code);
+      if (other) values.keys[other[0]] = bound(waiting);
+      values.keys[waiting] = e.code;
+      for (const [id, , def] of ACTIONS) if (values.keys[id] === def) delete values.keys[id];
+      save(); onChange(values);
+    }
+    waiting = null; drawKeys();
+  }, true);
+  const resetKeys = el('button', 'Default keys', 'key reset'); resetKeys.tabIndex = -1; resetKeys.type = 'button';
+  resetKeys.addEventListener('click', () => { values.keys = {}; waiting = null; save(); onChange(values); drawKeys(); });
+  root.append(el('h3', 'Keys'), keysBox, resetKeys); drawKeys();
   const resume = el('button', 'Back to the game'); resume.tabIndex = -1;
   const api = {
     values: () => values,
+    set(key, value) { values[key] = value; controls[key]?.(value); save(); onChange(values); },
+    capturing: () => waiting !== null,
     open() { root.hidden = false; },
     close() { root.hidden = true; },
     toggle() { root.hidden = !root.hidden; },

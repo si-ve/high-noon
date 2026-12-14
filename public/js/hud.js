@@ -4,7 +4,17 @@ import { WEAPONS } from '../../shared/weapons.js';
 const $ = id => document.getElementById(id);
 const fmtTime = s => `${Math.floor(Math.ceil(s) / 60)}:${String(Math.ceil(s) % 60).padStart(2, '0')}`;
 
+// Two looks for the same HUD: the settings (or F8) switch between them, ?hud=western or ?hud=minimal picks one for this visit.
+const STYLES = ['western', 'minimal'];
+
 export function createHud() {
+  let hitSum = 0, hitAt = 0;
+  let style = STYLES[0];
+  function setStyle(name) {
+    style = STYLES.includes(name) ? name : STYLES[0];
+    $('hud').classList.remove(...STYLES); $('hud').classList.add(style);
+  }
+  setStyle(null);
   const cache = {};
   const set = (id, text) => { if (cache[id] !== text) { cache[id] = text; $(id).textContent = text; } };
   let posterTimer = 0, markTimer = 0, ammoKey = '';
@@ -40,8 +50,10 @@ export function createHud() {
     $('weapons').replaceChildren(...items);
   }
   return {
+    setStyle, nextStyle: () => STYLES[(STYLES.indexOf(style) + 1) % STYLES.length],
     update(v) {
       set('hp', v.alive ? `♥ ${v.hp}` : '☠ dead');
+      $('hp').style.setProperty('--hp', v.alive ? v.hp : 0); $('hp').classList.toggle('low', v.alive && v.hp <= 30);      // the bar under the number
       set('ammo', v.alive ? ammoText(v) : '');
       set('money', `$${v.money}`);
       set('timer', v.phase === 'lobby' ? '' : v.fuse !== null ? `🧨 ${fmtTime(v.fuse)}` : fmtTime(v.timeLeft));
@@ -98,7 +110,16 @@ export function createHud() {
       setTimeout(() => d.remove(), 5000);
     },
     killFeedLines: () => [...$('killfeed').children].map(c => c.textContent),
-    hitMarker() { const h = $('hitmarker'); h.classList.add('on'); setTimeout(() => h.classList.remove('on'), 120); },
+    // The cross on a hit, and what the hit took: numbers add up while they are still showing.
+    hitMarker(damage = 0, headshot = false) {
+      const h = $('hitmarker'); h.classList.add('on'); setTimeout(() => h.classList.remove('on'), 120);
+      if (!(damage > 0)) return;
+      const n = $('hitnum'), now = performance.now();
+      hitSum = now - hitAt < 900 ? hitSum + damage : damage; hitAt = now;
+      n.textContent = `${Math.round(hitSum)}`; n.classList.toggle('head', headshot);
+      n.classList.remove('on'); void n.offsetWidth; n.classList.add('on');
+    },
+    calm(seconds) { const c = $('calm'); c.hidden = !(seconds > 0); if (seconds > 0) c.textContent = `🚬 Steady hand ${Math.ceil(seconds)}s`; },
     setSpectating(text) { set('spectating', text); },
     showScoreboard(visible, roster, score) {
       const el = $('scoreboard'); el.hidden = !visible; if (!visible) return;

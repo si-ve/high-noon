@@ -1,6 +1,6 @@
 import {
   ABANDON_GRACE, BOMB_TIME, DEFUSE_TIME, EYE_HEIGHT, FREEZE_TIME, INPUT_QUEUE_MAX, MATCH_END_TIME, MAX_HP, MAX_INPUTS_PER_TICK,
-  FAN_INTERVAL, FAN_SPREAD, PHASE_RULES, PLANT_TIME, ROUND_END_TIME, ROUND_TIME, ROUNDS_TO_WIN, SILENT_USE_TICKS, START_MONEY, TEAMS, TICK_DT,
+  BOT_SKILLS, CALM_SPREAD, FAN_INTERVAL, FAN_SPREAD, HORSE_SEAT, PHASE_RULES, RIDE_SPREAD, PLANT_TIME, ROUND_END_TIME, ROUND_TIME, ROUNDS_TO_WIN, SILENT_USE_TICKS, START_MONEY, TEAMS, TICK_DT,
 } from '../shared/constants.js';
 import { MAP } from '../shared/map.js';
 import { MAPS } from '../shared/maps.js';
@@ -10,13 +10,14 @@ import { recordPositions, rewound } from './lagcomp.js';
 import { blastKegs, shootKegs } from './kegs.js';
 import { armShowdown, createShowdown, holdFire, resetShowdown, rewardShowdown, showdownView, tickShowdown } from './showdown.js';
 import { noteKill, resetWanted } from './wanted.js';
-import { ping, shout } from './teamwork.js';
+import { ping, shout, smoke } from './teamwork.js';
 import { computeAwards } from './awards.js';
 import { BOT_NAMES, newBrain, thinkBot } from './bots.js';
 import { finishDrink, resetDrink, startDrink } from './whiskey.js';
 import { randomSpot } from './warmup.js';
 import { dropGun, dropsView, tickDrops } from './drops.js';
 import { createGatlings, gatlingOf, gatlingView, tickGatlings, toggleGatling } from './gatling.js';
+import { createHorses, ducksOff, horseBoxes, horseOf, horsesView, tickHorses, toggleHorse } from './horses.js';
 import { createTrain, solidBoxes, tickTrain, trainView } from './train.js';
 import { throwLasso, tickRopes } from './lasso.js';
 import { challenge, duelDeath, endDuelFor, duelTargets, duelView, falseStart, inDuel, resetDuel, tickDuel } from './duel.js';
@@ -33,14 +34,14 @@ const ZERO_KEYS = Object.freeze({ f: false, b: false, l: false, r: false, j: fal
 
 export class Game {
   constructor({ config = {}, map = MAP, rng = Math.random } = {}) {
-    this.cfg = { roundsToWin: ROUNDS_TO_WIN, freezeTime: FREEZE_TIME, roundTime: ROUND_TIME, roundEndTime: ROUND_END_TIME, matchEndTime: MATCH_END_TIME, plantTime: PLANT_TIME, defuseTime: DEFUSE_TIME, bombTime: BOMB_TIME, deadCam: true, ...config };
+    this.cfg = { roundsToWin: ROUNDS_TO_WIN, freezeTime: FREEZE_TIME, roundTime: ROUND_TIME, roundEndTime: ROUND_END_TIME, matchEndTime: MATCH_END_TIME, plantTime: PLANT_TIME, defuseTime: DEFUSE_TIME, bombTime: BOMB_TIME, deadCam: true, botSkill: 'normal', ...config };
     this.map = map; this.rng = rng;
     this.brainRandom = rng === Math.random ? Math.random : () => rng();
     this.time = 0; this.tickCount = 0;
     this.rounds = createRoundState(this.cfg);
     this.players = new Map(); this.dynamites = new Map(); this.bomb = createBomb();
     this.showdown = createShowdown(); this.blownKegs = new Set(); this.drops = new Map(); this.nextDropId = 1; this.duel = null; this.challenges = new Map();
-    this.train = createTrain(); this.gatlings = createGatlings(map);
+    this.train = createTrain(); this.gatlings = createGatlings(map); this.horses = createHorses(map);
     this.departed = new Map(); this.paused = false;
     this.events = []; this.rosterDirty = false;
     this.onMatchEnd = null;                       // (everyone who played, winning team)
@@ -116,7 +117,7 @@ export class Game {
     const list = this.map.spawns[p.team];
     const mates = [...this.players.values()].filter(q => q.team === p.team);
     const s = spot ?? list[mates.indexOf(p) % list.length];
-    Object.assign(p, { nextPingAt: 0, nextShoutAt: 0, x: s[0], y: s[1], z: s[2], vx: 0, vy: 0, vz: 0, onGround: true, alive: true, hp: MAX_HP, pitch: 0, nextFireAt: 0, reloadUntil: 0, using: false, sneaking: false, fanning: false, roped: null, history: [] });
+    Object.assign(p, { nextPingAt: 0, nextShoutAt: 0, nextSmokeAt: 0, calmUntil: 0, nextCalmAt: 0, trampledUntil: 0, blocked: 0, riding: false, x: s[0], y: s[1], z: s[2], vx: 0, vy: 0, vz: 0, onGround: true, alive: true, hp: MAX_HP, pitch: 0, nextFireAt: 0, reloadUntil: 0, using: false, sneaking: false, fanning: false, roped: null, history: [] });
     resetDrink(p);
     p.yaw = yawToward(s[0], s[2], 0, 0);
     p.inputQueue.length = 0;
@@ -147,7 +148,7 @@ export class Game {
     if (map === this.map) return;
     this.map = map;
     this.dynamites.clear(); this.drops.clear(); this.blownKegs.clear(); resetDuel(this); resetBomb(this);
-    this.train = createTrain(); this.train.next += this.time; this.gatlings = createGatlings(map);
+    this.train = createTrain(); this.train.next += this.time; this.gatlings = createGatlings(map); this.horses = createHorses(map);
     for (const p of this.players.values()) { if (p.brain) p.brain = newBrain(); p.roped = null; resetLoadout(p); this.spawn(p); }
     this.rosterDirty = true;
   }
@@ -157,6 +158,7 @@ export class Game {
   }
   setConfig(changes) {
     if (changes?.deadCam !== undefined && typeof changes.deadCam !== 'boolean') return { ok: false, reason: 'invalid' };
+    if (changes?.botSkill !== undefined && !Object.hasOwn(BOT_SKILLS, changes.botSkill)) return { ok: false, reason: 'invalid' };
     const RANGES = { roundsToWin: [1, 30], roundTime: [30, 600], freezeTime: [3, 60], bombTime: [15, 120] };
     const wanted = Object.entries(RANGES).filter(([k]) => changes?.[k] !== undefined);
     if (wanted.some(([k, [lo, hi]]) => !Number.isInteger(changes[k]) || changes[k] < lo || changes[k] > hi)) return { ok: false, reason: 'invalid' };
@@ -167,6 +169,7 @@ export class Game {
     for (const [k] of wanted) this.cfg[k] = changes[k];
     if (changes?.map !== undefined) this.useMap(MAPS[changes.map]);
     if (changes?.deadCam !== undefined) this.cfg.deadCam = changes.deadCam;
+    if (changes?.botSkill !== undefined) this.cfg.botSkill = changes.botSkill;
     return { ok: true };
   }
   moveToTeam(id, team) {
@@ -212,6 +215,7 @@ export class Game {
   lasso(id) { const p = this.players.get(id); if (p) throwLasso(this, p); }
   challenge(id) { const p = this.players.get(id); if (p) challenge(this, p); }
   shout(id, n) { shout(this, id, n); }
+  smoke(id) { smoke(this, id); }
   drainEvents() { const e = this.events; this.events = []; return e; }
   roster() { this.rosterDirty = false; return this.rosterList(); }
   rosterList() {                                      // without marking the roster as sent
@@ -225,11 +229,11 @@ export class Game {
       phase: r.phase, timeLeft: Math.max(0, r.timeLeft), round: r.round, score: r.score, roundsToWin: this.cfg.roundsToWin,
       players: [...this.players.values()].map(p => ({
         id: p.id, team: p.team, alive: p.alive, x: p.x, y: p.y, z: p.z, yaw: p.yaw, pitch: p.pitch, weapon: gatlingOf(this, p) ? 'gatling' : p.current,
-        wanted: p.wanted, hat: p.hat, scarf: p.scarf,
+        wanted: p.wanted, hat: p.hat, scarf: p.scarf, riding: !!p.riding,
         moving: p.alive && !p.sneaking && p.onGround && (p.vx !== 0 || p.vz !== 0),
       })),
       dyn: [...this.dynamites.values()].map(d => ({ id: d.id, x: d.x, y: d.y, z: d.z })),
-      bomb: bombView(this, viewer), drops: dropsView(this), duel: duelView(this), train: trainView(this), gatlings: gatlingView(this),
+      bomb: bombView(this, viewer), drops: dropsView(this), duel: duelView(this), train: trainView(this), gatlings: gatlingView(this), horses: horsesView(this),
       showdown: showdownView(this), kegs: [...this.blownKegs],
     };
   }
@@ -244,7 +248,7 @@ export class Game {
       me: {
         id: me.id, team: me.team, alive: me.alive, hp: me.hp, money: me.money, current: me.current,
         weapons: JSON.parse(JSON.stringify(me.weapons)), reloading: me.reloadUntil > 0,
-        whiskey: me.whiskey, lasso: me.lasso, roped: !!me.roped, gatling: gun && { rounds: gun.rounds, cooling: gun.rounds <= 0 }, drinking: me.drinkUntil > 0, tipsy: Math.max(0, me.tipsyUntil - this.time),
+        whiskey: me.whiskey, lasso: me.lasso, roped: !!me.roped, riding: !!me.riding, calm: Math.max(0, (me.calmUntil ?? 0) - this.time), gatling: gun && { rounds: gun.rounds, cooling: gun.rounds <= 0 }, drinking: me.drinkUntil > 0, tipsy: Math.max(0, me.tipsyUntil - this.time),
         x: me.x, y: me.y, z: me.z, vx: me.vx, vy: me.vy, vz: me.vz, onGround: me.onGround,
       },
     };
@@ -264,12 +268,12 @@ export class Game {
         rewardShowdown(this, e.team);
         for (const p of this.players.values()) addMoney(p, roundPayout(p.team === e.team, this.rounds.lossStreak[p.team]));
       } else if (e.type === 'phase' && e.phase === 'lobby') {
-        this.dynamites.clear(); this.drops.clear(); this.gatlings = createGatlings(this.map);
+        this.dynamites.clear(); this.drops.clear(); this.gatlings = createGatlings(this.map); this.horses = createHorses(this.map);
         for (const p of this.players.values()) { resetLoadout(p); resetWanted(p); this.spawn(p); }
         resetBomb(this); resetShowdown(this); this.blownKegs.clear();
         this.rosterDirty = true;
       } else if (e.type === 'phase' && e.phase === 'freeze') {
-        this.dynamites.clear(); this.drops.clear(); this.gatlings = createGatlings(this.map);
+        this.dynamites.clear(); this.drops.clear(); this.gatlings = createGatlings(this.map); this.horses = createHorses(this.map);
         for (const p of this.players.values()) {
           if (!p.alive && !p.keepLoadout) resetLoadout(p);
           p.keepLoadout = false;
@@ -320,6 +324,7 @@ export class Game {
     tickDuel(this);
     tickDrops(this);
     tickGatlings(this);
+    tickHorses(this);
     tickTrain(this, dt);
     tickBomb(this, dt);
     tickShowdown(this);
@@ -344,7 +349,10 @@ export class Game {
       else if (p.holdover) cmd = { ...cmd, fire: false, alt: false };
       else if (!this.duel.drawn) return falseStart(this, p);
     }
-    if (used) toggleGatling(this, p);
+    if (used) {                                                           // E: off the horse, or onto the Gatling, or onto a horse
+      if (horseOf(this, p)) toggleHorse(this, p);
+      else { toggleGatling(this, p); if (!gatlingOf(this, p)) toggleHorse(this, p); }
+    }
     const gatling = gatlingOf(this, p);
     if (gatling) {                                                        // behind the Gatling: look around and fire, nothing else
       p.using = p.aiming = p.sneaking = false; p.viewTime = cmd.at;
@@ -354,8 +362,10 @@ export class Game {
     }
     if (cmd.slot > 0 && switchToSlot(p, cmd.slot)) p.drinkUntil = 0;     // switching puts the bottle away
     if (cmd.drink && rules.move) startDrink(this, p);
-    p.using = cmd.use === true; p.sneaking = cmd.keys.walk === true; p.aiming = cmd.aim === true;
+    p.using = cmd.use === true && !p.riding; p.sneaking = cmd.keys.walk === true && !p.riding; p.aiming = cmd.aim === true;
+    const before = p.riding ? { x: p.x, y: p.y, z: p.z, vx: p.vx, vy: p.vy, vz: p.vz, onGround: p.onGround } : null;
     movePlayer(p, rules.move && !inDuel(this, p) ? cmd.keys : ZERO_KEYS, p.yaw, TICK_DT, this.map.boxes);      // duellists stand their ground
+    if (before && rules.move) ducksOff(this, p, before, cmd.keys, p.yaw, TICK_DT);
     if (cmd.reload && startReload(p, this.time)) this.events.push({ type: 'reload', id: p.id });
     p.viewTime = cmd.at;
     if (cmd.alt && !p.altHeld && rules.fire && p.current === 'revolver' && p.reloadUntil === 0 && p.weapons.revolver?.mag > 0) p.fanning = true;
@@ -368,13 +378,13 @@ export class Game {
     if (!p.alive || !rules.fire || blocked || p.current !== 'revolver' || p.reloadUntil > 0 || !(p.weapons.revolver?.mag > 0)) { p.fanning = false; return; }
     this.tryFire(p, { extraSpread: FAN_SPREAD, interval: FAN_INTERVAL });
   }
-  eye(p) { return [p.x, p.y + EYE_HEIGHT, p.z]; }
+  eye(p) { return [p.x, p.y + EYE_HEIGHT + (p.riding ? HORSE_SEAT : 0), p.z]; }
   fireGatling(p, gun) {
     if (this.time < p.nextFireAt || gun.rounds <= 0 || holdFire(this)) return;
     if (--gun.rounds <= 0) gun.coolUntil = this.time + GATLING.coolTime;
     p.nextFireAt = this.time + GATLING.interval;
     const origin = this.eye(p);
-    const r = fireHitscan({ origin, yaw: p.yaw, pitch: p.pitch, weapon: GATLING, shooter: p, players: duelTargets(this, p, rewound(this, p.viewTime)), boxes: solidBoxes(this), rng: this.rng });
+    const r = fireHitscan({ origin, yaw: p.yaw, pitch: p.pitch, weapon: GATLING, shooter: p, players: duelTargets(this, p, rewound(this, p.viewTime)), boxes: [...solidBoxes(this), ...horseBoxes(this, p)], rng: this.rng });
     this.events.push({ type: 'shot', id: p.id, weapon: GATLING.id, from: origin, ends: r.ends });
     for (const h of r.hits) this.applyDamage(p, this.players.get(h.targetId), h.damage, h.headshot, GATLING.id);
     shootKegs(this, p, r.ends);
@@ -383,7 +393,10 @@ export class Game {
     let w = WEAPONS[p.current];
     if (!w || this.time < p.nextFireAt || p.reloadUntil > 0 || p.drinkUntil > 0 || holdFire(this)) return;
     if (p.aiming && (w.id === 'revolver' || w.id === 'shotgun')) w = { ...w, spread: w.spread / 2 };      // down the sights
-    const args = { origin: this.eye(p), yaw: p.yaw, pitch: p.pitch, weapon: w, shooter: p, players: duelTargets(this, p, rewound(this, p.viewTime)), boxes: solidBoxes(this), rng: this.rng, extraSpread: extraSpread + moveSpread(Math.hypot(p.vx, p.vz), p.onGround) };
+    const calm = this.time < (p.calmUntil ?? 0) ? CALM_SPREAD : 1, speed = Math.hypot(p.vx, p.vz);          // a cigarette steadies the hand
+    if (calm < 1 && w.spread) w = { ...w, spread: w.spread * calm };
+    const loose = (extraSpread + moveSpread(speed, p.onGround) + (p.riding ? RIDE_SPREAD * (speed > 3.5 ? 2.5 : 1) : 0)) * calm;
+    const args = { origin: this.eye(p), yaw: p.yaw, pitch: p.pitch, weapon: w, shooter: p, players: duelTargets(this, p, rewound(this, p.viewTime)), boxes: w.kind === 'hitscan' ? [...solidBoxes(this), ...horseBoxes(this, p)] : solidBoxes(this), rng: this.rng, extraSpread: loose };
     if (w.kind === 'throw') {
       const st = p.weapons[w.id]; if (!st || st.count <= 0) return;
       st.count--; if (st.count <= 0) { delete p.weapons[w.id]; switchToSlot(p, 2); }

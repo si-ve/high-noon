@@ -19,6 +19,7 @@ async function refresh() {
     $('urls').textContent = 'Players join at: ' + (s.urls.length ? s.urls.join('  or  ') : 'http://localhost:' + location.port);
     if (!editing) for (const f of FIELDS) $(f).value = s.config[f];
     $('deadCam').checked = s.config.deadCam;
+    if (document.activeElement !== $('botSkill')) $('botSkill').value = s.config.botSkill;
     if (document.activeElement !== $('map')) $('map').value = s.config.map;
     $('map').disabled = s.phase !== 'lobby';
     paused = s.paused; $('pause').textContent = paused ? 'Resume' : 'Pause';
@@ -41,6 +42,7 @@ $('start').onclick = () => post('start').then(r => { msg(r); refresh(); });
 $('stop').onclick = () => post('stop').then(() => { msg({ ok: true }); refresh(); });
 $('pause').onclick = () => post('pause', { on: !paused }).then(r => { msg(r); refresh(); });
 $('map').onchange = () => { post('config', { map: $('map').value }).then(r => { msg(r); refresh(); }); $('map').blur(); };
+$('botSkill').onchange = () => post('config', { botSkill: $('botSkill').value }).then(r => { msg(r); refresh(); });
 $('deadCam').onchange = () => post('config', { deadCam: $('deadCam').checked }).then(r => { msg(r); refresh(); });
 for (const b of document.querySelectorAll('[data-preset]')) b.onclick = () => post('config', PRESETS[b.dataset.preset]).then(r => { msg(r); editing = false; refresh(); });
 $('shuffle').onclick = () => post('shuffle').then(r => { msg(r); refresh(); });

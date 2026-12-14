@@ -88,6 +88,7 @@ export const MAP = {
   interiors,
   spawns: { outlaws, lawmen },
   overview: { pos: [0, 42, 38], yaw: 0, pitch: -0.95 },
+  horses: [{ x: -28, z: -9, yaw: -Math.PI / 2 }, { x: -28, z: 9, yaw: -Math.PI / 2 }, { x: 28, z: -9, yaw: Math.PI / 2 }, { x: 28, z: 9, yaw: Math.PI / 2 }],   // saddled and waiting near both camps (E to ride)
   site: { x: 0, z: 0, radius: 7 },   // where the dynamite bundle can be planted (under the water tower)
   duel: [[-23, -5.5], [-11, -5.5]],                                  // the two duellists' marks
   train: { z: -27.5, halfWidth: 1.1, height: 3, length: 16 },       // rails through the north back alley

@@ -6,8 +6,8 @@ export const TIPS = {
   defuse: 'The dynamite is planted: stand next to it and hold E.',
   whiskey: 'Hurt? Press Q to drink your whiskey (+50 health).',
   lasso: 'Look at an enemy and press X to throw your lasso.',
-  fan: 'Right-click with the revolver to fan the hammer: fast, but wild. Hold C to aim down the sights.',
-  team: 'Z (or middle click) marks a spot for your team. V shouts to them.',
+  fan: 'Right-click with the revolver to fan the hammer: fast, but wild. Hold C to aim down the sights, or tap C to keep them up.',
+  team: 'T (or middle click) marks a spot for your team. V shouts to them. Z lights a cigarette.',
   dead: "You're down. Click to watch another teammate, F to fly around.",
 };
 // The first tip that fits the situation and has not been shown.

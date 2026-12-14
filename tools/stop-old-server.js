@@ -1,17 +1,18 @@
-// Run by start-server.bat. A High Noon server that is still running is restarted or, if asked for, just ended
-// ("start-server.bat stop", or S at the question). Anything else using the port is named and left alone.
-// Exit code 3 tells the batch file not to start a server.
+// Run by the start scripts (start-server.bat, .sh, .command). A High Noon server that is still running is restarted
+// or, if asked for, just ended ("stop" after the script's name, or S at the question). Anything else using the port
+// is named and left alone. Exit code 3 tells the start script not to start a server.
 import { execFileSync } from 'node:child_process';
 import net from 'node:net';
 import readline from 'node:readline';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { DEFAULT_PORT } from '../shared/constants.js';
+import { unixHolders } from './port-holders.js';
 
 const port = Number(process.env.PORT) || DEFAULT_PORT;
 const NO_START = 3, ANSWER_TIME = 5000;
 const stopOnly = process.argv[2]?.toLowerCase() === 'stop';
 
-function holders() {
+function windowsHolders() {
   const query = `Get-NetTCPConnection -LocalPort ${port} -State Listen -ErrorAction SilentlyContinue | Select-Object -ExpandProperty OwningProcess -Unique`
     + ` | ForEach-Object { Get-CimInstance Win32_Process -Filter ('ProcessId=' + $_) } | Select-Object ProcessId, Name, CommandLine | ConvertTo-Json -Compress; exit 0`;
   const out = execFileSync('powershell', ['-NoProfile', '-Command', query], { encoding: 'utf8' }).trim();
@@ -46,7 +47,7 @@ function wantsStopOnly() {
   });
 }
 
-const found = process.platform === 'win32' ? holders() : [];
+const found = process.platform === 'win32' ? windowsHolders() : unixHolders(port);
 const page = found.length > 0 && await servesTheGame();
 const isOurs = p => page && /^node(\.exe)?$/i.test(p.Name) && /server[\\/]index\.js/.test(p.CommandLine ?? '');
 const ours = found.filter(isOurs);
@@ -58,5 +59,7 @@ for (const p of ours) {
   for (let i = 0; i < 50 && !await isFree(); i++) await sleep(100);
   console.log(`Stopped the server that was still running (PID ${p.ProcessId}).`);
 }
-if (stopOnly && !ours.length) console.log('No server is running.');
+// Another user's program, or a Linux with neither lsof nor ss.
+if (!found.length && !await isFree()) console.log(`Port ${port} is in use, but it cannot be seen by which program. Nothing was stopped.`);
+else if (stopOnly && !ours.length) console.log('No server is running.');
 if (end) process.exitCode = NO_START;

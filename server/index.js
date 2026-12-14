@@ -12,7 +12,7 @@ import { createLeaderboard } from './leaderboard.js';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 // Best first: the big screen puts the first address into its QR code.
-const VIRTUAL = /vethernet|virtualbox|vmware|vmnet|wsl|hyper-v|docker|tailscale|zerotier|vpn|^tap|^tun/i;
+const VIRTUAL = /vethernet|virtualbox|vmware|vmnet|wsl|hyper-v|docker|tailscale|zerotier|vpn|^tap|^u?tun|^wg|^virbr|^br-/i;
 const rank = (name, address) => (address.startsWith('169.254.') ? 3 : VIRTUAL.test(name) || address.startsWith('192.168.56.') ? 2 : /^(192\.168|10)\./.test(address) ? 0 : 1);
 
 export function lanUrls(port, interfaces = os.networkInterfaces()) {

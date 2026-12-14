@@ -9,7 +9,10 @@ A Counter-Strike-1.6-style team shooter in a western town, for team events. One 
 ## Host quick start
 
 1. Install [Node.js](https://nodejs.org) 20 or newer (24 is tested).
-2. In this folder, double-click `start-server.bat`, or run `npm install && npm start`.
+2. Start the server from this folder. The first start downloads two libraries, so it needs internet.
+   - **Windows:** double-click `start-server.bat`.
+   - **Mac:** double-click `start-server.command`.
+   - **Linux:** run `./start-server.sh` in a terminal.
 3. The console prints the join addresses, for example:
 
    ```
@@ -18,6 +21,12 @@ A Counter-Strike-1.6-style team shooter in a western town, for team events. One 
    Admin: http://localhost:3000/admin
    Big screen: http://localhost:3000/screen
    ```
+
+**Mac and Linux notes**
+
+- If the folder was copied there (USB stick, zip) rather than cloned with git, the scripts may not be allowed to run yet: `chmod +x start-server.sh start-server.command` once.
+- If macOS refuses to open `start-server.command` because it is from an unidentified developer, allow it under System Settings → Privacy & Security.
+- Allow incoming connections when macOS asks. On Linux with a firewall, open the port, e.g. `sudo ufw allow 3000/tcp`.
 
 ## How players join
 
@@ -136,7 +145,7 @@ Headshots do double damage. No friendly fire, except from powder kegs and the bi
 - Set the Wi-Fi network profile on the host laptop to **Private** (Settings → Network → your Wi-Fi → Network profile type).
 - **Guest Wi-Fi** networks often isolate devices from each other, so players cannot reach the host. Use the normal company network or turn on the host laptop's mobile hotspot.
 - Everybody must be on the same network as the host.
-- Double-clicking `start-server.bat` while a server is running asks what to do: Enter restarts it, S + Enter stops it (no answer restarts it after 5 s). `start-server.bat stop` stops it without asking. A match in progress is lost either way. If another program holds port 3000: `set PORT=3001` then `npm start`, and use the new port in the addresses.
+- Running a start script while a server is running asks what to do: Enter restarts it, S + Enter stops it (no answer restarts it after 5 s). `start-server.bat stop` (or `./start-server.sh stop`) stops it without asking. A match in progress is lost either way. If another program holds port 3000: on Windows `set PORT=3001` then `npm start`, on Mac and Linux `PORT=3001 ./start-server.sh`, and use the new port in the addresses.
 
 ## Development
 

@@ -19,3 +19,10 @@ test('the address of a real network card comes before those of virtual ones', ()
   assert.equal(urls[0], 'http://192.168.178.20:3000');
   assert.equal(urls.length, 4); assert.equal(urls.at(-1), 'http://169.254.3.4:3000');
 });
+test('on Mac and Linux, VPN and virtual machine adapters come after the Wi-Fi', () => {
+  const v4 = address => [{ family: 'IPv4', internal: false, address }];
+  const urls = lanUrls(3000, {
+    utun3: v4('10.8.0.2'), virbr0: v4('192.168.122.1'), 'br-1f2e': v4('192.168.49.1'), wg0: v4('10.0.0.2'), wlp2s0: v4('192.168.178.20'),
+  });
+  assert.equal(urls[0], 'http://192.168.178.20:3000');
+});

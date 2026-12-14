@@ -9,7 +9,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const windows = { skip: process.platform !== 'win32' && 'start-server.bat is Windows only', timeout: 30_000 };
+const limit = { timeout: 30_000 };
 
 // Every test uses a spare port, so a server running on 3000 is never touched.
 const listen = port => new Promise((resolve, reject) => {
@@ -52,29 +52,29 @@ async function stops(t, how) {
   return result;
 }
 
-test('a server that is still running is restarted unless told otherwise', windows, async t => {
+test('a server that is still running is restarted unless told otherwise', limit, async t => {
   const { code, stdout } = await stops(t);
   assert.match(stdout, /already running/);
   assert.equal(code, 0);
 });
 
-test('answering S stops the server and starts no new one', windows, async t => {
+test('answering S stops the server and starts no new one', limit, async t => {
   assert.equal((await stops(t, { answer: 's\n' })).code, 3);
 });
 
-test('"start-server.bat stop" ends the server without asking', windows, async t => {
+test('"start-server.bat stop" ends the server without asking', limit, async t => {
   const { code, stdout } = await stops(t, { args: ['stop'] });
   assert.doesNotMatch(stdout, /already running/);
   assert.equal(code, 3);
 });
 
-test('"stop" with no server running just says so', windows, async () => {
+test('"stop" with no server running just says so', limit, async () => {
   const { code, stdout } = await stopOld(await freePort(), { args: ['stop'] });
   assert.match(stdout, /No server is running/);
   assert.equal(code, 3);
 });
 
-test('another program on the port is left running', windows, async t => {
+test('another program on the port is left running', limit, async t => {
   // Same command line as ours, but it is not this game.
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'other-'));
   let other;
@@ -96,7 +96,7 @@ test('another program on the port is left running', windows, async t => {
   assert.equal(await isFree(port), false);
 });
 
-test('nothing is said when the port is free', windows, async () => {
+test('nothing is said when the port is free', limit, async () => {
   const { code, stdout } = await stopOld(await freePort());
   assert.equal(stdout, '');
   assert.equal(code, 0);

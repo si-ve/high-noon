@@ -26,7 +26,7 @@
 - [x] **T2 Animation (6–8)** `public/js/gunanim.js` (pure): `createGunAnim()` `.shot(weapon)`, `.update(dt, {weapon, reloading, moving, yawRate, pitchRate})` → pose.
       Ejected brass, smoke and flame flash in the renderer. Test: `test/gunanim.test.js`.
 - [x] **T3 Other cowboys, shadows, wood (9–10)** `cowboy.js`: two-part arms, held weapon follows `p.weapon`. `merge.js`: world UVs. Setting `fancy`. Test: `test/cowboy.test.js`.
-- [ ] **T4 Sound (21–25)** `public/js/soundscape.js` (pure): `locate(yaw, from, to)`, `nearMiss(from, end, head)`, `materialAt(point, boxes)`,
+- [x] **T4 Sound (21–25)** `public/js/soundscape.js` (pure): `locate(yaw, from, to)`, `nearMiss(from, end, head)`, `materialAt(point, boxes)`,
       `announce(event, view)`, `lowHealth(hp)`; `audio.js` gets panning, whiz, impacts, voice, heartbeat. Test: `test/soundscape.test.js`.
 - [ ] **T5 Aim, recoil, recap (11, 12, 15)** `protocol` `aim`; `public/js/recoil.js`; kill event carries `dist`, `killerHp`. Test: `test/gunplay.test.js`.
 - [ ] **T6 Pickups and wallbang (13, 14)** `server/drops.js`; `shared/map.js` marks `thin`; `combat.js` halves damage through it. Test: `test/gunplay.test.js`.

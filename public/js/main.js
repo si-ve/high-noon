@@ -16,6 +16,7 @@ import { createCalls, SHOUTS } from './calls.js';
 import { createTips } from './tips.js';
 import { chooseSpectateTarget, nextTarget } from './spectate.js';
 import { hitAngle, musicFor, nextSlot, roundText, streakText, surfaceNormal, timeOfDay } from './logic.js';
+import { announce, locate, lowHealth, materialAt, nearMiss } from './soundscape.js';
 import { MAP } from '../../shared/map.js';
 import { EYE_HEIGHT, PHASE_RULES, TEAM_NAMES, TICK_DT, WALK_SPEED } from '../../shared/constants.js';
 import { moveSpread, WEAPONS } from '../../shared/weapons.js';
@@ -37,14 +38,14 @@ const calls = createCalls({ menu: $('shouts'), chat: $('chat'), guide: $('guide'
 const tips = createTips($('tip'));
 const buyMenu = createBuyMenu($('buymenu'), { onBuy: item => S.conn?.send({ t: 'buy', item }) });
 const settings = createSettings($('settings'), {
-  onChange: v => { input.setSensitivity(v.sensitivity); audio.setVolume(v.sfx); music.setVolume(v.music); renderer.setFancy(v.fancy); },
+  onChange: v => { input.setSensitivity(v.sensitivity); audio.setVolume(v.sfx); audio.setAnnouncer(v.announcer); music.setVolume(v.music); renderer.setFancy(v.fancy); },
   onResume: () => input.lock(),
 });
 addEventListener('resize', () => renderer.resize());
 
 const S = {
   conn: null, id: null, team: null, name: null, snap: null, roster: [], phase: 'lobby', connected: false, lastAlive: false,
-  prevPos: null, spectateId: null, lastLook: { yaw: 0, pitch: 0 }, tabDown: false, cam: [0, 0, 0], stepTimers: new Map(), fuseTimer: 0, lastSnapAt: 0, matchWinner: null, streak: 0, lastKillAt: -1e9, pings: new Map(),
+  prevPos: null, spectateId: null, lastLook: { yaw: 0, pitch: 0 }, camYaw: 0, tabDown: false, cam: [0, 0, 0], stepTimers: new Map(), fuseTimer: 0, lastSnapAt: 0, matchWinner: null, streak: 0, lastKillAt: -1e9, pings: new Map(),
 };
 
 const WARMUP_TEXT = 'Warm-up – waiting for the host (B: free guns)';
@@ -55,6 +56,11 @@ const BUY_ERRORS = {
 const nameOf = id => S.roster.find(p => p.id === id)?.name ?? '?';
 const weaponName = id => ({ bomb: 'Dynamite bundle', keg: 'Powder keg' }[id] ?? WEAPONS[id]?.name ?? id);
 const dist = p => Math.hypot(p[0] - S.cam[0], p[1] - S.cam[1], p[2] - S.cam[2]);
+const heard = p => locate(S.camYaw, S.cam, p);      // which side a sound comes from
+function announcerView() {
+  const players = S.snap?.players ?? [];
+  return { team: S.team, myId: S.id, phase: S.phase, teams: new Map(players.map(p => [p.id, p.team])), alive: new Set(players.filter(p => p.alive).map(p => p.id)) };
+}
 const updateMusic = () => music.play(musicFor(S.connected ? S.phase : 'menu', S.matchWinner === S.team));
 
 function updateTeamButton() {
@@ -70,6 +76,7 @@ const canMove = () => !!S.snap?.me.alive && !S.snap.paused && PHASE_RULES[S.phas
 const canFly = () => !!S.snap && !S.snap.me.alive && S.phase !== 'lobby' && S.snap.deadCam;
 
 function handleEvent(e) {
+  const line = announce(e, announcerView()); if (line) audio.say(line);
   switch (e.type) {
     case 'matchStart': endScreen.hide(); break;
     case 'ping': S.pings.set(e.id, { pos: e.pos, until: performance.now() + 5000 }); renderer.ping(e.id, e.pos); audio.ping(); break;
@@ -102,11 +109,16 @@ function handleEvent(e) {
       } else if (e.weapon !== 'knife') {
         renderer.flashAt([0, 1, 2].map(i => e.from[i] + (first[i] - e.from[i]) / len * 0.7 - (i === 1 ? 0.35 : 0)));
       }
-      if (e.weapon !== 'knife') for (const end of e.ends) {
+      if (e.weapon !== 'knife') e.ends.forEach((end, i) => {
         renderer.tracer(from, end);
         const normal = surfaceNormal(end, MAP.boxes); if (normal) renderer.bulletHole(end, normal);
+        const material = i < 3 && materialAt(end, MAP.boxes); if (material) audio.impact(material, dist(end), heard(end));   // a few pellets are enough to hear
+      });
+      audio.shot(e.weapon, mine ? 0 : dist(e.from), mine ? undefined : heard(e.from));
+      if (!mine && e.weapon !== 'knife' && S.snap?.me.alive) {
+        const close = e.ends.map(end => nearMiss(e.from, end, S.cam)).find(Boolean);
+        if (close) audio.whiz(heard(close.point));
       }
-      audio.shot(e.weapon, mine ? 0 : dist(e.from));
       break;
     }
     case 'throw': audio.shot('dynamite', 0); break;
@@ -117,7 +129,7 @@ function handleEvent(e) {
         hud.damaged(e.damage, angle); renderer.shake(0.35); audio.pain();
       }
       break;
-    case 'explode': renderer.explosion(e.pos); audio.explosion(dist(e.pos)); renderer.shake(Math.max(0, 0.8 - dist(e.pos) / 20)); break;
+    case 'explode': renderer.explosion(e.pos); audio.explosion(dist(e.pos), heard(e.pos)); renderer.shake(Math.max(0, 0.8 - dist(e.pos) / 20)); break;
     case 'reload': if (e.id === S.id) audio.reload(); break;
     case 'kill': {
       if (e.headshot) { renderer.noteHeadshot(e.victim); if (e.killer === S.id) audio.ding(); }
@@ -140,7 +152,7 @@ function handleEvent(e) {
     case 'wanted': hud.poster(e.id === S.id ? 'YOU' : nameOf(e.id), e.amount); audio.whistle(); break;
     case 'bounty': hud.addKill(`★ ${nameOf(e.id)} collects the $${e.amount} bounty on ${nameOf(e.target)}`); if (e.id === S.id) audio.coins(); break;
     case 'drink': if (e.id === S.id) audio.gulp(); break;
-    case 'keg': renderer.explosion(e.pos); audio.explosion(dist(e.pos)); renderer.shake(Math.max(0, 0.7 - dist(e.pos) / 20)); break;
+    case 'keg': renderer.explosion(e.pos); audio.explosion(dist(e.pos), heard(e.pos)); renderer.shake(Math.max(0, 0.7 - dist(e.pos) / 20)); break;
     default: break;
   }
 }
@@ -282,7 +294,8 @@ function playAmbientSounds(dt, me, others, bomb) {
   for (const [id, d] of walkers) {
     const left = (S.stepTimers.get(id) ?? 0) - dt;
     if (left <= 0) {
-      audio.footstep(d, indoors(id === S.id ? predictor.body : others.get(id))); if (id === S.id) audio.spur();
+      const who = id === S.id ? predictor.body : others.get(id);
+      audio.footstep(d, indoors(who), id === S.id ? undefined : heard([who.x, who.y, who.z])); if (id === S.id) audio.spur();
       S.stepTimers.set(id, 0.4);
     } else S.stepTimers.set(id, left);
   }
@@ -315,7 +328,7 @@ function frame(now) {
     const b = predictor.body, p = S.prevPos ?? b, f = acc / TICK_DT, look = input.look();
     S.cam = [p.x + (b.x - p.x) * f, p.y + (b.y - p.y) * f + EYE_HEIGHT, p.z + (b.z - p.z) * f];
     renderer.setSway(Math.min(1, me.tipsy / 2));
-    renderer.setCamera(S.cam[0], S.cam[1], S.cam[2], look.yaw, look.pitch);
+    renderer.setCamera(S.cam[0], S.cam[1], S.cam[2], look.yaw, look.pitch); S.camYaw = look.yaw;
     renderer.setViewModel(me.drinking ? 'bottle' : me.current);
     const w = WEAPONS[me.current], turn = dt > 0 ? Math.atan2(Math.sin(look.yaw - S.lastLook.yaw), Math.cos(look.yaw - S.lastLook.yaw)) / dt : 0;
     renderer.setViewState({
@@ -328,8 +341,8 @@ function frame(now) {
     const t = watching != null ? others.get(watching) : null;
     if (freecam.on && canFly()) {
       const look = input.look(); S.cam = freecam.move(input.moveKeys(), look.yaw, look.pitch, dt);
-      renderer.setCamera(S.cam[0], S.cam[1], S.cam[2], look.yaw, look.pitch); spectating = 'Free camera – F to follow your team again';
-    } else if (t) { S.cam = [t.x, t.y + EYE_HEIGHT, t.z]; renderer.setCamera(t.x, t.y + EYE_HEIGHT, t.z, t.yaw, t.pitch); spectating = `Spectating ${nameOf(watching)} – click for next${S.snap.deadCam && S.phase !== 'lobby' ? ', F to fly' : ''}`; }
+      renderer.setCamera(S.cam[0], S.cam[1], S.cam[2], look.yaw, look.pitch); S.camYaw = look.yaw; spectating = 'Free camera – F to follow your team again';
+    } else if (t) { S.cam = [t.x, t.y + EYE_HEIGHT, t.z]; S.camYaw = t.yaw; renderer.setCamera(t.x, t.y + EYE_HEIGHT, t.z, t.yaw, t.pitch); spectating = `Spectating ${nameOf(watching)} – click for next${S.snap.deadCam && S.phase !== 'lobby' ? ', F to fly' : ''}`; }
     else {
       const o = MAP.overview; S.cam = o.pos; renderer.setCamera(o.pos[0], o.pos[1], o.pos[2], o.yaw, o.pitch);
       if (me && S.phase !== 'lobby') spectating = 'Waiting for the next round';
@@ -339,6 +352,7 @@ function frame(now) {
   if (me) {
     const bomb = S.snap.bomb;
     playAmbientSounds(dt, me, others, bomb);
+    audio.heartbeat(dt, lowHealth(me.hp, me.alive));
     const body = predictor.body;
     hud.update({
       spread: moveSpread(Math.hypot(body.vx, body.vz), body.onGround),
@@ -377,7 +391,7 @@ if (new URLSearchParams(location.search).has('debug')) {
       render: renderer.stats(),
       hud: Object.fromEntries([['health', 'hp'], ['money', 'money'], ['ammo', 'ammo'], ['timer', 'timer'], ['score', 'score'], ['center', 'center'], ['spectating', 'spectating'],
         ['chat', 'chat'], ['tip', 'tip'], ['streak', 'streak'], ['whiskey', 'whiskey'], ['poster', 'poster'], ['badge', 'team-badge'], ['round', 'round'], ['objective', 'objective'], ['prompt', 'prompt'], ['death', 'deathinfo']].map(([k, id]) => [k, $(id).textContent])),
-      buyMenuOpen: buyMenu.isOpen(), killFeed: hud.killFeedLines(), endScreenOpen: endScreen.isOpen(), settingsOpen: settings.isOpen(), guideOpen: calls.guideOpen(), shoutsOpen: calls.menuOpen(), music: music.state(),
+      said: audio.said, buyMenuOpen: buyMenu.isOpen(), killFeed: hud.killFeedLines(), endScreenOpen: endScreen.isOpen(), settingsOpen: settings.isOpen(), guideOpen: calls.guideOpen(), shoutsOpen: calls.menuOpen(), music: music.state(),
     }),
     join: name => join(name), setOverride: o => input.setOverride(o), key: code => input.press(code), feed: events => events.forEach(handleEvent),
   });

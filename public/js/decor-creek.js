@@ -8,12 +8,6 @@ const ROCK = ['#5e5046', '#6d6055', '#7d6f60'], FLAG = { west: '#c0392b', east: 
 function waterSheet(map) {
   const pos = [], y = 0.2;
   for (const [x0, x1, z0, z1] of map.water) pos.push(x0, y, z0, x0, y, z1, x1, y, z1, x0, y, z0, x1, y, z1, x1, y, z0);
-  // Under the bridges the creek runs on (nobody wades there: the deck carries them)
-  for (const [z0, z1] of map.bridges) {
-    const mid = (z0 + z1) / 2, cx = map.creek.bend(mid), hw = map.creek.reach(mid);
-    if (Math.abs(mid) < map.creek.island) continue;
-    pos.push(cx - hw, y, z0, cx - hw, y, z1, cx + hw, y, z1, cx - hw, y, z0, cx + hw, y, z1, cx + hw, y, z0);
-  }
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.computeVertexNormals();
   const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: '#3d8f93', transparent: true, opacity: 0.8, emissive: '#0c2a30', emissiveIntensity: 0.6 }));
   mesh.name = 'water'; return mesh;
@@ -50,7 +44,8 @@ export function buildCreekDecor(map) {
     const spans = island ? [[map.creek.bend(mid) - map.creek.reach(mid) - 1, -map.creek.island], [map.creek.island, map.creek.bend(mid) + map.creek.reach(mid) + 1]]
       : [[map.creek.bend(mid) - map.creek.reach(mid) - 1.2, map.creek.bend(mid) + map.creek.reach(mid) + 1.2]];
     for (const [a, b] of spans) {
-      for (let x = a; x < b; x += 0.42) box(g, 0.38, 0.06, z1 - z0 - 0.3, rnd() < 0.5 ? PLANK : '#8a6a40', x + 0.19, 0.03, mid);
+      for (let x = a; x < b; x += 0.42) box(g, 0.38, 0.06, z1 - z0 + 0.1, rnd() < 0.5 ? PLANK : '#8a6a40', x + 0.19, 0.03, mid);
+      for (const z of [z0 - 0.12, z1 + 0.12]) box(g, b - a, 0.34, 0.3, TIMBER, (a + b) / 2, 0.17, z);        // side logs: the water ends against them
       for (const z of [z0 + 0.1, z1 - 0.1]) {
         for (const x of [a, (a + b) / 2, b]) box(g, 0.2, 1.3, 0.2, TIMBER, x, 0.65, z);
         if (!island || a < 0) lamp(a, 1.5, z); else lamp(b, 1.5, z);

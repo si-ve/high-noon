@@ -19,7 +19,7 @@ import { createTips } from './tips.js';
 import { chooseSpectateTarget, nextTarget } from './spectate.js';
 import { deathRecap, hitAngle, musicFor, nextSlot, roundText, streakText, surfaceNormal, timeOfDay } from './logic.js';
 import { createRecoil } from './recoil.js';
-import { aimFriction, isTouchMode, touchText } from './touch.js';
+import { aimFriction, isTouchMode, needsHomeScreen, touchText } from './touch.js';
 import { createTouchControls } from './touch-controls.js';
 import { prompts } from './prompts.js';
 import { announce, locate, lowHealth, materialAt, nearMiss } from './soundscape.js';
@@ -31,6 +31,7 @@ import { moveSpread, WEAPONS } from '../../shared/weapons.js';
 const $ = id => document.getElementById(id);
 const TOUCH = isTouchMode(location.search, matchMedia('(pointer: coarse)').matches);      // a phone or tablet
 document.body.classList.toggle('touch', TOUCH);
+$('homescreen').hidden = !needsHomeScreen(navigator.userAgent, navigator.standalone || matchMedia('(display-mode: standalone)').matches);
 const renderer = createRenderer($('game'));
 let level = mapById('gulch');                                   // the map in play; the server says which
 renderer.buildMap(level);

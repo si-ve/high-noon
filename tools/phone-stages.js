@@ -10,18 +10,29 @@ export function stages(ctx) {
   const box = selector => P.evaluate(s => { const r = document.querySelector(s)?.getBoundingClientRect(); return r && r.width ? { x: r.x + r.width / 2, y: r.y + r.height / 2 } : null; }, selector);
   const tap = async (selector, id = 9) => { const at = await box(selector); check(at, 'no button ' + selector); await down(id, at.x, at.y); await sleep(60); await up(id); };
   const button = name => `#touch [data-act="${name}"]`;
-  // Whatever can be touched or must be read may not lie on top of each other, and nothing may hang off the screen.
-  const layout = () => P.evaluate(() => {
-    const shown = [...document.querySelectorAll('#touch [data-act], #weapons div, #hp, #ammo, #money, #minimap, #timer, #score')]
-      .filter(e => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden' && e.textContent.length + e.offsetWidth > 0)
-      .map(e => ({ name: e.dataset.act ?? e.id ?? 'slot', r: e.getBoundingClientRect() })).filter(e => e.r.width > 0);
+  // Whatever can be touched or must be read may not lie on top of each other or on the crosshair, hang into the notch or cut off its own text.
+  const layout = (notch = 0) => P.evaluate(notch => {
+    const shown = [...document.querySelectorAll('#touch [data-act], #weapons div, #hp, #ammo, #money, #team-badge, #fps, #minimap, #timer, #score, #round, #objective, #center, #team-switch, #tip')]
+      .filter(e => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden')
+      .map(e => ({ e, name: e.dataset.act || e.id || `slot ${e.dataset.slot}`, r: e.getBoundingClientRect() })).filter(e => e.r.width > 0);
+    const over = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 2 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 2;
+    const aim = { left: innerWidth / 2 - 14, right: innerWidth / 2 + 14, top: innerHeight / 2 - 14, bottom: innerHeight / 2 + 14 };
     const bad = [];
     for (const [i, a] of shown.entries()) {
-      if (a.r.left < 0 || a.r.top < 0 || a.r.right > innerWidth + 0.5 || a.r.bottom > innerHeight + 0.5) bad.push(`${a.name} off screen`);
-      for (const b of shown.slice(i + 1)) if (Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left) > 2 && Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top) > 2) bad.push(`${a.name} over ${b.name}`);
+      if (a.r.left < notch - 0.5 || a.r.top < 0 || a.r.right > innerWidth - notch + 0.5 || a.r.bottom > innerHeight + 0.5) bad.push(`${a.name} off screen`);
+      if (over(a.r, aim)) bad.push(`${a.name} over the crosshair`);
+      const text = document.createRange(); text.selectNodeContents(a.e);
+      const t = text.getBoundingClientRect();
+      if (a.e.closest('#weapons') && (t.top < a.r.top - 1 || t.bottom > a.r.bottom + 1 || t.left < a.r.left - 1 || t.right > a.r.right + 1)) bad.push(`${a.name} text cut off`);
+      for (const b of shown.slice(i + 1)) if (over(a.r, b.r)) bad.push(`${a.name} over ${b.name}`);
     }
     return bad;
-  });
+  }, notch);
+  // [what it is, width, height, notch at each side, home indicator]
+  const PHONES = [
+    ['iPhone in Safari', 852, 283, 59, 21], ['small iPhone in Safari', 812, 275, 50, 21], ['iPhone SE in Safari', 667, 325, 0, 0],
+    ['iPhone from the home screen', 852, 393, 59, 21], ['Pixel in Chrome', 886, 322, 0, 0], ['Pixel full screen', 952, 427, 0, 0],
+  ];
   const me = async () => (await st(P)).me;
   return [
     ['phone-join', async () => {
@@ -81,6 +92,66 @@ export function stages(ctx) {
       await until(async () => (await P.textContent(button('use'))).includes('Get off'), 3000, 'the button now gets off');
       await tap(button('use'));
       await until(async () => !(await me()).riding, 3000, 'dismounted');
+    }],
+    ['phone-iphone', async () => {
+      // Before anything else, the join screen as Safari on an iPhone shows it: what to tap and what to read, without scrolling.
+      const I = await ctx.newPhone('iphone', '/?debug=1&quality=low', { viewport: { width: 852, height: 283 }, userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1' });
+      const seen = await I.evaluate(() => ['#join-btn', '#homescreen'].map(s => { const r = document.querySelector(s)?.getBoundingClientRect(); const card = document.querySelector('#join .card').getBoundingClientRect(); return !!r && r.height > 0 && r.top >= card.top && r.bottom <= Math.min(innerHeight, card.bottom - 6); }));
+      await I.screenshot({ path: `${OUT}/iphone-join.png` });
+      check(seen[0] && seen[1], `iPhone join screen: join button visible ${seen[0]}, home screen hint visible ${seen[1]}`);
+      await I.context().close();
+      check(!(await box('#homescreen')), 'no such hint elsewhere');
+      // The busiest a phone screen gets: warm-up, on a horse, every tool carried, and the longest lines of a match.
+      await admin('stop', {});
+      await until(async () => (await st(P)).phase === 'lobby' && (await me()).alive, 5000, 'back in the warm-up');
+      await P.evaluate(() => document.fullscreenElement && document.exitFullscreen()); await sleep(400);     // joining went full screen
+      const cdpSize = async (width, height, notch, home) => {
+        await P.setViewportSize({ width, height });
+        await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 0, left: notch, right: notch, bottom: home } });
+        await sleep(500);
+      };
+      // A match just won, with a full house: the end screen lies over everything until it is closed, so Close has to be in sight.
+      ctx.game.events.push({ type: 'matchWon', team: 'lawmen', awards: [] });
+      await until(async () => (await st(P)).endScreenOpen, 3000, 'the end screen');
+      await cdpSize(852, 283, 59, 21);
+      const close = await P.evaluate(() => {
+        const table = document.querySelector('#endscreen table');
+        while (table.rows.length < 17) table.append(table.rows[1].cloneNode(true));
+        const b = document.querySelector('#endscreen button').getBoundingClientRect(), r = document.querySelector('#endscreen').getBoundingClientRect();
+        return b.top >= r.top && b.bottom <= Math.min(r.bottom, innerHeight);
+      });
+      await P.screenshot({ path: `${OUT}/iphone-end.png` });
+      check(close, 'the Close button of the end screen is out of sight');
+      await tap('#endscreen button');
+      await until(async () => !(await st(P)).endScreenOpen, 3000, 'end screen closed by tapping');
+      await cdpSize(844, 390, 0, 0);
+      const id = (await st(P)).id, p = ctx.game.players.get(id), horse = ctx.game.horses.find(h => h.by === null);
+      for (const item of ['shotgun', 'lasso', 'whiskey']) ctx.game.buy(id, item);
+      Object.assign(p, { x: horse.x, y: horse.y, z: horse.z, vx: 0, vz: 0 });
+      await until(async () => (await box(button('use'))) && (await P.textContent(button('use'))).includes('Ride'), 5000, 'a horse at hand');     // hidden, it keeps its last word
+      await tap(button('use'));
+      await until(async () => (await me()).riding && (await P.textContent(button('use'))).includes('Get off'), 3000, 'riding');
+      await tap('#weapons div[data-slot="2"]');
+      await until(async () => !!(await box(button('fan'))) && !!(await box(button('lasso'))) && !!(await box(button('whiskey'))), 3000, 'every tool');
+      await P.evaluate(() => {
+        const say = { timer: '1:45', round: 'Round 12 · first to 8', objective: '🧨 You carry the dynamite – plant it in the red ring' };
+        for (const [id, text] of Object.entries(say)) document.getElementById(id).textContent = text;
+        const fourth = document.querySelector('#weapons div').cloneNode(); fourth.textContent = '4  Dynamite'; fourth.className = '';
+        fourth.dataset.slot = '4'; document.getElementById('weapons').append(fourth);
+        // A first-time hint, on a copy so that the game cannot take it away again in the middle of the measuring.
+        const tip = document.getElementById('tip'), hint = tip.cloneNode();
+        hint.textContent = 'Left thumb walks, swipe to look, 🔥 shoots. 🛒 opens the free shop, ⚔ challenges someone to a duel, ? explains the rest.';
+        hint.hidden = false; tip.replaceWith(hint);
+      });
+      const bad = [];
+      for (const [name, width, height, notch, home] of PHONES) {
+        await cdpSize(width, height, notch, home);
+        const found = await layout(notch);
+        if (found.length) bad.push(`${name}: ${found.join(', ')}`);
+        await P.screenshot({ path: `${OUT}/phone-${width}x${height}.png` });
+      }
+      check(!bad.length, 'layout: ' + bad.join(' / '));
+      await cdpSize(844, 390, 0, 0);
     }],
     ['phone-screens', async () => {
       await P.evaluate(() => document.fullscreenElement && document.exitFullscreen()); await sleep(400);     // joining went full screen

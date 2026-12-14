@@ -4,8 +4,8 @@
 into usage limit."
 
 **Rules:** test first; one commit per item; tick the box here in the same commit. Work on branch `mobile`
-(worktree `.worktrees/mobile`), which sits on `v6`. Pushing and merging to `main` is approved for **v6 only**;
-everything after it stays local until the user says so.
+(worktree `.worktrees/mobile`). Pushed and merged to `main` with approval: v6, then the mobile version with the
+items ticked on 2026-12-14. Later work stays local until the user says so.
 
 ## Before this list
 - [x] v6: full browser check, perf, screenshots; pushed, pull request #1, `main` fast-forwarded to it

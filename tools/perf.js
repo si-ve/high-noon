@@ -33,12 +33,13 @@ const round = v => Math.round(v * 10) / 10;
 
 async function measure(path, flags) {
   const srv = await startServer({ port: 0, host: '127.0.0.1', log: () => {} });
-  const browser = await chromium.launch({ headless: true, args: [...gpu, ...flags] });
+  const browser = await chromium.launch({ headless: true, args: [...gpu, ...flags, '--mute-audio'] });
   try {
     const page = await (await browser.newContext({ viewport: { width: 1920, height: 1080 } })).newPage();
     const errors = []; page.on('pageerror', e => errors.push(e.message));
     let bytes = 0; page.on('response', async r => { if (r.url().includes('/music/')) return; try { bytes += (await r.body()).length; } catch { /* gone */ } });      // music streams as it plays
     await page.addInitScript(probe);
+    await page.addInitScript(() => { if (window.speechSynthesis) window.speechSynthesis.speak = () => {}; });     // measuring is silent
     const player = path === '/';
     for (let i = 0; i < (player ? 15 : 16); i++) srv.game.addBot();
     await page.goto(`http://127.0.0.1:${srv.port}${path}?debug=1`);

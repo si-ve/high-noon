@@ -18,12 +18,28 @@ async function until(fn, timeout = 8000, what = 'condition') {
   while (Date.now() < end) { v = await fn(); if (v) return v; await sleep(50); }
   throw new Error('timeout waiting for ' + what);
 }
-const st = page => page.evaluate(() => window.__shoot.state());
+// Read the game only after it has drawn a frame: with several pages a frame takes long, and what is on screen lags behind.
+const st = page => page.evaluate(() => new Promise(resolve => {
+  const read = () => resolve(window.__shoot.state());
+  setTimeout(read, 5000);                        // a page that draws nothing (hidden) still answers
+  requestAnimationFrame(() => requestAnimationFrame(read));
+}));
+// Silent unless asked: nobody wants a saloon piano in a meeting. --sound turns the speakers on, --only a,b picks stages.
+const SOUND = process.argv.includes('--sound');
+const only = process.argv.find((a, i) => process.argv[i - 1] === '--only')?.split(',');
 
 const srv = await startServer({ port: 0, host: '127.0.0.1', log: () => {}, config: { freezeTime: 3, roundTime: 60, roundsToWin: 2 } });
 const url = `http://127.0.0.1:${srv.port}`;
 const admin = async (path, body) => (await fetch(`${url}/api/admin/${path}`, body === undefined ? {} : { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })).json();
-const browser = await chromium.launch({ headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--use-gl=angle', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
+const browser = await chromium.launch({ headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--use-gl=angle', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required', ...(SOUND ? [] : ['--mute-audio'])] });
+if (!SOUND) {                                     // the announcer speaks through the system, which muting does not reach
+  const open = browser.newContext.bind(browser);
+  browser.newContext = async options => {
+    const context = await open(options);
+    await context.addInitScript(() => { if (window.speechSynthesis) window.speechSynthesis.speak = () => {}; });
+    return context;
+  };
+}
 async function newPage(name) {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
   const page = await ctx.newPage();
@@ -67,7 +83,9 @@ try {
   for (const mod of ['./browser-stages.js', './phone-stages.js']) {
     try { const m = await import(mod); stages.push(...m.stages(ctx)); } catch (e) { if (e.code !== 'ERR_MODULE_NOT_FOUND') throw e; }
   }
-  for (const [name, fn] of stages) {
+  const unknown = (only ?? []).filter(n => !stages.some(([name]) => name === n));
+  check(!unknown.length, `no such stage: ${unknown}; there are: ${stages.map(([n]) => n).join(', ')}`);
+  for (const [name, fn] of stages.filter(([n]) => !only || n === 'join' || only.includes(n))) {
     stage = name; await fn(); console.log('  stage ok:', name);
   }
   stage = 'console-errors';

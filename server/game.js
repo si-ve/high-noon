@@ -11,6 +11,7 @@ import { blastKegs, shootKegs } from './kegs.js';
 import { armShowdown, createShowdown, holdFire, resetShowdown, rewardShowdown, showdownView, tickShowdown } from './showdown.js';
 import { noteKill, resetWanted } from './wanted.js';
 import { ping, shout, smoke } from './teamwork.js';
+import { armCombos, resetCombos, resetRound } from './combos.js';
 import { computeAwards } from './awards.js';
 import { BOT_NAMES, newBrain, thinkBot } from './bots.js';
 import { finishDrink, resetDrink, startDrink } from './whiskey.js';
@@ -42,6 +43,7 @@ export class Game {
     this.players = new Map(); this.dynamites = new Map(); this.bomb = createBomb();
     this.showdown = createShowdown(); this.blownKegs = new Set(); this.drops = new Map(); this.nextDropId = 1; this.duel = null; this.challenges = new Map();
     this.train = createTrain(); this.gatlings = createGatlings(map); this.horses = createHorses(map);
+    resetCombos(this);
     this.departed = new Map(); this.paused = false;
     this.events = []; this.rosterDirty = false;
     this.onMatchEnd = null;                       // (everyone who played, winning team)
@@ -103,8 +105,8 @@ export class Game {
     if (!leaving) return;
     dropIfCarrier(this, leaving);
     if (leaving.token && this.phase !== 'lobby') {
-      const { name, team, money, kills, deaths, plants, defuses, headshots, kegKills, whiskey, lasso, weapons, current, alive } = leaving;
-      this.departed.set(leaving.token, { name, team, money, kills, deaths, plants, defuses, headshots, kegKills, ...(alive && { weapons, current, whiskey, lasso }) });
+      const { name, team, money, kills, deaths, plants, defuses, headshots, kegKills, whiskey, lasso, used, weapons, current, alive } = leaving;
+      this.departed.set(leaving.token, { name, team, money, kills, deaths, plants, defuses, headshots, kegKills, used, ...(alive && { weapons, current, whiskey, lasso }) });
     }
     this.players.delete(id);
     this.rosterDirty = true;
@@ -119,7 +121,7 @@ export class Game {
     const mates = [...this.players.values()].filter(q => q.team === p.team);
     const s = spot ?? list[mates.indexOf(p) % list.length];
     Object.assign(p, { nextPingAt: 0, nextShoutAt: 0, nextSmokeAt: 0, calmUntil: 0, nextCalmAt: 0, trampledUntil: 0, blocked: 0, riding: false, x: s[0], y: s[1], z: s[2], vx: 0, vy: 0, vz: 0, onGround: true, alive: true, hp: MAX_HP, pitch: 0, nextFireAt: 0, reloadUntil: 0, using: false, sneaking: false, fanning: false, roped: null, history: [] });
-    resetDrink(p);
+    resetDrink(p); resetRound(p);
     p.yaw = yawToward(s[0], s[2], 0, 0);
     p.inputQueue.length = 0;
   }
@@ -149,7 +151,7 @@ export class Game {
   useMap(map) {
     if (map === this.map) return;
     this.map = map;
-    this.dynamites.clear(); this.drops.clear(); this.blownKegs.clear(); resetDuel(this); resetBomb(this);
+    this.dynamites.clear(); this.drops.clear(); this.blownKegs.clear(); resetDuel(this); resetBomb(this); resetCombos(this);
     this.train = createTrain(); this.train.next += this.time; this.gatlings = createGatlings(map); this.horses = createHorses(map);
     for (const p of this.players.values()) { if (p.brain) p.brain = newBrain(); p.roped = null; resetLoadout(p); this.spawn(p); }
     this.rosterDirty = true;
@@ -262,7 +264,7 @@ export class Game {
       if (e.type === 'matchStart' || (e.type === 'phase' && e.phase === 'lobby')) { this.departed.clear(); this.paused = false; this.emptyFor = null; }
       if (e.type === 'matchStart') {
         resetDuel(this);
-        for (const p of this.players.values()) { p.money = START_MONEY; p.kills = 0; p.deaths = 0; p.plants = 0; p.defuses = 0; p.headshots = 0; p.kegKills = 0; p.keepLoadout = false; resetLoadout(p); resetWanted(p); }
+        for (const p of this.players.values()) { p.money = START_MONEY; p.kills = 0; p.deaths = 0; p.plants = 0; p.defuses = 0; p.headshots = 0; p.kegKills = 0; p.keepLoadout = false; p.used.clear(); resetLoadout(p); resetWanted(p); }
         this.rosterDirty = true;
       } else if (e.type === 'matchWon') {
         const gone = [...this.departed.values()].map(p => ({ headshots: 0, ...p }));
@@ -274,7 +276,7 @@ export class Game {
       } else if (e.type === 'phase' && e.phase === 'lobby') {
         this.dynamites.clear(); this.drops.clear(); this.gatlings = createGatlings(this.map); this.horses = createHorses(this.map);
         for (const p of this.players.values()) { resetLoadout(p); resetWanted(p); this.spawn(p); }
-        resetBomb(this); resetShowdown(this); this.blownKegs.clear();
+        resetBomb(this); resetShowdown(this); this.blownKegs.clear(); resetCombos(this);
         this.rosterDirty = true;
       } else if (e.type === 'phase' && e.phase === 'freeze') {
         this.dynamites.clear(); this.drops.clear(); this.gatlings = createGatlings(this.map); this.horses = createHorses(this.map);
@@ -284,11 +286,11 @@ export class Game {
           refillAmmo(p);
           this.spawn(p);
         }
-        assignBomb(this); resetShowdown(this); this.blownKegs.clear();
+        assignBomb(this); resetShowdown(this); this.blownKegs.clear(); resetCombos(this);
         this.rosterDirty = true;
       }
       this.events.push(e);
-      if (e.type === 'phase' && e.phase === 'live') armShowdown(this);
+      if (e.type === 'phase' && e.phase === 'live') { armShowdown(this); armCombos(this); }
     }
   }
 

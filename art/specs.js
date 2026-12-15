@@ -61,12 +61,21 @@ export const ASSETS = {
   'wood-dark': tile('Dark stained wooden boards running vertically, close grain, a few knots, deep brown, low contrast', { round: 2, use: 'barrels, the bar, furniture' }),
   cobble: tile('Rough grey flagstones or cobblestones with dark mortar gaps, worn and uneven, low saturation', { round: 2, use: 'steps, the mine floor, the bank' }),
   hay: tile('Dry golden straw or hay, tangled stalks lying in all directions, evenly lit', { round: 2, use: 'the stables, hay bales' }),
-  cactus: tile('Green cactus skin with vertical ribs and tiny pale spines in rows, desaturated sage green', { round: 2, use: 'cacti' }),
+  cactus: tile('Green cactus skin with vertical ribs and tiny pale spines in rows, desaturated sage green', { round: 2, note: 'very regular stripes; fine for a thin cactus, a more organic skin would be better', use: 'cacti' }),
   water: tile('Calm creek water seen from straight above, soft ripples and gentle light streaks, muted teal', { round: 2, use: 'the creek on Nugget Creek' }),
   'matcap-iron': matcap('black cast iron, slightly rough, with soft grey highlights and a hint of rust at the edges', { round: 2, use: 'Gatling guns, stoves, the train' }),
   'matcap-nickel': matcap('bright nickel-plated metal, cool silver with warm reflections, lightly worn', { round: 2, use: 'plated revolvers, buckles, badges' }),
   'matcap-red-paint': matcap('glossy red enamel paint, slightly chipped, with a soft white highlight', { round: 2, use: 'dynamite, powder kegs' }),
-  'backdrop-hills': backdrop('rolling green and brown hills with scattered pine trees and one far blue mountain range', { round: 2, use: 'the horizon of Nugget Creek' }),
+  'backdrop-hills': backdrop('rolling green and brown hills with scattered pine trees and one far blue mountain range', { round: 2, note: 'a faint green tint on the top-left ridge; the source picture was only 1493 px wide', use: 'the horizon of Nugget Creek' }),
+
+  // Round three: what the rebuilt Dusty Gulch adds (railway, tunnel portals, the Bank's vault, the court stockade, the cool south half)
+  gravel: tile('Railway ballast: crushed angular grey stones about the size of a thumb, tightly packed, a little sand between them, dull grey and pale tan, low contrast', { round: 3, use: 'the railway bed between and beside the rails' }),
+  'stone-blocks': tile('Large squared limestone blocks laid in courses with narrow dark joints, rough chiselled faces, slightly different tones from block to block, pale grey-beige, low saturation', { round: 3, use: 'the tunnel portals, the Bank, the vault, the signal tower foot' }),
+  'painted-boards': tile('Old wooden boards running horizontally, covered in peeling whitewash paint that shows grey wood underneath, a few nail heads, a neutral light grey so that the game can tint it any colour', { round: 3, use: 'the cool south half of the town, the pump house, the Depot' }),
+  'vault-steel': tile('Heavy riveted steel plates joined by seams with rows of round rivets, dark blue-grey painted iron, a little wear on the edges, matte', { round: 3, use: 'the Bank vault, the water tank bands, the boxcar' }),
+  palisade: tile('A wall of upright rough logs standing side by side, bark and grain visible, small gaps between logs, weathered brown-grey, low contrast', { round: 3, use: 'the stockade round each team\'s court' }),
+  'roof-clay': tile('Curved clay roof tiles in overlapping rows, sun-faded terracotta with moss-free chips and uneven tones, muted orange-brown, low saturation', { round: 3, use: 'the roofs of the south half of the town' }),
+  'matcap-copper': matcap('polished copper with a soft green-brown patina in the crevices, semi-gloss, warm orange highlights', { round: 3, use: 'the boiler, the signal lamps, the water tower pipes' }),
 };
 
 export const nameOf = file => file.replace(/\.[^.]+$/, '').toLowerCase();

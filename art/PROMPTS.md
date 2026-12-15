@@ -71,7 +71,7 @@ Seamless tileable texture, perfectly square, seen straight on (flat, orthographi
 
 ### leather.png
 
-Round 2. Used for: holsters, belts, boots, saddles. Ends up 512×512, at most 80 KB. Status: open.
+Round 2. Used for: holsters, belts, boots, saddles. Ends up 512×512, at most 80 KB. Status: done (Gemini).
 
 ```
 Seamless tileable texture, perfectly square, seen straight on (flat, orthographic: no perspective, no vanishing point). Worn brown leather with fine creases, soft scuffs and a little edge wear, even mid-brown tone. Even, flat lighting with NO cast shadows, NO highlights and NO vignette; the tones stay mid-range (no pure black, no pure white). The pattern runs off every edge and must continue seamlessly: the left edge matches the right edge and the top edge matches the bottom edge. No border, no frame, no objects. Hand-painted, stylised look for a low-poly western video game: soft painterly shading with a gentle brush texture, a slightly desaturated warm desert palette, not photorealistic. No text, no logos, no people.
@@ -79,7 +79,7 @@ Seamless tileable texture, perfectly square, seen straight on (flat, orthographi
 
 ### felt.png
 
-Round 2. Used for: hats, vests. Ends up 512×512, at most 80 KB. Status: open.
+Round 2. Used for: hats, vests. Ends up 512×512, at most 80 KB. Status: done (Gemini).
 
 ```
 Seamless tileable texture, perfectly square, seen straight on (flat, orthographic: no perspective, no vanishing point). Dense wool felt with fine soft fibres, evenly dyed, a neutral mid-grey so that the game can tint it any colour, faint wear. Even, flat lighting with NO cast shadows, NO highlights and NO vignette; the tones stay mid-range (no pure black, no pure white). The pattern runs off every edge and must continue seamlessly: the left edge matches the right edge and the top edge matches the bottom edge. No border, no frame, no objects. Hand-painted, stylised look for a low-poly western video game: soft painterly shading with a gentle brush texture, a slightly desaturated warm desert palette, not photorealistic. No text, no logos, no people.
@@ -87,7 +87,7 @@ Seamless tileable texture, perfectly square, seen straight on (flat, orthographi
 
 ### fabric.png
 
-Round 2. Used for: shirts, bandanas, sleeves. Ends up 512×512, at most 80 KB. Status: open.
+Round 2. Used for: shirts, bandanas, sleeves. Ends up 512×512, at most 80 KB. Status: done (Gemini).
 
 ```
 Seamless tileable texture, perfectly square, seen straight on (flat, orthographic: no perspective, no vanishing point). Plain cotton cloth with a fine weave and a few soft wrinkles, a neutral light grey so that the game can tint it any colour. Even, flat lighting with NO cast shadows, NO highlights and NO vignette; the tones stay mid-range (no pure black, no pure white). The pattern runs off every edge and must continue seamlessly: the left edge matches the right edge and the top edge matches the bottom edge. No border, no frame, no objects. Hand-painted, stylised look for a low-poly western video game: soft painterly shading with a gentle brush texture, a slightly desaturated warm desert palette, not photorealistic. No text, no logos, no people.
@@ -95,7 +95,7 @@ Seamless tileable texture, perfectly square, seen straight on (flat, orthographi
 
 ### shingles.png
 
-Round 2. Used for: roofs. Ends up 512×512, at most 80 KB. Status: open.
+Round 2. Used for: roofs. Ends up 512×512, at most 80 KB. Status: done (Gemini).
 
 ```
 Seamless tileable texture, perfectly square, seen straight on (flat, orthographic: no perspective, no vanishing point). Weathered wooden roof shingles in overlapping rows, some curled or cracked, grey-brown, low saturation. Even, flat lighting with NO cast shadows, NO highlights and NO vignette; the tones stay mid-range (no pure black, no pure white). The pattern runs off every edge and must continue seamlessly: the left edge matches the right edge and the top edge matches the bottom edge. No border, no frame, no objects. Hand-painted, stylised look for a low-poly western video game: soft painterly shading with a gentle brush texture, a slightly desaturated warm desert palette, not photorealistic. No text, no logos, no people.
@@ -103,7 +103,7 @@ Seamless tileable texture, perfectly square, seen straight on (flat, orthographi
 
 ### wood-dark.png
 
-Round 2. Used for: barrels, the bar, furniture. Ends up 512×512, at most 80 KB. Status: open.
+Round 2. Used for: barrels, the bar, furniture. Ends up 512×512, at most 80 KB. Status: done (Gemini).
 
 ```
 Seamless tileable texture, perfectly square, seen straight on (flat, orthographic: no perspective, no vanishing point). Dark stained wooden boards running vertically, close grain, a few knots, deep brown, low contrast. Even, flat lighting with NO cast shadows, NO highlights and NO vignette; the tones stay mid-range (no pure black, no pure white). The pattern runs off every edge and must continue seamlessly: the left edge matches the right edge and the top edge matches the bottom edge. No border, no frame, no objects. Hand-painted, stylised look for a low-poly western video game: soft painterly shading with a gentle brush texture, a slightly desaturated warm desert palette, not photorealistic. No text, no logos, no people.
@@ -111,7 +111,7 @@ Seamless tileable texture, perfectly square, seen straight on (flat, orthographi
 
 ### cobble.png
 
-Round 2. Used for: steps, the mine floor, the bank. Ends up 512×512, at most 80 KB. Status: open.
+Round 2. Used for: steps, the mine floor, the bank. Ends up 512×512, at most 80 KB. Status: done (Gemini).
 
 ```
 Seamless tileable texture, perfectly square, seen straight on (flat, orthographic: no perspective, no vanishing point). Rough grey flagstones or cobblestones with dark mortar gaps, worn and uneven, low saturation. Even, flat lighting with NO cast shadows, NO highlights and NO vignette; the tones stay mid-range (no pure black, no pure white). The pattern runs off every edge and must continue seamlessly: the left edge matches the right edge and the top edge matches the bottom edge. No border, no frame, no objects. Hand-painted, stylised look for a low-poly western video game: soft painterly shading with a gentle brush texture, a slightly desaturated warm desert palette, not photorealistic. No text, no logos, no people.
@@ -119,7 +119,7 @@ Seamless tileable texture, perfectly square, seen straight on (flat, orthographi
 
 ### hay.png
 
-Round 2. Used for: the stables, hay bales. Ends up 512×512, at most 80 KB. Status: open.
+Round 2. Used for: the stables, hay bales. Ends up 512×512, at most 80 KB. Status: done (Gemini).
 
 ```
 Seamless tileable texture, perfectly square, seen straight on (flat, orthographic: no perspective, no vanishing point). Dry golden straw or hay, tangled stalks lying in all directions, evenly lit. Even, flat lighting with NO cast shadows, NO highlights and NO vignette; the tones stay mid-range (no pure black, no pure white). The pattern runs off every edge and must continue seamlessly: the left edge matches the right edge and the top edge matches the bottom edge. No border, no frame, no objects. Hand-painted, stylised look for a low-poly western video game: soft painterly shading with a gentle brush texture, a slightly desaturated warm desert palette, not photorealistic. No text, no logos, no people.
@@ -127,7 +127,7 @@ Seamless tileable texture, perfectly square, seen straight on (flat, orthographi
 
 ### cactus.png
 
-Round 2. Used for: cacti. Ends up 512×512, at most 80 KB. Status: open.
+Round 2. Used for: cacti. Ends up 512×512, at most 80 KB. Status: done (Gemini).
 
 ```
 Seamless tileable texture, perfectly square, seen straight on (flat, orthographic: no perspective, no vanishing point). Green cactus skin with vertical ribs and tiny pale spines in rows, desaturated sage green. Even, flat lighting with NO cast shadows, NO highlights and NO vignette; the tones stay mid-range (no pure black, no pure white). The pattern runs off every edge and must continue seamlessly: the left edge matches the right edge and the top edge matches the bottom edge. No border, no frame, no objects. Hand-painted, stylised look for a low-poly western video game: soft painterly shading with a gentle brush texture, a slightly desaturated warm desert palette, not photorealistic. No text, no logos, no people.
@@ -135,10 +135,58 @@ Seamless tileable texture, perfectly square, seen straight on (flat, orthographi
 
 ### water.png
 
-Round 2. Used for: the creek on Nugget Creek. Ends up 512×512, at most 80 KB. Status: open.
+Round 2. Used for: the creek on Nugget Creek. Ends up 512×512, at most 80 KB. Status: done (Gemini).
 
 ```
 Seamless tileable texture, perfectly square, seen straight on (flat, orthographic: no perspective, no vanishing point). Calm creek water seen from straight above, soft ripples and gentle light streaks, muted teal. Even, flat lighting with NO cast shadows, NO highlights and NO vignette; the tones stay mid-range (no pure black, no pure white). The pattern runs off every edge and must continue seamlessly: the left edge matches the right edge and the top edge matches the bottom edge. No border, no frame, no objects. Hand-painted, stylised look for a low-poly western video game: soft painterly shading with a gentle brush texture, a slightly desaturated warm desert palette, not photorealistic. No text, no logos, no people.
+```
+
+### gravel.png
+
+Round 3. Used for: the railway bed between and beside the rails. Ends up 512×512, at most 80 KB. Status: done (Gemini).
+
+```
+Seamless tileable texture, perfectly square, seen straight on (flat, orthographic: no perspective, no vanishing point). Railway ballast: crushed angular grey stones about the size of a thumb, tightly packed, a little sand between them, dull grey and pale tan, low contrast. Even, flat lighting with NO cast shadows, NO highlights and NO vignette; the tones stay mid-range (no pure black, no pure white). The pattern runs off every edge and must continue seamlessly: the left edge matches the right edge and the top edge matches the bottom edge. No border, no frame, no objects. Hand-painted, stylised look for a low-poly western video game: soft painterly shading with a gentle brush texture, a slightly desaturated warm desert palette, not photorealistic. No text, no logos, no people.
+```
+
+### stone-blocks.png
+
+Round 3. Used for: the tunnel portals, the Bank, the vault, the signal tower foot. Ends up 512×512, at most 80 KB. Status: done (Gemini).
+
+```
+Seamless tileable texture, perfectly square, seen straight on (flat, orthographic: no perspective, no vanishing point). Large squared limestone blocks laid in courses with narrow dark joints, rough chiselled faces, slightly different tones from block to block, pale grey-beige, low saturation. Even, flat lighting with NO cast shadows, NO highlights and NO vignette; the tones stay mid-range (no pure black, no pure white). The pattern runs off every edge and must continue seamlessly: the left edge matches the right edge and the top edge matches the bottom edge. No border, no frame, no objects. Hand-painted, stylised look for a low-poly western video game: soft painterly shading with a gentle brush texture, a slightly desaturated warm desert palette, not photorealistic. No text, no logos, no people.
+```
+
+### painted-boards.png
+
+Round 3. Used for: the cool south half of the town, the pump house, the Depot. Ends up 512×512, at most 80 KB. Status: done (Gemini).
+
+```
+Seamless tileable texture, perfectly square, seen straight on (flat, orthographic: no perspective, no vanishing point). Old wooden boards running horizontally, covered in peeling whitewash paint that shows grey wood underneath, a few nail heads, a neutral light grey so that the game can tint it any colour. Even, flat lighting with NO cast shadows, NO highlights and NO vignette; the tones stay mid-range (no pure black, no pure white). The pattern runs off every edge and must continue seamlessly: the left edge matches the right edge and the top edge matches the bottom edge. No border, no frame, no objects. Hand-painted, stylised look for a low-poly western video game: soft painterly shading with a gentle brush texture, a slightly desaturated warm desert palette, not photorealistic. No text, no logos, no people.
+```
+
+### vault-steel.png
+
+Round 3. Used for: the Bank vault, the water tank bands, the boxcar. Ends up 512×512, at most 80 KB. Status: open.
+
+```
+Seamless tileable texture, perfectly square, seen straight on (flat, orthographic: no perspective, no vanishing point). Heavy riveted steel plates joined by seams with rows of round rivets, dark blue-grey painted iron, a little wear on the edges, matte. Even, flat lighting with NO cast shadows, NO highlights and NO vignette; the tones stay mid-range (no pure black, no pure white). The pattern runs off every edge and must continue seamlessly: the left edge matches the right edge and the top edge matches the bottom edge. No border, no frame, no objects. Hand-painted, stylised look for a low-poly western video game: soft painterly shading with a gentle brush texture, a slightly desaturated warm desert palette, not photorealistic. No text, no logos, no people.
+```
+
+### palisade.png
+
+Round 3. Used for: the stockade round each team's court. Ends up 512×512, at most 80 KB. Status: open.
+
+```
+Seamless tileable texture, perfectly square, seen straight on (flat, orthographic: no perspective, no vanishing point). A wall of upright rough logs standing side by side, bark and grain visible, small gaps between logs, weathered brown-grey, low contrast. Even, flat lighting with NO cast shadows, NO highlights and NO vignette; the tones stay mid-range (no pure black, no pure white). The pattern runs off every edge and must continue seamlessly: the left edge matches the right edge and the top edge matches the bottom edge. No border, no frame, no objects. Hand-painted, stylised look for a low-poly western video game: soft painterly shading with a gentle brush texture, a slightly desaturated warm desert palette, not photorealistic. No text, no logos, no people.
+```
+
+### roof-clay.png
+
+Round 3. Used for: the roofs of the south half of the town. Ends up 512×512, at most 80 KB. Status: open.
+
+```
+Seamless tileable texture, perfectly square, seen straight on (flat, orthographic: no perspective, no vanishing point). Curved clay roof tiles in overlapping rows, sun-faded terracotta with moss-free chips and uneven tones, muted orange-brown, low saturation. Even, flat lighting with NO cast shadows, NO highlights and NO vignette; the tones stay mid-range (no pure black, no pure white). The pattern runs off every edge and must continue seamlessly: the left edge matches the right edge and the top edge matches the bottom edge. No border, no frame, no objects. Hand-painted, stylised look for a low-poly western video game: soft painterly shading with a gentle brush texture, a slightly desaturated warm desert palette, not photorealistic. No text, no logos, no people.
 ```
 
 ## Metal, wood and paint for the guns and props
@@ -171,7 +219,7 @@ A single perfect sphere (a "material ball" for a matcap), centred in a square im
 
 ### matcap-iron.png
 
-Round 2. Used for: Gatling guns, stoves, the train. Ends up 256×256, at most 30 KB. Status: open.
+Round 2. Used for: Gatling guns, stoves, the train. Ends up 256×256, at most 30 KB. Status: done (Gemini).
 
 ```
 A single perfect sphere (a "material ball" for a matcap), centred in a square image on a flat, solid, pure green (#00FF00) background, seen straight on with an orthographic camera. The sphere fills about 90 percent of the image width. No floor, no cast shadow, nothing reflected from the background. Soft studio light: a large soft key light from the upper left, a warm orange bounce from the lower right, a thin rim light. Material: black cast iron, slightly rough, with soft grey highlights and a hint of rust at the edges. Hand-painted, stylised look for a low-poly western video game: soft painterly shading with a gentle brush texture, a slightly desaturated warm desert palette, not photorealistic. No text, no logos, no people.
@@ -179,7 +227,7 @@ A single perfect sphere (a "material ball" for a matcap), centred in a square im
 
 ### matcap-nickel.png
 
-Round 2. Used for: plated revolvers, buckles, badges. Ends up 256×256, at most 30 KB. Status: open.
+Round 2. Used for: plated revolvers, buckles, badges. Ends up 256×256, at most 30 KB. Status: done (Gemini).
 
 ```
 A single perfect sphere (a "material ball" for a matcap), centred in a square image on a flat, solid, pure green (#00FF00) background, seen straight on with an orthographic camera. The sphere fills about 90 percent of the image width. No floor, no cast shadow, nothing reflected from the background. Soft studio light: a large soft key light from the upper left, a warm orange bounce from the lower right, a thin rim light. Material: bright nickel-plated metal, cool silver with warm reflections, lightly worn. Hand-painted, stylised look for a low-poly western video game: soft painterly shading with a gentle brush texture, a slightly desaturated warm desert palette, not photorealistic. No text, no logos, no people.
@@ -187,10 +235,18 @@ A single perfect sphere (a "material ball" for a matcap), centred in a square im
 
 ### matcap-red-paint.png
 
-Round 2. Used for: dynamite, powder kegs. Ends up 256×256, at most 30 KB. Status: open.
+Round 2. Used for: dynamite, powder kegs. Ends up 256×256, at most 30 KB. Status: done (Gemini).
 
 ```
 A single perfect sphere (a "material ball" for a matcap), centred in a square image on a flat, solid, pure green (#00FF00) background, seen straight on with an orthographic camera. The sphere fills about 90 percent of the image width. No floor, no cast shadow, nothing reflected from the background. Soft studio light: a large soft key light from the upper left, a warm orange bounce from the lower right, a thin rim light. Material: glossy red enamel paint, slightly chipped, with a soft white highlight. Hand-painted, stylised look for a low-poly western video game: soft painterly shading with a gentle brush texture, a slightly desaturated warm desert palette, not photorealistic. No text, no logos, no people.
+```
+
+### matcap-copper.png
+
+Round 3. Used for: the boiler, the signal lamps, the water tower pipes. Ends up 256×256, at most 30 KB. Status: open.
+
+```
+A single perfect sphere (a "material ball" for a matcap), centred in a square image on a flat, solid, pure green (#00FF00) background, seen straight on with an orthographic camera. The sphere fills about 90 percent of the image width. No floor, no cast shadow, nothing reflected from the background. Soft studio light: a large soft key light from the upper left, a warm orange bounce from the lower right, a thin rim light. Material: polished copper with a soft green-brown patina in the crevices, semi-gloss, warm orange highlights. Hand-painted, stylised look for a low-poly western video game: soft painterly shading with a gentle brush texture, a slightly desaturated warm desert palette, not photorealistic. No text, no logos, no people.
 ```
 
 ## The horizon
@@ -207,7 +263,7 @@ A very wide panoramic landscape illustration of distant desert mesas, buttes and
 
 ### backdrop-hills.png
 
-Round 2. Used for: the horizon of Nugget Creek. Ends up 2048×512, at most 250 KB. Status: open.
+Round 2. Used for: the horizon of Nugget Creek. Ends up 2048×512, at most 250 KB. Status: done (Gemini).
 
 ```
 A very wide panoramic landscape illustration of rolling green and brown hills with scattered pine trees and one far blue mountain range, in several hazy layers (the farther ones paler and bluer-violet: atmospheric perspective), in a very wide picture (16:9 or wider) with the horizon about halfway up and everything inside the middle third of the height, because the top and bottom are cropped away. The sky above the land is one flat, solid, pure green (#00FF00): no clouds, no sun, no gradient. The haze between the layers is violet-grey or sand-coloured, never green. Below the land the picture ends in plain pale sand-coloured haze (#E8C89A). The left and right edges must match so that the picture can wrap around a cylinder. No buildings. Hand-painted, stylised look for a low-poly western video game: soft painterly shading with a gentle brush texture, a slightly desaturated warm desert palette, not photorealistic. No text, no logos, no people.

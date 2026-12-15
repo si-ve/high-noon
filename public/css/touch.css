@@ -102,7 +102,8 @@ body.touch #hud #spectating { bottom: 46px; font-size: 12px; max-width: 60vw; wh
 body.touch #hud #chat { left: calc(env(safe-area-inset-left) + 90px); top: 128px; bottom: auto; font-size: 11px; max-width: 30vw; }
 body.touch #hud #tip { bottom: 80px; top: auto; font-size: 11px; max-width: 46vw; padding: 3px 10px; }
 body.touch #hud #team-switch { bottom: 80px; font-size: 12px; padding: 4px 12px; }
-body.touch #hud:has(#tip:not([hidden])) #team-switch { visibility: hidden; }     /* the two share a spot; a hint lasts 7 seconds, once */
+body.touch #hud:has(#tip:not([hidden])) #team-switch { visibility: hidden; }
+body.touch #hud:has(#combo div) #tip { visibility: hidden; }     /* a combo pop-up lasts a few seconds and lies where the hint would be */     /* the two share a spot; a hint lasts 7 seconds, once */
 body.touch #hud #poster { top: 86px; right: auto; left: calc(env(safe-area-inset-left) + 8px); width: 150px; transform: scale(.7); transform-origin: left top; }
 
 /* windows: tappable, and scrolling inside themselves */

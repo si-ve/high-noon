@@ -20,7 +20,7 @@ export function stages(ctx) {
     const bad = [];
     for (const [i, a] of shown.entries()) {
       if (a.r.left < notch - 0.5 || a.r.top < 0 || a.r.right > innerWidth - notch + 0.5 || a.r.bottom > innerHeight + 0.5) bad.push(`${a.name} off screen`);
-      if (over(a.r, aim)) bad.push(`${a.name} over the crosshair`);
+      if (a.name !== 'crosshair' && over(a.r, aim)) bad.push(`${a.name} over the crosshair`);
       const text = document.createRange(); text.selectNodeContents(a.e);
       const t = text.getBoundingClientRect();
       if (a.e.closest('#weapons') && (t.top < a.r.top - 1 || t.bottom > a.r.bottom + 1 || t.left < a.r.left - 1 || t.right > a.r.right + 1)) bad.push(`${a.name} text cut off`);

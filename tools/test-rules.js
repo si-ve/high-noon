@@ -10,7 +10,8 @@ export const RUN_ALL = ['package.json', 'package-lock.json', 'eslint.config.js',
 
 // Links an import graph cannot see: a test that runs or serves the file instead of importing it.
 export const EXTRA_LINKS = [
-  [/^(server\/index\.js|tools\/stop-old-server\.js|tools\/port-holders\.js|start-server\.(bat|sh|command))$/, SLOW_TESTS],
+  // They start the server and look for the page titled "High Noon" (server/http.js serves public/index.html).
+  [/^(server\/index\.js|server\/http\.js|public\/index\.html|tools\/stop-old-server\.js|tools\/port-holders\.js|start-server\.(bat|sh|command))$/, SLOW_TESTS],
   [/^(public|shared)\//, ['test/server.test.js']],
 ];
 
@@ -28,7 +29,8 @@ export const STAGE_ROWS = [
   [/^public\/(admin\.html|js\/admin\.js)$/, ['admin-page']],
   [/^public\/(screen\.html|js\/screen\.js|css\/screen\.css)$|^server\/leaderboard\.js$/, ['big-screen']],
   [/^public\/(check\.html|css\/check\.css|js\/check\.js|js\/check-logic\.js)$/, ['check-page']],
-  [/^public\/(js\/touch\.js|js\/touch-controls\.js|css\/touch\.css)$/, PHONE],
+  [/^public\/(js\/touch-controls\.js|css\/touch\.css)$/, PHONE],
+  [/^public\/js\/touch\.js$/, [...PHONE, 'check-page']],       // the device check page imports it
   [/^public\/js\/calls\.js$/, ['calls']],
   [/^public\/js\/buymenu\.js$/, ['buy', 'hosting', 'phone-join']],
   [/^server\/combos\.js$/, ['combos']],

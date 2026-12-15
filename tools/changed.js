@@ -94,8 +94,9 @@ export function describe(p) {
 
 export const parseZ = output => output.split('\0').filter(Boolean);
 
-// The commit "what changed" is measured from: where this branch left main.
+// The commit "what changed" is measured from: where this branch left main. origin/main comes first: on main itself the
+// merge base with the local main is HEAD, which would hide every commit that is not pushed yet.
 export function pickBase(has, mergeBase) {
-  for (const ref of ['main', 'origin/main']) if (has(ref)) return mergeBase(ref) ?? ref;
+  for (const ref of ['origin/main', 'main']) if (has(ref)) return mergeBase(ref) ?? ref;
   return 'HEAD';
 }

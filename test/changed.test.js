@@ -69,6 +69,13 @@ test('the scripts and files the slow tests drive select the slow tests', () => {
     assert.ok(!p.fast.includes('test/startup.test.js'));
   }
 });
+test('the page that names the game is checked by the tests that look for a running server', () => {
+  for (const file of ['server/http.js', 'public/index.html']) assert.deepEqual(plan([file], env()).slow, ['test/startup.test.js', 'test/stop-old-server.test.js'], file);
+});
+test('the touch module also runs the device check page, which imports it', () => {
+  assert.ok(plan(['public/js/touch.js'], env()).stages.includes('check-page'));
+  assert.ok(!plan(['public/js/touch-controls.js'], env()).stages.includes('check-page'));
+});
 test('a new file in a folder the game serves runs every browser stage', () => {
   const p = plan(['public/js/brand-new.js'], env());
   assert.equal(p.stages, 'all');
@@ -113,11 +120,14 @@ test('two modules that import each other do not hang the search, and their depen
   assert.deepEqual([...reachingTests(loop, ['m/two.js'])], ['test/x.test.js']);
 });
 
-test('the base is the merge base with main, then with origin/main, then HEAD', () => {
+test('the base is the merge base with origin/main (so unpushed commits on main count), then main, then HEAD', () => {
   const merge = ref => `base-of-${ref}`;
-  assert.equal(pickBase(ref => ref === 'main' || ref === 'origin/main', merge), 'base-of-main');
-  assert.equal(pickBase(ref => ref === 'origin/main', merge), 'base-of-origin/main');
+  assert.equal(pickBase(ref => ref === 'main' || ref === 'origin/main', merge), 'base-of-origin/main');
+  assert.equal(pickBase(ref => ref === 'main', merge), 'base-of-main');
   assert.equal(pickBase(() => false, merge), 'HEAD');
+});
+test('when the merge base cannot be worked out the ref itself is the base', () => {
+  assert.equal(pickBase(ref => ref === 'origin/main', () => null), 'origin/main');
 });
 test('git output separated by NUL is split without losing names with spaces', () => {
   assert.deepEqual(parseZ('a.js\0dir/b c.js\0'), ['a.js', 'dir/b c.js']);

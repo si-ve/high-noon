@@ -85,7 +85,7 @@ export function stages(ctx) {
       await P.screenshot({ path: `${OUT}/phone-settings.png` });
       await tap(button('settings'));
       await until(async () => !(await st(P)).settingsOpen, 3000, 'settings closed');
-    }],
+    }, { needs: ['phone-join'] }],
     ['phone-ride', async () => {
       const id = (await st(P)).id, p = ctx.game.players.get(id), horse = ctx.game.horses.find(h => h.by === null);
       Object.assign(p, { x: horse.x, y: horse.y, z: horse.z, vx: 0, vz: 0 });
@@ -95,7 +95,7 @@ export function stages(ctx) {
       await until(async () => (await P.textContent(button('use'))).includes('Get off'), 3000, 'the button now gets off');
       await tap(button('use'));
       await until(async () => !(await me()).riding, 3000, 'dismounted');
-    }],
+    }, { needs: ['phone-play'] }],
     ['phone-iphone', async () => {
       // Before anything else, the join screen as Safari on an iPhone shows it: what to tap and what to read, without scrolling.
       const I = await ctx.newPhone('iphone', '/?debug=1&quality=low', { viewport: { width: 852, height: 283 }, userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1' });
@@ -178,7 +178,7 @@ export function stages(ctx) {
       check(Math.abs(second - 67) < 1, `left fire button is ${second} wide, expected 67`);
       await tap(button('aim'));
       await until(async () => !(await box('#scope')), 3000, 'scope lowered');
-    }],
+    }, { needs: ['phone-join'] }],
     ['phone-combo', async () => {                                             // a combo pop-up may not hide the crosshair or the buttons
       await P.evaluate(() => window.__shoot.feed([{ type: 'combo', combo: 'stareDown' }, { type: 'combo', combo: 'lastSmoke' }]));
       await until(async () => !!(await box('#combo div')), 2000, 'the pop-up shows on the phone');
@@ -187,7 +187,7 @@ export function stages(ctx) {
       check(bad.length === 0, 'pop-up layout: ' + bad.join(', '));
       await P.screenshot({ path: `${OUT}/phone-combo.png` });
       await until(async () => (await st(P)).hud.combo === '', 6000, 'the pop-up goes away');
-    }],
+    }, { needs: ['phone-join'] }],
     ['phone-screens', async () => {
       await P.evaluate(() => document.fullscreenElement && document.exitFullscreen()); await sleep(400);     // joining went full screen
       await P.setViewportSize({ width: 667, height: 375 }); await sleep(600);
@@ -199,7 +199,7 @@ export function stages(ctx) {
       check(!(await box('#rotate')), 'and is quiet again');
       await P.context().close();
       await admin('stop', {});
-    }],
+    }, { needs: ['phone-join'] }],
     ['check-page', async () => {
       check(await ctx.A.locator('#join a[href="/check"]').count() === 1, 'the join screen links to the device test');
       await ctx.A.close(); await ctx.B.close();      // nothing comes after this, and two games drawn in software starve the measurement

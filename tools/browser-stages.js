@@ -83,6 +83,9 @@ export function stages(ctx) {
         window.dispatchEvent(e); return e.defaultPrevented;
       }));
       check(prevented.every(Boolean), 'Tab keydown (incl. auto-repeat) must be preventDefault-ed, got ' + JSON.stringify(prevented));
+      await sleep(250);
+      const money = await A.evaluate(() => [...document.querySelectorAll('#scoreboard > div')].map(sec => [...sec.querySelectorAll('tr:not(:first-child) td:last-child')].map(td => td.textContent[0])));
+      check(money.flat().length > 0 && money.filter(col => col.includes('$')).length === 1 && money.every(col => col.every(c => c === col[0])), 'the scoreboard shows the money of one\'s own team only, got ' + JSON.stringify(money));
       await A.evaluate(() => window.dispatchEvent(new KeyboardEvent('keyup', { code: 'Tab', key: 'Tab', bubbles: true })));
       check(await A.evaluate(() => document.getElementById('team-switch').tabIndex === -1), 'team-switch button must not be tab-focusable');
       // Accidental Ctrl+W / reload while connected should ask for confirmation.

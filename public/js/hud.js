@@ -10,7 +10,7 @@ const STYLES = ['western', 'minimal'];
 
 // say: rewrites a message before it is shown (a phone names its buttons instead of keys).
 export function createHud({ say = text => text } = {}) {
-  let hitSum = 0, hitAt = 0;
+  let hitSum = 0, hitAt = 0, shownBoard = '';
   let style = STYLES[0];
   function setStyle(name) {
     style = STYLES.includes(name) ? name : STYLES[0];
@@ -130,9 +130,14 @@ export function createHud({ say = text => text } = {}) {
     },
     calm(seconds) { const c = $('calm'); c.hidden = !(seconds > 0); if (seconds > 0) c.textContent = `🚬 Steady hand ${Math.ceil(seconds)}s`; },
     setSpectating(text) { set('spectating', text); },
-    showScoreboard(visible, roster, score) {
-      const el = $('scoreboard'); el.hidden = !visible; if (!visible) return;
-      el.replaceChildren();
+    // Built again only when something shown has changed (it is asked for every frame while the key is held). The other
+    // team's money is not shown: the shop plans of the enemy are theirs.
+    showScoreboard(visible, roster, score, myTeam) {
+      const el = $('scoreboard'); el.hidden = !visible; if (!visible) { shownBoard = ''; return; }
+      const rows = roster.map(p => [p.team, p.alive, p.touch, p.name, p.kills, p.deaths, p.team === myTeam ? p.money : null]);
+      const signature = JSON.stringify([score, rows]);
+      if (signature === shownBoard) return;
+      shownBoard = signature; el.replaceChildren();
       for (const team of ['outlaws', 'lawmen']) {
         const sec = document.createElement('div'); sec.className = team;
         const h = document.createElement('h3'); h.textContent = `${TEAM_NAMES[team]} – ${score[team]}`; sec.append(h);
@@ -140,7 +145,7 @@ export function createHud({ say = text => text } = {}) {
         t.innerHTML = '<tr><th>Name</th><th>Kills</th><th>Deaths</th><th>Money</th></tr>';
         for (const p of roster.filter(r => r.team === team).sort((a, b) => b.kills - a.kills)) {
           const tr = document.createElement('tr'); if (!p.alive) tr.className = 'dead';
-          for (const v of [(p.alive ? '' : '☠ ') + (p.touch ? '📱 ' : '') + p.name, p.kills, p.deaths, '$' + p.money]) { const td = document.createElement('td'); td.textContent = v; tr.append(td); }
+          for (const v of [(p.alive ? '' : '☠ ') + (p.touch ? '📱 ' : '') + p.name, p.kills, p.deaths, p.team === myTeam ? '$' + p.money : '–']) { const td = document.createElement('td'); td.textContent = v; tr.append(td); }
           t.append(tr);
         }
         sec.append(t); el.append(sec);

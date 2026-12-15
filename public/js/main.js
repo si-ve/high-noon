@@ -553,7 +553,7 @@ function frame(now) {
     for (const [id, p] of S.pings) if (performance.now() >= p.until) S.pings.delete(id);
     hud.setSpectating(endScreen.isOpen() ? '' : spectating);
     $('paused').hidden = !S.snap.paused;
-    hud.showScoreboard(S.tabDown && !endScreen.isOpen(), S.roster, S.snap.score);
+    hud.showScoreboard(S.tabDown && !endScreen.isOpen(), S.roster, S.snap.score, S.team);
     const duel = S.snap.showdown?.ids;
     minimap.draw({ train: S.snap.train, me: { ...predictor.body, alive: me.alive }, myYaw: input.look().yaw, myId: S.id, myTeam: S.team, others, bomb, kegs: S.snap.kegs, pings: [...S.pings.values()], horses: (S.snap.horses ?? []).filter(h => h.by === null), enemies: performance.now() < S.flashUntil, rival: duel?.includes(S.id) ? duel.find(id => id !== S.id) : null });
   }

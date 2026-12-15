@@ -17,7 +17,8 @@
     "check:browser": "node tools/browser-check.js",
     "perf": "node tools/perf.js",
     "cert": "node tools/make-cert.js",
-    "balance": "node tools/balance.js"
+    "balance": "node tools/balance.js",
+    "map:report": "node tools/map-report.js"
   },
   "dependencies": {
     "three": "^0.187.0",

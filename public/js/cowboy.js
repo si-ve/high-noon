@@ -194,10 +194,16 @@ function makeLegs(team, look) {
   return mesh;
 }
 
+// Only the hat (it flies off a dead cowboy), without building a whole cowboy and its skeleton just to take it apart.
+export function makeHat(team, hat = 0) {
+  const look = TEAM_LOOK[team] ?? TEAM_LOOK.outlaws;
+  return baked(`hat-${team}-${hat}`, () => hatParts(hat, look.hat));
+}
+
 export function makeCowboy(team, hat = 0, scarf = 0, weapon = 'revolver') {
   const look = TEAM_LOOK[team] ?? TEAM_LOOK.outlaws, group = new THREE.Group(), upper = new THREE.Group();
   const body = baked(`body-${team}-${scarf}`, () => bodyParts(team, look, SCARF_COLORS[scarf])); body.name = 'body';
-  const hatMesh = baked(`hat-${team}-${hat}`, () => hatParts(hat, look.hat));
+  const hatMesh = makeHat(team, hat);
   const legs = makeLegs(team, look);
   upper.add(body, hatMesh); group.add(upper, legs);
   group.userData = { team, hat, scarf, hatMesh, upper, bones: legs.skeleton.bones, gait: 0 };

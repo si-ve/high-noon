@@ -3,7 +3,7 @@ import { buildDecor } from './decor.js';
 import { bakeParts, bakeStatic, lampsOf, lightWalls, part, shadeBases } from './merge.js';
 import { art } from './art.js';
 import { surfaceOf } from './surfaces.js';
-import { droppedGun, freeCowboy, makeCowboy, prepareCowboys, setHeld, TEAM_LOOK, walk } from './cowboy.js';
+import { droppedGun, freeCowboy, makeCowboy, makeHat, prepareCowboys, setHeld, TEAM_LOOK, walk } from './cowboy.js';
 import { buildGround } from './ground.js';
 import { createAmbience } from './ambience.js';
 import { buildMineDecor } from './decor-mine.js';
@@ -450,7 +450,7 @@ export function createRenderer(canvas) {
     const d = model.userData, headshot = headshots.delete(id);
     const body = makeCowboy(d.team, d.hat, d.scarf, d.weapon); body.userData.hatMesh.visible = false;
     body.position.copy(model.position); body.rotation.order = 'YXZ'; body.rotation.y = model.rotation.y; scene.add(body);
-    const hat = makeCowboy(d.team, d.hat, d.scarf).userData.hatMesh;
+    const hat = makeHat(d.team, d.hat);
     hat.geometry.computeBoundingBox();
     const centre = hat.geometry.boundingBox.getCenter(new THREE.Vector3());
     const holder = new THREE.Group().add(hat); hat.position.copy(centre).negate();

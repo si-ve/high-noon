@@ -108,3 +108,17 @@ test('a bundle still planted when the round is over explodes before the next rou
   g.drainEvents(); toPhase(g, 'freeze');
   assert.ok(g.events.some(e => e.type === 'bombExplode'), 'the big explosion must happen'); assert.equal(g.rounds.score.outlaws, 1);
 });
+
+test('a carrier killed in mid-air drops the bundle on the floor under them, not in the air', () => {
+  const { g, a } = setup();
+  Object.assign(a, { y: 2.4, vy: 3, onGround: false });
+  g.applyDamage(null, a, 999, false, 'keg');
+  assert.equal(g.bomb.state, 'dropped');
+  assert.equal(g.bomb.y, 0, 'the floor of the test map is at 0');
+});
+test('a carrier killed on a crate drops the bundle on top of the crate', () => {
+  const { g, a } = setup();
+  place(a, 0, 4.5); Object.assign(a, { y: 3, vy: 0, onGround: true });      // the test map's block is 3 m high there
+  g.applyDamage(null, a, 999, false, 'keg');
+  assert.equal(g.bomb.y, 3);
+});

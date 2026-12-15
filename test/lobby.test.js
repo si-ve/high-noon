@@ -23,3 +23,16 @@ test('canSwitch only if balance stays within 1', () => {
   assert.equal(canSwitch({ outlaws: 2, lawmen: 1 }, 'outlaws', 'outlaws'), false);
 });
 test('isFull at 16', () => { assert.equal(isFull(15), false); assert.equal(isFull(16), true); });
+
+test('a joining phone goes to the side with fewer phones when the teams are even (the counts honour the filter)', async () => {
+  const { newGame } = await import('./helpers.js');
+  const g = newGame();
+  const a = g.addPlayer('P1', 't1', undefined, { touch: true }).player;      // outlaws: first in
+  const b = g.addPlayer('Laptop', 't2').player;                                // lawmen: evens the teams
+  assert.deepEqual([a.team, b.team], ['outlaws', 'lawmen']);
+  g.addPlayer('P2', 't3', undefined, { touch: true });                         // 2 v 1: lawmen
+  const c = [...g.players.values()].find(p => p.name === 'P2');
+  assert.equal(c.team, 'lawmen');
+  const d = g.addPlayer('P3', 't4', undefined, { touch: true }).player;       // even teams again, phones 1 v 1... outlaws 1 phone, lawmen 1 phone
+  assert.equal(d.team, 'outlaws');
+});

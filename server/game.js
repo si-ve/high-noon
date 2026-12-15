@@ -46,7 +46,7 @@ export class Game {
     this.showdown = createShowdown(); this.clouds = []; this.traps = []; this.blownKegs = new Set(); this.drops = new Map(); this.nextDropId = 1; this.duel = null; this.challenges = new Map();
     this.train = createTrain(); this.gatlings = createGatlings(map); this.horses = createHorses(map);
     resetCombos(this);
-    this.departed = new Map(); this.paused = false;
+    this.departed = new Map(); this.kicked = new Set(); this.paused = false;
     this.events = []; this.rosterDirty = false;
     this.onMatchEnd = null;                       // (everyone who played, winning team)
     this.emptyFor = null;                         // seconds the match has been waiting for people to come back
@@ -55,12 +55,21 @@ export class Game {
   get phase() { return this.rounds.phase; }
 
   // ---- players ----
-  teamCounts() {
+  teamCounts(only = () => true) {
     const c = { outlaws: 0, lawmen: 0 };
-    for (const p of this.players.values()) c[p.team]++;
+    for (const p of this.players.values()) if (only(p)) c[p.team]++;
     return c;
   }
+  // The host sent somebody away: unlike a dropped connection, nothing is kept for them, and their browser may not come back until the match is over.
+  kickPlayer(id) {
+    const p = this.players.get(id);
+    if (!p) return false;
+    this.removePlayer(id);
+    if (p.token) { this.kicked.add(p.token); this.departed.delete(p.token); }
+    return true;
+  }
   addPlayer(name, token, look, { touch = false } = {}) {
+    if (token && this.kicked.has(token)) return { ok: false, reason: 'kicked' };
     if (isFull(this.players.size) && !this.removeBot()) return { ok: false, reason: 'server-full' };   // people before bots
     const taken = [...this.players.values()].map(p => p.name);
     const before = this.phase === 'lobby' ? null : this.departed.get(token);
@@ -264,7 +273,7 @@ export class Game {
   }
   applyRoundEvents(events) {
     for (const e of events) {
-      if (e.type === 'matchStart' || (e.type === 'phase' && e.phase === 'lobby')) { this.departed.clear(); this.paused = false; this.emptyFor = null; }
+      if (e.type === 'matchStart' || (e.type === 'phase' && e.phase === 'lobby')) { this.departed.clear(); this.kicked.clear(); this.paused = false; this.emptyFor = null; }
       if (e.type === 'matchStart') {
         resetDuel(this);
         for (const p of this.players.values()) { p.money = START_MONEY; p.kills = 0; p.deaths = 0; p.plants = 0; p.defuses = 0; p.headshots = 0; p.kegKills = 0; p.keepLoadout = false; p.used.clear(); resetLoadout(p); resetWanted(p); }

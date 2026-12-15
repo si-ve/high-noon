@@ -20,6 +20,14 @@ export function stages(ctx) {
       check(a.render.drawCalls <= 110, 'draw calls: ' + a.render.drawCalls);
       check(a.render.pointLights <= 1, 'point lights: ' + a.render.pointLights);
     }],
+    ['reconnect', async () => {
+      const before = await st(A), game = ctx.game;
+      await A.evaluate(() => window.__shoot.dropConnection());
+      await until(async () => (await st(A)).connected && (await st(A)).id !== before.id, 12000, 'back on the server after a dropped connection');
+      const after = await st(A);
+      check(after.team === before.team, `the same team after coming back: ${before.team} -> ${after.team}`);
+      check(game.players.size === 2, 'no ghost left behind: ' + game.players.size + ' players');
+    }],
     ['host-move', async () => {
       const a = await st(A), b = await st(B), button = () => A.evaluate(() => document.getElementById('team-switch').textContent);
       const name = t => t === 'outlaws' ? 'Outlaws' : 'Lawmen';

@@ -24,13 +24,13 @@ export function connect(name, look, { touch = false } = {}) {
       let m; try { m = JSON.parse(ev.data); } catch { return; }
       if (!welcomed) {
         if (m.t === 'welcome') { welcomed = true; Object.assign(conn, { id: m.id, team: m.team, name: m.name, roundsToWin: m.roundsToWin }); resolve(conn); }
-        else if (m.t === 'reject') reject(new Error(m.reason === 'server-full' ? 'The server is full (16 players).' : 'Could not join: ' + m.reason));
+        else if (m.t === 'reject') reject(Object.assign(new Error(m.reason === 'server-full' ? 'The server is full (16 players).' : m.reason === 'kicked' ? 'The host sent you away from this match.' : 'Could not join: ' + m.reason), { reason: m.reason }));
         return;
       }
       const full = decode(m);                                     // snapshots arrive in the short wire format
       for (const fn of handlers.get(m.t) ?? []) fn(full);
     };
     ws.onerror = () => { if (!welcomed) reject(new Error('Could not reach the server.')); };
-    ws.onclose = () => { if (!welcomed) reject(new Error('Connection closed.')); else for (const fn of handlers.get('close') ?? []) fn({ t: 'close' }); };
+    ws.onclose = ev => { if (!welcomed) reject(new Error('Connection closed.')); else for (const fn of handlers.get('close') ?? []) fn({ t: 'close', code: ev.code }); };
   });
 }

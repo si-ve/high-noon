@@ -111,3 +111,16 @@ test('admin: a web page in the host\'s browser cannot drive it (foreign host, fo
   assert.equal(await send({ origin: `http://127.0.0.1:${srv.port}`, 'content-type': 'application/json' }), 200, 'the admin page\'s own request');
   assert.equal(await send({ host: `localhost:${srv.port}`, 'content-type': 'application/json' }), 200, 'by the name localhost');
 });
+
+test('kick: the player is sent away with a reason, loses their place, and cannot come straight back', async () => {
+  const c = await client(); c.ws.send(JSON.stringify({ t: 'join', name: 'Rowdy', token: 'kick-me-1' }));
+  await sleep(150);
+  const id = c.of('welcome')[0].id;
+  const closed = new Promise(r => c.ws.on('close', code => r(code)));
+  assert.equal((await post('/api/admin/kick', { id })).ok, true);
+  assert.equal(await closed, 4000);
+  const again = await client(); again.ws.send(JSON.stringify({ t: 'join', name: 'Rowdy', token: 'kick-me-1' }));
+  await sleep(150);
+  assert.equal(again.of('reject')[0]?.reason, 'kicked');
+  await post('/api/admin/stop', {}); again.ws.close();
+});

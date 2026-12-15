@@ -310,10 +310,17 @@ async function join(name) {
   try { S.conn = await connect(name, lookPicker.value(), { touch: TOUCH }); }
   catch (err) { $('join-error').textContent = err.message; throw err; }
   finally { joining = false; }
+  S.typedName = name;
   const c = S.conn;
   Object.assign(S, { id: c.id, team: c.team, name: c.name, connected: true, lastSnapAt: performance.now() });
   try { localStorage.setItem('highnoon-name', name.trim() || c.name); } catch {}     // what was typed, without any "(2)"
   $('join').hidden = true; $('hud').hidden = false;
+  listen(c);
+  hud.setBaseMessage(WARMUP_TEXT); updateTeamButton(); updateMusic();
+}
+
+// Everything a connection tells us. Used for the first one and for each one after a drop.
+function listen(c) {
   c.on('snap', onSnap);
   c.on('roster', m => { S.roster = m.players; });
   c.on('teamResult', m => {
@@ -321,9 +328,28 @@ async function join(name) {
     else hud.center(m.reason === 'unbalanced' ? 'Teams would be unbalanced' : 'Cannot switch teams now', 2);
   });
   c.on('buyResult', m => { if (!m.ok) hud.center(BUY_ERRORS[m.reason] ?? 'Cannot buy that', 2); });
-  c.on('close', () => { S.connected = false; $('netwarn').hidden = false; });
-  hud.setBaseMessage(WARMUP_TEXT); updateTeamButton(); updateMusic();
+  c.on('close', ev => { S.connected = false; $('netwarn').hidden = false; if (ev.code === 4000) giveUp('The host sent you away from this match.'); else reconnect(); });
 }
+// A dropped connection (Wi-Fi, a locked phone) is answered with new tries: the server knows this browser by its token and gives
+// back the team and the money. Only a kick, or several minutes of silence, ends it.
+let tries = null;
+const later = ms => new Promise(r => setTimeout(r, ms));
+function giveUp(text) { tries = Infinity; $('netwarn').hidden = false; $('netwarn').textContent = text; }
+async function reconnect() {
+  if (tries !== null) return;
+  tries = 0;
+  $('netwarn').textContent = 'Connection lost – trying to get back…';
+  while (tries < RECONNECT_TRIES) {
+    await later(Math.min(500 * 2 ** tries, 4000)); tries++;
+    try {
+      const c = await connect(S.typedName ?? S.name, lookPicker.value(), { touch: TOUCH });
+      S.conn = c; Object.assign(S, { id: c.id, team: c.team, name: c.name, connected: true, lastSnapAt: performance.now(), snap: null });
+      listen(c); tries = null; $('netwarn').hidden = true; return;
+    } catch (err) { if (err.reason === 'kicked') return giveUp(err.message); }
+  }
+  giveUp(TOUCH ? 'Connection lost – tap to rejoin' : 'Connection lost – press F5 to rejoin');
+}
+const RECONNECT_TRIES = 40;
 
 input.onKey((code, isDown) => {
   if (!S.connected) return false;
@@ -385,8 +411,7 @@ const controls = TOUCH ? createTouchControls($('touch'), { input, slots: $('weap
 if (TOUCH) {
   document.addEventListener('visibilitychange', () => { if (document.hidden) controls.release(); });
   // A locked phone drops the connection; the server knows this browser again after a reload.
-  $('netwarn').textContent = 'Connection lost – tap to rejoin';
-  $('netwarn').addEventListener('click', () => location.reload());
+  $('netwarn').addEventListener('click', () => { if (tries === Infinity) location.reload(); });
 }
 // Browsers only allow sound after a first click or key press: start the menu music then.
 for (const type of ['pointerdown', 'keydown']) addEventListener(type, () => { audio.unlock(); music.unlock(); updateMusic(); }, { once: true });
@@ -554,6 +579,6 @@ if (new URLSearchParams(location.search).has('debug')) {
         ['chat', 'chat'], ['tip', 'tip'], ['streak', 'streak'], ['combo', 'combo'], ['whiskey', 'whiskey'], ['poster', 'poster'], ['badge', 'team-badge'], ['round', 'round'], ['objective', 'objective'], ['prompt', 'prompt'], ['death', 'deathinfo']].map(([k, id]) => [k, $(id).textContent])),
       said: audio.said, buyMenuOpen: buyMenu.isOpen(), killFeed: hud.killFeedLines(), endScreenOpen: endScreen.isOpen(), settingsOpen: settings.isOpen(), guideOpen: calls.guideOpen(), shoutsOpen: calls.menuOpen(), music: music.state(),
     }),
-    join: name => join(name), setOverride: o => input.setOverride(o), key: code => input.press(code), feed: events => events.forEach(handleEvent),
+    join: name => join(name), dropConnection: () => S.conn?.close(), setOverride: o => input.setOverride(o), key: code => input.press(code), feed: events => events.forEach(handleEvent),
   });
 }

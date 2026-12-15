@@ -2,6 +2,7 @@
 import {
   BOMB_DAMAGE, BOMB_RADIUS, CARRIER_IDLE, DEFUSE_RANGE, DEFUSE_REWARD, PICKUP_RANGE, PLANT_REWARD,
 } from '../shared/constants.js';
+import { rayWorld } from '../shared/raycast.js';
 import { plantSpot } from '../shared/sites.js';
 import { walksAway } from './combos.js';
 import { addMoney } from './economy.js';
@@ -41,7 +42,8 @@ export function dropIfCarrier(game, p) {
   const b = game.bomb;
   if (b.actor === p.id) { b.actor = null; b.progress = 0; }
   if (b.state !== 'carried' || b.carrier !== p.id) return;
-  Object.assign(b, { state: 'dropped', carrier: null, x: p.x, y: p.y, z: p.z, progress: 0 });
+  const above = p.y + 0.01, floor = above - rayWorld([p.x, above, p.z], [0, -1, 0], game.map.boxes, above);      // shot mid-jump: it lands, it does not hang
+  Object.assign(b, { state: 'dropped', carrier: null, x: p.x, y: Math.max(0, Math.round(floor * 100) / 100), z: p.z, progress: 0 });
 }
 
 const siteOf = (game, p) => plantSpot(game.map, p.x, p.z);

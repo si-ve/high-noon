@@ -146,10 +146,11 @@ test('a note on an asset shows on the board, so that a weak picture can be remad
   assert.match(text, /Notes \|/); assert.match(text, /\| the knots repeat \|/); assert.match(text, /remade/);
 });
 
-test('both rounds of assets are described, round one first', () => {
+test('assets belong to numbered rounds, listed in order, starting with round one', () => {
   const rounds = Object.values(ASSETS).map(a => a.round);
-  assert.ok(rounds.every(r => r === 1 || r === 2)); assert.ok(rounds.includes(1) && rounds.includes(2));
-  assert.deepEqual(rounds, [...rounds].sort(), 'listed in order of rounds');
+  assert.ok(rounds.every(r => Number.isInteger(r) && r >= 1), 'every round is a whole number from 1');
+  assert.ok(rounds.includes(1) && rounds.includes(2));
+  assert.deepEqual(rounds, [...rounds].sort((a, b) => a - b), 'listed in order of rounds');
 });
 
 test('the command line takes a folder and a source', () => {

@@ -7,6 +7,9 @@ const JOIN_TIMEOUT_MS = 10000;
 const MAX_BUFFERED = 256 * 1024;
 const TAKEOVER_WAIT_MS = 1000;
 
+// What of this tick's events one connection gets: team calls (`only`) go to that team alone, pop-ups (`onlyId`) to one player.
+export const visibleTo = (events, id, team) => events.filter(e => (!e.only || e.only === team) && (!e.onlyId || e.onlyId === id));
+
 // Does the other end still answer? A browser replies to a ping even from a background tab.
 const answers = ws => new Promise(resolve => {
   const done = alive => { clearTimeout(timer); ws.off('pong', pong); resolve(alive); };
@@ -16,10 +19,11 @@ const answers = ws => new Promise(resolve => {
   try { ws.ping(); } catch { done(false); }
 });
 
-export function attachNet(httpServer, game, { heartbeatMs = 5000 } = {}) {
+export function attachNet(webServers, game, { heartbeatMs = 5000 } = {}) {
   // Compressing against what went before makes a snapshot a few hundred bytes; the lowest levels are plenty for that.
-  const wss = new WebSocketServer({ server: httpServer, maxPayload: 64 * 1024, perMessageDeflate: { threshold: 200, serverMaxWindowBits: 13, zlibDeflateOptions: { level: 3, memLevel: 7 } } });
-  wss.on('error', () => {});                // ws repeats the http server's errors; the caller of listen() reports them
+  const wss = new WebSocketServer({ noServer: true, maxPayload: 64 * 1024, perMessageDeflate: { threshold: 200, serverMaxWindowBits: 13, zlibDeflateOptions: { level: 3, memLevel: 7 } } });
+  for (const server of [webServers].flat())
+    server.on('upgrade', (req, socket, head) => wss.handleUpgrade(req, socket, head, ws => wss.emit('connection', ws, req)));
   const sessions = new Map();               // ws -> { id: number|null, timer }
   const byId = new Map();                   // player id -> ws
   const sendJson = (ws, obj) => { if (ws.readyState === 1) ws.send(JSON.stringify(obj)); };
@@ -98,8 +102,7 @@ export function attachNet(httpServer, game, { heartbeatMs = 5000 } = {}) {
         for (const [ws, s] of sessions) {
           if ((s.id === null && !s.watching) || ws.bufferedAmount > MAX_BUFFERED) continue;
           const snap = s.watching ? game.spectatorSnapshot() : game.snapshotFor(s.id);
-          // Team calls (`only`) go to that team alone.
-          if (snap) { snap.ev = ev.filter(e => !e.only || e.only === snap.me?.team); sendJson(ws, s.encode(snap)); }
+          if (snap) { snap.ev = visibleTo(ev, snap.me?.id, snap.me?.team); sendJson(ws, s.encode(snap)); }
         }
       } catch (err) { console.error('broadcast error', err); }
     },

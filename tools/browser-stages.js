@@ -1,5 +1,6 @@
 // Stages appended after "join". Each is [name, async fn]; ctx comes from browser-check.js.
 import { lanUrls } from '../server/index.js';
+import { WEAPONS } from '../shared/weapons.js';
 export function stages(ctx) {
   const { A, B, until, st, sleep, check, OUT, admin } = ctx;
   // A new match with everyone alive; stages that need a running round must not count on the previous one.
@@ -29,7 +30,7 @@ export function stages(ctx) {
       check((await admin('start', {})).ok, 'start match');
       await until(async () => (await st(A)).phase === 'freeze' && (await st(A)).buyMenuOpen, 3000, 'buy menu opens on freeze');
       const before = await st(A); check(before.hud.money === '$800', 'money before buy: ' + before.hud.money);
-      await A.evaluate(() => window.__shoot.key('Digit3'));
+      await A.evaluate(() => { window.__shoot.key('Digit3'); window.__shoot.key('Digit1'); });     // throwables shelf, dynamite
       await until(async () => (await st(A)).hud.money === '$500', 1500, 'money $500 after buying dynamite');
       await A.screenshot({ path: `${OUT}/freeze-A.png` });
     }],
@@ -45,7 +46,7 @@ export function stages(ctx) {
       const moved = Math.hypot(a.me.x - start.x, a.me.z - start.z);
       check(moved >= 3, 'A should have moved >= 3 m, moved ' + moved.toFixed(2));
       check(Math.abs(a.predicted.x - a.me.x) < 0.3 && Math.abs(a.predicted.z - a.me.z) < 0.3, `prediction drifted: predicted (${a.predicted.x.toFixed(2)},${a.predicted.z.toFixed(2)}) server (${a.me.x.toFixed(2)},${a.me.z.toFixed(2)})`);
-    }],
+    }, { needs: ['buy'] }],
     ['feed', async () => {
       const a = await st(A), b = await st(B);
       await A.evaluate(([k, v]) => window.__shoot.feed([{ type: 'kill', killer: k, victim: v, weapon: 'revolver', headshot: true }]), [a.id, b.id]);
@@ -65,7 +66,7 @@ export function stages(ctx) {
       const ammo = (await st(A)).hud.ammo, mag = parseInt(ammo, 10);
       check(Number.isInteger(mag) && mag <= 5 && ammo.includes('/'), `ammo should drop to <= 5 after firing (before ${ammo0}, after ${ammo})`);
       check(sawEffect, 'no effect (tracer/flash) was rendered while firing');
-    }],
+    }, { needs: ['move'] }],
     ['keys', async () => {
       // Holding Tab (scoreboard) auto-repeats keydown; every repeat must be swallowed or focus escapes the page.
       const prevented = await A.evaluate(() => [false, true, true].map(repeat => {
@@ -90,7 +91,7 @@ export function stages(ctx) {
       check(/Spectating Bob/.test(d.hud.spectating ?? ''), 'A should spectate Bob, got: ' + d.hud.spectating);
       check(d.render.remotePlayers === 0, 'the watched player must not be drawn in front of the camera, visible models: ' + d.render.remotePlayers);
       await A.screenshot({ path: `${OUT}/dead-A.png` });
-    }],
+    }, { needs: ['move'] }],
     ['objective', async () => {
       const game = ctx.game, ids = { a: (await st(A)).id, b: (await st(B)).id };
       const put = (id, x, z) => Object.assign(game.players.get(id), { x, y: 0, z, vx: 0, vy: 0, vz: 0, onGround: true });
@@ -121,7 +122,7 @@ export function stages(ctx) {
       await sleep(2500); await B.screenshot({ path: `${OUT}/defusing-B.png` });
       await until(async () => (await st(B)).bomb.state === 'defused', 7000, 'defused');
       await B.evaluate(() => window.__shoot.input(null));
-    }],
+    }, { needs: ['dead-view'] }],
     ['match-end', async () => {
       await until(async () => (await st(A)).endScreenOpen && (await st(B)).endScreenOpen, 8000, 'end screen');
       await sleep(600);
@@ -140,7 +141,7 @@ export function stages(ctx) {
       check(!open.settingsOpen && open.endScreenOpen, `Esc closes the settings first (settings ${open.settingsOpen}, result ${open.endScreenOpen})`);
       await A.evaluate(() => window.__shoot.key('Escape'));
       check(!(await st(A)).endScreenOpen, 'a second Esc closes the result screen');
-    }],
+    }, { needs: ['objective'] }],
     ['settings', async () => {
       await A.evaluate(() => window.__shoot.key('KeyO'));
       await sleep(300);
@@ -225,7 +226,7 @@ export function stages(ctx) {
     }],
     ['calls', async () => {
       const game = ctx.game, ids = { a: (await st(A)).id, b: (await st(B)).id };
-      const mate = [...game.players.values()].find(p => p.name === 'Carol');
+      const mate = [...game.players.values()].find(p => p.name === 'Carol') ?? game.addPlayer('Carol').player;      // the objective stage adds her; alone, calls does
       await freshRound();
       check(game.players.get(ids.a).team === mate.team, 'Carol is on the same team as Alice');
       Object.assign(game.players.get(ids.a), { x: -16, y: 0, z: 0.5, vx: 0, vz: 0 }); Object.assign(mate, { x: -12, y: 0, z: 0.5, vx: 0, vz: 0, yaw: 1.5708 });
@@ -269,7 +270,7 @@ export function stages(ctx) {
       await sleep(400); await screen.screenshot({ path: `${OUT}/screen-lobby.png` });
       check(problems.length === 0, 'screen errors: ' + problems.join(' | '));
       await screen.context().close();
-    }],
+    }, { needs: ['match-end'] }],
     ['admin-page', async () => {
       const H = await A.context().newPage(); await H.goto(`${ctx.url}/admin`);
       await until(async () => (await H.locator('#join-qr canvas').count()) === 1, 5000, 'a QR code to join on the admin page');
@@ -298,10 +299,58 @@ export function stages(ctx) {
       await until(async () => /Warm-up/.test((await st(A)).hud.center), 3000, 'warm-up text');
       await A.evaluate(() => window.__shoot.key('KeyB')); await sleep(200);
       check((await st(A)).buyMenuOpen, 'free shop in the warm-up');
-      await A.evaluate(() => window.__shoot.key('Digit1'));
+      await A.evaluate(() => { window.__shoot.key('Digit1'); window.__shoot.key('Digit3'); });     // long guns, the rifle
       await until(async () => !!(await st(A)).me.weapons.rifle, 2000, 'free rifle');
       await A.screenshot({ path: `${OUT}/warmup-A.png` });
       await A.evaluate(() => window.__shoot.key('KeyB'));
+    }],
+    ['arsenal', async () => {
+      // The store, every newer weapon in the hand, the throw helper, smoke, fire and the trap.
+      const game = ctx.game, ids = { a: (await st(A)).id, b: (await st(B)).id }, me = () => game.players.get(ids.a), bob = () => game.players.get(ids.b);
+      const put = (p, x, z, yaw) => Object.assign(p, { x, y: 0, z, vx: 0, vy: 0, vz: 0, onGround: true, yaw });
+      const send = o => A.evaluate(x => window.__shoot.input(x), o), key = code => A.evaluate(c => window.__shoot.key(c), code);
+      const look = (pitch, more = {}) => send({ yaw: -1.5708, pitch, ...more });
+      const give = (p, id) => {
+        const w = WEAPONS[id];
+        for (const o of Object.keys(p.weapons)) if (WEAPONS[o].slot === w.slot) delete p.weapons[o];
+        p.weapons[id] = w.kind === 'hitscan' ? { mag: w.mag, reserve: w.reserve } : { count: 1 };
+        p.current = id; p.nextFireAt = 0; p.reloadUntil = 0;
+      };
+      const hazards = async () => (await st(A)).render.hazards;
+      const shot = async name => { await sleep(500); await A.screenshot({ path: `${OUT}/${name}.png` }); };
+      await admin('stop', {}); await sleep(500);
+      put(me(), -20, 0, -1.5708); put(bob(), -15, -1.2, 1.5708); await look(0);
+
+      await key('KeyB'); check((await st(A)).buyMenuOpen, 'the store opens'); await shot('shop');
+      await key('Digit1'); await shot('shop-shelf'); await key('KeyB');
+
+      for (const id of ['walker', 'sawedoff', 'colts', 'bow', 'carbine', 'evans', 'buffalo', 'smokepot', 'firebottle', 'beartrap']) {
+        give(me(), id); give(bob(), id);
+        await until(async () => (await st(A)).render.holding === id, 3000, `${id} in hand`);
+        await shot(`gun-${id}`);
+      }
+      give(me(), 'buffalo'); await sleep(300); await look(0, { aim: true });
+      await until(async () => (await st(A)).render.fov < 30, 4000, 'the big scope'); await shot('scope-buffalo'); await look(0);
+
+      put(bob(), -30, 8, 0);
+      give(me(), 'dynamite'); await look(0.2);
+      await until(async () => (await hazards()).dots > 5 && (await hazards()).ring === WEAPONS.dynamite.radius, 3000, 'the throw helper'); await shot('aim-dynamite');
+      give(me(), 'beartrap'); await look(-0.5);
+      await until(async () => (await hazards()).dots === 0 && (await hazards()).ring === WEAPONS.beartrap.radius, 3000, 'the trap spot'); await shot('aim-trap');
+      await look(-0.5, { fire: true }); await sleep(200); await look(-0.5);
+      await until(async () => (await hazards()).traps === 1, 3000, 'a trap on the ground'); await shot('trap');
+
+      give(me(), 'smokepot'); await look(0.1); await sleep(300); await look(0.1, { fire: true }); await sleep(200); await look(0);
+      await until(async () => (await hazards()).smoke > 20, 8000, 'smoke'); await sleep(900);
+      const cloud = game.clouds[0]; cloud.until = game.time + 120; put(bob(), cloud.x + 1.5, cloud.z, 1.5708); await shot('smoke');     // Bob stands in it and must not be seen
+      put(me(), cloud.x, cloud.z, -1.5708); put(bob(), -30, 8, 0);
+      await until(async () => Number(await A.evaluate(() => document.getElementById('smokescreen').style.opacity)) > 0.5, 5000, 'blind in the smoke'); await shot('smoke-inside');
+
+      game.clouds.length = 0; put(me(), -20, 0, -1.5708);
+      give(me(), 'firebottle'); await look(0.1); await sleep(400); await look(0.1, { fire: true }); await sleep(200); await look(-0.05);
+      await until(async () => (await hazards()).flames > 10, 8000, 'fire'); await sleep(500); await shot('fire');
+      await send(null); game.clouds.length = 0; game.traps.length = 0;
+      give(me(), 'revolver');
     }],
     ['frontier', async () => {
       // Warm-up: lasso, duel, Gatling, train, a loose gun and the second map, each driven through the real keys.
@@ -312,7 +361,7 @@ export function stages(ctx) {
       check(me().team !== bob().team, 'Alice and Bob are on different teams');
 
       put(me(), -30, 2); put(bob(), -21, 2); await send({ yaw: -1.5708, pitch: -0.05 }); await sleep(500);
-      await A.evaluate(() => window.__shoot.key('KeyB')); await A.evaluate(() => window.__shoot.key('Digit5')); await A.evaluate(() => window.__shoot.key('KeyB'));
+      await A.evaluate(() => window.__shoot.key('KeyB')); await A.evaluate(() => { window.__shoot.key('Digit4'); window.__shoot.key('Digit2'); }); await A.evaluate(() => window.__shoot.key('KeyB'));
       await until(async () => (await st(A)).me.lasso === 1, 3000, 'a lasso from the shop');
       await A.evaluate(() => window.__shoot.key('KeyX'));
       await until(async () => bob().x < -23, 4000, 'Bob dragged by the lasso');
@@ -356,6 +405,25 @@ export function stages(ctx) {
       check((await admin('config', { map: 'gulch' })).ok, 'back to town');
       await until(async () => (await st(A)).render.map === 'gulch', 8000, 'town again');
       await send(null);
+    }],
+    ['combos', async () => {
+      await freshRound();
+      const a = await st(A), b = await st(B), p = ctx.game.players.get(a.id);
+      const light = () => { p.nextSmokeAt = 0; ctx.game.smoke(a.id); };
+      light();
+      if (a.team !== b.team) await until(async () => (await st(B)).render.smokers >= 1, 2000, 'the enemy sees the puffs');
+      light(); light();
+      await until(async () => (await st(A)).hud.combo.includes('KOFF'), 3000, 'cough pop-up');
+      check(!(await st(B)).hud.combo.includes('KOFF'), 'B must not see the pop-up of A');
+      await sleep(400);
+      await A.screenshot({ path: `${OUT}/combo-A.png` });
+      await A.evaluate(id => window.__shoot.feed([{ type: 'flash', seconds: 2 }, { type: 'reveal', id, seconds: 3 }, { type: 'flame', id }, { type: 'hiss', pos: [0, 0, 0] }, { type: 'cough', id }]), b.id);
+      await until(async () => (await st(A)).render.reveals === 1, 2000, 'reveal marker');
+      check((await st(A)).render.effects > 0, 'no flame or hiss was drawn');
+      await sleep(150);
+      await A.screenshot({ path: `${OUT}/combo-effects-A.png` });
+      await until(async () => (await st(A)).render.reveals === 0, 5000, 'the marker goes away');
+      await until(async () => (await st(A)).hud.combo === '', 6000, 'the pop-up goes away');
     }],
   ];
 }

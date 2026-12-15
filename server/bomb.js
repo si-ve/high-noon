@@ -2,6 +2,7 @@
 import {
   BOMB_DAMAGE, BOMB_RADIUS, CARRIER_IDLE, DEFUSE_RANGE, DEFUSE_REWARD, PICKUP_RANGE, PLANT_REWARD,
 } from '../shared/constants.js';
+import { walksAway } from './combos.js';
 import { addMoney } from './economy.js';
 import { blastKegs } from './kegs.js';
 
@@ -96,7 +97,7 @@ function explode(game) {
     if (!p.alive) continue;
     const d = Math.hypot(p.x - b.x, p.y + 0.9 - b.y, p.z - b.z);
     const damage = Math.round(BOMB_DAMAGE * (1 - d / BOMB_RADIUS));
-    if (damage > 0) game.applyDamage(null, p, damage, false, 'bomb', [b.x, b.y, b.z]);
+    if (damage > 0 && !walksAway(game, p, b)) game.applyDamage(null, p, damage, false, 'bomb', [b.x, b.y, b.z]);
   }
 }
 

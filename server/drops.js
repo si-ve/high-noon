@@ -1,12 +1,12 @@
 // Long guns stay where their owner fell. Walk over one to take it if you carry none; E swaps.
 import { DEFUSE_RANGE, PHASE_RULES, PICKUP_RANGE } from '../shared/constants.js';
 import { rayWorld } from '../shared/raycast.js';
+import { LONG_GUNS } from '../shared/weapons.js';
 import { inDuel } from './duel.js';
 
-const LONG = ['rifle', 'shotgun'];
 const WARMUP_LIFE = 20;          // seconds; during a match they stay until the next round
 
-const carried = p => LONG.find(w => p.weapons[w]);
+const carried = p => LONG_GUNS.find(w => p.weapons[w]);
 const near = (p, d) => Math.hypot(p.x - d.x, p.z - d.z) <= PICKUP_RANGE && Math.abs(p.y - d.y) < 1.5;
 
 // Also called when somebody dies: their long gun (with the rounds in it) falls where they are.

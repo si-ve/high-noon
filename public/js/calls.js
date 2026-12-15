@@ -11,14 +11,17 @@ const FEATURES = [
   ['🛢 Powder kegs', 'Red barrels. One hit blows them up, friend and foe alike.'],
   ['🔫 Fanning', 'Right-click with the revolver: the whole cylinder, fast and wild.'],
   ['🧨 Dynamite', 'Outlaws plant it in the red ring (hold E). Lawmen defuse it (hold E).'],
+  ['🎯 Throwing', 'With dynamite, smoke or fire in hand a dotted line shows where it lands.'],
+  ['🌫 Smoke and fire', 'Nobody sees through smoke, computer players neither. Fire burns friend and foe.'],
+  ['🪤 Bear trap', 'Holds an enemy fast for a moment. Look where you step.'],
   ['➰ Lasso', `$${ITEMS.lasso.price} in the shop. X throws it (${LASSO_RANGE} m): your enemy is dragged over and cannot shoot.`],
   ['⚔ Duel', 'Warm-up only. Look at someone and press G; they press G back. Wait for DRAW!'],
   ['🔫 Gatling', 'On the two north roofs, up the crate steps. E mans it; 40 rounds, then it cools.'],
   ['🚂 Train', 'Runs through the north alley. The whistle gives you 3 seconds. It stops bullets.'],
-  ['🎯 Aiming', 'Hold C (or right mouse with shotgun and rifle) for the sights. Guns kick: pull down.'],
+  ['🎯 Aiming', 'Hold C (or right mouse, except on the revolver) for the sights. Guns kick: pull down.'],
   ['🪵 Planks', 'Fences and hitching rails only halve a bullet.'],
   ['🚬 Cigarette', `Z lights one, free of charge: “${SMOKE_LINE}”. Your team hears it.`],
-  ['✋ Loose guns', 'A dead player’s rifle or shotgun stays. Walk over it, or press E to swap.'],
+  ['✋ Loose guns', 'A dead player’s long gun stays. Walk over it, or press E to swap.'],
 ];
 const KEYS = [['WASD / Space', 'walk, jump'], ['Shift', 'sneak (silent, accurate)'], ['1–4 / wheel', 'weapons'], ['R', 'reload'], ['B', 'shop'], ['C', 'aim'], ['E', 'plant, defuse, swap, Gatling'], ['X / G', 'lasso / duel'], ['T / middle click', 'mark a spot'], ['Z', 'smoke a cigarette'], ['V', 'shout'], ['F', 'fly around when dead'], ['Tab', 'scores'], ['O', 'settings']];
 
@@ -32,7 +35,7 @@ const TOUCH_TEXT = {
   '🔫 Gatling': 'On the two north roofs, up the crate steps. MAN takes it; 40 rounds, then it cools.',
   '🎯 Aiming': '🎯 brings up the sights, again to lower them. Guns kick: pull down.',
   '🚬 Cigarette': `🚬 lights one, free of charge: “${SMOKE_LINE}”. Your team hears it.`,
-  '✋ Loose guns': 'A dead player’s rifle or shotgun stays. Walk over it, or tap TAKE to swap.',
+  '✋ Loose guns': 'A dead player’s long gun stays. Walk over it, or tap TAKE to swap.',
 };
 const TOUCH_KEYS = [['Left thumb', 'walk; a light push sneaks, far up keeps running'], ['Swipe', 'look around'], ['🔥', 'shoot; drag it to follow a target'], ['🎯', 'sights'], ['⤒ / 🤫', 'jump / sneak'], ['↻', 'reload'],
   ['Bottom bar', 'weapons'], ['🛒', 'shop'], ['📍 / 📢', 'mark a spot / shout'], ['☰', 'scores'], ['⚙', 'settings'], ['🕊', 'fly around when dead']];

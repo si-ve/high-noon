@@ -20,7 +20,7 @@
 - [ ] Start the server. Open `http://localhost:3000/admin` (only works on the host laptop).
 - [ ] Guests scan the QR code on the big screen or on the admin page, or type the address the server printed.
 - [ ] Unsure about a device? Open the address with `/check` behind it: it says whether it is ready.
-- [ ] Phones are held sideways. iPhone: Share → Add to Home Screen gives full screen.
+- [ ] Phones are held sideways. iPhone: Share → Add to Home Screen gives full screen. That icon keeps the laptop's address, so add it on the Wi-Fi you play on.
 - [ ] Everybody rides in and tries the warm-up: **B** (phone: 🛒) gives free guns, **H** (phone: ?) explains.
 
 ## Running a match (admin page)

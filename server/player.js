@@ -6,14 +6,14 @@ export function createPlayer(id, name, team) {
     id, name, team, alive: false, hp: 0,
     x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, onGround: true, yaw: 0, pitch: 0,
     money: START_MONEY, weapons: {}, current: 'revolver', reloadUntil: 0, nextFireAt: 0,
-    kills: 0, deaths: 0, plants: 0, headshots: 0, kegKills: 0, whiskey: 0, drinkUntil: 0, tipsyUntil: 0, lasso: 0, roped: null, fireHeld: false, streak: 0, wanted: false, defuses: 0, inputQueue: [], lastSeq: 0,
+    kills: 0, deaths: 0, plants: 0, headshots: 0, kegKills: 0, whiskey: 0, drinkUntil: 0, tipsyUntil: 0, lasso: 0, roped: null, fireHeld: false, streak: 0, wanted: false, used: new Set(), defuses: 0, inputQueue: [], lastSeq: 0,
     keys: { f: false, b: false, l: false, r: false, j: false }, using: false, sneaking: false, silentTicks: 0, idle: 0, lastYaw: 0, lastPitch: 0,
   };
 }
 const fresh = id => {
   const w = WEAPONS[id];
   if (w.kind === 'hitscan') return { mag: w.mag, reserve: w.reserve };
-  if (w.kind === 'throw') return { count: 1 };
+  if (w.kind === 'throw' || w.kind === 'trap') return { count: 1 };
   return {};
 };
 export function resetLoadout(p) {

@@ -6,6 +6,10 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#1b120c">
+<meta name="apple-mobile-web-app-title" content="High Noon">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="apple-touch-icon" href="/icon.png">
+<link rel="icon" href="/icon.svg">
 <title>High Noon</title>
 <link rel="stylesheet" href="/css/style.css">
 <link rel="stylesheet" href="/css/touch.css">
@@ -14,6 +18,7 @@
 <body>
 <canvas id="game"></canvas>
 <div id="vignette"></div>
+<div id="smokescreen"></div>
 <div id="rotate">&#8635; Turn your phone sideways</div>
 
 <div id="join">
@@ -23,22 +28,23 @@
     <input id="name" maxlength="16" placeholder="Your name" autocomplete="off" autofocus>
     <div id="look"></div>
     <button id="join-btn">Ride in</button>
+    <div id="homescreen" hidden>&#128242; For the full screen: tap <b>Share</b>, then <b>Add to Home Screen</b>, and play from there.</div>
     <div id="join-error"></div>
     <div id="howto">
       <b>How to play</b><br>
       <b>Outlaws</b> plant the dynamite in the red ring (hold <kbd>E</kbd>). <b>Lawmen</b> stop them, or defuse it (hold <kbd>E</kbd>).<br>
       Wiping out the other team also wins the round. Buy better guns at the start of each round.<br>
       <span class="touch-only">Left thumb walks &middot; swipe to look &middot; &#128293; shoot &middot; &#127919; sights &middot; &#128722; shop &middot; ? guide in game</span>
-      <span class="keys-only"><kbd>WASD</kbd> move &middot; mouse aim &middot; click shoot &middot; <kbd>C</kbd> sights &middot; right-click zoom (rifle) or fan (revolver) &middot; <kbd>Shift</kbd> sneak &middot; <kbd>B</kbd> shop &middot; <kbd>H</kbd> guide in game</span>
+      <span class="keys-only"><kbd>WASD</kbd> move &middot; mouse aim &middot; click shoot &middot; <kbd>C</kbd> sights &middot; right-click sights, or fan (revolver) &middot; <kbd>Shift</kbd> sneak &middot; <kbd>B</kbd> shop &middot; <kbd>H</kbd> guide in game</span>
     </div>
     <div class="credits">Music: "Wild West Music" by Umplix (CC0) &middot; <a href="/check">Test this device</a></div>
   </div>
 </div>
 
 <div id="hud" hidden>
+  <div id="scope" hidden></div>
   <div id="touch"></div>
   <div id="damage"></div>
-  <div id="scope" hidden></div>
   <div id="hitdir"><span></span></div>
   <canvas id="minimap" width="200" height="150"></canvas>
   <div id="team-badge"></div>
@@ -63,6 +69,7 @@
   <div id="cylinder"></div>
   <div id="killmark" hidden>☠</div>
   <div id="streak"></div>
+  <div id="combo"></div>
   <div id="money"></div>
   <div id="fps" hidden></div>
   <div id="killfeed"></div>

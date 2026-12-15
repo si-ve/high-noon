@@ -8,7 +8,7 @@ export const isLocal = req => isLoopback(req.socket.remoteAddress) && !['x-forwa
 
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.svg': 'image/svg+xml', '.json': 'application/json', '.mp3': 'audio/mpeg' };
 
-export function createHttpHandler({ game, net, board, rootDir, getPort = () => 0 }) {
+export function createHttpHandler({ game, net, board, rootDir, getPort = () => 0, secure = false }) {
   const mounts = [
     ['/shared/', path.join(rootDir, 'shared')],
     ['/vendor/three/', path.join(rootDir, 'node_modules', 'three', 'build')],
@@ -35,7 +35,7 @@ export function createHttpHandler({ game, net, board, rootDir, getPort = () => 0
     if (route === 'state' && req.method === 'GET') {
       const r = game.rounds;
       return send(res, 200, {
-        phase: r.phase, round: r.round, score: r.score, roundsToWin: game.cfg.roundsToWin, urls: lanUrls(getPort()),
+        phase: r.phase, round: r.round, score: r.score, roundsToWin: game.cfg.roundsToWin, urls: lanUrls(getPort(), undefined, secure),
         config: { map: game.map.id, roundsToWin: game.cfg.roundsToWin, roundTime: game.cfg.roundTime, freezeTime: game.cfg.freezeTime, bombTime: game.cfg.bombTime, deadCam: game.cfg.deadCam, botSkill: game.cfg.botSkill }, paused: game.paused,
         players: [...game.players.values()].map(p => ({ id: p.id, name: p.name, team: p.team, kills: p.kills, deaths: p.deaths, money: p.money, alive: p.alive, bot: !!p.bot, touch: !!p.touch })),
       });
@@ -67,6 +67,7 @@ export function createHttpHandler({ game, net, board, rootDir, getPort = () => 0
       if (pathname === '/admin') return sendFile(res, path.join(pub, 'admin.html'));
       if (pathname === '/screen') return sendFile(res, path.join(pub, 'screen.html'));
       if (pathname === '/check') return sendFile(res, path.join(pub, 'check.html'));
+      if (pathname === '/icon.png' || pathname === '/icon.svg') return sendFile(res, path.join(pub, pathname.slice(1)));
       if (pathname === '/api/ping') { res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }); return void res.end('{"ok":true}'); }      // for /check to time
       if (pathname.startsWith('/api/admin/')) return void admin(req, res, pathname.slice('/api/admin/'.length)).catch(() => send(res, 500, 'error', 'text/plain'));
       for (const [prefix, dir] of mounts) {

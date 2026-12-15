@@ -8,6 +8,9 @@ export function isTouchMode(search, coarsePointer) {
   return forced === null ? coarsePointer : forced !== '0';
 }
 
+// An iPhone's browser cannot go full screen, and its bars take a quarter of the height. A page opened from the home screen has none.
+export const needsHomeScreen = (userAgent, standalone) => /iPhone|iPod/.test(userAgent) && !standalone;
+
 const DEAD = 0.18, SNEAK = 0.6;            // share of the stick's radius: a resting thumb, and where sneaking turns into running
 const SIDE = Math.cos(67.5 * Math.PI / 180);      // each direction also counts in the neighbouring diagonal
 

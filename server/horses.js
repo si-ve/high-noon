@@ -3,6 +3,7 @@
 import { DEFUSE_RANGE, HORSE_REACH, HORSE_SEAT, HORSE_TRAMPLE, PHASE_RULES, PLAYER_HEIGHT } from '../shared/constants.js';
 import { movePlayer } from '../shared/physics.js';
 import { overlapsAny, playerAabb } from '../shared/physics.js';
+import { mountHooked } from './combos.js';
 import { inDuel } from './duel.js';
 
 export const createHorses = map => (map.horses ?? []).map(({ x, z, yaw = 0 }) => ({ x, y: 0, z, yaw, by: null }));
@@ -16,7 +17,7 @@ function busy(game, p) {
 }
 function free(game, h) {
   const p = game.players.get(h.by);
-  if (p) p.riding = false;
+  if (p) p.riding = p.gallop = false;
   h.by = null;
 }
 export function toggleHorse(game, p) {
@@ -27,8 +28,9 @@ export function toggleHorse(game, p) {
   if (!h) return;
   const a = playerAabb(h.x, h.y + 0.01, h.z);
   if (overlapsAny(a.min, [a.max[0], h.y + PLAYER_HEIGHT + HORSE_SEAT, a.max[2]], game.map.boxes)) return;   // no room to sit up there
+  if (mountHooked(game, p, h)) return;                                                          // thrown off
   h.by = p.id; h.yaw = p.yaw;
-  Object.assign(p, { x: h.x, y: h.y, z: h.z, vx: 0, vy: 0, vz: 0, riding: true, sneaking: false, fanning: false, drinkUntil: 0 });
+  Object.assign(p, { x: h.x, y: h.y, z: h.z, vx: 0, vy: 0, vz: 0, riding: true, gallop: h.fastFor === p.id, sneaking: false, fanning: false, drinkUntil: 0 });
 }
 // A horse stops bullets like a crate (its body, not the gaps between its legs). A rider's own horse is not in their way.
 export function horseBoxes(game, shooter) {

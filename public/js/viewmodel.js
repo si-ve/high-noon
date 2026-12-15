@@ -226,8 +226,122 @@ function bottle(sleeve) {
   return [glass, fist('hand-right', [0, -0.015, 0.03], [0.16, -0.3, 0.4], sleeve)];
 }
 
-const BUILD = { revolver, rifle, shotgun, knife, dynamite, bottle };
-const MUZZLE = { revolver: [0, 0.038, -0.33], rifle: [0, 0.038, -0.69], shotgun: [0, 0.035, -0.555], knife: [0, 0, -0.3], dynamite: [0, 0.2, 0], bottle: [0, 0.2, 0] };
+// ---- the newer guns: most are one of the above, made heavier, shorter or longer ----
+// A heavier, longer revolver with a bigger cylinder.
+function walker(sleeve) {
+  const parts = revolver(sleeve), [frame, cylinder] = parts;
+  frame.add(...built('heavy', [tube(0.0195, 0.021, 0.3, GUNMETAL, 0, 0.042, -0.262, 8), rod(0.011, 0.004, DARK, 0, 0.042, -0.4125, 12),
+    plate([[-0.408, 0.062], [-0.38, 0.062], [-0.376, 0.086], [-0.402, 0.076]], 0.006, BRASS, 0.001)]).children);
+  cylinder.scale.set(1.18, 1.18, 1.1);
+  return parts;
+}
+// A revolver in each hand: the second one is the first, moved across and held the other way round.
+function colts(sleeve) {
+  const [frame, cylinder, hammer, right] = revolver(sleeve);
+  const first = new THREE.Group(); first.name = 'first'; first.add(frame, cylinder, hammer, right);          // each gun kicks on its own
+  const second = new THREE.Group(); second.name = 'second'; second.position.x = -0.46;
+  second.add(frame.clone(), cylinder.clone(), hammer.clone(), fist('hand-second', [0, -0.09, 0.112], [-0.16, -0.3, 0.46], sleeve, 'y', -1));
+  second.children[1].name = 'cylinder-second';
+  return [first, second];
+}
+function sawedoff(sleeve) {
+  const receiver = built('frame', [
+    plate([[-0.055, 0.056], [0.05, 0.056], [0.08, 0.03], [0.08, -0.02], [0.05, -0.04], [-0.055, -0.04]], 0.104, STEEL, 0.01),
+    pin(0.005, 0.112, GUNMETAL, 0, 0.026, -0.022), guard(0.03, 0.0045, BLUED, -0.042, 0.052, 1.4), trigger(0.036, -0.04, -0.007), trigger(0.058, -0.04, 0.007),
+  ], [
+    plate([[0.072, 0.03], [0.11, 0.012], [0.16, -0.05, 0.19, -0.13], [0.17, -0.165], [0.12, -0.16], [0.11, -0.09, 0.07, -0.042]], 0.056, WALNUT, 0.016),   // a pistol grip, no stock
+  ]);
+  const hammer = built('hammer', [-0.034, 0.034].map(x => plate([[-0.006, -0.006], [0.006, -0.006], [0.01, 0.02], [0.026, 0.034], [0.022, 0.043], [0.002, 0.036], [-0.006, 0.02]], 0.012, GUNMETAL, 0.002, null, x))); hammer.position.set(0, 0.05, 0.06);
+  const barrels = built('barrels', [
+    tube(0.029, 0.031, 0.24, BLUED, -0.031, 0.038, -0.12, 28), tube(0.029, 0.031, 0.24, BLUED, 0.031, 0.038, -0.12, 28),
+    rod(0.023, 0.004, DARK, -0.031, 0.038, -0.2405, 18), rod(0.023, 0.004, DARK, 0.031, 0.038, -0.2405, 18), box(0.012, 0.008, 0.23, DARK, 0, 0.067, -0.12),
+  ], [tube(0.034, 0.036, 0.11, WOOD_LIGHT, 0, 0.004, -0.11, 18)]);
+  const shells = solid('shells', [rod(0.022, 0.065, '#b3262a', -0.031, 0.038, 0.02), rod(0.022, 0.065, '#b3262a', 0.031, 0.038, 0.02)]);
+  shells.visible = false; barrels.add(shells); barrels.position.set(0, -0.004, -0.052);
+  return [receiver, hammer, barrels, fist('hand-right', [0, -0.09, 0.13], [0.17, -0.3, 0.46], sleeve)];
+}
+// Short, for the saddle, with the ring it hangs by.
+function carbine(sleeve) {
+  const [body, lever, right, left] = rifle(sleeve);
+  body.scale.z = 0.82;
+  body.add(part(new THREE.TorusGeometry(0.022, 0.004, 8, 18), BRASS, -0.032, -0.012, 0.02));
+  return [body, lever, right, left];
+}
+// The magazine of the Evans runs through a fat stock and fore-end.
+function evans(sleeve) {
+  const parts = rifle(sleeve), [body] = parts;
+  body.add(...built('drum', [tube(0.028, 0.028, 0.36, BRASS, 0, 0.002, -0.33, 18), rod(0.031, 0.02, BRASS_DARK, 0, 0.002, -0.5, 18)],
+    [tube(0.036, 0.042, 0.26, WALNUT, 0, -0.05, 0.3, 18)]).children);
+  return parts;
+}
+// Long and heavy, with a brass scope along the top.
+function buffalo(sleeve) {
+  const parts = rifle(sleeve), [body] = parts;
+  body.add(...built('heavy', [faceted(tube(0.023, 0.025, 0.74, GUNMETAL, 0, 0.04, -0.5, 8)), rod(0.011, 0.004, DARK, 0, 0.04, -0.872, 12),
+    tube(0.019, 0.016, 0.42, BRASS, 0, 0.108, -0.13, 18), rod(0.023, 0.03, BRASS_DARK, 0, 0.108, -0.33, 18), rod(0.021, 0.03, BRASS_DARK, 0, 0.108, 0.07, 18),
+    box(0.012, 0.036, 0.016, DARK, 0, 0.078, -0.24), box(0.012, 0.036, 0.016, DARK, 0, 0.078, -0.02)]).children);
+  return parts;
+}
+// The hand that draws a bow: the back of the hand towards you and three fingers hooked round the string, the arrow
+// between the first and the second. Nothing like a grip. `at` is where the fingers meet the string.
+function stringHand(name, at, elbow, sleeve) {
+  const [x, y, z] = at, skin = [palm(0.065, 0.045, 0.085, x + 0.034, y - 0.004, z + 0.085)];
+  [0.04, -0.004, -0.04].forEach(h => {         // forward from the knuckles, then the tips curl back round the string
+    skin.push(...finger([x + 0.026, y + h, z + 0.05], [x + 0.016, y + h, z + 0.004], 0.0135, 0.0125, SKIN), ...finger([x + 0.016, y + h, z + 0.004], [x - 0.004, y + h - 0.006, z + 0.026], 0.0125, 0.0108, SKIN_DARK));
+  });
+  skin.push(...finger([x + 0.05, y + 0.03, z + 0.1], [x + 0.036, y + 0.052, z + 0.08], 0.02, 0.014, SKIN));      // the thumb folded out of the way
+  const wrist = [x + 0.06, y - 0.03, z + 0.15], forearm = arm(wrist, elbow, sleeve);
+  skin.push(...bone([x + 0.05, y - 0.01, z + 0.11], wrist, 0.04, 0.034, SKIN, 12), ...forearm.skin);
+  const g = solid(name, skin); g.add(forearm.mesh); return g;
+}
+// The hand that holds a bow: closed round the handle, the knuckles in front and the thumb alongside, not on top.
+function bowHand(name, at, elbow, sleeve) {
+  const [x, y, z] = at, skin = [palm(0.04, 0.1, 0.09, x - 0.038, y, z + 0.01)];
+  for (let i = 0; i < 4; i++) {
+    const h = y + 0.036 - i * 0.026;
+    skin.push(...finger([x - 0.044, h, z - 0.03], [x + 0.022, h, z - 0.044], 0.0135, 0.0125, SKIN), ...finger([x + 0.022, h, z - 0.044], [x + 0.04, h, z - 0.006], 0.0125, 0.0108, SKIN_DARK));
+  }
+  skin.push(...finger([x - 0.04, y + 0.04, z + 0.03], [x + 0.012, y + 0.036, z + 0.036], 0.021, 0.014, SKIN));      // the thumb across the back of the handle
+  const wrist = [x - 0.05, y - 0.04, z + 0.07], forearm = arm(wrist, elbow, sleeve);
+  skin.push(...bone([x - 0.04, y - 0.01, z + 0.03], wrist, 0.04, 0.034, SKIN, 12), ...forearm.skin);
+  const g = solid(name, skin); g.add(forearm.mesh); return g;
+}
+function bow(sleeve) {
+  const limbs = new THREE.CatmullRomCurve3([[0, 0.36, 0.02], [0, 0.22, -0.09], [0, 0, -0.12], [0, -0.22, -0.09], [0, -0.36, 0.02]].map(p => new THREE.Vector3(...p)));
+  const frame = solid('frame', [part(new THREE.TubeGeometry(limbs, 24, 0.014, 8), WALNUT), box(0.036, 0.1, 0.03, '#2a1a0e', 0, 0, -0.12),
+    box(0.003, 0.72, 0.003, '#e8d9b5', 0, 0, 0.02)]);
+  const arrow = solid('arrow', [rod(0.006, 0.52, WOOD_LIGHT, 0.016, 0.02, -0.14, 8), tube(0.001, 0.016, 0.05, STEEL, 0.016, 0.02, -0.425, 8),
+    box(0.002, 0.04, 0.07, '#b3262a', 0.016, 0.02, 0.085)]);
+  return [frame, arrow, bowHand('hand-right', [0, 0, -0.105], [-0.2, -0.3, 0.24], sleeve), stringHand('hand-left', [0.016, 0.02, 0.1], [0.3, -0.28, 0.5], sleeve)];
+}
+// ---- things to throw and to set ----
+function smokepot(sleeve) {
+  const pot = solid('frame', [ball(0.07, '#8a5030', 0, 0.035, 0, 1, 0.95, 1, 16, 12), part(new THREE.CylinderGeometry(0.032, 0.038, 0.045, 14), '#6b3a22', 0, 0.11, 0),
+    part(new THREE.CylinderGeometry(0.072, 0.072, 0.014, 16), '#3a2418', 0, 0.035, 0), box(0.006, 0.05, 0.006, '#d8cfbc', 0.008, 0.155, 0)]);
+  const spark = new THREE.Group(); spark.name = 'spark'; spark.position.set(0.008, 0.19, 0);
+  spark.add(new THREE.Mesh(new THREE.OctahedronGeometry(0.016), new THREE.MeshBasicMaterial({ color: '#cfc6b4' })));
+  return [pot, spark, fist('hand-right', [0, -0.02, 0.02], [0.18, -0.3, 0.38], sleeve)];
+}
+function firebottle(sleeve) {
+  const round = (top, bottom, h, color, y) => part(new THREE.CylinderGeometry(top, bottom, h, 14), color, 0, y, 0);
+  const glass = solid('frame', [round(0.042, 0.042, 0.17, '#3f6b3a', 0.03), round(0.016, 0.042, 0.045, '#3f6b3a', 0.137), round(0.016, 0.016, 0.05, '#5a8a4a', 0.182),
+    round(0.043, 0.043, 0.06, '#d8cfbc', 0.02), box(0.03, 0.05, 0.02, '#c9a06a', 0.006, 0.222, 0), box(0.016, 0.06, 0.012, '#c9a06a', 0.028, 0.19, 0)]);
+  const spark = new THREE.Group(); spark.name = 'spark'; spark.position.set(0.006, 0.27, 0);
+  spark.add(new THREE.Mesh(new THREE.OctahedronGeometry(0.03), new THREE.MeshBasicMaterial({ color: '#ffb02a' })), new THREE.Mesh(new THREE.OctahedronGeometry(0.018), new THREE.MeshBasicMaterial({ color: '#ffe36b' })));
+  spark.children[1].position.y = 0.02;
+  return [glass, spark, fist('hand-right', [0, -0.015, 0.03], [0.16, -0.3, 0.4], sleeve)];
+}
+function beartrap(sleeve) {
+  const jaw = part(new THREE.TorusGeometry(0.1, 0.011, 8, 24), GUNMETAL, -0.06, 0.04, -0.03); jaw.rotation.x = -0.9;
+  const teeth = [];
+  for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2; const t = part(new THREE.ConeGeometry(0.012, 0.04, 6), STEEL, -0.06 + Math.cos(a) * 0.1, 0.055 + Math.sin(a) * 0.062, -0.03 - Math.sin(a) * 0.078); teeth.push(t); }
+  return [solid('frame', [jaw, box(0.21, 0.012, 0.03, STEEL, -0.06, 0.04, -0.03), ...teeth]), fist('hand-right', [0.045, 0.01, 0.02], [0.2, -0.3, 0.4], sleeve)];
+}
+
+const BUILD = { revolver, rifle, shotgun, knife, dynamite, bottle, walker, colts, sawedoff, carbine, evans, buffalo, bow, smokepot, firebottle, beartrap };
+const MUZZLE = { revolver: [0, 0.038, -0.33], rifle: [0, 0.038, -0.69], shotgun: [0, 0.035, -0.555], knife: [0, 0, -0.3], dynamite: [0, 0.2, 0], bottle: [0, 0.2, 0],
+  walker: [0, 0.038, -0.41], colts: [0, 0.038, -0.33], sawedoff: [0, 0.035, -0.295], carbine: [0, 0.038, -0.566], evans: [0, 0.038, -0.69], buffalo: [0, 0.038, -0.875], bow: [0.016, 0.02, -0.45],
+  smokepot: [0, 0.2, 0], firebottle: [0, 0.27, 0], beartrap: [0, 0.1, 0] };
 
 export function makeViewModels(sleeveColor) {
   const sleeve = new THREE.MeshLambertMaterial({ color: sleeveColor });

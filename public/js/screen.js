@@ -1,4 +1,5 @@
 // The big screen: watches the match with a circling camera. It receives no secrets (see Game.spectatorSnapshot).
+import { WEAPONS } from '../../shared/weapons.js';
 import { createRenderer } from './renderer.js';
 import { createInterpolator } from './interpolation.js';
 import { qrCanvas } from './qr.js';
@@ -28,7 +29,7 @@ function feed(text) {
 function handle(e) {
   switch (e.type) {
     case 'trainWhistle': feed('🚂 A train is coming!'); break;
-    case 'shot': if (e.weapon === 'gatling') renderer.gatlingShot(e.id); if (e.weapon !== 'knife') for (const end of e.ends) {
+    case 'shot': if (e.weapon === 'gatling') renderer.gatlingShot(e.id); if (e.weapon !== 'knife' && !WEAPONS[e.weapon]?.silent) for (const end of e.ends) {
       renderer.tracer(e.from, end); const normal = surfaceNormal(end, level.boxes); if (normal) renderer.bulletHole(end, normal);
     } renderer.flashAt(e.from); break;
     case 'explode': case 'keg': renderer.explosion(e.pos); break;
@@ -90,7 +91,7 @@ async function refresh() {
 function onSnap(m) {
   if (m.map !== level.id) { level = mapById(m.map); renderer.buildMap(level); }
   snap = m; interp.push(m.time * 1000, m.players, performance.now());
-  renderer.syncDynamites(m.dyn); renderer.setKegs(m.kegs); renderer.syncDrops(m.drops); renderer.setTrain(m.train);
+  renderer.syncDynamites(m.dyn); renderer.syncClouds(m.clouds); renderer.syncTraps(m.traps); renderer.setKegs(m.kegs); renderer.syncDrops(m.drops); renderer.setTrain(m.train);
   if (phase !== m.phase) {
     phase = m.phase;
     if (phase === 'freeze' || phase === 'lobby') { renderer.clearRound(); if (phase === 'freeze') awards = []; }

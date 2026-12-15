@@ -1,6 +1,7 @@
 import { test } from 'node:test'; import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { makeViewModels } from '../public/js/viewmodel.js';
+import { WEAPONS } from '../shared/weapons.js';
 
 const vm = makeViewModels('#c0392b');
 const has = (id, name) => !!vm.models[id].getObjectByName(name);
@@ -25,9 +26,14 @@ test('the sleeves take the team colour', () => {
   assert.equal('#' + sleeve.material.color.getHexString(), '#3b7bd8');
 });
 test('the muzzle sits at the front end of each gun', () => {
-  for (const id of ['revolver', 'rifle', 'shotgun']) {
+  for (const id of ['revolver', 'rifle', 'shotgun', 'walker', 'colts', 'sawedoff', 'carbine', 'evans', 'buffalo']) {
     vm.models[id].updateMatrixWorld(true);
     const front = new THREE.Box3().setFromObject(vm.models[id]).min.z;
     assert.ok(Math.abs(vm.muzzle[id][2] - front) < 0.08, `${id}: muzzle ${vm.muzzle[id][2]} front ${front}`);
   }
+});
+test('every weapon there is can be seen in your own hand', () => {
+  for (const id of Object.keys(WEAPONS)) assert.ok(vm.models[id] && has(id, 'hand-right'), id);
+  for (const id of ['carbine', 'evans', 'buffalo', 'bow']) assert.equal(vm.models[id].getObjectByName('hand-left').visible, true, id);
+  assert.ok(has('colts', 'hand-second'), 'a gun in each hand');
 });

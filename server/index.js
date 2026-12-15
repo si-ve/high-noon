@@ -1,10 +1,12 @@
 import http from 'node:http';
+import https from 'node:https';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { DEFAULT_PORT, TICK_DT } from '../shared/constants.js';
 import { Game } from './game.js';
 import { createHttpHandler } from './http.js';
+import { loadTls, redirectPlain, sharePort } from './https.js';
 import { attachNet } from './net.js';
 import { startLoop } from './loop.js';
 import { createLeaderboard } from './leaderboard.js';
@@ -15,21 +17,23 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const VIRTUAL = /vethernet|virtualbox|vmware|vmnet|wsl|hyper-v|docker|tailscale|zerotier|vpn|^tap|^u?tun|^wg|^virbr|^br-/i;
 const rank = (name, address) => (address.startsWith('169.254.') ? 3 : VIRTUAL.test(name) || address.startsWith('192.168.56.') ? 2 : /^(192\.168|10)\./.test(address) ? 0 : 1);
 
-export function lanUrls(port, interfaces = os.networkInterfaces()) {
+export function lanUrls(port, interfaces = os.networkInterfaces(), secure = false) {
   const found = [];
   for (const [name, list] of Object.entries(interfaces))
-    for (const i of list ?? []) if (i.family === 'IPv4' && !i.internal) found.push({ rank: rank(name, i.address), url: `http://${i.address}:${port}` });
+    for (const i of list ?? []) if (i.family === 'IPv4' && !i.internal) found.push({ rank: rank(name, i.address), url: `${secure ? 'https' : 'http'}://${i.address}:${port}` });
   return found.sort((a, b) => a.rank - b.rank).map(f => f.url);
 }
 
-export async function startServer({ port = DEFAULT_PORT, host = '0.0.0.0', config, heartbeatMs, leaderboardFile = null, log = console.log } = {}) {
+export async function startServer({ port = DEFAULT_PORT, host = '0.0.0.0', config, heartbeatMs, leaderboardFile = null, tls = null, log = console.log } = {}) {
   const game = new Game({ config });
   const board = createLeaderboard(leaderboardFile);      // tests keep it in memory
   game.onMatchEnd = (players, winner) => board.record(players, winner);
   let net, boundPort = port;
-  const handler = createHttpHandler({ game, board, net: { kick: id => net.kick(id) }, rootDir: ROOT, getPort: () => boundPort });
-  const server = http.createServer(handler);
-  net = attachNet(server, game, { heartbeatMs });
+  const handler = createHttpHandler({ game, board, net: { kick: id => net.kick(id) }, rootDir: ROOT, getPort: () => boundPort, secure: !!tls });
+  // With a certificate there are two web servers behind the one port that is listened on.
+  const webs = tls ? [http.createServer(redirectPlain(handler)), https.createServer(tls, handler)] : [http.createServer(handler)];
+  const server = tls ? sharePort(...webs) : webs[0];
+  net = attachNet(webs, game, { heartbeatMs });
   await new Promise((resolve, reject) => { server.once('error', reject); server.listen(port, host, resolve); });
   boundPort = server.address().port;
 
@@ -37,16 +41,16 @@ export async function startServer({ port = DEFAULT_PORT, host = '0.0.0.0', confi
 
   log(`High Noon server listening on port ${boundPort}`);
   return {
-    port: boundPort, game, net,
+    port: boundPort, secure: !!tls, game, net,
     close: () => new Promise(resolve => { stopLoop(); net.close(); server.close(() => resolve()); server.closeAllConnections?.(); }),
   };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const port = Number(process.env.PORT) || DEFAULT_PORT;
-  startServer({ port, leaderboardFile: path.join(ROOT, 'data', 'leaderboard.json'), log: () => {} }).then(s => {
-    console.log('High Noon server running. Players join at:');
-    const urls = lanUrls(s.port);
+  Promise.resolve().then(() => startServer({ port, leaderboardFile: path.join(ROOT, 'data', 'leaderboard.json'), tls: loadTls(path.join(ROOT, 'data', 'tls')), log: () => {} })).then(s => {
+    console.log(`High Noon server running${s.secure ? ' with HTTPS' : ''}. Players join at:`);
+    const urls = lanUrls(s.port, undefined, s.secure);
     for (const u of urls.length ? urls : [`http://localhost:${s.port}`]) console.log('  ' + u);
     console.log(`Admin: http://localhost:${s.port}/admin`);
     console.log(`Big screen: http://localhost:${s.port}/screen`);

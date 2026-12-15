@@ -27,7 +27,7 @@ export function toggleHorse(game, p) {
   const h = game.horses.find(o => o.by === null && Math.hypot(p.x - o.x, p.z - o.z) <= HORSE_REACH && Math.abs(p.y - o.y) < 0.8);
   if (!h) return;
   const a = playerAabb(h.x, h.y + 0.01, h.z);
-  if (overlapsAny(a.min, [a.max[0], h.y + PLAYER_HEIGHT + HORSE_SEAT, a.max[2]], game.map.boxes)) return;   // no room to sit up there
+  if (overlapsAny(a.min, [a.max[0], h.y + PLAYER_HEIGHT + HORSE_SEAT, a.max[2]], game.boxes)) return;   // no room to sit up there
   if (mountHooked(game, p, h)) return;                                                          // thrown off
   h.by = p.id; h.yaw = p.yaw;
   Object.assign(p, { x: h.x, y: h.y, z: h.z, vx: 0, vy: 0, vz: 0, riding: true, gallop: h.fastFor === p.id, sneaking: false, fanning: false, drinkUntil: 0 });
@@ -44,7 +44,7 @@ export function horseBoxes(game, shooter) {
 export function ducksOff(game, p, before, keys, yaw, dt) {
   const pushing = keys.f || keys.b || keys.l || keys.r;
   if (!p.riding || !pushing || Math.hypot(p.vx, p.vz) > 0.5) { p.blocked = 0; return; }
-  const walker = { ...before, riding: false }; movePlayer(walker, keys, yaw, dt, game.map.boxes);
+  const walker = { ...before, riding: false }; movePlayer(walker, keys, yaw, dt, game.boxes);
   if (Math.hypot(walker.vx, walker.vz) < 2) { p.blocked = 0; return; }               // a wall: nobody gets through here
   if ((p.blocked = (p.blocked ?? 0) + 1) >= 6 && p.onGround) { const h = horseOf(game, p); if (h) free(game, h); p.blocked = 0; }
 }

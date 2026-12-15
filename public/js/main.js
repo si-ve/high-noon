@@ -1,3 +1,4 @@
+import { standingBoxes } from '../../shared/standing.js';
 import { connect } from './net.js';
 import { installDebug } from './debug.js';
 import { createRenderer } from './renderer.js';
@@ -35,7 +36,8 @@ const TOUCH = isTouchMode(location.search, matchMedia('(pointer: coarse)').match
 document.body.classList.toggle('touch', TOUCH);
 $('homescreen').hidden = !needsHomeScreen(navigator.userAgent, navigator.standalone || matchMedia('(display-mode: standalone)').matches);
 const renderer = createRenderer($('game'));
-let level = mapById('gulch');                                   // the map in play; the server says which
+let level = mapById('gulch');
+let walls = level.boxes;                                   // what can be bumped into: the map without the kegs that have blown                                   // the map in play; the server says which
 renderer.buildMap(level);
 const interp = createInterpolator();
 const input = createInput($('game'), { touch: TOUCH });
@@ -107,7 +109,7 @@ function soundAt(id, play) {
 }
 function useMap(id) {
   if (id === level.id) return;
-  level = mapById(id);
+  level = mapById(id); walls = level.boxes;
   renderer.buildMap(level); minimap = createMinimap($('minimap'), level); audio.setTown(level.id === 'gulch'); freecam.setBounds(level.size);
   S.pings.clear();
 }
@@ -189,8 +191,8 @@ function handleEvent(e) {
       const unseen = !mine && !!WEAPONS[e.weapon]?.silent;     // an arrow from somebody else gives nothing away
       if (e.weapon !== 'knife' && !unseen) e.ends.forEach((end, i) => {
         renderer.tracer(from, end);
-        const normal = surfaceNormal(end, level.boxes); if (normal) renderer.bulletHole(end, normal);
-        const material = i < 3 && materialAt(end, level.boxes); if (material) audio.impact(material, dist(end), heard(end));   // a few pellets are enough to hear
+        const normal = surfaceNormal(end, walls); if (normal) renderer.bulletHole(end, normal);
+        const material = i < 3 && materialAt(end, walls); if (material) audio.impact(material, dist(end), heard(end));   // a few pellets are enough to hear
       });
       audio.shot(e.weapon, mine ? 0 : dist(e.from), mine ? undefined : heard(e.from));
       if (!mine && e.weapon !== 'knife' && !unseen && S.snap?.me.alive) {
@@ -277,9 +279,9 @@ function onSnap(snap) {
   interp.push(snap.time * 1000, snap.players, performance.now());
   useMap(snap.map);
   renderer.syncDynamites(snap.dyn); renderer.syncClouds(snap.clouds); renderer.syncTraps(snap.traps); renderer.syncDrops(snap.drops); renderer.setTrain(snap.train); renderer.setSignal(snap.signal);
-  renderer.setKegs(snap.kegs);
+  renderer.setKegs(snap.kegs); walls = standingBoxes(level.boxes, snap.kegs);
   $('game').classList.toggle('showdown', !!snap.showdown);
-  const corr = predictor.reconcile(snap.me, snap.ack, { boxes: level.boxes, canMove: canMove() });
+  const corr = predictor.reconcile(snap.me, snap.ack, { boxes: walls, canMove: canMove() });
   // Keep the camera interpolation continuous: shift the previous position by the correction; only snap on teleports (respawn, big error).
   if (S.prevPos && Math.hypot(corr.dx, corr.dy, corr.dz) < 1 && snap.me.alive && wasAlive) { S.prevPos.x += corr.dx; S.prevPos.y += corr.dy; S.prevPos.z += corr.dz; }
   else S.prevPos = { x: predictor.body.x, y: predictor.body.y, z: predictor.body.z };
@@ -413,7 +415,7 @@ function frictionNow() {
   if (!settings.values().assist || !S.snap?.me.alive) return 1;
   const teams = new Map(S.snap.players.map(p => [p.id, p.team])), look = input.look();
   const enemies = [...interp.sample(performance.now())].filter(([id]) => id !== S.id && teams.get(id) !== S.team).map(([, p]) => p);
-  return aimFriction(S.cam, look.yaw, look.pitch, enemies, level.boxes);
+  return aimFriction(S.cam, look.yaw, look.pitch, enemies, walls);
 }
 const controls = TOUCH ? createTouchControls($('touch'), { input, slots: $('weapons'), onTap: spectateNext, friction }) : null;
 if (TOUCH) {
@@ -432,7 +434,7 @@ function step() {
   const b = predictor.body; S.prevPos = { x: b.x, y: b.y, z: b.z };
   const cmd = { seq: ++seq, ...input.sample(), aim: aiming(), at: interp.renderTime(performance.now()) };
   S.conn.send({ t: 'input', ...cmd });
-  if (S.snap.me.alive) predictor.apply(cmd, { boxes: level.boxes, canMove: canMove() });
+  if (S.snap.me.alive) predictor.apply(cmd, { boxes: walls, canMove: canMove() });
 }
 
 const indoors = p => !!p && level.interiors.some(r => p.x >= r.min[0] && p.x <= r.max[0] && p.z >= r.min[2] && p.z <= r.max[2]);
@@ -519,7 +521,7 @@ function frame(now) {
       moving: b.onGround ? Math.min(1, Math.hypot(b.vx, b.vz) / WALK_SPEED) : 0, yawRate: turn, pitchRate: dt > 0 ? (look.pitch - S.lastLook.pitch) / dt : 0, aiming: sights,
     });
     S.lastLook = look;
-    renderer.setPreview(throwPreview(me, S.cam, look, b, level.boxes), [Math.cos(look.yaw), 0, -Math.sin(look.yaw)]);
+    renderer.setPreview(throwPreview(me, S.cam, look, b, walls), [Math.cos(look.yaw), 0, -Math.sin(look.yaw)]);
   } else {
     renderer.setPreview(null);
     renderer.setViewModel(null); renderer.setSway(0);

@@ -17,7 +17,7 @@ export function trainSignal(game) {
 
 const trainBox = (line, x) => ({ min: [x - line.length / 2, 0, line.z - line.halfWidth], max: [x + line.length / 2, line.height, line.z + line.halfWidth], kind: 'train' });
 
-export const solidBoxes = game => (game.train.x === null ? game.map.boxes : [...game.map.boxes, trainBox(game.map.train, game.train.x)]);
+export const solidBoxes = game => (game.train.x === null ? game.boxes : [...game.boxes, trainBox(game.map.train, game.train.x)]);
 export const trainDue = game => game.train.warned || game.train.x !== null;
 export const trainView = game => (game.train.x === null ? null : { x: game.train.x, dir: game.train.dir, speed: TRAIN_SPEED });
 

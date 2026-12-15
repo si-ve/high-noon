@@ -3,7 +3,7 @@ import { rayWorld } from '../shared/raycast.js';
 import { viewDir } from '../shared/physics.js';
 
 export function lookedAt(game, p, range, cone, fits = () => true) {
-  const eye = game.eye(p), dir = viewDir(p.yaw, p.pitch), solid = game.map.boxes.filter(b => !b.thin);
+  const eye = game.eye(p), dir = viewDir(p.yaw, p.pitch), solid = game.boxes.filter(b => !b.thin);
   let best = null, bestAngle = cone;
   for (const q of game.players.values()) {
     if (q === p || !q.alive || !fits(q)) continue;

@@ -31,6 +31,7 @@ import { canSwitch, isFull, pickTeam, sanitizeName, splitPhones, uniqueName } fr
 import {
   consumeAmmo, createPlayer, finishReload, refillAmmo, resetLoadout, startReload, switchToSlot,
 } from './player.js';
+import { standingBoxes } from '../shared/standing.js';
 import { createRoundState, startMatch as roundsStart, stopMatch as roundsStop, tickRound } from './rounds.js';
 
 const ZERO_KEYS = Object.freeze({ f: false, b: false, l: false, r: false, j: false });
@@ -51,6 +52,12 @@ export class Game {
     this.onMatchEnd = null;                       // (everyone who played, winning team)
     this.emptyFor = null;                         // seconds the match has been waiting for people to come back
     this.nextPlayerId = 1; this.nextDynId = 1;
+  }
+  // What can be bumped into right now: the map's boxes without the kegs that have blown (kept until that changes).
+  get boxes() {
+    const key = [...this.blownKegs].join();
+    if (this.standingFor !== this.map || this.standingKey !== key) { this.standingFor = this.map; this.standingKey = key; this.standing = standingBoxes(this.map.boxes, [...this.blownKegs]); }
+    return this.standing;
   }
   get phase() { return this.rounds.phase; }
 
@@ -351,14 +358,14 @@ export class Game {
       if (n === 0) {
         p.silentTicks++;
         if (p.silentTicks > SILENT_USE_TICKS) p.using = false;
-        if (p.alive && p.silentTicks > STARVED_TICKS) movePlayer(p, ZERO_KEYS, p.yaw, TICK_DT, this.map.boxes);
+        if (p.alive && p.silentTicks > STARVED_TICKS) movePlayer(p, ZERO_KEYS, p.yaw, TICK_DT, this.boxes);
       } else p.silentTicks = 0;
       if (!p.inputQueue.length && n > 0) p.inputCredit = Math.min(p.inputCredit, 1);   // credit is for catching up, not for hoarding
     }
     for (const p of this.players.values()) if (p.fanning) this.fan(p, rules);
     for (const p of this.players.values()) { finishReload(p, this.time); finishDrink(this, p); }
     for (const [id, d] of this.dynamites) {
-      stepDynamite(d, dt, this.map.boxes);
+      stepDynamite(d, dt, this.boxes);
       const w = WEAPONS[d.kind];
       if (this.time >= d.explodeAt || (w.onImpact && d.stuck)) this.burst(id, d, w);
     }
@@ -400,7 +407,7 @@ export class Game {
     const gatling = gatlingOf(this, p);
     if (gatling) {                                                        // behind the Gatling: look around and fire, nothing else
       p.using = p.aiming = p.sneaking = false; p.viewTime = cmd.at;
-      movePlayer(p, ZERO_KEYS, p.yaw, TICK_DT, this.map.boxes);
+      movePlayer(p, ZERO_KEYS, p.yaw, TICK_DT, this.boxes);
       if (cmd.fire && rules.fire) this.fireGatling(p, gatling);
       return;
     }
@@ -410,7 +417,7 @@ export class Game {
     p.aimedSince = p.aiming ? p.aimedSince ?? this.time : null;               // how long the sights have been up
     const before = p.riding ? { x: p.x, y: p.y, z: p.z, vx: p.vx, vy: p.vy, vz: p.vz, onGround: p.onGround } : null;
     const held = !rules.move || inDuel(this, p) || this.time < p.trappedUntil;        // duellists stand their ground, a bear trap holds fast
-    movePlayer(p, held ? ZERO_KEYS : cmd.keys, p.yaw, TICK_DT, this.map.boxes);
+    movePlayer(p, held ? ZERO_KEYS : cmd.keys, p.yaw, TICK_DT, this.boxes);
     if (before && rules.move) ducksOff(this, p, before, cmd.keys, p.yaw, TICK_DT);
     if (cmd.reload && startReload(p, this.time)) this.events.push({ type: 'reload', id: p.id });
     p.viewTime = cmd.at;

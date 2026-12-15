@@ -1,0 +1,15 @@
+// The boxes of a map that are still there: a powder keg that has blown is gone, and nobody should bump into it.
+// `blown` holds the indices among the map's kegs (in map order). The answer keeps the water of the box list, and the
+// same list comes back while the same kegs are gone, so callers can ask every frame.
+const last = new WeakMap();                       // boxes -> { key, out }
+
+export function standingBoxes(boxes, blown) {
+  if (!blown.length) return boxes;
+  const key = blown.join(), seen = last.get(boxes);
+  if (seen?.key === key) return seen.out;
+  let keg = -1;
+  const out = boxes.filter(b => b.kind !== 'keg' || !blown.includes(++keg));
+  out.water = boxes.water;
+  last.set(boxes, { key, out });
+  return out;
+}

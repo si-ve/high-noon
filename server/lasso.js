@@ -21,7 +21,7 @@ export function tickRopes(game) {
     if (!p.roped) continue;
     const by = game.players.get(p.roped.by);
     if (!p.alive || !by?.alive || game.time >= p.roped.until || !PHASE_RULES[game.phase].move) { p.roped = null; continue; }
-    if (Math.hypot(by.x - p.x, by.z - p.z) > 2) movePlayer(p, PULL, yawToward(p.x, p.z, by.x, by.z), TICK_DT * 1.5, game.map.boxes);
-    else movePlayer(p, STAND, p.yaw, TICK_DT, game.map.boxes);       // close enough: still comes down if caught in the air
+    if (Math.hypot(by.x - p.x, by.z - p.z) > 2) movePlayer(p, PULL, yawToward(p.x, p.z, by.x, by.z), TICK_DT * 1.5, game.boxes);
+    else movePlayer(p, STAND, p.yaw, TICK_DT, game.boxes);       // close enough: still comes down if caught in the air
   }
 }

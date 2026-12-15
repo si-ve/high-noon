@@ -10,7 +10,7 @@ const WARMUP_LIFE = 20;          // seconds a trap stays in the warm-up; in a ma
 export function clearHazards(game) { game.clouds.length = 0; game.traps.length = 0; }
 
 export function openCloud(game, thrown, weapon) {
-  const y = floorUnder(thrown.x, thrown.y, thrown.z, game.map.boxes);
+  const y = floorUnder(thrown.x, thrown.y, thrown.z, game.boxes);
   const cloud = { id: thrown.id, kind: weapon.effect, x: thrown.x, y, z: thrown.z, r: weapon.radius, until: game.time + weapon.duration, nextBurnAt: game.time, owner: thrown.owner, team: thrown.team };
   game.clouds.push(cloud);
   game.events.push({ type: 'cloud', kind: cloud.kind, pos: [cloud.x, cloud.y, cloud.z] });
@@ -22,13 +22,13 @@ function burn(game, cloud) {
   for (const p of [...game.players.values()]) {
     if (!p.alive || Math.hypot(p.x - cloud.x, p.z - cloud.z) > cloud.r || Math.abs(p.y - cloud.y) > 2.2) continue;
     const to = [p.x - from[0], p.y + 0.9 - from[1], p.z - from[2]], far = Math.hypot(...to);
-    if (far > 0.01 && rayWorld(from, to.map(v => v / far), game.map.boxes, far) < far - 0.01) continue;
+    if (far > 0.01 && rayWorld(from, to.map(v => v / far), game.boxes, far) < far - 0.01) continue;
     game.applyDamage(owner && owner.team !== p.team ? owner : null, p, fire.damage, false, 'firebottle', from);
   }
 }
 export function placeTrap(game, p, weapon) {
   if (!p.onGround) return false;
-  const [x, y, z] = trapSpot(p, p.yaw, game.map.boxes);
+  const [x, y, z] = trapSpot(p, p.yaw, game.boxes);
   game.traps.push({ id: game.nextDynId++, x, y, z, owner: p.id, team: p.team, until: game.phase === 'lobby' ? game.time + WARMUP_LIFE : Infinity });
   game.events.push({ type: 'trapSet', id: p.id, pos: [x, y, z] });
   return true;

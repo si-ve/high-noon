@@ -52,7 +52,7 @@ export const puff = (game, p) => game.events.push({ type: 'puff', id: p.id, only
 
 // Lighting up in the creek: true if this cigarette got wet (no steady hand, and the next one fizzles).
 export function soaked(game, p) {
-  if (p.riding || p.y >= 0.3 || !inWater(game.map.boxes.water, p.x, p.z) || !fire(game, p, 'soggy')) return false;
+  if (p.riding || p.y >= 0.3 || !inWater(game.boxes.water, p.x, p.z) || !fire(game, p, 'soggy')) return false;
   p.wet = true; return true;
 }
 export function fizzle(game, p) {
@@ -93,7 +93,7 @@ function ropeBurn(game, p) {
 }
 function walled(game, from, q) {
   const to = [q.x - from[0], q.y + 1.1 - from[1], q.z - from[2]], far = Math.hypot(...to);
-  return rayWorld(from, to.map(v => v / far), game.map.boxes, far) < far;
+  return rayWorld(from, to.map(v => v / far), game.boxes, far) < far;
 }
 // Whiskey on the breath and a match in the mouth.
 function firewater(game, p) {

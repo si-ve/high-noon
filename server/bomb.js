@@ -42,7 +42,7 @@ export function dropIfCarrier(game, p) {
   const b = game.bomb;
   if (b.actor === p.id) { b.actor = null; b.progress = 0; }
   if (b.state !== 'carried' || b.carrier !== p.id) return;
-  const above = p.y + 0.01, floor = above - rayWorld([p.x, above, p.z], [0, -1, 0], game.map.boxes, above);      // shot mid-jump: it lands, it does not hang
+  const above = p.y + 0.01, floor = above - rayWorld([p.x, above, p.z], [0, -1, 0], game.boxes, above);      // shot mid-jump: it lands, it does not hang
   Object.assign(b, { state: 'dropped', carrier: null, x: p.x, y: Math.max(0, Math.round(floor * 100) / 100), z: p.z, progress: 0 });
 }
 

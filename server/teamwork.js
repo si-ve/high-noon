@@ -11,7 +11,7 @@ export function ping(game, id) {
   if (!mayCall(game, p) || game.time < (p.nextPingAt ?? 0)) return;
   const eye = [p.x, p.y + EYE_HEIGHT, p.z], dir = viewDir(p.yaw, p.pitch);
   const ground = dir[1] < 0 ? eye[1] / -dir[1] : Infinity;
-  const t = Math.min(ground, rayWorld(eye, dir, game.map.boxes, PING_RANGE));
+  const t = Math.min(ground, rayWorld(eye, dir, game.boxes, PING_RANGE));
   if (t >= PING_RANGE) return;                                           // nothing there but sky
   p.nextPingAt = game.time + PING_INTERVAL;
   game.events.push({ type: 'ping', only: p.team, id, pos: eye.map((v, i) => v + dir[i] * t) });

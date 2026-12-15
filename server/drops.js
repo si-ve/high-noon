@@ -17,7 +17,7 @@ export function dropGun(game, p) {
   const id = game.nextDropId++, state = p.weapons[weapon];
   delete p.weapons[weapon];
   if (p.current === weapon) { p.current = 'revolver'; p.reloadUntil = 0; }
-  const above = p.y + 0.01, floor = above - rayWorld([p.x, above, p.z], [0, -1, 0], game.map.boxes, above);    // shot mid-jump: it falls
+  const above = p.y + 0.01, floor = above - rayWorld([p.x, above, p.z], [0, -1, 0], game.boxes, above);    // shot mid-jump: it falls
   game.drops.set(id, { id, weapon, state, x: p.x, y: Math.max(0, Math.round(floor * 100) / 100), z: p.z, until: game.phase === 'lobby' ? game.time + WARMUP_LIFE : Infinity });
 }
 function take(game, p, drop) {

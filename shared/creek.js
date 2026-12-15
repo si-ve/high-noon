@@ -68,6 +68,7 @@ export const CREEK = {
   id: 'creek',
   name: 'Nugget Creek',
   size: { minX: -80, maxX: 80, minZ: -60, maxZ: 60 },
+  ruts: [-2.4, -1.0, 4.6, 6.0].map(z => [[-30, z], [30, z]]),          // wheel ruts down the street, for the ground painting
   boxes,
   interiors,
   water, bridges: BRIDGES, creek: { bend, reach, island: ISLAND },

@@ -100,6 +100,8 @@ export const MAP = {
   name: 'Dusty Gulch',
   rules: true,
   size: { minX: -40, maxX: 40, minZ: -30, maxZ: 30 },
+  // Wheel ruts for the ground painting: lines of [x, z] along the lanes, left out where the rails cross.
+  ruts: [[-1, 4], [1, 4], [-20.2, 8], [-18.8, 8], [18.8, 8], [20.2, 8]].flatMap(([x, edge]) => [[[x, -24], [x, -edge]], [[x, edge], [x, 24]]]),
   boxes,
   interiors,
   spawns: { outlaws, lawmen },

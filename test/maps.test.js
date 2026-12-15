@@ -102,3 +102,14 @@ test('the path search keeps its tables between calls and still answers the same 
   assert.ok(first && first.length > 1);
   for (let i = 0; i < 5; i++) { nav.path(b, a); nav.path(a, [map.sites[0].x, map.sites[0].z]); assert.deepEqual(nav.path(a, b), first); }
 });
+
+test('wheel ruts lie inside their map and no rut lies on the rails or inside a building', () => {
+  for (const map of Object.values(MAPS)) {
+    for (const line of map.ruts ?? []) for (const [x, z] of line) {
+      assert.ok(x >= map.size.minX && x <= map.size.maxX && z >= map.size.minZ && z <= map.size.maxZ, `${map.id}: rut point ${x},${z} outside`);
+      if (map.train) assert.ok(Math.abs(z - map.train.z) > map.train.halfWidth + 1, `${map.id}: rut on the rails at ${x},${z}`);
+      assert.ok(!(map.interiors ?? []).some(r => x > r.min[0] && x < r.max[0] && z > r.min[2] && z < r.max[2]), `${map.id}: rut inside a building at ${x},${z}`);
+    }
+  }
+  assert.ok(MAPS.gulch.ruts.length > 0 && !MAPS.mine.ruts);
+});

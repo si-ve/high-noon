@@ -1,6 +1,6 @@
 // The objective line, what can be done right here, and the name of that action for the phone's use button.
 import { HORSE_REACH, PICKUP_RANGE } from '../../shared/constants.js';
-import { WEAPONS } from '../../shared/weapons.js';
+import { LONG_GUNS, WEAPONS } from '../../shared/weapons.js';
 
 // Texts for the dynamite objective, from what this player is allowed to know.
 function objective({ me, bomb, body, level, phase, nameOf }) {
@@ -25,7 +25,7 @@ function objective({ me, bomb, body, level, phase, nameOf }) {
 export function prompts(view) {
   const { me, snap, body: b, level } = view, out = objective(view);
   const offer = (prompt, use) => { out.prompt = prompt; out.use = use; };
-  const gun = me.alive && (me.weapons.rifle || me.weapons.shotgun) && snap.drops.find(d => Math.hypot(b.x - d.x, b.z - d.z) <= PICKUP_RANGE);
+  const gun = me.alive && LONG_GUNS.some(id => me.weapons[id]) && snap.drops.find(d => Math.hypot(b.x - d.x, b.z - d.z) <= PICKUP_RANGE);
   if (gun && !out.prompt) offer(`E: take the ${WEAPONS[gun.weapon].name}`, 'Take');
   if (me.gatling) offer(me.gatling.cooling ? 'Gatling cooling down… · E: leave it' : `Gatling: ${me.gatling.rounds} rounds · E: leave it`, 'Leave');
   else if (me.alive && !me.riding && !out.prompt && snap.horses?.some(h => h.by === null && Math.hypot(b.x - h.x, b.z - h.z) <= HORSE_REACH && Math.abs(b.y - h.y) < 0.8)) offer('E: ride the horse · E again to get off', 'Ride');

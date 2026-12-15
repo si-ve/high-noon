@@ -13,7 +13,7 @@ export function createPlayer(id, name, team) {
 const fresh = id => {
   const w = WEAPONS[id];
   if (w.kind === 'hitscan') return { mag: w.mag, reserve: w.reserve };
-  if (w.kind === 'throw') return { count: 1 };
+  if (w.kind === 'throw' || w.kind === 'trap') return { count: 1 };
   return {};
 };
 export function resetLoadout(p) {

@@ -1,5 +1,6 @@
 import { LOSS_BASE, LOSS_MAX, LOSS_STEP, MAX_MONEY, WIN_REWARD } from '../shared/constants.js';
 import { WEAPONS, BUYABLE, ITEMS } from '../shared/weapons.js';
+import { buyProblem } from '../shared/shop.js';
 import { PHASE_RULES } from '../shared/constants.js';
 import { giveWeapon } from './player.js';
 
@@ -11,19 +12,11 @@ export function tryBuy(p, itemId, phase) {
   if (!PHASE_RULES[phase]?.buy) return { ok: false, reason: 'not-buy-time' };
   if (!p.alive) return { ok: false, reason: 'not-alive' };
   const free = phase === 'lobby';       // warm-up: take what you like
-  const item = ITEMS[itemId];
-  if (item) {                            // carried one at a time, apart from the weapons
-    if (p[itemId] > 0) return { ok: false, reason: 'already-owned' };
-    if (!free && p.money < item.price) return { ok: false, reason: 'no-money' };
-    if (!free) p.money -= item.price; p[itemId] = 1;
-    return { ok: true };
-  }
-  const w = WEAPONS[itemId];
-  const owned = w.kind === 'throw' ? (p.weapons[itemId]?.count ?? 0) >= w.maxCarry : !!p.weapons[itemId];
-  if (owned) return { ok: false, reason: 'already-owned' };
-  if (!free && Object.keys(p.weapons).some(o => o !== itemId && WEAPONS[o].slot === w.slot)) return { ok: false, reason: 'slot-taken' };
-  if (!free && p.money < w.price) return { ok: false, reason: 'no-money' };
-  if (!free) p.money -= w.price;
-  giveWeapon(p, itemId);
+  const carried = [...Object.keys(p.weapons), ...Object.keys(ITEMS).filter(id => p[id] > 0)];
+  const reason = buyProblem(carried, p.money, itemId, free);
+  if (reason) return { ok: false, reason };
+  if (!free) p.money -= (WEAPONS[itemId] ?? ITEMS[itemId]).price;
+  if (ITEMS[itemId]) p[itemId] = 1;                     // carried one at a time, apart from the weapons
+  else giveWeapon(p, itemId);
   return { ok: true };
 }

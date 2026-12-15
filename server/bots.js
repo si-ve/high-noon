@@ -2,14 +2,19 @@
 import { BOT_SKILLS, DEFUSE_RANGE, EYE_HEIGHT, HORSE_SEAT, LASSO_RANGE } from '../shared/constants.js';
 import { yawToward } from '../shared/physics.js';
 import { rayWorld } from '../shared/raycast.js';
-import { WEAPONS } from '../shared/weapons.js';
+import { LONG_GUNS, WEAPONS } from '../shared/weapons.js';
 import { navFor } from './navmap.js';
 import { botDuelInput, inDuel } from './duel.js';
 import { solidBoxes, trainDue } from './train.js';
+import { smoked } from './hazards.js';
 
 export const BOT_NAMES = ['Billy', 'Jesse', 'Calamity', 'Doc', 'Wyatt', 'Annie', 'Butch', 'Sundance', 'Belle', 'Hank', 'Clem', 'Rosie', 'Dusty', 'Slim', 'Tex', 'Mae'];
 const SIGHT = 50, HALF_VIEW = 1.4, TURN_RATE = 7;
-const FIGHT_RANGE = { rifle: 45, revolver: 26, shotgun: 12, knife: 2 };    // farther than this they close in first
+// Farther than this they close in first.
+const FIGHT_RANGE = { buffalo: 50, rifle: 45, carbine: 35, evans: 30, shotgun: 12, walker: 30, revolver: 26, bow: 25, colts: 22, sawedoff: 10, knife: 2 };
+const BEST_FIRST = ['buffalo', 'rifle', 'evans', 'carbine', 'shotgun', 'walker', 'colts', 'bow', 'sawedoff', 'revolver'];
+const SIDEARMS = ['walker', 'colts', 'bow', 'sawedoff'], EXTRAS = ['lasso', 'dynamite', 'firebottle', 'smokepot', 'beartrap'];
+const LOBBED = ['dynamite', 'firebottle', 'smokepot'];
 const BUSY_RANGE = 14;                                                     // planting and defusing come before distant enemies
 const turnTo = (from, to) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -22,6 +27,7 @@ function visible(game, p, q) {
   const eye = [p.x, p.y + EYE_HEIGHT + seat(p), p.z];
   return [1.2, 1.65].some(h => {
     const d = [q.x - eye[0], q.y + seat(q) + h - eye[1], q.z - eye[2]], len = Math.hypot(...d);
+    if (smoked(game, eye, [q.x, q.y + seat(q) + h, q.z])) return false;
     return len < 0.1 || rayWorld(eye, d.map(v => v / len), solidBoxes(game), len) >= len - 0.05;
   });
 }
@@ -86,7 +92,7 @@ function walk(game, p, cmd, nav, to) {
   }
   cmd.keys.j = brain.jump;
 }
-function aim(game, p, cmd, enemy, dt) {
+function aim(game, p, cmd, enemy, dt, busy) {
   const brain = p.brain, rng = game.brainRandom, d = flat(p, enemy);
   const skill = BOT_SKILLS[game.cfg.botSkill] ?? BOT_SKILLS.normal;
   if (brain.target !== enemy.id) { brain.target = enemy.id; brain.reactAt = game.time + (0.35 + rng() * 0.35) * skill.react; brain.errAt = 0; }
@@ -95,10 +101,12 @@ function aim(game, p, cmd, enemy, dt) {
   const turn = turnTo(p.yaw, want), max = TURN_RATE * dt;
   cmd.yaw = p.yaw + Math.max(-max, Math.min(max, turn));
   cmd.pitch = Math.atan2(enemy.y + seat(enemy) + 1.15 - (p.y + seat(p) + EYE_HEIGHT), d) + brain.errPitch;
+  if (WEAPONS[p.current]?.scope && WEAPONS[p.current].settle) cmd.aim = true;            // useless from the hip
   const w = WEAPONS[p.current], ready = game.time >= brain.reactAt && Math.abs(turn) < 0.12 && game.time >= brain.shotAt;
   if (ready && p.lasso > 0 && d <= LASSO_RANGE * 0.85 && !enemy.roped) { game.lasso(p.id); brain.shotAt = game.time + 0.4; return; }       // rope them in, then shoot
-  if (ready && p.weapons.dynamite && d > 8 && d < 17 && !p.riding) {                                   // a stick of dynamite, lobbed over the distance
-    cmd.slot = WEAPONS.dynamite.slot; cmd.pitch += 0.12 + d * 0.012; cmd.fire = true; brain.shotAt = game.time + 1.2; return;
+  const lob = LOBBED.find(id => p.weapons[id] && (id !== 'smokepot' || busy));         // smoke only to get on with a job
+  if (ready && lob && d > 8 && d < 17 && !p.riding) {                                  // lobbed over the distance
+    cmd.slot = WEAPONS[lob].slot; cmd.pitch += 0.12 + d * 0.012; cmd.fire = true; brain.shotAt = game.time + 1.2; return;
   }
   if (ready && d <= (w?.range ?? 0)) {
     cmd.fire = true; brain.shotAt = game.time + (w?.interval ?? 0.5) + rng() * 0.3;
@@ -147,9 +155,28 @@ const press = (brain, cmd) => { cmd.use = !brain.pressed; };
 
 function chooseWeapon(p, cmd) {
   const loaded = id => { const w = p.weapons[id]; return !!w && (w.mag > 0 || w.reserve > 0); };
-  const best = ['rifle', 'shotgun', 'revolver'].find(loaded) ?? 'knife';
+  const best = BEST_FIRST.find(loaded) ?? 'knife';
   if (p.current !== best) cmd.slot = WEAPONS[best].slot;
 }
+// Mostly the rifle, now and then something else; without money for a long gun a better sidearm. Then whiskey and a toy.
+function shop(game, p) {
+  const long = () => LONG_GUNS.some(id => p.weapons[id]), pick = list => list[Math.floor(game.brainRandom() * list.length)];
+  if (!long()) {
+    const mood = game.brainRandom(), wishes = mood < 0.1 ? ['buffalo', 'rifle'] : mood > 0.75 ? ['evans', 'rifle'] : ['rifle'];
+    [...wishes, 'shotgun', 'carbine'].some(id => game.buy(p.id, id).ok);
+  }
+  if (!long()) game.buy(p.id, pick(SIDEARMS));
+  if (p.money >= 1000) game.buy(p.id, 'whiskey');
+  if (p.money >= 900 && game.brainRandom() < 0.5) game.buy(p.id, pick(EXTRAS));
+}
+// A guard near the middle with nothing better to do sets his trap there.
+function setTrap(game, p, cmd) {
+  const site = game.map.site, mine = p.team === 'lawmen' ? game.bomb.state !== 'planted' : game.bomb.state === 'planted';
+  if (!mine || game.phase !== 'live' || !site || !p.weapons.beartrap || p.riding || !p.onGround || flat(p, site) > site.radius + 6) return;
+  cmd.slot = WEAPONS.beartrap.slot; cmd.fire = true;
+}
+// The patch of fire this spot is in, if any.
+const fireAt = (game, x, z) => game.clouds.find(c => c.kind === 'fire' && Math.hypot(x - c.x, z - c.z) < c.r + 0.3);
 
 export function thinkBot(game, p, dt) {
   if (inDuel(game, p)) return botDuelInput(game, p);
@@ -160,9 +187,7 @@ export function thinkBot(game, p, dt) {
   if (game.phase === 'freeze') {
     if (brain.boughtRound !== game.rounds.round) {
       brain.boughtRound = game.rounds.round;
-      if (!p.weapons.rifle && !p.weapons.shotgun && !game.buy(p.id, 'rifle').ok) game.buy(p.id, 'shotgun');
-      if (p.money >= 1000) game.buy(p.id, 'whiskey');
-      if (p.money >= 900 && game.brainRandom() < 0.5) game.buy(p.id, game.brainRandom() < 0.5 ? 'lasso' : 'dynamite');
+      shop(game, p);
       game.rosterDirty = true;
     }
     brain.path = null; return cmd;
@@ -171,6 +196,8 @@ export function thinkBot(game, p, dt) {
   if (rails && trainDue(game) && p.y < rails.height && Math.abs(p.z - rails.z) < rails.halfWidth + 1.2) {     // off the track, to the town side
     brain.path = null; cmd.yaw = yawToward(p.x, p.z, p.x, rails.z + rails.halfWidth + 1.2); cmd.pitch = 0; cmd.keys.f = true; return cmd;
   }
+  const flames = fireAt(game, p.x, p.z);
+  if (flames) { brain.path = null; cmd.yaw = yawToward(flames.x, flames.z, p.x, p.z); cmd.pitch = 0; cmd.keys.f = true; return cmd; }     // out of the fire first
   chooseWeapon(p, cmd);
   if (game.time >= brain.lookAt) { brain.seen = spot(game, p)?.id ?? null; brain.lookAt = game.time + 0.15; }
   const enemy = brain.seen === null ? null : game.players.get(brain.seen);
@@ -179,7 +206,7 @@ export function thinkBot(game, p, dt) {
   if (enemy?.alive) {
     brain.memory = { x: enemy.x, z: enemy.z, until: game.time + 5 };
     const d = flat(p, enemy), fight = d <= (busy ? BUSY_RANGE : FIGHT_RANGE[p.current] ?? 0);
-    if (fight) { aim(game, p, cmd, enemy, dt); return cmd; }
+    if (fight) { aim(game, p, cmd, enemy, dt, busy); return cmd; }
     brain.target = null;
   } else brain.target = null;
   // Not fighting: get on with it. Those without a mission go where they last saw an enemy.
@@ -198,6 +225,8 @@ export function thinkBot(game, p, dt) {
     else walk(game, p, cmd, nav, [horse.x, horse.z]);
   }
   brain.pressed = cmd.use && !goal.hold;
+  if (cmd.keys.f && fireAt(game, p.x - Math.sin(cmd.yaw), p.z - Math.cos(cmd.yaw))) cmd.keys.f = false;      // and wait rather than walk in
+  setTrap(game, p, cmd);                                   // only reached while not fighting
   const gun = p.weapons[p.current];
   if (gun && gun.reserve > 0 && gun.mag < (WEAPONS[p.current].mag ?? 0) / 2 && !goal.hold) cmd.reload = true;
   if (p.whiskey > 0 && p.hp <= 50 && !goal.hold && !enemy) cmd.drink = true;

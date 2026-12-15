@@ -14,7 +14,8 @@
     "smoke": "node tools/smoke.js",
     "check:browser": "node tools/browser-check.js",
     "perf": "node tools/perf.js",
-    "cert": "node tools/make-cert.js"
+    "cert": "node tools/make-cert.js",
+    "balance": "node tools/balance.js"
   },
   "dependencies": {
     "three": "^0.187.0",

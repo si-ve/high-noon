@@ -4,9 +4,11 @@ import * as THREE from 'three';
 import { createGunAnim } from './gunanim.js';
 import { createBillboards, puff as softPuff } from './billboards.js';
 
-const GUNS = new Set(['revolver', 'rifle', 'shotgun']);
+const GUNS = new Set(['revolver', 'rifle', 'shotgun', 'walker', 'colts', 'sawedoff', 'carbine', 'evans', 'buffalo']);     // a flame and smoke; a bow has neither
+const BUCKSHOT = new Set(['shotgun', 'sawedoff']);
+const FLASH = { shotgun: 1.5, sawedoff: 1.7, rifle: 1.15, evans: 1.05, carbine: 1.05, walker: 1.25, buffalo: 1.8 };
 // Where the empties leave each gun (model coordinates) and what they look like.
-const PORT = { revolver: [0.05, 0.03, 0.02], rifle: [0, 0.07, -0.03], shotgun: [0, 0.07, -0.03] };
+const PORT = { revolver: [0.05, 0.03, 0.02], rifle: [0, 0.07, -0.03], shotgun: [0, 0.07, -0.03], walker: [0.05, 0.03, 0.02], colts: [0.05, 0.03, 0.02], sawedoff: [0, 0.07, -0.03], carbine: [0, 0.07, -0.03], evans: [0, 0.07, -0.03], buffalo: [0, 0.07, -0.03] };
 const BRASS = { color: '#c9a227', size: [0.007, 0.028] }, SHELL = { color: '#b3262a', size: [0.012, 0.045] };
 
 export function createViewLayer(models, flashMap) {
@@ -37,7 +39,7 @@ export function createViewLayer(models, flashMap) {
   const remove = bit => { if (!bit.obj.isPuff) scene.remove(bit.obj); };          // casings share their material
 
   function eject(count) {
-    const model = models.models[id], kind = id === 'shotgun' ? SHELL : BRASS;
+    const model = models.models[id], kind = BUCKSHOT.has(id) ? SHELL : BRASS;
     for (let i = 0; i < count; i++) {
       const m = new THREE.Mesh(casingGeo, casingMats.get(kind)); m.scale.set(kind.size[0], kind.size[1], kind.size[0]);
       m.position.copy(local(model, PORT[id] ?? [0, 0.05, 0])); m.position.x += i * 0.03;
@@ -52,7 +54,7 @@ export function createViewLayer(models, flashMap) {
       id = next;
       for (const [k, g] of Object.entries(models.models)) g.visible = k === id;
       const model = models.models[id];
-      parts = model ? Object.fromEntries(['cylinder', 'hammer', 'lever', 'barrels', 'shells', 'spark', 'hand-left'].map(n => [n, model.getObjectByName(n)])) : {};
+      parts = model ? Object.fromEntries(['cylinder', 'cylinder-second', 'hammer', 'lever', 'barrels', 'shells', 'spark', 'arrow', 'hand-left'].map(n => [n, model.getObjectByName(n)])) : {};
     },
     setState(next) { state = next; },
     setSleeve: color => models.setSleeve(color),
@@ -64,7 +66,7 @@ export function createViewLayer(models, flashMap) {
       flash = 0.055;
       const tip = local(models.models[id], models.muzzle[id]);
       flame.position.copy(tip); flame.visible = true;
-      const size = id === 'shotgun' ? 1.5 : id === 'rifle' ? 1.15 : 0.9;
+      const size = FLASH[id] ?? 0.9;
       star.material.rotation = Math.random() * Math.PI; star.scale.setScalar(0.17 * size);
       for (const f of flames) f.children[0].scale.set(0.085 * size, 0.24 * size, 1);
       for (const f of flames) f.children[0].position.z = -0.12 * size;
@@ -92,12 +94,14 @@ export function createViewLayer(models, flashMap) {
       const pose = anim.update(dt, { ...state, weapon: id });
       models.root.position.set(...pose.pos); models.root.rotation.set(...pose.rot);
       if (parts.cylinder) parts.cylinder.rotation.z = pose.cylinder;
+      if (parts['cylinder-second']) parts['cylinder-second'].rotation.z = -pose.cylinder;
+      if (parts.arrow) parts.arrow.visible = !state.reloading;            // loosed: the next one is still being nocked
       if (parts.hammer) parts.hammer.rotation.x = -pose.hammer;
       if (parts.lever) parts.lever.rotation.x = pose.lever;
       if (parts.barrels) parts.barrels.rotation.x = pose.barrels;
       if (parts.shells) parts.shells.visible = pose.shells;
       if (parts['hand-left']) {
-        if (id === 'revolver') parts['hand-left'].visible = pose.leftHand.visible;
+        if (id === 'revolver' || id === 'walker') parts['hand-left'].visible = pose.leftHand.visible;
         parts['hand-left'].position.set(...pose.leftHand.offset);
       }
       if (parts.spark) { parts.spark.scale.setScalar(0.7 + Math.random() * 0.8); parts.spark.rotation.z = clock * 20; }

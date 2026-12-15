@@ -82,14 +82,14 @@ Browsers keep some things for secure pages (tilt, microphone, offline storage, W
 | Shift (hold) | sneak: slow, no footstep sound |
 | E | hold: plant / defuse the dynamite (stand still); tap: swap for a gun on the ground, man or leave a Gatling, get on or off a horse |
 | C (hold, or tap to keep) | aim down the sights (any gun); a tap keeps them up until the next tap, handy on a trackpad |
-| Right mouse | zoom with the rifle and aim with the shotgun (hold); fan the hammer with the revolver |
+| Right mouse | aim down the sights (hold); with the revolver: fan the hammer |
 | X | throw your lasso |
 | G | warm-up: challenge the player you look at to a duel |
 | Mouse wheel | switch weapon |
 | R | reload |
-| 1–4 | weapon slots (1 rifle/shotgun, 2 revolver, 3 knife, 4 dynamite) |
+| 1–4 | weapon slots (1 long gun, 2 sidearm, 3 knife, 4 throwable or trap) |
 | Q | drink your whiskey |
-| B | buy menu (freeze time and warm-up), then 1–4 to buy, 0 to close |
+| B | the store (freeze time and warm-up): press the number of a shelf, then of the thing on it, or click it; 0 goes back or closes |
 | T or middle click | mark a spot for your team |
 | Z | smoke a cigarette (see Western features) |
 | V, then 1–4 | shout: Cover me! / Follow me! / Enemy here! / Yee-haw! |
@@ -127,7 +127,7 @@ Open `http://localhost:3000/screen` on the host machine and put it on a projecto
 
 ## Bots
 
-**Add bot** on the admin page puts a computer player on the smaller team (their names end in "bot"). They walk, shoot what they see, buy rifles (sometimes a lasso or dynamite), fetch horses for long ways, go round by different routes, plant and defuse. A person joining a full game takes a bot's place, bots hold their fire in the warm-up, and they carry the dynamite only if no person can.
+**Add bot** on the admin page puts a computer player on the smaller team (their names end in "bot"). They walk, shoot what they see, buy guns they can afford (and sometimes a lasso or something to throw), cannot see through smoke, walk out of fire, fetch horses for long ways, go round by different routes, plant and defuse. A person joining a full game takes a bot's place, bots hold their fire in the warm-up, and they carry the dynamite only if no person can.
 
 ## Rules
 
@@ -149,8 +149,8 @@ Open `http://localhost:3000/screen` on the host machine and put it on a projecto
 - **Whiskey:** $300, hold one. **Q** drinks it (1.5 s, no shooting): +50 health, then your view sways for 4 s.
 - **Powder kegs:** the red barrels. One hit or a nearby explosion blows them up: radius 5 m, up to 80 damage to **both** teams. Back next round.
 - **Fanning:** right-click with the revolver empties the cylinder very fast and very wild.
-- **Accuracy:** running and jumping spread your shots; standing or sneaking is accurate. The crosshair shows it. Aiming down the sights (C) halves the spread of revolver and shotgun. Every shot kicks the view up; it settles back unless you pull down yourself.
-- **Loose guns:** a dead player's rifle or shotgun stays on the ground with its rounds. Walk over it to take it if you carry none; **E** swaps. It is gone with the next round.
+- **Accuracy:** running and jumping spread your shots; standing or sneaking is accurate. The crosshair shows it. Aiming down the sights (C) halves the spread of most guns. Every shot kicks the view up; it settles back unless you pull down yourself.
+- **Loose guns:** a dead player's long gun stays on the ground with its rounds. Walk over it to take it if you carry none; **E** swaps. It is gone with the next round.
 - **Planks:** fences and hitching rails only halve a bullet's damage.
 - **Lasso:** $400, one throw. **X** catches an enemy within 12 m and drags them towards you for 0.8 s; they cannot shoot.
 - **Duel (warm-up only):** look at another player and press **G**; when they press G back, both are placed face to face with revolver and knife. Shoot after **DRAW!** — either mouse button before that loses, and there is no shopping during a duel.
@@ -175,14 +175,27 @@ Awards go to the Sharpshooter (headshots), Demolition expert (plants and defuses
 
 | Weapon | Slot | Price | Damage | Notes | Kill reward |
 |---|---|---|---|---|---|
-| Revolver | 2 | free | 30 | 6 rounds, starter weapon | $300 |
+| Cavalry Carbine | 1 | $1500 | 34 | 10 rounds; as true from the saddle as on foot | $300 |
+| Double-Barrel Shotgun | 1 | $1800 | 14 × 9 pellets | close range, 2 shots; weaker beyond 10 m | $900 |
+| Lever-Action Rifle | 1 | $2700 | 50 | accurate, long range, scope | $300 |
+| Evans Repeater | 1 | $3100 | 25 | 28 rounds, fired fast, slow to load | $300 |
+| Buffalo Rifle | 1 | $4500 | 110 | single shot, only good through the scope | $150 |
+| Revolver | 2 | free | 30 | 6 rounds, starter weapon, fans | $300 |
+| Sawed-Off | 2 | $600 | 13 × 8 pellets | arm's length only | $600 |
+| Walker .44 | 2 | $700 | 40 | a head shot kills | $300 |
+| Hunting Bow | 2 | $800 | 55 | silent: no flash, no tracer | $600 |
+| Twin Colts | 2 | $1000 | 26 | 12 rounds, fast and loose | $300 |
 | Bowie Knife | 3 | free | 55 | melee | $1500 |
-| Lever-Action Rifle | 1 | $2700 | 45 | accurate, long range | $300 |
-| Double-Barrel Shotgun | 1 | $1800 | 14 × 9 pellets | close range, 2 shots | $900 |
 | Dynamite | 4 | $300 | up to 100 | thrown, explodes after 2.5 s, 6 m radius | $300 |
+| Smoke Pot | 4 | $300 | – | a cloud nobody sees through, 12 s | – |
+| Bear Trap | 4 | $350 | 20 | holds an enemy fast for 2.5 s | $300 |
+| Fire Bottle | 4 | $500 | 10 per 0.5 s | burns friend and foe for 6 s | $300 |
 | Whiskey | – | $300 | heals 50 | drink with Q | – |
+| Lasso | – | $400 | – | one throw, drags an enemy to you | – |
 
-Headshots do double damage. No friendly fire, except from powder kegs and the big explosion.
+Headshots do double damage (the Walker two and a half times). No friendly fire, except from powder kegs, the big explosion and the fire bottle. You carry one long gun, one sidearm and one thing from slot 4; a paid sidearm replaces the free revolver.
+
+With something to throw in your hand, a dotted line shows where it flies and a ring how far it reaches; with the bear trap, the ring shows where it will be set.
 
 ## Troubleshooting the Wi-Fi
 
@@ -197,6 +210,7 @@ Headshots do double damage. No friendly fire, except from powder kegs and the bi
 
 - `npm test`: a lint for names that do not exist, are declared twice or are left unused, then the unit and integration tests.
 - `npm run smoke`: headless 6-bot full match against a real server.
+- `npm run balance` (add `-- --trials 1000`): a shooting range that fires the guns at standing targets and complains if one gun makes another pointless. Run it after changing a weapon.
 - `npm run soak -- 10`: 16 players over real connections for ten minutes; prints bandwidth, the spacing of updates, processor and memory use a minute at a time.
 - `npm run perf` (add `-- low` or `-- high` to pick the graphics chip): frame times and the arrival of server updates with 16 players. Run it before and after changing the graphics.
 - `npm run check:browser`: real Chromium pages play through the features, the big screen included; screenshots land in `test-output/` (needs `npx playwright install chromium` once). It is silent; add `-- --sound` to hear it, or `-- --only western,hosting` to run single stages.

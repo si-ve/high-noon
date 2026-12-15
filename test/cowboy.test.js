@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { makeCowboy, setHeld } from '../public/js/cowboy.js';
 import { bakeStatic, part } from '../public/js/merge.js';
 import { buildGatling, buildTrain } from '../public/js/frontier.js';
+import { WEAPONS } from '../shared/weapons.js';
 
 const named = (g, n) => g.getObjectByName(n);
 const front = mesh => { mesh.geometry.computeBoundingBox(); return mesh.geometry.boundingBox.min.z; };
@@ -42,4 +43,9 @@ test('baked walls carry texture coordinates in metres, for the wood grain', () =
   assert.equal(uv.count, mesh.geometry.attributes.position.count);
   const us = []; for (let i = 0; i < n.count; i++) if (n.getZ(i) > 0.9) us.push(uv.getX(i));
   assert.ok(Math.abs(Math.max(...us) - Math.min(...us) - 4) < 1e-6);
+});
+test('every weapon looks like itself in another man’s hands', () => {
+  const c = makeCowboy('outlaws', 0, 0, 'revolver'), shapes = new Set();
+  for (const w of Object.keys(WEAPONS)) { setHeld(c, w); assert.equal(c.userData.weapon, w); shapes.add(named(c, 'held').geometry.uuid); }
+  assert.equal(shapes.size, Object.keys(WEAPONS).length);
 });

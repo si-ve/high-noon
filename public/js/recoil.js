@@ -1,5 +1,5 @@
 // A shot really moves your view up; it then settles back by itself. Whatever you pull down yourself counts.
-const KICK = { revolver: 0.028, rifle: 0.045, shotgun: 0.08 };    // radians
+export const KICK = { revolver: 0.028, rifle: 0.045, shotgun: 0.08, walker: 0.06, sawedoff: 0.07, colts: 0.022, bow: 0.004, carbine: 0.034, evans: 0.016, buffalo: 0.1 };    // radians
 
 export function createRecoil() {
   let pending = 0, owed = 0;

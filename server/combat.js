@@ -1,10 +1,19 @@
-import { GRAVITY, HEADSHOT_MULTIPLIER } from '../shared/constants.js';
+import { HEADSHOT_MULTIPLIER } from '../shared/constants.js';
 import { viewDir } from '../shared/physics.js';
 import { rayAabb, rayPlayer, rayWorld } from '../shared/raycast.js';
+export { stepThrown as stepDynamite } from '../shared/throwing.js';
 
 export function spreadDir(yaw, pitch, spread, rng) {
   return viewDir(yaw + (rng() * 2 - 1) * spread, pitch + (rng() * 2 - 1) * spread);
 }
+
+// Buckshot spreads its punch too: full up to `near`, down to FAR_SHARE of it at `far` and beyond.
+const FAR_SHARE = 0.25;
+export const punch = (weapon, distance) => {
+  if (!weapon.falloff) return 1;
+  const [near, far] = weapon.falloff;
+  return 1 - (1 - FAR_SHARE) * Math.max(0, Math.min(1, (distance - near) / (far - near)));
+};
 
 export function fireHitscan({ origin, yaw, pitch, weapon, shooter, players, boxes, rng, extraSpread = 0 }) {
   const perTarget = new Map(), ends = [];
@@ -22,7 +31,7 @@ export function fireHitscan({ origin, yaw, pitch, weapon, shooter, players, boxe
     ends.push([origin[0] + dir[0] * best, origin[1] + dir[1] * best, origin[2] + dir[2] * best]);
     if (hit) {
       const through = solid !== boxes && boxes.some(b => b.thin && rayAabb(origin, dir, b.min, b.max) < best);
-      const dmg = weapon.damage * (hit.h.headshot ? HEADSHOT_MULTIPLIER : 1) * (through ? 0.5 : 1);
+      const dmg = weapon.damage * (hit.h.headshot ? weapon.headshot ?? HEADSHOT_MULTIPLIER : 1) * (through ? 0.5 : 1) * punch(weapon, best);
       const e = perTarget.get(hit.p.id) ?? { targetId: hit.p.id, damage: 0, headshot: false };
       e.damage += dmg; e.headshot ||= hit.h.headshot; perTarget.set(hit.p.id, e);
     }
@@ -43,15 +52,4 @@ export function explosionDamage(pos, weapon, players, throwerTeam) {
     if (dmg > 0) out.push({ targetId: p.id, damage: dmg });
   }
   return out;
-}
-
-const inside = (x, y, z, b) => x > b.min[0] && x < b.max[0] && y > b.min[1] && y < b.max[1] && z > b.min[2] && z < b.max[2];
-export function stepDynamite(d, dt, boxes) {
-  if (d.stuck) return;
-  d.vy -= GRAVITY * dt;
-  const nx = d.x + d.vx * dt, ny = d.y + d.vy * dt, nz = d.z + d.vz * dt;
-  if (ny < 0.05 || boxes.some(b => inside(nx, ny, nz, b))) {
-    d.stuck = true; d.vx = d.vy = d.vz = 0; return;
-  }
-  d.x = nx; d.y = ny; d.z = nz;
 }

@@ -8,6 +8,7 @@ import { toggleHorse } from '../server/horses.js';
 import { createPredictor } from '../public/js/prediction.js';
 import { movePlayer } from '../shared/physics.js';
 import { TICK_DT } from '../shared/constants.js';
+import { WEAPONS } from '../shared/weapons.js';
 
 const light = (game, p) => { p.nextSmokeAt = 0; game.smoke(p.id); };
 const popups = (game, p) => game.events.filter(e => e.type === 'combo' && e.onlyId === p.id).map(e => e.combo);
@@ -289,7 +290,7 @@ test('short fuse: earlier, wider, and it can hurt you', () => {
   const [id, stick] = thrown(game);
   assert.ok(Math.abs(stick.explodeAt - game.time - 1.2) < 1e-6);
   assert.deepEqual([stick.radius, stick.hurtsOwner, a.shortFuse], [8, true, false]);
-  game.explode(id, atFeet(stick, a));
+  game.burst(id, atFeet(stick, a), WEAPONS.dynamite);
   assert.ok(a.hp < 100); assert.equal(a.kills, 0);
 });
 
@@ -297,7 +298,7 @@ test('an ordinary stick is unchanged', () => {
   const { game, a } = liveGame(); holdStick(a); game.tryFire(a);
   const [id, stick] = thrown(game);
   assert.ok(Math.abs(stick.explodeAt - game.time - 2.5) < 1e-6);
-  game.explode(id, atFeet(stick, a));
+  game.burst(id, atFeet(stick, a), WEAPONS.dynamite);
   assert.equal(a.hp, 100);
 });
 

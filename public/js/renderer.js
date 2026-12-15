@@ -12,6 +12,7 @@ import { createViewLayer } from './viewlayer.js';
 import { CIGARETTE_TIP, HORSE_COATS, animateHorse, makeHorse, setHorseDetail } from './horse.js';
 import { HORSE_SEAT } from '../../shared/constants.js';
 import { createBillboards, puff } from './billboards.js';
+import { createHazardView } from './hazardview.js';
 import { LASSO_TIME } from '../../shared/constants.js';
 import { rayWorld } from '../../shared/raycast.js';
 import { buildGatling, buildTrain } from './frontier.js';
@@ -188,7 +189,7 @@ export function createRenderer(canvas) {
   let booming = false, flashUntil = 0, clock = 0, zoom = null, shakeAmount = 0;
 
   const matCache = new Map();
-  const players = new Map(), dynamites = new Map(), drops = new Map(), effects = [];
+  const players = new Map(), drops = new Map(), effects = [], hazards = createHazardView(scene);
   const bomb = bundle(); bomb.visible = false; scene.add(bomb);
   const decals = createDecals(scene), corpses = [], headshots = new Set();
   let ambience = null;
@@ -450,7 +451,7 @@ export function createRenderer(canvas) {
     while (corpses.length > 16) removeCorpse(corpses.shift());
   }
   const removeCorpse = c => { freeCowboy(c.body); scene.remove(c.body, c.hat); };
-  const clearRound = () => { corpses.splice(0).forEach(removeCorpse); decals.clear(); headshots.clear(); [...marks.keys()].forEach(removeMark); };
+  const clearRound = () => { hazards.clear(); corpses.splice(0).forEach(removeCorpse); decals.clear(); headshots.clear(); [...marks.keys()].forEach(removeMark); };
   function animateCorpses(dt) {
     for (const c of corpses) {
       c.age += dt;
@@ -483,15 +484,6 @@ export function createRenderer(canvas) {
       holder.position.set(d.x, d.y + 0.07, d.z); holder.rotation.y = d.id * 2.4; scene.add(holder); drops.set(d.id, holder);
     }
     for (const [id, m] of drops) if (!seen.has(id)) { scene.remove(m); drops.delete(id); }          // shapes are shared with the cowboys
-  }
-  function syncDynamites(list) {
-    const seen = new Set();
-    for (const d of list) {
-      seen.add(d.id); let m = dynamites.get(d.id);
-      if (!m) { m = box(0.12, 0.12, 0.34, '#c0262a'); scene.add(m); dynamites.set(d.id, m); }
-      m.position.set(d.x, d.y + 0.06, d.z);
-    }
-    for (const [id, m] of dynamites) if (!seen.has(id)) { scene.remove(m); dispose(m); dynamites.delete(id); }
   }
   function setBomb(view) {
     const show = !!view && (view.state === 'dropped' || view.state === 'planted') && view.x !== undefined;
@@ -590,18 +582,18 @@ export function createRenderer(canvas) {
     });
   }
   function setLight(color, intensity, distance, decay) { light.color.set(color); light.intensity = intensity; light.distance = distance; light.decay = decay; }
-  function muzzleFlash() {
-    if (!booming) { setLight('#ffb040', 9, 9, 2); camera.updateMatrixWorld(); light.position.set(0.3, -0.1, -1).applyMatrix4(camera.matrixWorld); flashUntil = clock + 0.07; }
+  function muzzleFlash(silent = false) {
+    if (!booming && !silent) { setLight('#ffb040', 9, 9, 2); camera.updateMatrixWorld(); light.position.set(0.3, -0.1, -1).applyMatrix4(camera.matrixWorld); flashUntil = clock + 0.07; }
     view.shot();
     addEffect(null, 0.07);
   }
-  function flashAt(pos) {                     // muzzle flash of another player's gun
+  function flashAt(pos, big = 1) {            // muzzle flash of another player's gun; `big` swells its powder smoke
     const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: flashMap, blending: THREE.AdditiveBlending, transparent: true }));
     s.position.set(...pos); s.scale.set(0.9, 0.9, 1); addEffect(s, 0.07);
     for (let i = 0; i < 3; i++) {                                 // black powder hangs in the air
       const dx = (Math.random() - 0.5) * 0.5, dz = (Math.random() - 0.5) * 0.5, rise = 0.3 + Math.random() * 0.5, smoke = sphere(pos, i ? '#cfc6b4' : '#e6dfd0', 0.5);
       smoke.scale.setScalar(0.1);
-      addEffect(smoke, 0.8 + i * 0.5, (o, f) => { o.position.set(pos[0] + dx * f, pos[1] + rise * f, pos[2] + dz * f); o.scale.setScalar(0.1 + Math.sqrt(f) * (0.3 + i * 0.12)); o.material.opacity = 0.5 * (1 - f); });
+      addEffect(smoke, (0.8 + i * 0.5) * big, (o, f) => { o.position.set(pos[0] + dx * f * big, pos[1] + rise * f, pos[2] + dz * f * big); o.scale.setScalar(0.1 + Math.sqrt(f) * (0.3 + i * 0.12) * big); o.material.opacity = 0.5 * (1 - f); });
     }
   }
   function explosion(pos) {
@@ -638,6 +630,7 @@ export function createRenderer(canvas) {
     for (const [id, b] of bubbles) if (clock >= b.until) removeBubble(id);
     for (const [id, r] of reveals) if (clock >= r.until) removeReveal(id);
     puffSmokers();
+    hazards.update(clock);
     smokeCloud.begin();
     for (const e of effects) if (e.obj?.isPuff) smokeCloud.push(e.obj.position.x, e.obj.position.y, e.obj.position.z, e.obj.scale.x * 1.3, e.obj.color, e.obj.material.opacity);
     smokeCloud.end();
@@ -668,10 +661,11 @@ export function createRenderer(canvas) {
   resize();
   const countPointLights = () => { let n = 0; scene.traverse(o => { if (o.isPointLight) n++; }); return n; };
   const stats = () => ({
+    hazards: hazards.stats(),
     pixelRatio: renderer.getPixelRatio(), shadows: sun.castShadow,
     remotePlayers: [...players.values()].filter(m => m.visible).length, effects: effects.length,
     nameTags: [...players.values()].filter(m => m.visible && m.userData.tag).length, bombVisible: bomb.visible, fov: camera.fov, stars: [...players.values()].filter(m => m.visible && m.userData.star).length, blownKegs: kegs.filter(k => k.geometry === kegBlown).length,
     map: mapId, drops: drops.size, train: !!trainModel?.visible, gatlings: guns.length, drawCalls: renderer.info.render.calls, triangles: renderer.info.render.triangles, holding: view.weapon, marks: marks.size, bubbles: bubbles.size, smokers: smokers.size, reveals: reveals.size, decals: decals.count, corpses: corpses.length, hour: ambience?.hour, pointLights: countPointLights(),
   });
-  return { smoke, reveal, cough, flame, hiss, buildMap, setTrain, setHorses, horseSmoke, noteReload, setPost, setResolution, horses: () => horses, setGatlings, gatlingShot, lasso, syncPlayers, syncDynamites, syncDrops, setBomb, setCamera, setViewModel, setViewState, setSleeve, setFancy, setZoom, setSway, setKegs, setTimeOfDay, bulletHole, noteHeadshot, clearRound, ping, say, shake, tracer, muzzleFlash, flashAt, explosion, bigExplosion, render, resize, stats };
+  return { smoke, reveal, cough, flame, hiss, buildMap, setTrain, setHorses, horseSmoke, noteReload, setPost, setResolution, horses: () => horses, setGatlings, gatlingShot, lasso, syncPlayers, syncDynamites: hazards.syncThrown, syncClouds: hazards.syncClouds, syncTraps: hazards.syncTraps, setPreview: hazards.setPreview, smokeAt: hazards.smokeAt, syncDrops, setBomb, setCamera, setViewModel, setViewState, setSleeve, setFancy, setZoom, setSway, setKegs, setTimeOfDay, bulletHole, noteHeadshot, clearRound, ping, say, shake, tracer, muzzleFlash, flashAt, explosion, bigExplosion, render, resize, stats };
 }

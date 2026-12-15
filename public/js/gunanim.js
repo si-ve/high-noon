@@ -2,8 +2,11 @@
 // Pure: it only turns what happened into numbers; renderer.js applies them to the model.
 const REST = [0.23, -0.19, -0.6], AIM = [0, -0.128, -0.55];
 const DRAW_TIME = 0.3, COCKED = -0.55, DOWN = 0;
-const KICK = { revolver: 1, rifle: 1.3, shotgun: 2, knife: 0, dynamite: 0, bottle: 0 };
-const ACTION = { revolver: 0.4, rifle: 0.65, shotgun: 0.3, knife: 0.4, dynamite: 0.55 };
+const KICK = { revolver: 1, rifle: 1.3, shotgun: 2, knife: 0, dynamite: 0, bottle: 0, walker: 1.7, colts: 0.8, sawedoff: 2.2, carbine: 1.1, evans: 0.7, buffalo: 2.6, bow: 0.3 };
+// Whose moving parts and reload a newer weapon borrows.
+const FAMILY = { walker: 'revolver', colts: 'revolver', sawedoff: 'shotgun', carbine: 'rifle', evans: 'rifle', buffalo: 'rifle', smokepot: 'dynamite', firebottle: 'dynamite', beartrap: 'dynamite' };
+const ACTION = { revolver: 0.4, rifle: 0.65, shotgun: 0.3, knife: 0.4, dynamite: 0.55, bow: 0.3 };
+const kindOf = id => FAMILY[id] ?? id;
 
 const clamp = v => Math.max(0, Math.min(1, v));
 const ease = v => v * v * (3 - 2 * v);
@@ -20,10 +23,11 @@ export function createGunAnim() {
   return {
     shot(id) {
       shotAt = 0; events.ejected = false; kick = Math.max(kick, KICK[id] ?? 0);
-      if (id === 'revolver') chambers++;
+      if (kindOf(id) === 'revolver') chambers++;
     },
     update(dt, s) {
       clock += dt;
+      const kind = kindOf(s.weapon);
       if (s.weapon !== weapon) { if (weapon !== null) drawn = 0; else drawn = DRAW_TIME; weapon = s.weapon; shotAt = null; reload = null; kick = 0; }
       drawn = Math.min(DRAW_TIME, drawn + dt);
       kick = Math.max(0, kick - dt * 7);
@@ -35,7 +39,9 @@ export function createGunAnim() {
       turn += (chambers * Math.PI / 3 - turn) * Math.min(1, dt * 20); if (Math.abs(chambers * Math.PI / 3 - turn) < 1e-9) turn = chambers * Math.PI / 3;
 
       const lower = 1 - ease(drawn / DRAW_TIME), steady = 1 - aim * 0.75;
-      const pos = REST.map((v, i) => v + (AIM[i] - v) * aim), rot = [0, 0.04 * (1 - aim), 0];
+      // Two guns stay where they are: aiming brings neither to the middle.
+      const sights = weapon === 'colts' ? REST : AIM;
+      const pos = REST.map((v, i) => v + (sights[i] - v) * aim), rot = [0, 0.04 * (1 - aim), 0];
       pos[0] += (swayX + Math.sin(bobPhase * 0.5) * 0.016 * bobAmount) * steady;
       pos[1] += (swayY + Math.sin(bobPhase) * 0.016 * bobAmount + Math.sin(clock * 1.6) * 0.0015) * steady - lower * 0.32;
       pos[2] += kick * 0.085;
@@ -47,9 +53,9 @@ export function createGunAnim() {
       if (shotAt !== null) {
         shotAt += dt;
         const t = shotAt;
-        if (weapon === 'revolver') pose.hammer = t < 0.16 ? DOWN : DOWN + (COCKED - DOWN) * ease(clamp((t - 0.16) / 0.2));
-        if (weapon === 'shotgun') pose.hammer = DOWN;
-        if (weapon === 'rifle') {
+        if (kind === 'revolver') pose.hammer = t < 0.16 ? DOWN : DOWN + (COCKED - DOWN) * ease(clamp((t - 0.16) / 0.2));
+        if (kind === 'shotgun') pose.hammer = DOWN;
+        if (kind === 'rifle') {
           pose.lever = hold(t, 0.12, 0.3, 0.36, 0.58) * 0.85;
           pose.rot[2] += hump(t, 0.12, 0.6) * 0.12; pose.rot[0] += hump(t, 0.15, 0.55) * 0.08;
           if (t >= 0.3 && !events.ejected) { events.ejected = true; pose.eject = 1; }
@@ -58,20 +64,20 @@ export function createGunAnim() {
           const swing = hump(t, 0, 0.38);
           pose.rot[0] -= swing * 0.55; pose.rot[1] += swing * 0.9; pose.pos[0] -= swing * 0.22; pose.pos[2] -= swing * 0.2;
         }
-        if (weapon === 'dynamite') {
+        if (kind === 'dynamite') {
           const back = hump(t, 0, 0.18), forward = hump(t, 0.12, 0.55);
           pose.rot[0] += back * 0.5 - forward * 1.1; pose.pos[2] += back * 0.12 - forward * 0.35; pose.pos[1] += forward * 0.12;
         }
-        if (t > ACTION[weapon]) shotAt = null;
+        if (t > ACTION[kind]) shotAt = null;
       }
 
       // ---- reloading ----
       if (s.reloading) {
-        reload ??= { t: 0, dumped: false, rounds: Math.max(1, s.rounds), time: s.reloadTime || 2.2 };
+        reload ??= { t: 0, dumped: false, rounds: Math.max(1, Math.min(6, s.rounds)), time: s.reloadTime || 2.2 };     // a long magazine goes in by the handful
         reload.t += dt;
         const f = clamp(reload.t / reload.time), tilt = hold(f, 0, 0.12, 0.9, 1), hand = pose.leftHand;
         hand.visible = true;
-        if (weapon === 'shotgun') {
+        if (kind === 'shotgun') {
           pose.barrels = -0.75 * hold(f, 0.04, 0.18, 0.78, 0.9);
           pose.rot[0] += tilt * 0.3; pose.rot[2] += tilt * 0.25; pose.pos[0] -= tilt * 0.08;
           if (f >= 0.22 && !reload.dumped) { reload.dumped = true; pose.eject = 2; }
@@ -84,7 +90,7 @@ export function createGunAnim() {
           const beat = clamp((f - 0.12) / 0.78) * reload.rounds, step = beat % 1, loading = f > 0.12 && f < 0.9;
           hand.push = loading ? hump(step, 0.3, 0.95) : 0;
           const drop = loading ? 1 - hand.push : 1;
-          if (weapon === 'rifle') {
+          if (kind === 'rifle' || kind === 'bow') {
             pose.rot[2] -= tilt * 0.5; pose.rot[0] += tilt * 0.15; pose.pos[0] -= tilt * 0.06;
             hand.offset = [0.02 * hand.push - 0.04 * drop, 0.02 - 0.16 * drop, 0.24 * tilt - 0.06 * hand.push];
           } else {

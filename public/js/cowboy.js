@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { bakeParts, part } from './merge.js';
 import { ball, bone, turned } from './shapes.js';
 import { SCARF_COLORS } from '../../shared/constants.js';
+import { WEAPONS } from '../../shared/weapons.js';
 
 export const TEAM_LOOK = {
   outlaws: { body: '#c0392b', vest: '#3a2418', hat: '#1b1612', legs: '#2f241d', tag: '#ff9a8a' },
@@ -52,6 +53,7 @@ function bodyParts(team, look, scarf) {
 const POSES = {
   one: { right: [[0.27, 1.37, 0], [0.37, 1.14, -0.02], [0.35, 1.14, -0.34]], left: [[-0.27, 1.37, 0], [-0.37, 1.1, 0.02], [-0.36, 0.82, -0.04]] },
   two: { right: [[0.27, 1.37, 0], [0.4, 1.13, 0.08], [0.17, 1.16, -0.14]], left: [[-0.27, 1.37, 0], [-0.3, 1.13, -0.3], [0, 1.19, -0.5]] },
+  twin: { right: [[0.27, 1.37, 0], [0.37, 1.14, -0.02], [0.35, 1.14, -0.34]], left: [[-0.27, 1.37, 0], [-0.37, 1.14, -0.02], [-0.35, 1.14, -0.34]] },
 };
 function armParts(look, pose) {
   return Object.values(POSES[pose]).flatMap(([s, e, h]) => {
@@ -96,6 +98,24 @@ const HELD = {
     part(new THREE.CylinderGeometry(0.037, 0.037, 0.03, 8), '#e9dcc0', 0.35 + x, 1.33, -0.37 + z), part(new THREE.CylinderGeometry(0.004, 0.004, 0.08, 4), '#3a3a3a', 0.35 + x, 1.38, -0.37 + z)]),
     box(0.15, 0.03, 0.13, '#2a1a0e', 0.35, 1.25, -0.39), box(0.15, 0.03, 0.13, '#2a1a0e', 0.35, 1.14, -0.39)],
 };
+// The newer ones, mostly the same shapes moved about. `x` is where the gun hand holds.
+const sixgun = x => [tubeZ(0.02, 0.25, '#5a5e66', x, 1.225, -0.5), box(0.05, 0.085, 0.13, '#474b54', x, 1.2, -0.36), tubeZ(0.044, 0.09, STEEL, x, 1.2, -0.36),
+  tilted(box(0.042, 0.15, 0.065, WOOD, x, 1.115, -0.292), 0.35), tilted(box(0.018, 0.05, 0.03, STEEL, x, 1.262, -0.285), -0.5)];
+const stock = (x, color = WOOD) => [tilted(box(0.058, 0.09, 0.16, color, x + 0.02, 1.185, -0.03), -0.22), tilted(box(0.06, 0.12, 0.26, color, x + 0.04, 1.15, 0.14), -0.12)];
+const receiver = (x, color) => [box(0.062, 0.105, 0.24, color, x, 1.215, -0.22), box(0.055, 0.06, 0.24, GRAIN, x, 1.19, -0.46), box(0.014, 0.012, 0.16, color, x, 1.14, -0.17)];
+Object.assign(HELD, {
+  walker: () => [...sixgun(0.35), tubeZ(0.028, 0.34, '#3a3d44', 0.35, 1.225, -0.55), box(0.012, 0.034, 0.02, BRASS, 0.35, 1.265, -0.7), tubeZ(0.055, 0.1, '#3a3d44', 0.35, 1.2, -0.36)],
+  colts: () => [...sixgun(0.35), ...sixgun(-0.35)],
+  sawedoff: () => [tubeZ(0.033, 0.3, BLUED, 0.317, 1.22, -0.5), tubeZ(0.033, 0.3, BLUED, 0.383, 1.22, -0.5), box(0.11, 0.09, 0.14, '#6a6e77', 0.35, 1.2, -0.32), tilted(box(0.06, 0.15, 0.075, WOOD, 0.35, 1.11, -0.27), 0.4)],
+  carbine: () => [tubeZ(0.02, 0.46, BLUED, 0.1, 1.25, -0.57), tubeZ(0.017, 0.34, '#191a1e', 0.1, 1.207, -0.52), ...receiver(0.1, '#8a6a2a'), ...stock(0.1)],
+  evans: () => [tubeZ(0.02, 0.66, BLUED, 0.1, 1.25, -0.66), tubeZ(0.034, 0.44, BRASS, 0.1, 1.2, -0.55), ...receiver(0.1, BRASS), ...stock(0.1), tilted(box(0.075, 0.08, 0.24, '#5a3418', 0.14, 1.11, 0.13), -0.12)],
+  buffalo: () => [tubeZ(0.028, 0.92, '#3a3d44', 0.1, 1.25, -0.78), tubeZ(0.022, 0.42, BRASS, 0.1, 1.33, -0.27), box(0.02, 0.05, 0.03, STEEL, 0.1, 1.29, -0.42), box(0.02, 0.05, 0.03, STEEL, 0.1, 1.29, -0.12), ...receiver(0.1, '#474b54'), ...stock(0.1)],
+  bow: () => { const limb = (y, rx) => tilted(box(0.022, 0.36, 0.028, WOOD, 0, y, -0.46), rx); return [limb(1.36, 0.32), limb(1.02, -0.32), box(0.04, 0.09, 0.035, '#2a1a0e', 0, 1.19, -0.515),
+    box(0.004, 0.66, 0.004, '#e8d9b5', 0, 1.19, -0.4), tubeZ(0.007, 0.56, GRAIN, 0.02, 1.2, -0.42), box(0.004, 0.045, 0.07, '#b3262a', 0.02, 1.2, -0.17)]; },
+  smokepot: () => [ball(0.09, '#8a5030', 0.35, 1.19, -0.37, 1, 0.95, 1), part(new THREE.CylinderGeometry(0.04, 0.048, 0.06, 10), '#6b3a22', 0.35, 1.29, -0.37)],
+  firebottle: () => [part(new THREE.CylinderGeometry(0.05, 0.05, 0.2, 10), '#3f6b3a', 0.35, 1.18, -0.37), part(new THREE.CylinderGeometry(0.018, 0.046, 0.09, 10), '#3f6b3a', 0.35, 1.32, -0.37), box(0.035, 0.07, 0.025, '#c9a06a', 0.36, 1.4, -0.37)],
+  beartrap: () => { const ring = part(new THREE.TorusGeometry(0.14, 0.016, 6, 18), '#3a3d44', 0.35, 1.02, -0.36); return [ring, box(0.29, 0.02, 0.04, STEEL, 0.35, 1.02, -0.36)]; },
+});
 // A weapon by itself, lying flat: what is left behind for somebody to pick up.
 export function droppedGun(weapon) {
   const id = HELD[weapon] ? weapon : 'revolver', gun = baked(`held-${id}`, HELD[id]), flat = new THREE.Group();
@@ -107,7 +127,7 @@ export function droppedGun(weapon) {
 // Puts a weapon into the cowboy's hands (arms posed to match). Anything unknown is shown as the revolver.
 export function setHeld(group, weapon) {
   const manning = weapon === 'gatling';                      // both hands on the gun on the roof, which is drawn by itself
-  const id = manning || HELD[weapon] ? weapon : 'revolver', d = group.userData, pose = manning || id === 'rifle' || id === 'shotgun' ? 'two' : 'one';
+  const id = manning || HELD[weapon] ? weapon : 'revolver', d = group.userData, pose = manning || WEAPONS[id]?.slot === 1 || id === 'bow' ? 'two' : id === 'colts' ? 'twin' : 'one';
   if (d.weapon === id) return;
   for (const name of ['arms', 'held']) group.getObjectByName(name)?.removeFromParent();
   const arms = baked(`arms-${d.team}-${pose}`, () => armParts(TEAM_LOOK[d.team] ?? TEAM_LOOK.outlaws, pose)); arms.name = 'arms';

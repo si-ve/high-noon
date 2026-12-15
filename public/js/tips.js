@@ -1,24 +1,30 @@
 // First-time tips: each appears once, when it is useful. The browser remembers which ones were shown.
+import { WEAPONS } from '../../shared/weapons.js';
+
 export const TIPS = {
   welcome: 'WASD walks, the mouse looks. B opens the free shop, G challenges someone to a duel, H explains the rest.',
-  shop: 'Buy time: press a number in the shop. Whiskey heals you, dynamite clears rooms.',
+  shop: 'Buy time: in the shop press the number of a shelf, then of the thing on it. Whiskey heals you, smoke hides you.',
   carry: 'You carry the dynamite: stand in the red ring and hold E.',
   defuse: 'The dynamite is planted: stand next to it and hold E.',
   whiskey: 'Hurt? Press Q to drink your whiskey (+50 health).',
   lasso: 'Look at an enemy and press X to throw your lasso.',
   fan: 'Right-click with the revolver to fan the hammer: fast, but wild. Hold C to aim down the sights, or tap C to keep them up.',
+  throwing: 'The dotted line shows where it flies, the ring how far it reaches. Click to throw.',
+  trap: 'The ring shows where the trap goes. Click to set it where an enemy will step.',
   team: 'T (or middle click) marks a spot for your team. V shouts to them. Z lights a cigarette.',
   dead: "You're down. Click to watch another teammate, F to fly around.",
 };
 // The same tips with a phone's buttons.
 export const TOUCH_TIPS = {
   welcome: 'Left thumb walks, swipe to look, 🔥 shoots. 🛒 opens the free shop, ⚔ challenges someone to a duel, ? explains the rest.',
-  shop: 'Buy time: tap what you want in the shop. Whiskey heals you, dynamite clears rooms.',
+  shop: 'Buy time: tap what you want in the shop. Whiskey heals you, smoke hides you.',
   carry: 'You carry the dynamite: stand in the red ring and hold PLANT.',
   defuse: 'The dynamite is planted: stand next to it and hold DEFUSE.',
   whiskey: 'Hurt? Tap 🥃 to drink your whiskey (+50 health).',
   lasso: 'Look at an enemy and tap ➰ to throw your lasso.',
   fan: '💥 fans the revolver hammer: fast, but wild. 🎯 aims down the sights.',
+  throwing: 'The dotted line shows where it flies, the ring how far it reaches. 🔥 throws.',
+  trap: 'The ring shows where the trap goes. 🔥 sets it where an enemy will step.',
   team: '📍 marks a spot for your team. 📢 shouts to them. 🚬 lights a cigarette.',
   dead: "You're down. Tap the view to watch another teammate, 🕊 to fly around.",
 };
@@ -32,6 +38,8 @@ const WHEN = [
   ['whiskey', c => c.phase === 'live' && c.alive && c.whiskey > 0 && c.hp < 100],
   ['lasso', c => c.alive && c.lasso > 0],
   ['fan', c => c.phase === 'live' && c.alive && c.current === 'revolver'],
+  ['throwing', c => c.alive && WEAPONS[c.current]?.kind === 'throw'],
+  ['trap', c => c.alive && WEAPONS[c.current]?.kind === 'trap'],
   ['team', c => c.phase === 'live' && c.alive],
 ];
 export const pickTip = (seen, context) => WHEN.find(([id, fits]) => !seen.has(id) && fits(context))?.[0] ?? null;

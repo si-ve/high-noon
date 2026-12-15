@@ -16,6 +16,7 @@ import { HORSE_SEAT, LASSO_TIME } from '../../shared/constants.js';
 import { createBillboards, puff } from './billboards.js';
 import { createHazardView } from './hazardview.js';
 import { rayWorld } from '../../shared/raycast.js';
+import { createFilm } from './film.js';
 import { buildGatling, buildLamp, buildTrain } from './frontier.js';
 
 const MAX_EFFECTS = 180;
@@ -520,37 +521,7 @@ export function createRenderer(canvas) {
   const setZoom = fov => { zoom = fov; };      // null: normal view
   const setSway = amount => { sway = calm ? 0 : amount; };     // tipsy from whiskey
   // Shadows and wood grain cost some speed: the settings can switch them off.
-  // "Glow and film colours": the picture is drawn into a buffer first, then bright spots bleed a little and the colours
-  // get more contrast and warmth. Costs a second full-screen pass, so it is off unless asked for.
-  let postOn = false, film = null;
-  function filmPass() {
-    const size = renderer.getDrawingBufferSize(new THREE.Vector2());
-    if (film && film.target.width === size.x && film.target.height === size.y) return film;
-    film?.target.dispose();
-    const target = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, samples: 4, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter });
-    const material = film?.material ?? new THREE.ShaderMaterial({
-      uniforms: { map: { value: null } }, depthTest: false, depthWrite: false,
-      vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
-      fragmentShader: `uniform sampler2D map; varying vec2 vUv;
-        vec3 bright(float lod) { return max(textureLod(map, vUv, lod).rgb - 1.0, 0.0); }
-        void main() {
-          vec3 c = texture2D(map, vUv).rgb;
-          c += (bright(2.0) + bright(3.0) + bright(4.0) + bright(5.0) + bright(6.0)) * 0.16;      // glow
-          float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
-          c = mix(vec3(l), c, 1.14) * vec3(1.035, 1.0, 0.955);                                     // richer and warmer
-          c = mix(c, c * c * (3.0 - 2.0 * min(c, 1.0)), 0.18 * step(l, 1.0));                      // a little more contrast
-          gl_FragColor = vec4(c, 1.0);
-          #include <tonemapping_fragment>
-          #include <colorspace_fragment>
-        }`,
-    });
-    material.uniforms.map.value = target.texture;
-    const quad = film?.scene ?? new THREE.Scene();
-    if (!film) { const mesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material); mesh.frustumCulled = false; quad.add(mesh); }
-    film = { target, material, scene: quad, camera: film?.camera ?? new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1) };
-    return film;
-  }
-  function setPost(on) { postOn = !!on; if (!postOn && film) { film.target.dispose(); film.target = { width: 0, height: 0, dispose() {} }; } }
+  const film = createFilm(renderer);
   // Drawn pixels per CSS pixel.
   function setResolution(ratio) { if (ratio !== renderer.getPixelRatio()) { renderer.setPixelRatio(ratio); resize(); } }
   function setFancy(on) {
@@ -677,11 +648,11 @@ export function createRenderer(canvas) {
     if (Math.abs(camera.fov - fov) > 0.1) { camera.fov += (fov - camera.fov) * Math.min(1, dt * 14); camera.updateProjectionMatrix(); }
     view.update(dt, hemisphere);
     renderer.info.reset();
-    const film = postOn ? filmPass() : null;
-    if (film) renderer.setRenderTarget(film.target);
+    const grade = film.active ? film.pass() : null;
+    if (grade) renderer.setRenderTarget(grade.target);
     renderer.render(scene, camera);
     if (!(zoom !== null && camera.fov < 45)) view.draw(renderer);      // behind the scope there are no hands
-    if (film) { renderer.setRenderTarget(null); renderer.render(film.scene, film.camera); }
+    if (grade) { renderer.setRenderTarget(null); renderer.render(grade.scene, grade.camera); }
   }
   function resize() {
     const w = window.innerWidth, h = window.innerHeight;
@@ -696,5 +667,5 @@ export function createRenderer(canvas) {
     nameTags: [...players.values()].filter(m => m.visible && m.userData.tag).length, bombVisible: bomb.visible, fov: camera.fov, stars: [...players.values()].filter(m => m.visible && m.userData.star).length, blownKegs: kegs.filter(k => k.geometry === kegBlown).length,
     map: mapId, drops: drops.size, train: !!trainModel?.visible, gatlings: guns.length, drawCalls: renderer.info.render.calls, triangles: renderer.info.render.triangles, holding: view.weapon, marks: marks.size, bubbles: bubbles.size, smokers: smokers.size, reveals: reveals.size, decals: decals.count, corpses: corpses.length, hour: ambience?.hour, pointLights: countPointLights(),
   });
-  return { smoke, reveal, cough, flame, hiss, buildMap, setTrain, setSignal, setHorses, horseSmoke, noteReload, setPost, setResolution, horses: () => horses, setGatlings, gatlingShot, lasso, syncPlayers, syncDynamites: hazards.syncThrown, syncClouds: hazards.syncClouds, syncTraps: hazards.syncTraps, setPreview: hazards.setPreview, smokeAt: hazards.smokeAt, syncDrops, setBomb, setCamera, setViewModel, setViewState, setSleeve, setFancy, setZoom, setSway, setFov, setCalm, setKegs, setTimeOfDay, bulletHole, noteHeadshot, clearRound, ping, say, shake, tracer, muzzleFlash, flashAt, explosion, bigExplosion, render, resize, stats };
+  return { smoke, reveal, cough, flame, hiss, buildMap, setTrain, setSignal, setHorses, horseSmoke, noteReload, setPost: film.set, setResolution, horses: () => horses, setGatlings, gatlingShot, lasso, syncPlayers, syncDynamites: hazards.syncThrown, syncClouds: hazards.syncClouds, syncTraps: hazards.syncTraps, setPreview: hazards.setPreview, smokeAt: hazards.smokeAt, syncDrops, setBomb, setCamera, setViewModel, setViewState, setSleeve, setFancy, setZoom, setSway, setFov, setCalm, setKegs, setTimeOfDay, bulletHole, noteHeadshot, clearRound, ping, say, shake, tracer, muzzleFlash, flashAt, explosion, bigExplosion, render, resize, stats };
 }

@@ -183,6 +183,13 @@ export function stages(ctx) {
       const wide = (await st(A)).render.fov;
       check(Math.abs(wide - 95) < 1.5, `the field of view slider should widen the view to about 95, got ${wide}`);
       await A.evaluate(() => { const r = document.getElementById('set-fov'); r.value = 75; r.dispatchEvent(new Event('input', { bubbles: true })); });
+      // Glow and film colours draw through a second buffer; switching it on and off must keep drawing.
+      await A.evaluate(() => { const c = document.getElementById('set-post'); c.checked = true; c.dispatchEvent(new Event('change', { bubbles: true })); });
+      await sleep(400); await A.screenshot({ path: `${OUT}/settings-film-A.png` });
+      const framesBefore = (await st(A)).render.drawCalls;
+      check(framesBefore > 0, 'the scene is still drawn with the film pass on, got ' + framesBefore + ' draw calls');
+      await A.evaluate(() => { const c = document.getElementById('set-post'); c.checked = false; c.dispatchEvent(new Event('change', { bubbles: true })); });
+      await sleep(200);
       check(await A.evaluate(() => !!document.getElementById('set-calm') && document.querySelector('[data-act]') === null || document.querySelector('[data-act]').getAttribute('aria-label') !== ''), 'the calm option exists and touch buttons are named');
       await A.evaluate(() => window.__shoot.key('KeyO'));
     }],

@@ -11,10 +11,10 @@ export function stages(ctx) {
   const tap = async (selector, id = 9) => { const at = await box(selector); check(at, 'no button ' + selector); await down(id, at.x, at.y); await sleep(60); await up(id); };
   const button = name => `#touch [data-act="${name}"]`;
   // Whatever can be touched or must be read may not lie on top of each other or on the crosshair, hang into the notch or cut off its own text.
-  const layout = (notch = 0) => P.evaluate(notch => {
-    const shown = [...document.querySelectorAll('#touch [data-act], #weapons div, #hp, #ammo, #money, #team-badge, #fps, #minimap, #timer, #score, #round, #objective, #center, #team-switch, #tip')]
+  const layout = (notch = 0, more = '') => P.evaluate(([notch, more]) => {
+    const shown = [...document.querySelectorAll('#touch [data-act], #weapons div, #hp, #ammo, #money, #team-badge, #fps, #minimap, #timer, #score, #round, #objective, #center, #team-switch, #tip' + more)]
       .filter(e => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden')
-      .map(e => ({ e, name: e.dataset.act || e.id || `slot ${e.dataset.slot}`, r: e.getBoundingClientRect() })).filter(e => e.r.width > 0);
+      .map(e => ({ e, name: e.dataset.act || e.id || (e.dataset.slot ? `slot ${e.dataset.slot}` : e.parentElement.id), r: e.getBoundingClientRect() })).filter(e => e.r.width > 0);
     const over = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 2 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 2;
     const aim = { left: innerWidth / 2 - 14, right: innerWidth / 2 + 14, top: innerHeight / 2 - 14, bottom: innerHeight / 2 + 14 };
     const bad = [];
@@ -26,8 +26,10 @@ export function stages(ctx) {
       if (a.e.closest('#weapons') && (t.top < a.r.top - 1 || t.bottom > a.r.bottom + 1 || t.left < a.r.left - 1 || t.right > a.r.right + 1)) bad.push(`${a.name} text cut off`);
       for (const b of shown.slice(i + 1)) if (over(a.r, b.r)) bad.push(`${a.name} over ${b.name}`);
     }
+    if (more.includes('#combo') && !shown.some(e => e.name === 'combo')) bad.push('no pop-up was on screen');
+    if (more.includes('#combo') && !shown.some(e => e.name === 'combo')) bad.push('no pop-up was on screen');
     return bad;
-  }, notch);
+  }, [notch, more]);
   // [what it is, width, height, notch at each side, home indicator]
   const PHONES = [
     ['iPhone in Safari', 852, 283, 59, 21], ['small iPhone in Safari', 812, 275, 50, 21], ['iPhone SE in Safari', 667, 325, 0, 0],
@@ -176,6 +178,15 @@ export function stages(ctx) {
       check(Math.abs(second - 67) < 1, `left fire button is ${second} wide, expected 67`);
       await tap(button('aim'));
       await until(async () => !(await box('#scope')), 3000, 'scope lowered');
+    }],
+    ['phone-combo', async () => {                                             // a combo pop-up may not hide the crosshair or the buttons
+      await P.evaluate(() => window.__shoot.feed([{ type: 'combo', combo: 'stareDown' }, { type: 'combo', combo: 'lastSmoke' }]));
+      await until(async () => !!(await box('#combo div')), 2000, 'the pop-up shows on the phone');
+      await P.addStyleTag({ content: '#combo div { animation: none !important; }' });   // measure the boxes where they rest
+      const bad = await layout(0, ', #combo div, #crosshair, #prompt, #progress, #reloading');
+      check(bad.length === 0, 'pop-up layout: ' + bad.join(', '));
+      await P.screenshot({ path: `${OUT}/phone-combo.png` });
+      await until(async () => (await st(P)).hud.combo === '', 6000, 'the pop-up goes away');
     }],
     ['phone-screens', async () => {
       await P.evaluate(() => document.fullscreenElement && document.exitFullscreen()); await sleep(400);     // joining went full screen

@@ -270,6 +270,7 @@ export class Game {
         for (const p of this.players.values()) { p.money = START_MONEY; p.kills = 0; p.deaths = 0; p.plants = 0; p.defuses = 0; p.headshots = 0; p.kegKills = 0; p.keepLoadout = false; p.used.clear(); resetLoadout(p); resetWanted(p); }
         this.rosterDirty = true;
       } else if (e.type === 'matchWon') {
+        resetCombos(this);                                  // nothing hisses on into the end screen
         const gone = [...this.departed.values()].map(p => ({ headshots: 0, ...p }));
         e.awards = computeAwards([...this.players.values()]);
         try { this.onMatchEnd?.([...this.players.values()].filter(p => !p.bot).concat(gone), e.team); } catch (err) { console.error('match report failed', err); }

@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { buildDecor } from './decor.js';
 import { bakeParts, bakeStatic, brightenInside, lampsOf, part, shadeBases } from './merge.js';
+import { art } from './art.js';
+import { surfaceOf } from './surfaces.js';
 import { droppedGun, freeCowboy, makeCowboy, prepareCowboys, setHeld, TEAM_LOOK, walk } from './cowboy.js';
 import { buildGround } from './ground.js';
 import { createAmbience } from './ambience.js';
@@ -357,9 +359,13 @@ export function createRenderer(canvas) {
     world = new THREE.Group(); scene.add(world); mapId = map.id;
     kegs.length = 0; textured.length = 0; glows.length = 0; ambience = null; solid = map.boxes.filter(b => b.kind !== 'keg'); repaintShadows();
     buildFrontier(map);
-    world.add(buildGround(map));
-    const wood = new THREE.Group(), stone = new THREE.Group(), outline = [];
-    world.add(wood, stone);
+    world.add(buildGround(map)); world.getObjectByName('sand-detail').visible = fancy;     // the grain layer is for the pretty settings
+    const groups = new Map(), outline = [];                                    // one baked mesh per surface: [group, its texture]
+    const groupOf = b => {
+      const surface = surfaceOf(b), key = surface ? `${surface.tile}:${surface.metres}` : b.kind === 'rock' || (b.kind === 'wall' && map.id === 'mine') ? 'rock' : 'grain';
+      if (!groups.has(key)) { const g = new THREE.Group(); world.add(g); groups.set(key, [g, surface ? art.detail(surface.tile, surface.metres, { strength: surface.strength }) : key === 'rock' ? rock : grain]); }
+      return groups.get(key)[0];
+    };
     for (const b of map.boxes) {
       if (b.kind === 'keg') {
         const keg = new THREE.Mesh(kegWhole, modelMaterial); keg.castShadow = true; keg.position.set((b.min[0] + b.max[0]) / 2, b.min[1], (b.min[2] + b.max[2]) / 2); keg.userData.shared = true; world.add(keg); kegs.push(keg); continue;
@@ -368,13 +374,12 @@ export function createRenderer(canvas) {
       if (!matCache.has(b.color)) matCache.set(b.color, new THREE.MeshLambertMaterial({ color: b.color }));
       const m = new THREE.Mesh(new THREE.BoxGeometry(size[0], size[1], size[2]), matCache.get(b.color));
       m.position.set(b.min[0] + size[0] / 2, b.min[1] + size[1] / 2, b.min[2] + size[2] / 2);
-      (b.kind === 'rock' || (b.kind === 'wall' && map.id === 'mine') ? stone : wood).add(m);
+      groupOf(b).add(m);
       const edges = new THREE.EdgesGeometry(m.geometry).translate(m.position.x, m.position.y, m.position.z);
       for (const v of edges.attributes.position.array) outline.push(v);
       edges.dispose();
     }
-    for (const [group, texture] of [[wood, grain], [stone, rock]]) {
-      if (!group.children.length) continue;
+    for (const [group, texture] of groups.values()) {
       bakeStatic(group);
       for (const m of group.children) {
         brightenInside(m.geometry, map.interiors, 1.9);
@@ -394,7 +399,7 @@ export function createRenderer(canvas) {
       if (o.material.vertexColors && o.geometry.attributes.color) shadeBases(o.geometry, 0.78);
     });
     glows.push(...lampsOf(decor));
-    ambience = createAmbience(world, { stage: scene, hemisphere, sunLight: sun, skyMesh: decor.getObjectByName('sky'), sunDisc: decor.getObjectByName('sun'), map });
+    ambience = createAmbience(world, { stage: scene, hemisphere, sunLight: sun, skyMesh: decor.getObjectByName('sky'), horizon: decor.getObjectByName('horizon'), sunDisc: decor.getObjectByName('sun'), map });
     if (hour) ambience.setTimeOfDay(hour);
   }
   const setKegs = blown => kegs.forEach((keg, i) => {
@@ -547,6 +552,7 @@ export function createRenderer(canvas) {
   function setFancy(on) {
     if (on === fancy) return;
     fancy = on; sun.castShadow = on; repaintShadows();
+    const grain = world?.getObjectByName('sand-detail'); if (grain) grain.visible = on;
     for (const [m, texture] of textured) { const map = on ? texture : null; if (m.map !== map) { m.map = map; m.needsUpdate = true; } }
   }
   const shake = amount => { shakeAmount = Math.max(shakeAmount, amount); };

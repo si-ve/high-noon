@@ -1,6 +1,7 @@
 // The ground of a map, painted once: sand, wheel ruts and the soft shade where things meet the earth.
 // Everything is drawn here in the browser; nothing is downloaded.
 import * as THREE from 'three';
+import { art } from './art.js';
 
 // Footprint of everything that stands on the ground.
 export const groundShadows = map => map.boxes.filter(b => b.min[1] <= 0.05).map(b => ({ x0: b.min[0], z0: b.min[2], x1: b.max[0], z1: b.max[2], height: b.max[1] }));
@@ -46,5 +47,10 @@ export function buildGround(map) {
   const texture = new THREE.CanvasTexture(paintGround(map)); texture.colorSpace = THREE.SRGBColorSpace; texture.anisotropy = 4;
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(maxX - minX, maxZ - minZ), new THREE.MeshLambertMaterial({ map: texture, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
   mesh.rotation.x = -Math.PI / 2; mesh.position.set((minX + maxX) / 2, 0.001, (minZ + maxZ) / 2); mesh.receiveShadow = true;
+  // The painted sand multiplies on top, so that close up the ground has grain and pebbles (the canvas above holds 24 px a metre).
+  const w = maxX - minX, d = maxZ - minZ, grain = new THREE.PlaneGeometry(w, d), uv = grain.attributes.uv;
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * w, uv.getY(i) * d);
+  const detail = new THREE.Mesh(grain, new THREE.MeshBasicMaterial({ map: art.detail('sand', 3.5, { strength: 1.4, level: 0.97 }), blending: THREE.MultiplyBlending, premultipliedAlpha: true, transparent: true, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+  detail.name = 'sand-detail'; detail.position.z = 0.002; detail.renderOrder = 1; mesh.add(detail);
   return mesh;
 }

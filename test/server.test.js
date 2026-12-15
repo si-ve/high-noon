@@ -78,6 +78,11 @@ test('closing the socket removes the player', async () => {
   c.ws.close(); await sleep(150); const st = await (await fetch(base + '/api/admin/state')).json(); assert.equal(st.players.find(p => p.name === 'Bye'), undefined);
 });
 test('lanUrls returns http URLs with port', () => { for (const u of lanUrls(3000)) assert.match(u, /^http:\/\/\d+\.\d+\.\d+\.\d+:3000$/); });
+test('static: the painted art is served as images and cannot be escaped from', async () => {
+  const r = await fetch(base + '/art/gravel.webp'); assert.equal(r.status, 200); assert.equal(r.headers.get('content-type'), 'image/webp');
+  assert.equal((await fetch(base + '/art/manifest.json')).status, 200);
+  assert.equal((await fetch(base + '/art/..%2f..%2fpackage.json')).status, 404);
+});
 test('static: music is served as audio', async () => {
   const r = await fetch(base + '/music/cowboys.mp3'); assert.equal(r.status, 200); assert.equal(r.headers.get('content-type'), 'audio/mpeg');
   assert.equal((await fetch(base + '/music/..%2f..%2fpackage.json')).status, 404);

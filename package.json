@@ -21,7 +21,8 @@
     "map:report": "node tools/map-report.js",
     "map:balance": "node tools/map-balance.js",
     "art": "node tools/ingest-art.js",
-    "art:docs": "node tools/art-prompts.js"
+    "art:docs": "node tools/art-prompts.js",
+    "art:tour": "node tools/art-tour.js"
   },
   "dependencies": {
     "three": "^0.187.0",

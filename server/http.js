@@ -6,7 +6,7 @@ export const isLoopback = addr => addr === '127.0.0.1' || addr === '::1' || addr
 // A request that came through a tunnel or proxy on this machine looks local but is not: those add forwarding headers.
 export const isLocal = req => isLoopback(req.socket.remoteAddress) && !['x-forwarded-for', 'cf-connecting-ip', 'x-real-ip', 'forwarded'].some(h => req.headers[h]);
 
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.svg': 'image/svg+xml', '.json': 'application/json', '.mp3': 'audio/mpeg' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.svg': 'image/svg+xml', '.json': 'application/json', '.mp3': 'audio/mpeg', '.webp': 'image/webp' };
 
 export function createHttpHandler({ game, net, board, rootDir, getPort = () => 0, secure = false }) {
   const mounts = [
@@ -15,6 +15,7 @@ export function createHttpHandler({ game, net, board, rootDir, getPort = () => 0
     ['/js/', path.join(rootDir, 'public', 'js')],
     ['/css/', path.join(rootDir, 'public', 'css')],
     ['/music/', path.join(rootDir, 'public', 'music')],
+    ['/art/', path.join(rootDir, 'public', 'art')],
   ];
   const pub = path.join(rootDir, 'public');
   const send = (res, status, body, type = 'application/json') => {

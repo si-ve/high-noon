@@ -1,5 +1,6 @@
 // Western set dressing. Purely visual: nothing here has collision, so it must never look like cover in a fighting area.
 import * as THREE from 'three';
+import { art } from './art.js';
 
 const mats = new Map();
 const mat = (color, extra) => {
@@ -32,6 +33,10 @@ function wallSign(g, name, width, x, y, z, face) {
 
 // The railway between the two tunnel mouths, and the dark portals in the rock. Nothing here has collision.
 function railway(g, { z, halfWidth, span: [x0, x1] }) {
+  const bed = new THREE.PlaneGeometry(x1 - x0, halfWidth * 2 + 0.8), uv = bed.attributes.uv;            // texture coordinates in metres, like the baked boxes
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * (x1 - x0), uv.getY(i) * (halfWidth * 2 + 0.8));
+  const gravel = new THREE.Mesh(bed, new THREE.MeshLambertMaterial({ map: art.tile('gravel', 1.6), polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+  gravel.rotation.x = -Math.PI / 2; gravel.position.set((x0 + x1) / 2, 0.01, z); gravel.receiveShadow = true; g.add(gravel);
   for (const s of [-1, 1]) box(g, x1 - x0, 0.07, 0.09, '#4a4c52', (x0 + x1) / 2, 0.06, z + s * 0.7);
   for (let x = x0 + 0.5; x < x1; x += 0.9) box(g, 0.24, 0.04, halfWidth * 2, '#4a2f1a', x, 0.02, z);
   for (const [x, s] of [[x0, -1], [x1, 1]]) {
@@ -87,6 +92,12 @@ export function paintSky(mesh, topColor, midColor, lowColor, from, sunColor) {
   if (from) u.sunDir.value.set(...from).normalize();
   if (sunColor) u.sunColor.value.set(sunColor);
 }
+// The painted land far away (public/art/backdrop-*), wrapped round the town; its sky is cut out, so ours shows through.
+export function horizon(name, { radius = 285, height = 112, repeat = 4, drop = 14 } = {}) {
+  const texture = art.backdrop(name); texture.repeat.set(repeat, 1);
+  const mesh = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, height, 64, 1, true), new THREE.MeshBasicMaterial({ map: texture, side: THREE.BackSide, transparent: true, depthWrite: false, fog: false }));
+  mesh.position.y = height / 2 - drop; mesh.name = 'horizon'; mesh.renderOrder = -1; return mesh;
+}
 export function sunDisc() {
   const sun = new THREE.Mesh(new THREE.CircleGeometry(12, 24), new THREE.MeshBasicMaterial({ color: '#fff3c4', fog: false }));
   sun.name = 'sun'; sun.position.set(120, 110, 200); sun.lookAt(0, 0, 0); return sun;
@@ -102,11 +113,7 @@ export function buildDecor(map) {
   const g = new THREE.Group();
   g.add(sky(), sunDisc());
 
-  // Mesas on the horizon
-  [[-150, -60, 40, 34], [-110, -140, 30, 24], [20, -170, 60, 30], [130, -110, 34, 42], [165, 30, 46, 26], [90, 150, 36, 20], [-60, 165, 50, 28], [-160, 80, 30, 38]].forEach(([x, z, w, h], i) => {
-    box(g, w, h, w * 0.6, i % 2 ? '#a5573a' : '#b86b45', x, h / 2 - 1, z);
-    box(g, w * 0.7, 5, w * 0.42, '#c9805a', x, h + 1.4, z);
-  });
+  g.add(horizon('backdrop-mesas'));
 
   // Signs on the big houses (beside their doors, facing the lanes), the blocks, the Bank and the Depot gate; the south half is the mirror
   for (const m of [-1, 1]) {

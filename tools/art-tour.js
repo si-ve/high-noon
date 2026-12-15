@@ -1,0 +1,57 @@
+// A fixed tour of Dusty Gulch for judging the art: one pass through the town in first person, a screenshot per spot.
+// node tools/art-tour.js [--tag before] [--quality high|low] [--map gulch]  → test-output/tour/<tag>-<spot>.png
+import fs from 'node:fs';
+import { chromium } from 'playwright';
+import { startServer } from '../server/index.js';
+import { renderArgs } from './browser-options.js';
+
+const arg = (name, fallback) => { const i = process.argv.indexOf('--' + name); return i > 0 ? process.argv[i + 1] : fallback; };
+const TAG = arg('tag', 'tour'), QUALITY = arg('quality', 'high'), MAP = arg('map', 'gulch');
+const OUT = 'test-output/tour'; fs.mkdirSync(OUT, { recursive: true });
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+// [name, x, y, z, yaw, pitch]. yaw 0 looks toward -z (north), a quarter turn left is +yaw.
+const SPOTS = {
+  gulch: [
+    ['street-north', 0, 0, -24, 3.1416, -0.05],       // the Outlaws' gate, looking south down the street
+    ['crossing', 0, 0, 6, 0, -0.03],                   // the Crossing and the railway, looking north
+    ['rails', -24, 0, 1.6, -1.5708, -0.04],            // along the rails to the east
+    ['bank', -19, 0, -14, 0, 0.0],                     // the Bank from the north court
+    ['depot', 19, 0, 14, 3.1416, 0.0],                 // the Depot yard from the south court
+    ['saloon', -34, 0, -16, -1.5708, 0.0],             // a big house from its door
+    ['roof', -11, 5.2, -16.5, -1.5708, -0.25],         // up on a block roof
+    ['south-gate', 0, 0, 24, 0, -0.05],                // the Lawmen's gate, looking north
+    ['edge', 36, 0, 0, -1.5708, 0.05],                 // the edge of town: wall, horizon, mesas
+    ['sky', -10, 0, 0, 0.8, 0.6],                      // sky and the roofs from the street
+  ],
+  mine: [['gate', -34, 0, 0, -1.5708, 0], ['middle', -10, 0, 0, -1.5708, 0], ['far', 20, 0, -8, -1.5708, -0.05], ['back', 34, 0, 4, 1.5708, 0]],
+  creek: [['bank', -66, 0, 0, -1.5708, -0.02], ['water', -20, 0, 0, -1.5708, -0.1], ['island', -6, 0, 12, -1.5708, 0], ['east', 62, 0, 4, 1.5708, 0.0], ['hills', 0, 0, -50, 3.1416, 0.05]],
+};
+
+const srv = await startServer({ port: 0, host: '127.0.0.1', log: () => {}, config: { freezeTime: 1, roundTime: 600, roundsToWin: 9 } });
+const url = `http://127.0.0.1:${srv.port}`;
+const browser = await chromium.launch({ headless: true, args: [...renderArgs(process.platform, process.argv.includes('--software')), '--mute-audio'] });
+const page = await (await browser.newContext({ viewport: { width: 1280, height: 720 } })).newPage();
+const problems = [];
+page.on('console', m => { if (m.type() === 'error') problems.push(m.text()); });
+page.on('pageerror', e => problems.push(e.message));
+try {
+  await fetch(`${url}/api/admin/config`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ map: MAP }) });
+  await page.goto(`${url}/?debug=1&quality=${QUALITY}`);
+  await page.fill('#name', 'Tourist'); await page.click('#join-btn');
+  await fetch(`${url}/api/admin/start`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
+  const state = () => page.evaluate(() => window.__shoot.state());
+  for (let i = 0; i < 100 && (await state()).phase !== 'live'; i++) await sleep(150);
+  const me = () => [...srv.game.players.values()][0];
+  srv.game.train && (srv.game.train.next = srv.game.time + 3600);          // no train in the picture
+  await sleep(2500);                                                        // the textures arrive
+  for (const [name, x, y, z, yaw, pitch] of SPOTS[MAP]) {
+    Object.assign(me(), { x, y, z, vx: 0, vy: 0, vz: 0, onGround: y === 0 });
+    await page.evaluate(([yaw, pitch]) => window.__shoot.input({ yaw, pitch }), [yaw, pitch]);
+    await sleep(900);
+    await page.screenshot({ path: `${OUT}/${TAG}-${name}.png` });
+  }
+  const s = await state();
+  console.log(`tour done: ${SPOTS[MAP].length} pictures in ${OUT}/, draw calls ${s.render?.drawCalls}, errors ${problems.length}`);
+  if (problems.length) console.log(problems.slice(0, 5).join('\n'));
+} finally { await browser.close(); await srv.close(); process.exit(0); }

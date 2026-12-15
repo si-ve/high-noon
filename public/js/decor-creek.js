@@ -1,15 +1,16 @@
 // Set dressing for Nugget Creek. Purely visual: the water, the pickets on the stockades, tents, sluices and gold.
 import * as THREE from 'three';
-import { box, sky, sunDisc, textPlane } from './decor.js';
+import { box, horizon, sky, sunDisc, textPlane } from './decor.js';
+import { art } from './art.js';
 
 const TIMBER = '#4a2b17', PLANK = '#9a7648', IRON = '#4a4c52', MUD = '#6b5a45', GOLD = '#d4af37', PINE = ['#2f4a2a', '#3a5a30', '#27402a'];
 const ROCK = ['#5e5046', '#6d6055', '#7d6f60'], FLAG = { west: '#c0392b', east: '#2f6fc0' };
 
 function waterSheet(map) {
-  const pos = [], y = 0.2;
-  for (const [x0, x1, z0, z1] of map.water) pos.push(x0, y, z0, x0, y, z1, x1, y, z1, x0, y, z0, x1, y, z1, x1, y, z0);
-  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.computeVertexNormals();
-  const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: '#3d8f93', transparent: true, opacity: 0.8, emissive: '#0c2a30', emissiveIntensity: 0.6 }));
+  const pos = [], uv = [], y = 0.2;
+  for (const [x0, x1, z0, z1] of map.water) for (const [x, z] of [[x0, z0], [x0, z1], [x1, z1], [x0, z0], [x1, z1], [x1, z0]]) { pos.push(x, y, z); uv.push(x, z); }      // texture coordinates in metres
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.computeVertexNormals();
+  const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: '#b8dcdc', map: art.tile('water', 7), transparent: true, opacity: 0.85, emissive: '#0c2a30', emissiveIntensity: 0.6 }));
   mesh.name = 'water'; return mesh;
 }
 
@@ -141,9 +142,7 @@ export function buildCreekDecor(map) {
   for (let k = 0; k < 14; k++) chunk(-3 + rnd() * 2, 0.15 + rnd() * 0.4, -4.5 + rnd() * 2, 0.4 + rnd() * 0.5, ['#8a7658', '#7a684c', '#9a8462']);
 
   // ---- beyond the cliffs: hills with pines, and loose stones everywhere ----
-  [[-190, -90, 110, 44], [-60, -190, 130, 36], [100, -185, 90, 52], [200, -30, 80, 40], [170, 150, 120, 34], [-20, 200, 110, 46], [-200, 100, 90, 50]].forEach(([x, z, w, h], i) => {
-    box(g, w, h, w * 0.7, ROCK[i % 3], x, h / 2 - 1, z); box(g, w * 0.6, h * 0.3, w * 0.4, ROCK[(i + 1) % 3], x, h * 1.1, z);
-  });
+  g.add(horizon('backdrop-hills', { repeat: 3, height: 130 }));
   for (let i = 0; i < 46; i++) { const a = i / 46 * 6.283, r = 1 + rnd() * 0.25; pine(Math.cos(a) * 96 * r, 5.5, Math.sin(a) * 74 * r, 7 + rnd() * 6); }
   for (const b of map.boxes) if (b.kind === 'rock' && b.max[1] === 6 && Math.max(b.max[0] - b.min[0], b.max[2] - b.min[2]) > 100) {
     const w = b.max[0] - b.min[0], d = b.max[2] - b.min[2];

@@ -44,6 +44,7 @@ const input = createInput($('game'), { touch: TOUCH });
 const predictor = createPredictor();
 const hud = createHud(TOUCH ? { say: touchText } : {});
 const audio = createAudio();
+audio.setAmbient(level.ambient);
 const music = createMusic(audio.context);
 let minimap = createMinimap($('minimap'), level);
 const endScreen = createEndScreen($('endscreen'), { touch: TOUCH });
@@ -111,7 +112,7 @@ function soundAt(id, play) {
 function useMap(id) {
   if (id === level.id) return;
   level = mapById(id); walls = level.boxes;
-  renderer.buildMap(level); minimap = createMinimap($('minimap'), level); audio.setTown(level.id === 'gulch'); freecam.setBounds(level.size);
+  renderer.buildMap(level); minimap = createMinimap($('minimap'), level); audio.setAmbient(level.ambient); freecam.setBounds(level.size);
   S.pings.clear();
 }
 function announcerView() {

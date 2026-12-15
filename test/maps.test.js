@@ -113,3 +113,14 @@ test('wheel ruts lie inside their map and no rut lies on the rails or inside a b
   }
   assert.ok(MAPS.gulch.ruts.length > 0 && !MAPS.mine.ruts);
 });
+
+test('the town says where its piano, horses and tumbleweeds are, and weeds roll in free corridors', () => {
+  const { ambient } = MAPS.gulch;
+  assert.ok(ambient.piano && ambient.horses.length === 4 && ambient.weeds.length > 0);
+  for (const w of ambient.weeds) {
+    assert.ok(w.x1 - w.x0 > 10);
+    for (let x = w.x0; x <= w.x1; x += 0.5) assert.ok(!overlapsAny([x - 0.4, 0.1, w.z - 0.4], [x + 0.4, 0.9, w.z + 0.4], MAPS.gulch.boxes), `weed lane z ${w.z} blocked at x ${x}`);
+  }
+  assert.ok(!MAPS.mine.ambient, 'the mine has nothing of it');
+  for (const w of MAPS.creek.ambient.weeds) assert.ok(w.x0 >= MAPS.creek.size.minX && w.x1 <= MAPS.creek.size.maxX);
+});

@@ -11,7 +11,6 @@ const HOURS = {
   sunset: { tint: '#ffa078', top: '#3f4488', mid: '#ff8a4a', low: '#d45c36', sky: '#d8c4ff', ground: '#9c6450', fill: 1.55, sun: '#ff9a50', power: 2.0, from: [-80, 26, 20], disc: '#ff7a3a' },
   dusk: { tint: '#5c5480', top: '#141b40', mid: '#5e4274', low: '#8e5258', sky: '#bcc0f4', ground: '#66566a', fill: 1.55, sun: '#a8b4ff', power: 1.0, from: [-30, 60, -40], disc: '#e8ecff' },
 };
-const HORSES = [[-38.8, -18, '#6e4023', Math.PI], [-38.8, 18, '#2e1d12', 0], [38.8, -18, '#8a6a48', Math.PI], [38.8, 18, '#4a2a18', 0]];     // audio.js neighs from here
 
 // A round mote: a plain point is a square, which shows when one drifts past your nose.
 function speck() {
@@ -33,10 +32,10 @@ function tumbleweed() {
 // Everything that moves goes into `scene` (the map's own group); `stage` is the real scene with the sky colour and fog.
 export function createAmbience(scene, { stage = scene, hemisphere, sunLight, skyMesh, sunDisc, horizon, map }) {
   const { minX, maxX, minZ, maxZ } = map.size;
-  const weeds = (map.id === 'mine' ? [] : [-26, -4, 3, 22, -18]).map((z, i) => {
+  const weeds = (map.ambient?.weeds ?? []).map(({ z, x0, x1 }, i) => {
     const mesh = tumbleweed(); scene.add(mesh);
     const scale = 0.7 + (i % 3) * 0.25; mesh.scale.setScalar(scale);
-    return { mesh, z: z + 0.4, x: minX + i * 17, speed: 1.6 + (i % 4) * 0.6, radius: 0.45 * scale };
+    return { mesh, z, x0, x1, x: x0 + (i * 17) % (x1 - x0), speed: 1.6 + (i % 4) * 0.6, radius: 0.45 * scale };
   });
   const dust = new Float32Array(160 * 3);
   for (let i = 0; i < 160; i++) dust.set([minX + Math.random() * (maxX - minX), 0.1 + Math.random() * 1.8, minZ + Math.random() * (maxZ - minZ)], i * 3);
@@ -48,7 +47,7 @@ export function createAmbience(scene, { stage = scene, hemisphere, sunLight, sky
   const birdMat = new THREE.MeshLambertMaterial({ vertexColors: true });
   const birds = [0, 1, 2].map(i => { const mesh = new THREE.Mesh(birdGeo, birdMat); scene.add(mesh); return { mesh, angle: i * 2.1, radius: 16 + i * 6, height: 24 + i * 3 }; });
 
-  const horses = (map.id === 'gulch' ? HORSES : []).map(([x, z, coat, facing]) => {
+  const horses = (map.ambient?.idleHorses ?? []).map(([x, z, coat, facing]) => {
     const h = makeHorse(coat); h.position.set(x, 0, z); h.rotation.y = facing; scene.add(h); return h;
   });
   let time = 0, hour = null;
@@ -61,7 +60,7 @@ export function createAmbience(scene, { stage = scene, hemisphere, sunLight, sky
       }
       skyMesh.material.uniforms.time.value = time;
       for (const w of weeds) {
-        w.x += w.speed * dt; if (w.x > maxX) w.x = minX;
+        w.x += w.speed * dt; if (w.x > w.x1) w.x = w.x0;
         w.mesh.position.set(w.x, w.radius + Math.abs(Math.sin(time * 2.4 + w.z)) * 0.35, w.z + Math.sin(time * 0.5 + w.x * 0.1) * 0.8);
         w.mesh.rotation.z = -w.x / w.radius; w.mesh.rotation.x = time * 0.4;
       }

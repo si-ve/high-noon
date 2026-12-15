@@ -68,6 +68,7 @@ export const CREEK = {
   id: 'creek',
   name: 'Nugget Creek',
   size: { minX: -80, maxX: 80, minZ: -60, maxZ: 60 },
+  ambient: { weeds: [-26, -4, 3, 22, -18].map(z => ({ z, x0: -80, x1: 80 })) },       // tumbleweeds across the plain
   ruts: [-2.4, -1.0, 4.6, 6.0].map(z => [[-30, z], [30, z]]),          // wheel ruts down the street, for the ground painting
   boxes,
   interiors,

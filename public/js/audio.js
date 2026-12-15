@@ -13,13 +13,12 @@ export const SHOTS = {
   buffalo: { gain: 1.5, crack: 3800, body: { dur: 0.6, f0: 2600, f1: 120 }, thump: { f0: 105, f1: 24, dur: 0.6 }, echo: 0.55 },
 };
 const attenuate = d => 1 / (1 + Math.max(0, d) / 15);
-const SALOON = [-20, -17], HORSES = [[-38.8, -18], [-38.8, 18], [38.8, -18], [38.8, 18]];
 // A little saloon rag: bass note, chord, bass note, chord, with a melody on top.
 const RAG = [[131, 659], [330, 392, 523], [98, 587], [294, 392, 494], [131, 523], [330, 392, 440], [98, 392], [294, 349, 494],
   [175, 698], [349, 440, 523], [131, 659], [330, 392, 523], [98, 587], [294, 392, 494], [131, 523], [330, 392, 523]];
 
 export function createAudio() {
-  let town = true, ctx = null, master = null, noise = null, drive = null, volume = 0.8, wind = null, beat = 0, beatIn = 0, gustIn = 0, neighIn = 10;
+  let ambient = { piano: null, horses: [] }, town = false, ctx = null, master = null, noise = null, drive = null, volume = 0.8, wind = null, beat = 0, beatIn = 0, gustIn = 0, neighIn = 10;
   let muffle = null, comp = null, heartIn = 0, announcer = true, said = '';
 
   function unlock() {
@@ -186,8 +185,8 @@ export function createAudio() {
     }),
     ding: safe(() => { tone({ freq: 1760, dur: 0.5, gain: 0.35 }); tone({ freq: 2637, dur: 0.35, gain: 0.2 }); }),
     fanfare: safe(() => { [392, 523, 659, 784].forEach((f, i) => tone({ freq: f, dur: 0.16, gain: 0.25, wave: 'square', lp: 2200, delay: i * 0.07 })); }),
-    // The piano and the horses only exist in town.
-    setTown(on) { town = on; },
+    // The piano and the horses are where the map says (its `ambient`); a map without any is silent of them.
+    setAmbient(a) { ambient = { piano: a?.piano ?? null, horses: a?.horses ?? [] }; town = !!(a?.piano || a?.horses?.length); },
     // Wind, the piano in the saloon and the horses; call every frame with the camera position.
     ambient: safe((dt, at) => {
       if (!wind) startWind();
@@ -197,13 +196,13 @@ export function createAudio() {
         wind.f.frequency.linearRampToValueAtTime(300 + Math.random() * 400, ctx.currentTime + gustIn);
       }
       if (!town) return;
-      const piano = Math.hypot(at[0] - SALOON[0], at[2] - SALOON[1]);
+      const piano = ambient.piano ? Math.hypot(at[0] - ambient.piano[0], at[2] - ambient.piano[1]) : Infinity;
       if ((beatIn -= dt) <= 0) {
         beatIn = 0.24;
         if (piano < 30) RAG[beat % RAG.length].forEach(freq => tone({ freq: freq * (1 + Math.random() * 0.006), dur: 0.3, gain: 0.09 * (1 - piano / 30), wave: 'triangle' }));
         beat++;
       }
-      const horse = Math.min(...HORSES.map(h => Math.hypot(at[0] - h[0], at[2] - h[1])));
+      const horse = Math.min(Infinity, ...ambient.horses.map(h => Math.hypot(at[0] - h[0], at[2] - h[1])));
       if ((neighIn -= dt) <= 0) {
         neighIn = 14 + Math.random() * 20;
         if (horse < 35) for (let i = 0; i < 6; i++) tone({ freq: 950 - i * 90 + (i % 2) * 160, freq2: 700 - i * 80, dur: 0.14, gain: 0.12 * (1 - horse / 40), wave: 'sawtooth', lp: 2200, delay: i * 0.11 });

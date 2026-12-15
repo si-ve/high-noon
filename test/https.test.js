@@ -4,7 +4,7 @@ import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'
 import https from 'node:https'; import net from 'node:net';
 import WebSocket from 'ws';
 import { startServer, lanUrls } from '../server/index.js';
-import { loadTls, redirectPlain } from '../server/https.js';
+import { certProblems, loadTls, redirectPlain } from '../server/https.js';
 import { findOpenssl, makeCert } from '../tools/make-cert.js';
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'highnoon-tls-'));
@@ -103,4 +103,14 @@ test('a plain request without a usable host name is refused, not redirected', ()
 test('join addresses start with https when the server is secure', () => {
   const urls = lanUrls(3000, { WLAN: [{ family: 'IPv4', internal: false, address: '192.168.178.20' }] }, true);
   assert.deepEqual(urls, ['https://192.168.178.20:3000']);
+});
+
+test('a certificate that expired, is about to, or misses a current address is reported', { skip: noOpenssl }, () => {
+  const pem = cert().cert, day = 864e5;
+  assert.deepEqual(certProblems(pem, ['192.168.178.20']), []);
+  assert.match(certProblems(pem, ['192.168.178.20', '10.1.1.1']).join(), /does not cover 10\.1\.1\.1/);
+  const valid = new Date(new X509Certificate(pem).validTo);
+  assert.match(certProblems(pem, [], new Date(valid - 3 * day)).join(), /expires in 3 days/);
+  assert.match(certProblems(pem, [], new Date(+valid + day)).join(), /expired on/);
+  assert.match(certProblems('garbage', []).join(), /cannot be read/);
 });

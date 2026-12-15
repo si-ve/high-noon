@@ -6,7 +6,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { DEFAULT_PORT, TICK_DT } from '../shared/constants.js';
 import { Game } from './game.js';
 import { createHttpHandler } from './http.js';
-import { loadTls, redirectPlain, sharePort } from './https.js';
+import { certProblems, loadTls, redirectPlain, sharePort } from './https.js';
 import { attachNet } from './net.js';
 import { startLoop } from './loop.js';
 import { createLeaderboard } from './leaderboard.js';
@@ -48,9 +48,14 @@ export async function startServer({ port = DEFAULT_PORT, host = '0.0.0.0', confi
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const port = Number(process.env.PORT) || DEFAULT_PORT;
-  Promise.resolve().then(() => startServer({ port, leaderboardFile: path.join(ROOT, 'data', 'leaderboard.json'), tls: loadTls(path.join(ROOT, 'data', 'tls')), log: () => {} })).then(s => {
+  const tls = loadTls(path.join(ROOT, 'data', 'tls'));
+  Promise.resolve().then(() => startServer({ port, leaderboardFile: path.join(ROOT, 'data', 'leaderboard.json'), tls, log: () => {} })).then(s => {
     console.log(`High Noon server running${s.secure ? ' with HTTPS' : ''}. Players join at:`);
     const urls = lanUrls(s.port, undefined, s.secure);
+    if (tls) {
+      const own = urls.map(u => new URL(u).hostname);
+      for (const p of certProblems(tls.cert, own)) console.warn(`WARNING: ${p}. Phones will show a warning page. Run: npm run cert`);
+    }
     for (const u of urls.length ? urls : [`http://localhost:${s.port}`]) console.log('  ' + u);
     console.log(`Admin: http://localhost:${s.port}/admin`);
     console.log(`Big screen: http://localhost:${s.port}/screen`);

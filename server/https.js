@@ -1,5 +1,6 @@
 // HTTPS, for what browsers only allow on secure pages. It is on when there is a certificate; plain HTTP and HTTPS
 // then share the port, so an address typed without https:// still arrives.
+import { X509Certificate } from 'node:crypto';
 import fs from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
@@ -15,6 +16,19 @@ export function loadTls(dir) {
   if (missing.length) throw new Error(`HTTPS needs both files, ${missing[0]} is missing`);
   const [cert, key] = files.map(f => fs.readFileSync(f));
   return { cert, key };
+}
+
+// What is wrong with the certificate: expired (or about to), or not valid for an address this machine has now. Phones
+// then show a scary page, so the host is told at startup, with the way out.
+export function certProblems(pem, addresses, now = new Date(), warnDays = 14) {
+  let cert;
+  try { cert = new X509Certificate(pem); } catch { return ['the certificate file cannot be read']; }
+  const problems = [], left = (new Date(cert.validTo) - now) / 864e5;
+  if (left < 0) problems.push(`the certificate expired on ${new Date(cert.validTo).toISOString().slice(0, 10)}`);
+  else if (left < warnDays) problems.push(`the certificate expires in ${Math.ceil(left)} days`);
+  const missing = addresses.filter(a => !cert.checkIP(a));
+  if (missing.length) problems.push(`the certificate does not cover ${missing.join(', ')}`);
+  return problems;
 }
 
 // Other devices are sent on to HTTPS. The host machine is served as it is: localhost counts as secure already, and

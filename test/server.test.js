@@ -124,3 +124,17 @@ test('kick: the player is sent away with a reason, loses their place, and cannot
   assert.equal(again.of('reject')[0]?.reason, 'kicked');
   await post('/api/admin/stop', {}); again.ws.close();
 });
+
+test('static: files carry a tag (a second ask gets 304) and answer range requests, as Safari wants for sound', async () => {
+  const first = await fetch(base + '/art/manifest.json'); const etag = first.headers.get('etag');
+  assert.ok(etag, 'an ETag'); assert.equal(first.headers.get('accept-ranges'), 'bytes'); await first.arrayBuffer();
+  const again = await fetch(base + '/art/manifest.json', { headers: { 'if-none-match': etag } });
+  assert.equal(again.status, 304); assert.equal((await again.arrayBuffer()).byteLength, 0);
+  const whole = Buffer.from(await (await fetch(base + '/music/cowboys.mp3')).arrayBuffer());
+  const part = await fetch(base + '/music/cowboys.mp3', { headers: { range: 'bytes=10-19' } });
+  assert.equal(part.status, 206); assert.equal(part.headers.get('content-range'), `bytes 10-19/${whole.length}`);
+  assert.deepEqual(Buffer.from(await part.arrayBuffer()), whole.subarray(10, 20));
+  const tail = await fetch(base + '/music/cowboys.mp3', { headers: { range: 'bytes=-5' } });
+  assert.deepEqual(Buffer.from(await tail.arrayBuffer()), whole.subarray(whole.length - 5));
+  assert.equal((await fetch(base + '/music/cowboys.mp3', { headers: { range: `bytes=${whole.length + 5}-` } })).status, 416);
+});

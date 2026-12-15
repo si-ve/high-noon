@@ -12,12 +12,24 @@ function fetchImage(name, then) {
   img.onload = () => then(img);
   img.src = `${BASE}${name}.webp`;           // a picture that is missing simply leaves its texture empty
 }
-function texture(key, name, make, setup) {
+// One picture, one family of textures: each use (a repeat size) is its own texture object but they all share the one
+// picture, so the graphics card holds it once. A texture fixes its size when first drawn, so when the picture arrives
+// every member is released first and uploads again with the real size.
+const families = new Map();
+function family(key, name, make, setup) {
+  if (!families.has(key)) {
+    const members = [];
+    const f = { members, spawn() { const t = new THREE.Texture(f.image ?? placeholder()); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; setup?.(t); t.needsUpdate = true; members.push(t); return t; } };
+    families.set(key, f);
+    fetchImage(name, img => { f.image = make(img); for (const t of members) { t.dispose(); t.image = f.image; t.needsUpdate = true; } });
+  }
+  return families.get(key);
+}
+function texture(key, familyKey, name, make, setup, metres) {
   if (cache.has(key)) return cache.get(key);
-  const t = new THREE.Texture(placeholder()); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; setup?.(t);
-  cache.set(key, t);
-  fetchImage(name, img => { t.image = make(img); t.needsUpdate = true; });
-  return t;
+  const t = family(familyKey, name, make, setup).spawn();                       // the repeat size is not part of the picture
+  if (metres) tiling(t, metres);
+  cache.set(key, t); return t;
 }
 const tiling = (t, metres) => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1 / metres, 1 / metres); };
 
@@ -36,13 +48,15 @@ function normalised(img, strength, level) {
 }
 
 export const art = {
+  // for tests: how many textures and how many pictures exist
+  counts: () => ({ textures: cache.size, pictures: families.size }),
   // A tile in its own colours, one repeat every `metres`.
-  tile: (name, metres) => texture(`tile:${name}:${metres}`, name, img => img, t => tiling(t, metres)),
+  tile: (name, metres) => texture(`tile:${name}:${metres}`, `tile:${name}`, name, img => img, undefined, metres),
   // A tile that only adds its pattern to the colours underneath (vertex colours); see normalised().
   detail: (name, metres, { strength = 0.9, level = 0.9 } = {}) =>
-    texture(`detail:${name}:${metres}:${strength}:${level}`, name, img => normalised(img, strength, level), t => { tiling(t, metres); t.colorSpace = THREE.NoColorSpace; }),
-  matcap: name => texture(`matcap:${name}`, name, img => img),
+    texture(`detail:${name}:${strength}:${level}:${metres}`, `detail:${name}:${strength}:${level}`, name, img => normalised(img, strength, level), t => { t.colorSpace = THREE.NoColorSpace; }, metres),
+  matcap: name => texture(`matcap:${name}`, `matcap:${name}`, name, img => img),
   // A strip of distant land with a cut-out sky, wrapped round the horizon.
-  backdrop: name => texture(`backdrop:${name}`, name, img => img, t => { t.wrapS = THREE.RepeatWrapping; }),
+  backdrop: name => texture(`backdrop:${name}`, `backdrop:${name}`, name, img => img, t => { t.wrapS = THREE.RepeatWrapping; }),
   pending: () => [...cache.values()].filter(t => t.image instanceof HTMLCanvasElement && t.image.width === 2).length,
 };

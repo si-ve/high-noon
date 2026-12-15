@@ -35,8 +35,29 @@ export function createHttpHandler({ game, net, board, rootDir, getPort = () => 0
     res.writeHead(status, { 'content-type': type, 'cache-control': 'no-cache' });
     res.end(typeof body === 'string' || Buffer.isBuffer(body) ? body : JSON.stringify(body));
   };
-  const sendFile = (res, file) => {
-    fs.readFile(file, (err, data) => err ? send(res, 404, 'Not found', 'text/plain') : send(res, 200, data, TYPES[path.extname(file)] ?? 'application/octet-stream'));
+  // Files are streamed, not read whole. A browser that asks again with the tag it was given gets a bare 304, and a range
+  // request (Safari asks for every sound and video that way) gets just that piece.
+  const sendFile = (req, res, file) => {
+    fs.stat(file, (err, st) => {
+      if (err || !st.isFile()) return send(res, 404, 'Not found', 'text/plain');
+      const etag = `"${st.size.toString(16)}-${Math.floor(st.mtimeMs).toString(16)}"`;
+      const headers = { 'content-type': TYPES[path.extname(file)] ?? 'application/octet-stream', 'cache-control': 'no-cache', etag, 'last-modified': st.mtime.toUTCString(), 'accept-ranges': 'bytes' };
+      if (req.headers['if-none-match'] === etag) { res.writeHead(304, headers); return void res.end(); }
+      const range = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range ?? '');
+      let start = 0, end = st.size - 1, status = 200;
+      if (range && (range[1] || range[2])) {
+        if (range[1] === '') { start = Math.max(0, st.size - Number(range[2])); }                 // the last n bytes
+        else { start = Number(range[1]); if (range[2] !== '') end = Math.min(end, Number(range[2])); }
+        if (start > end || start >= st.size) { res.writeHead(416, { 'content-range': `bytes */${st.size}` }); return void res.end(); }
+        status = 206; headers['content-range'] = `bytes ${start}-${end}/${st.size}`;
+      }
+      headers['content-length'] = end - start + 1;
+      res.writeHead(status, headers);
+      if (req.method === 'HEAD') return void res.end();
+      const stream = fs.createReadStream(file, { start, end });
+      stream.on('error', () => res.destroy());
+      stream.pipe(res);
+    });
   };
   const readBody = req => new Promise(resolve => {
     let n = 0; const chunks = [];
@@ -79,18 +100,18 @@ export function createHttpHandler({ game, net, board, rootDir, getPort = () => 0
       if (isAdmin && !isLocal(req)) return send(res, 403, 'Admin is only available on the server machine', 'text/plain');
       const refusal = isAdmin && adminRefusal(req, pathname.startsWith('/api/admin/'));
       if (refusal) return send(res, refusal[0], refusal[1], 'text/plain');
-      if (pathname === '/') return sendFile(res, path.join(pub, 'index.html'));
-      if (pathname === '/admin') return sendFile(res, path.join(pub, 'admin.html'));
-      if (pathname === '/screen') return sendFile(res, path.join(pub, 'screen.html'));
-      if (pathname === '/check') return sendFile(res, path.join(pub, 'check.html'));
-      if (pathname === '/icon.png' || pathname === '/icon.svg') return sendFile(res, path.join(pub, pathname.slice(1)));
+      if (pathname === '/') return sendFile(req, res, path.join(pub, 'index.html'));
+      if (pathname === '/admin') return sendFile(req, res, path.join(pub, 'admin.html'));
+      if (pathname === '/screen') return sendFile(req, res, path.join(pub, 'screen.html'));
+      if (pathname === '/check') return sendFile(req, res, path.join(pub, 'check.html'));
+      if (pathname === '/icon.png' || pathname === '/icon.svg') return sendFile(req, res, path.join(pub, pathname.slice(1)));
       if (pathname === '/api/ping') { res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }); return void res.end('{"ok":true}'); }      // for /check to time
       if (pathname.startsWith('/api/admin/')) return void admin(req, res, pathname.slice('/api/admin/'.length)).catch(() => send(res, 500, 'error', 'text/plain'));
       for (const [prefix, dir] of mounts) {
         if (!pathname.startsWith(prefix)) continue;
         const file = path.resolve(dir, '.' + path.sep + pathname.slice(prefix.length));
         if (!file.startsWith(dir + path.sep)) return send(res, 404, 'Not found', 'text/plain');
-        return sendFile(res, file);
+        return sendFile(req, res, file);
       }
       return send(res, 404, 'Not found', 'text/plain');
     } catch (err) { console.error('http error', err); try { send(res, 500, 'error', 'text/plain'); } catch {} }

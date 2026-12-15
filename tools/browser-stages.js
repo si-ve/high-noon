@@ -211,7 +211,7 @@ export function stages(ctx) {
       await A.evaluate(() => window.__shoot.input({ yaw: -1.82, pitch: 0.12 }));
       await until(async () => (await st(A)).bomb.state === 'exploded', 4000, 'explosion');
       await sleep(250); await A.screenshot({ path: `${OUT}/explosion-A.png` });
-      check((await st(A)).render.effects > 20, 'big explosion effects');
+      check((await st(A)).render.effects > 12, 'big explosion effects (fireballs, smoke and one instanced mesh of debris)');
       await A.evaluate(() => window.__shoot.input(null));
     }],
     ['western', async () => {

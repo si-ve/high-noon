@@ -45,7 +45,7 @@ export function stages(ctx) {
       const moved = Math.hypot(a.me.x - start.x, a.me.z - start.z);
       check(moved >= 3, 'A should have moved >= 3 m, moved ' + moved.toFixed(2));
       check(Math.abs(a.predicted.x - a.me.x) < 0.3 && Math.abs(a.predicted.z - a.me.z) < 0.3, `prediction drifted: predicted (${a.predicted.x.toFixed(2)},${a.predicted.z.toFixed(2)}) server (${a.me.x.toFixed(2)},${a.me.z.toFixed(2)})`);
-    }],
+    }, { needs: ['buy'] }],
     ['feed', async () => {
       const a = await st(A), b = await st(B);
       await A.evaluate(([k, v]) => window.__shoot.feed([{ type: 'kill', killer: k, victim: v, weapon: 'revolver', headshot: true }]), [a.id, b.id]);
@@ -65,7 +65,7 @@ export function stages(ctx) {
       const ammo = (await st(A)).hud.ammo, mag = parseInt(ammo, 10);
       check(Number.isInteger(mag) && mag <= 5 && ammo.includes('/'), `ammo should drop to <= 5 after firing (before ${ammo0}, after ${ammo})`);
       check(sawEffect, 'no effect (tracer/flash) was rendered while firing');
-    }],
+    }, { needs: ['move'] }],
     ['keys', async () => {
       // Holding Tab (scoreboard) auto-repeats keydown; every repeat must be swallowed or focus escapes the page.
       const prevented = await A.evaluate(() => [false, true, true].map(repeat => {
@@ -90,7 +90,7 @@ export function stages(ctx) {
       check(/Spectating Bob/.test(d.hud.spectating ?? ''), 'A should spectate Bob, got: ' + d.hud.spectating);
       check(d.render.remotePlayers === 0, 'the watched player must not be drawn in front of the camera, visible models: ' + d.render.remotePlayers);
       await A.screenshot({ path: `${OUT}/dead-A.png` });
-    }],
+    }, { needs: ['move'] }],
     ['objective', async () => {
       const game = ctx.game, ids = { a: (await st(A)).id, b: (await st(B)).id };
       const put = (id, x, z) => Object.assign(game.players.get(id), { x, y: 0, z, vx: 0, vy: 0, vz: 0, onGround: true });
@@ -121,7 +121,7 @@ export function stages(ctx) {
       await sleep(2500); await B.screenshot({ path: `${OUT}/defusing-B.png` });
       await until(async () => (await st(B)).bomb.state === 'defused', 7000, 'defused');
       await B.evaluate(() => window.__shoot.input(null));
-    }],
+    }, { needs: ['dead-view'] }],
     ['match-end', async () => {
       await until(async () => (await st(A)).endScreenOpen && (await st(B)).endScreenOpen, 8000, 'end screen');
       await sleep(600);
@@ -140,7 +140,7 @@ export function stages(ctx) {
       check(!open.settingsOpen && open.endScreenOpen, `Esc closes the settings first (settings ${open.settingsOpen}, result ${open.endScreenOpen})`);
       await A.evaluate(() => window.__shoot.key('Escape'));
       check(!(await st(A)).endScreenOpen, 'a second Esc closes the result screen');
-    }],
+    }, { needs: ['objective'] }],
     ['settings', async () => {
       await A.evaluate(() => window.__shoot.key('KeyO'));
       await sleep(300);
@@ -225,7 +225,7 @@ export function stages(ctx) {
     }],
     ['calls', async () => {
       const game = ctx.game, ids = { a: (await st(A)).id, b: (await st(B)).id };
-      const mate = [...game.players.values()].find(p => p.name === 'Carol');
+      const mate = [...game.players.values()].find(p => p.name === 'Carol') ?? game.addPlayer('Carol').player;      // the objective stage adds her; alone, calls does
       await freshRound();
       check(game.players.get(ids.a).team === mate.team, 'Carol is on the same team as Alice');
       Object.assign(game.players.get(ids.a), { x: -16, y: 0, z: 0.5, vx: 0, vz: 0 }); Object.assign(mate, { x: -12, y: 0, z: 0.5, vx: 0, vz: 0, yaw: 1.5708 });
@@ -269,7 +269,7 @@ export function stages(ctx) {
       await sleep(400); await screen.screenshot({ path: `${OUT}/screen-lobby.png` });
       check(problems.length === 0, 'screen errors: ' + problems.join(' | '));
       await screen.context().close();
-    }],
+    }, { needs: ['match-end'] }],
     ['admin-page', async () => {
       const H = await A.context().newPage(); await H.goto(`${ctx.url}/admin`);
       await until(async () => (await H.locator('#join-qr canvas').count()) === 1, 5000, 'a QR code to join on the admin page');

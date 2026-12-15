@@ -71,7 +71,7 @@ export function stages(ctx) {
       await P.screenshot({ path: `${OUT}/phone-settings.png` });
       await tap(button('settings'));
       await until(async () => !(await st(P)).settingsOpen, 3000, 'settings closed');
-    }],
+    }, { needs: ['phone-join'] }],
     ['phone-ride', async () => {
       const id = (await st(P)).id, p = ctx.game.players.get(id), horse = ctx.game.horses.find(h => h.by === null);
       Object.assign(p, { x: horse.x, y: horse.y, z: horse.z, vx: 0, vz: 0 });
@@ -81,7 +81,7 @@ export function stages(ctx) {
       await until(async () => (await P.textContent(button('use'))).includes('Get off'), 3000, 'the button now gets off');
       await tap(button('use'));
       await until(async () => !(await me()).riding, 3000, 'dismounted');
-    }],
+    }, { needs: ['phone-play'] }],
     ['phone-screens', async () => {
       await P.evaluate(() => document.fullscreenElement && document.exitFullscreen()); await sleep(400);     // joining went full screen
       await P.setViewportSize({ width: 667, height: 375 }); await sleep(600);
@@ -93,7 +93,7 @@ export function stages(ctx) {
       check(!(await box('#rotate')), 'and is quiet again');
       await P.context().close();
       await admin('stop', {});
-    }],
+    }, { needs: ['phone-join'] }],
     ['check-page', async () => {
       check(await ctx.A.locator('#join a[href="/check"]').count() === 1, 'the join screen links to the device test');
       await ctx.A.close(); await ctx.B.close();      // nothing comes after this, and two games drawn in software starve the measurement

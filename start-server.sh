@@ -19,7 +19,8 @@ if [ $? -eq 3 ]; then
   exit 0
 fi
 
-[ -d node_modules ] || npm install
+# Install on the first start, and again after an update changed the list of libraries.
+if [ ! -d node_modules ] || [ package-lock.json -nt node_modules/.package-lock.json ]; then npm install || exit 1; fi
 npm start
 status=$?
 wait_for_enter

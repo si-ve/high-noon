@@ -11,7 +11,7 @@ A Counter-Strike-1.6-style team shooter in a western town, for team events. One 
 For the day itself there is a one-page [host checklist](docs/host-checklist.md).
 
 1. Install [Node.js](https://nodejs.org) 20 or newer (24 is tested).
-2. Start the server from this folder. The first start downloads two libraries, so it needs internet.
+2. Start the server from this folder. The first start (and the first after an update that changed the libraries) downloads them, so it needs internet; eslint and Playwright, which only the tests use, come with it.
    - **Windows:** double-click `start-server.bat`.
    - **Mac:** double-click `start-server.command`.
    - **Linux:** run `./start-server.sh` in a terminal.
@@ -180,7 +180,7 @@ Open `http://localhost:3000/screen` on the host machine and put it on a projecto
 - **Planks:** fences and hitching rails only halve a bullet's damage.
 - **Lasso:** $400, one throw. **X** catches an enemy within 12 m and drags them towards you for 0.8 s; they cannot shoot.
 - **Duel (warm-up only):** look at another player and press **G**; when they press G back, both are placed face to face with revolver and knife. Shoot after **DRAW!** — either mouse button before that loses, and there is no shopping during a duel.
-- **Gatling guns (town only):** four, on the roofs of the blocks beside the middle lane (General Store, Sheriff, Stables, Blacksmith); crate steps in the side lanes lead up. **E** mans it: 40 rounds, then 4 s of cooling.
+- **Gatling guns (Dusty Gulch):** four, on the roofs of the blocks beside the middle lane (General Store, Sheriff, Stables, Blacksmith); crate steps in the side lanes lead up. **E** mans it: 40 rounds, then 4 s of cooling.
 - **Steam train (town only):** it runs on a timetable tied to the round: the first time 25 s after the round goes live, then every 30 s, alternately west to east and east to west, out of one tunnel and into the other, straight through the Bank, the Crossing and the Depot. The signal lamp on the tower in the Crossing turns red 8 s ahead and the whistle sounds 4 s ahead. It stops bullets and runs over whoever stands on the rails, so travelling between the sites gets hard.
 - **Horses:** saddled and waiting near both camps. **E** mounts: much faster, a higher jump, and you sit higher. E again gets off and leaves the horse where it stands. A saddle is no shooting rest, a gallop into an enemy does 40 damage, and a horse stops bullets like a crate. A doorway too low for a rider puts you back on your feet; planting and defusing are done on foot. A new round puts the horses back.
 - **Cigarette:** **Z** lights one and your cowboy says "Erstma eene rooochen" (your team hears it). It steadies your hand for 6 s, once every 20 s. Next to a horse, the horse gets it.

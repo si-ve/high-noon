@@ -130,3 +130,22 @@ test('admin: add, remove and kick bots', async () => {
     assert.equal((await post('bot-remove')).ok, false);
   } finally { await srv.close(); }
 });
+
+test('a bot that carries the dynamite does not stand on the rails holding E: it walks to ground where planting works', () => {
+  const g = town(); const bot = g.addBot('outlaws').player; g.addPlayer('Ann');
+  g.startMatch(); advance(g, 0.5);
+  g.bomb.carrier = bot.id; g.bomb.state = 'carried';
+  advance(g, 0.3);
+  const site = g.map.sites[1];                             // with rng 0.5 the bots pick the Depot
+  assert.ok(bot.brain.goal && Math.abs(bot.brain.goal[0] - site.x) < 1, 'the bot heads for the Depot: ' + JSON.stringify(bot.brain.goal));
+  place(bot, site.x, g.map.train.z); bot.brain.path = null;      // right in the middle of that ring, which is on the rails
+  const move = until(g, 3, () => Math.abs(bot.z - g.map.train.z) > g.map.train.halfWidth + 0.35);
+  assert.ok(move, `still at z ${bot.z.toFixed(2)} on the rails after 3 s`);
+});
+test('bots shop again in round 1 of a match that follows a stopped one', () => {
+  const g = newGame(); const bot = g.addBot().player; g.addPlayer('Ann');
+  g.startMatch(); advance(g, 0.05);
+  assert.equal(bot.brain.boughtRound, 1);
+  g.stopMatch(); g.startMatch();
+  assert.equal(bot.brain.boughtRound, null, 'the new match starts with a clean list');
+});

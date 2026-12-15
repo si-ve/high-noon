@@ -3,7 +3,7 @@ import { BOT_SKILLS, DEFUSE_RANGE, EYE_HEIGHT, HORSE_SEAT, LASSO_RANGE } from '.
 import { yawToward } from '../shared/physics.js';
 import { rayWorld } from '../shared/raycast.js';
 import { LONG_GUNS, WEAPONS } from '../shared/weapons.js';
-import { sitesOf } from '../shared/sites.js';
+import { plantSpot, sitesOf } from '../shared/sites.js';
 import { navFor } from './navmap.js';
 import { botDuelInput, inDuel } from './duel.js';
 import { solidBoxes, trainDue } from './train.js';
@@ -74,7 +74,7 @@ function objective(game, p, nav) {
   if (game.phase === 'lobby' || !site) return { to: around(0, 0, 30) };
   if (p.team === 'outlaws') {
     if (bomb.state === 'carried' && bomb.carrier === p.id) {
-      const inside = flat(p, site) <= site.radius * 0.7;
+      const inside = flat(p, site) <= site.radius * 0.7 && plantSpot(game.map, p.x, p.z) !== null;     // the rails are inside the ring but no place to plant
       return inside ? { to: [p.x, p.z], hold: true } : { to: [site.x, site.z - site.radius * 0.55] };
     }
     if (bomb.state === 'dropped') return { to: [bomb.x, bomb.z] };

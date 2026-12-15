@@ -57,7 +57,19 @@ Same Wi-Fi, same address. Hold the phone **sideways**. The layout follows what P
 - **Fair teams:** the players on phones are spread evenly over both teams (and marked 📱 on the scoreboard), unless they pick a side themselves.
 - **Full screen:** Android goes full screen when you ride in. On an iPhone use Share → Add to Home Screen.
 - **Screen lock:** if the phone locked and the game says the connection is lost, tap the message and ride in again; you keep your team, money and score.
-- No tilt aiming: browsers only allow it over HTTPS, and the game is served over plain HTTP on your own network.
+- No tilt aiming yet: browsers only allow it over HTTPS (see below).
+
+## HTTPS (optional)
+
+Browsers keep some things for secure pages (tilt, microphone, offline storage, WebGPU). The game does not use any of them yet; HTTPS is the step before that.
+
+1. `npm run cert` makes a certificate for this machine's addresses in `data/tls/`. It needs OpenSSL (on Windows it comes with Git).
+2. Start the server again. The join addresses now begin with `https://`; an address typed without it is sent on. Admin and big screen stay at `http://localhost:…`.
+
+- **Every device shows a warning once**, because nobody vouches for a home-made certificate (Chrome: Advanced → Proceed). Try your phones before the event, iPhones above all.
+- Run `npm run cert` again when the host's address changes. To go back to plain HTTP, delete `data/tls/`.
+- A certificate from a public authority can be used instead: put it there as `cert.pem` and `key.pem`. The printed addresses still show the IP address, not your domain.
+- Players' saved settings belong to the `http://` address and start fresh under `https://`.
 
 ## Controls
 

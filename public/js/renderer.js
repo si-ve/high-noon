@@ -23,6 +23,9 @@ const box = (w, h, d, color) => new THREE.Mesh(new THREE.BoxGeometry(w, h, d), n
 // Sprites share one geometry inside three.js and player models share theirs per team: neither may be disposed with one object.
 const dispose = obj => obj.traverse(o => { o.skeleton?.dispose(); if (o.userData.shared) return; if (!o.isSprite) o.geometry?.dispose(); o.material?.map?.dispose(); o.material?.dispose(); });
 const UNIT_BOX = new THREE.BoxGeometry(1, 1, 1), LOOP = new THREE.TorusGeometry(0.45, 0.025, 6, 16);
+// Looks that never change from one effect to the next are shared, not made (and thrown away) for every shot.
+const TRACER_LOOK = new THREE.MeshBasicMaterial({ color: '#ffe9a8', transparent: true, opacity: 0.9 }), SPLINTER_LOOK = new THREE.MeshBasicMaterial({ color: '#c9a06a' });
+const DEBRIS_COUNT = 70, DEBRIS_COLORS = ['#2a1a0e', '#7a4a25', '#7a4a25'].map(c => new THREE.Color(c));
 
 function canvasTexture(w, h, draw) {
   const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'));
@@ -191,6 +194,8 @@ export function createRenderer(canvas) {
   let booming = false, flashUntil = 0, clock = 0, zoom = null, shakeAmount = 0;
 
   const matCache = new Map();
+  const flashLook = new THREE.SpriteMaterial({ map: flashMap, blending: THREE.AdditiveBlending, transparent: true });
+  const debrisLook = new THREE.MeshLambertMaterial({ color: '#ffffff' });          // tinted per piece
   const players = new Map(), drops = new Map(), effects = [], hazards = createHazardView(scene);
   const bomb = bundle(); bomb.visible = false; scene.add(bomb);
   const decals = createDecals(scene), corpses = [], headshots = new Set();
@@ -479,9 +484,9 @@ export function createRenderer(canvas) {
     if (document.hidden) return;
     decals.add(point, normal);
     for (let i = 0; i < 3; i++) {                                 // splinters
-      const m = new THREE.Mesh(UNIT_BOX, new THREE.MeshBasicMaterial({ color: '#c9a06a' })); m.scale.set(0.02, 0.02, 0.07); m.position.set(...point);
+      const m = new THREE.Mesh(UNIT_BOX, SPLINTER_LOOK); m.scale.set(0.02, 0.02, 0.07); m.position.set(...point);
       const v = [0, 1, 2].map(k => normal[k] * 1.6 + (Math.random() - 0.5) * 1.8);
-      addEffect(m, 0.35, (o, f) => { const t = f * 0.35; o.position.set(point[0] + v[0] * t, point[1] + v[1] * t - 4 * t * t, point[2] + v[2] * t); o.rotation.set(t * 20, t * 14, 0); });
+      addEffect(m, 0.35, (o, f) => { const t = f * 0.35; o.position.set(point[0] + v[0] * t, point[1] + v[1] * t - 4 * t * t, point[2] + v[2] * t); o.rotation.set(t * 20, t * 14, 0); }, true);
     }
   }
   const setTimeOfDay = name => { hour = name; ambience?.setTimeOfDay(name); repaintShadows(); };
@@ -558,20 +563,21 @@ export function createRenderer(canvas) {
   const setFov = degrees => { baseFov = degrees; };
   const setCalm = on => { calm = on; if (on) { shakeAmount = 0; sway = 0; } };
 
-  const drop = e => { if (!e.obj) return; if (!e.obj.isPuff) scene.remove(e.obj); e.obj.material.dispose(); };   // effect geometry is shared
+  // Geometry is always shared; a material is thrown away with its effect unless it was shared too.
+  const drop = e => { if (!e.obj) return; if (!e.obj.isPuff) scene.remove(e.obj); if (e.obj.isInstancedMesh) e.obj.dispose(); if (!e.shared) e.obj.material.dispose(); };
   // Events keep arriving while a background tab draws nothing, so nothing may queue up there.
-  function addEffect(obj, life, update) {
-    if (document.hidden) { obj?.material.dispose(); return; }
+  function addEffect(obj, life, update, shared = false) {
+    if (document.hidden) { if (!shared) obj?.material.dispose(); if (obj?.isInstancedMesh) obj.dispose(); return; }
     if (obj && !obj.isPuff) scene.add(obj);
-    effects.push({ obj, until: clock + life, start: clock, life, update });
+    effects.push({ obj, until: clock + life, start: clock, life, update, shared });
     while (effects.length > MAX_EFFECTS) drop(effects.shift());
   }
   const sphere = puff;        // a soft round cloud of that radius (scale) rather than a ball
   function tracer(from, to) {
     const a = new THREE.Vector3(...from), b = new THREE.Vector3(...to), len = a.distanceTo(b);
     if (len < 0.01) return;
-    const m = new THREE.Mesh(UNIT_BOX, new THREE.MeshBasicMaterial({ color: '#ffe9a8', transparent: true, opacity: 0.9 }));
-    m.position.copy(a).add(b).multiplyScalar(0.5); m.lookAt(b); m.scale.set(0.025, 0.025, len); addEffect(m, 0.09);
+    const m = new THREE.Mesh(UNIT_BOX, TRACER_LOOK);
+    m.position.copy(a).add(b).multiplyScalar(0.5); m.lookAt(b); m.scale.set(0.025, 0.025, len); addEffect(m, 0.09, undefined, true);
     for (let i = 0; i < 2; i++) {                                 // dust where the bullet lands
       const rise = 0.15 + Math.random() * 0.35, grow = 0.2 + i * 0.22, dust = sphere(to, i ? '#cdb48a' : '#e3cfa6', 0.75);
       dust.scale.setScalar(0.05);
@@ -601,8 +607,8 @@ export function createRenderer(canvas) {
     addEffect(null, 0.07);
   }
   function flashAt(pos, big = 1) {            // muzzle flash of another player's gun; `big` swells its powder smoke
-    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: flashMap, blending: THREE.AdditiveBlending, transparent: true }));
-    s.position.set(...pos); s.scale.set(0.9, 0.9, 1); addEffect(s, 0.07);
+    const s = new THREE.Sprite(flashLook);
+    s.position.set(...pos); s.scale.set(0.9, 0.9, 1); addEffect(s, 0.07, undefined, true);
     for (let i = 0; i < 3; i++) {                                 // black powder hangs in the air
       const dx = (Math.random() - 0.5) * 0.5, dz = (Math.random() - 0.5) * 0.5, rise = 0.3 + Math.random() * 0.5, smoke = sphere(pos, i ? '#cfc6b4' : '#e6dfd0', 0.5);
       smoke.scale.setScalar(0.1);
@@ -623,12 +629,22 @@ export function createRenderer(canvas) {
       const puff = sphere(p, i % 2 ? '#3d322b' : '#6b5a4a', 0.7); puff.scale.setScalar(size * 0.4);
       addEffect(puff, 3 + Math.random(), (o, f) => { o.position.y = p[1] + rise * f; o.scale.setScalar(size * (0.4 + f)); o.material.opacity = 0.7 * (1 - f); });
     }
-    for (let i = 0; i < 70; i++) {                                               // flying debris
-      const m = new THREE.Mesh(UNIT_BOX, new THREE.MeshLambertMaterial({ color: i % 3 ? '#7a4a25' : '#2a1a0e' }));
-      m.scale.set(0.12 + Math.random() * 0.25, 0.1, 0.12 + Math.random() * 0.3);
-      const a = Math.random() * Math.PI * 2, v = 4 + Math.random() * 12, up = 6 + Math.random() * 12; m.position.set(...pos);
-      const life = 1.8;
-      addEffect(m, life, (o, f) => { const t = f * life; o.position.set(pos[0] + Math.cos(a) * v * t, Math.max(0.05, pos[1] + up * t - 10 * t * t), pos[2] + Math.sin(a) * v * t); o.rotation.set(t * 9, t * 7, 0); });
+    {                                                                             // flying debris: one instanced mesh, one draw call
+      const life = 1.8, pieces = Array.from({ length: DEBRIS_COUNT }, () => ({
+        sx: 0.12 + Math.random() * 0.25, sz: 0.12 + Math.random() * 0.3, a: Math.random() * Math.PI * 2, v: 4 + Math.random() * 12, up: 6 + Math.random() * 12,
+      }));
+      const debris = new THREE.InstancedMesh(UNIT_BOX, debrisLook, DEBRIS_COUNT), at = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), sc = new THREE.Vector3();
+      debris.frustumCulled = false; debris.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      pieces.forEach((_, i) => debris.setColorAt(i, DEBRIS_COLORS[i % 3]));
+      const move = (o, f) => {
+        const t = f * life;
+        pieces.forEach((d, i) => {
+          p.set(pos[0] + Math.cos(d.a) * d.v * t, Math.max(0.05, pos[1] + d.up * t - 10 * t * t), pos[2] + Math.sin(d.a) * d.v * t);
+          q.setFromEuler(e.set(t * 9, t * 7, 0)); at.compose(p, q, sc.set(d.sx, 0.1, d.sz)); o.setMatrixAt(i, at);
+        });
+        o.instanceMatrix.needsUpdate = true;
+      };
+      move(debris, 0); addEffect(debris, life, move, true);
     }
     shake(2.5);
   }

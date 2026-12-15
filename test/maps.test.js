@@ -95,3 +95,10 @@ test('computer players fight it out in the mine', () => {
   const events = g.drainEvents();
   assert.ok(events.filter(e => e.type === 'kill').length > 3, 'nobody died'); assert.ok(events.some(e => e.type === 'roundWon'), 'no round ended');
 });
+
+test('the path search keeps its tables between calls and still answers the same every time', () => {
+  const map = MAPS.gulch, nav = createNav(map), a = [map.spawns.outlaws[0][0], map.spawns.outlaws[0][2]], b = [map.spawns.lawmen[0][0], map.spawns.lawmen[0][2]];
+  const first = nav.path(a, b);
+  assert.ok(first && first.length > 1);
+  for (let i = 0; i < 5; i++) { nav.path(b, a); nav.path(a, [map.sites[0].x, map.sites[0].z]); assert.deepEqual(nav.path(a, b), first); }
+});

@@ -49,9 +49,14 @@ export function createNav(map) {
     }
     return null;
   }
+  // The search tables are kept between searches (bots ask many times a second); a cell counts only if it was marked in
+  // this search, so nothing is cleared or allocated per call.
+  const cost = new Float32Array(nx * nz), parent = new Int32Array(nx * nz), seen = new Uint32Array(nx * nz), done = new Uint32Array(nx * nz);
+  let round = 0;
   function search(start, goal) {
     const from = start[0] * nz + start[1], to = goal[0] * nz + goal[1];
-    const cost = new Float32Array(nx * nz).fill(Infinity), parent = new Int32Array(nx * nz).fill(-1), done = new Uint8Array(nx * nz);
+    round++;
+    const costOf = c => (seen[c] === round ? cost[c] : Infinity);
     const heap = [];                                                       // [estimate, cell]
     const push = item => { let i = heap.push(item) - 1; while (i) { const p = (i - 1) >> 1; if (heap[p][0] <= heap[i][0]) break; [heap[p], heap[i]] = [heap[i], heap[p]]; i = p; } };
     const pop = () => {
@@ -62,19 +67,19 @@ export function createNav(map) {
       }
       return top;
     };
-    cost[from] = 0; push([0, from]);
+    cost[from] = 0; parent[from] = -1; seen[from] = round; push([0, from]);
     while (heap.length) {
       const [, at] = pop();
       if (at === to) { const cells = []; for (let c = at; c !== -1; c = parent[c]) cells.push(centre(Math.floor(c / nz), c % nz)); return cells.reverse(); }
-      if (done[at]) continue;
-      done[at] = 1;
+      if (done[at] === round) continue;
+      done[at] = round;
       const i = Math.floor(at / nz), j = at % nz;
       for (const [di, dj, len] of DIRS) {
         const a = i + di, b = j + dj;
         if (!open(a, b) || (di && dj && (!open(i + di, j) || !open(i, j + dj)))) continue;    // no cutting corners
         const next = a * nz + b, c = cost[at] + len * (wet[next] ? WADE : 1);
-        if (c >= cost[next]) continue;
-        cost[next] = c; parent[next] = at;
+        if (c >= costOf(next)) continue;
+        cost[next] = c; parent[next] = at; seen[next] = round;
         push([c + Math.hypot(a - goal[0], b - goal[1]), next]);
       }
     }

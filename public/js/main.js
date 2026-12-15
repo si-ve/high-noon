@@ -403,7 +403,13 @@ document.addEventListener('pointerlockchange', () => {
 const spectateNext = () => { if (S.snap && !S.snap.me.alive && S.phase !== 'lobby') S.spectateId = nextTarget(S.snap.players, S.team, S.id, S.spectateId); };
 $('game').addEventListener('click', spectateNext);
 // Aim assist on a phone: the view slows on an enemy in the crosshair.
+let frames = 0, frictionAt = { frame: -1, value: 1 };      // a swipe can send several moves a frame: one answer per frame is enough
 function friction() {
+  if (frictionAt.frame === frames) return frictionAt.value;
+  frictionAt = { frame: frames, value: frictionNow() };
+  return frictionAt.value;
+}
+function frictionNow() {
   if (!settings.values().assist || !S.snap?.me.alive) return 1;
   const teams = new Map(S.snap.players.map(p => [p.id, p.team])), look = input.look();
   const enemies = [...interp.sample(performance.now())].filter(([id]) => id !== S.id && teams.get(id) !== S.team).map(([, p]) => p);
@@ -472,6 +478,7 @@ function countFrame(now) {
 
 const pacer = createPacer();
 function frame(now) {
+  frames++;
   requestAnimationFrame(frame);
   if (!pacer.due(now, fpsCap)) return;
   countFrame(now);

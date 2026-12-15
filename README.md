@@ -183,11 +183,13 @@ Headshots do double damage. No friendly fire, except from powder kegs and the bi
 
 ## Development
 
-- `npm test`: a lint for names that do not exist, are declared twice or are left unused, then the unit and integration tests.
+- `npm test`: a lint for names that do not exist, are declared twice or are left unused (cached, so repeats are quick), then the unit and integration tests; the few that start real processes run last, one at a time.
+- `npm run test:changed`: only what your changes can affect. It looks at the files that differ from where the branch left `main` (plus new files), picks the unit tests that import them, the smoke match for server or shared code, and the browser stages that exercise them, and prints that plan first. A file no rule knows runs everything. `-- --wip` looks only at what is not committed yet, `-- --since <commit>` at another starting point, `-- --dry-run` prints the plan without running it. The rules are in `tools/test-rules.js`.
+- `npm run test:all`: everything: `npm test`, then the smoke match, then the browser check. Run it before pushing.
 - `npm run smoke`: headless 6-bot full match against a real server.
 - `npm run soak -- 10`: 16 players over real connections for ten minutes; prints bandwidth, the spacing of updates, processor and memory use a minute at a time.
 - `npm run perf` (add `-- low` or `-- high` to pick the graphics chip): frame times and the arrival of server updates with 16 players. Run it before and after changing the graphics.
-- `npm run check:browser`: real Chromium pages play through the features, the big screen included; screenshots land in `test-output/` (needs `npx playwright install chromium` once). It is silent; add `-- --sound` to hear it, or `-- --only western,hosting` to run single stages.
+- `npm run check:browser`: real Chromium pages play through the features, the big screen included; screenshots land in `test-output/` (needs `npx playwright install chromium` once). It is silent; add `-- --sound` to hear it, or `-- --only western,hosting` to run single stages (with the stages they need). On Windows it draws with the graphics chip, which is several times faster; `-- --software` draws in software instead.
 
 ## Playtest checklist (do this with 2+ real devices)
 

@@ -8,8 +8,10 @@
   },
   "scripts": {
     "start": "node server/index.js",
-    "lint": "eslint .",
-    "test": "eslint . && node --test \"test/**/*.test.js\"",
+    "lint": "eslint . --cache --cache-location node_modules/.cache/eslint/",
+    "test": "node tools/test.js unit",
+    "test:changed": "node tools/test.js changed",
+    "test:all": "node tools/test.js all",
     "soak": "node tools/soak.js",
     "smoke": "node tools/smoke.js",
     "check:browser": "node tools/browser-check.js",

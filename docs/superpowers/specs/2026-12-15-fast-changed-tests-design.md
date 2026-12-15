@@ -56,7 +56,7 @@ A changed file that selects too little. Every rule below errs toward running mor
 |---|---|
 | `test:all` | about 5 min (lint 8 s, fast unit 26 s, slow unit ~60 s, smoke 80 s, browser ~2.5 min) |
 | a change to one small client module | seconds, plus the stages that exercise it |
-| a change to `server/game.js` | about 25 unit tests plus smoke, around 2 min |
+| a change to `server/game.js` | about 25 unit tests, smoke and the full browser pass (it has no narrower rule), around 5 min; a narrower server module such as `server/combos.js` runs one stage |
 | a change to `renderer.js` or `main.js` | lint, a few tests and the full browser pass, about 3 min |
 
 ## Left to the builder

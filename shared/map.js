@@ -102,7 +102,8 @@ export const MAP = {
   size: { minX: -40, maxX: 40, minZ: -30, maxZ: 30 },
   // What lives in the town, for the picture and the sound: the piano in the Saloon, horses at the court gates (they neigh from there),
   // and tumbleweeds rolling along corridors that are free of walls: z, and from x to x.
-  ambient: { piano: [-33, -18], horses: [[-12.5, -26], [12.5, -26], [-12.5, 26], [12.5, 26]], weeds: [{ z: -23, x0: -13, x1: 13 }, { z: 23, x0: -13, x1: 13 }] },
+  ambient: { piano: [-33, -18], horses: [[-12.5, -26], [12.5, -26], [-12.5, 26], [12.5, 26]], weeds: [{ z: -23, x0: -13, x1: 13 }, { z: 23, x0: -13, x1: 13 }],
+    idleHorses: [[-6, -23, '#6e4023', Math.PI], [6, 23, '#2e1d12', 0]] },    // two more that only graze
   // Wheel ruts for the ground painting: lines of [x, z] along the lanes, left out where the rails cross.
   ruts: [[-1, 4], [1, 4], [-20.2, 8], [-18.8, 8], [18.8, 8], [20.2, 8]].flatMap(([x, edge]) => [[[x, -24], [x, -edge]], [[x, edge], [x, 24]]]),
   boxes,

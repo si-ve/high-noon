@@ -571,7 +571,9 @@ $('name').addEventListener('keydown', e => { if (e.key === 'Enter') $('join-btn'
 try { $('name').value = localStorage.getItem('highnoon-name') ?? ''; } catch {}
 updateMusic();
 
-if (new URLSearchParams(location.search).has('debug')) {
+// The test hooks (scripted input, invented events) are for the host's own machine; a phone cannot switch them on by
+// adding ?debug to the address.
+if (new URLSearchParams(location.search).has('debug') && ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)) {
   installDebug({
     state: () => ({
       connected: S.connected, id: S.id, team: S.team, phase: S.phase, look: input.look(), me: S.snap?.me ?? null, bomb: S.snap?.bomb ?? null,

@@ -1,4 +1,4 @@
-// Test hooks, installed only with ?debug=1. See plan "Debug hook contract".
+// Test hooks, installed only with ?debug=1 on localhost. See plan "Debug hook contract".
 export function installDebug(api) {
   window.__shoot = {
     state: () => api.state(),

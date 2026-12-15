@@ -8,6 +8,16 @@ const MAX_BUFFERED = 256 * 1024;
 const TAKEOVER_WAIT_MS = 1000;
 
 // What of this tick's events one connection gets: team calls (`only`) go to that team alone, pop-ups (`onlyId`) to one player.
+// A connection that is backed up gets no snapshot this tick, but the one-off events (a kill, a round won) must not be
+// lost with it: they wait in its queue and go with the next snapshot. A queue that grows without end means the phone
+// is gone for good, so only the newest are kept.
+export const MAX_QUEUED_EVENTS = 200;
+export function carryEvents(session, events, blocked) {
+  const all = session.queued?.length ? session.queued.concat(events) : events;
+  if (blocked) { session.queued = all.length > MAX_QUEUED_EVENTS ? all.slice(-MAX_QUEUED_EVENTS) : all.slice(); return null; }
+  session.queued = [];
+  return all;
+}
 export const visibleTo = (events, id, team) => events.filter(e => (!e.only || e.only === team) && (!e.onlyId || e.onlyId === id));
 
 // Does the other end still answer? A browser replies to a ping even from a background tab.
@@ -100,9 +110,11 @@ export function attachNet(webServers, game, { heartbeatMs = 5000 } = {}) {
           for (const [ws, s] of sessions) if (s.id !== null || s.watching) sendJson(ws, roster);
         }
         for (const [ws, s] of sessions) {
-          if ((s.id === null && !s.watching) || ws.bufferedAmount > MAX_BUFFERED) continue;
+          if (s.id === null && !s.watching) continue;
+          const events = carryEvents(s, ev, ws.bufferedAmount > MAX_BUFFERED);
+          if (!events) continue;
           const snap = s.watching ? game.spectatorSnapshot() : game.snapshotFor(s.id);
-          if (snap) { snap.ev = visibleTo(ev, snap.me?.id, snap.me?.team); sendJson(ws, s.encode(snap)); }
+          if (snap) { snap.ev = visibleTo(events, snap.me?.id, snap.me?.team); sendJson(ws, s.encode(snap)); }
         }
       } catch (err) { console.error('broadcast error', err); }
     },

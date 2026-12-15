@@ -36,7 +36,29 @@ Everyone on the **same Wi-Fi** opens the printed address (e.g. `http://192.168.1
 
 ## Playing on a phone
 
-Same Wi-Fi, same address. Hold the phone **sideways**. The layout follows what PUBG Mobile players know:
+**Getting in, step by step**
+
+1. Join the **same Wi-Fi** as the host (not a guest network, see Troubleshooting the Wi-Fi).
+2. Scan the **QR code** on the big screen or the admin page with the camera, or type the printed address (e.g. `http://192.168.178.21:3000`) into the browser: Chrome on Android, Safari on iPhone.
+3. Type a name, pick a hat and a bandana colour and tap **Ride in**. Turn the phone **sideways**; it only plays that way.
+4. On an iPhone, now add the game to the home screen for full screen (next section).
+
+Not sure the phone is up to it? Open the address with `/check` behind it first.
+
+### Full screen
+
+- **Android (Chrome):** nothing to do. The game goes full screen when you ride in.
+- **iPhone (Safari):** Safari cannot hide its bars on its own, and they take a quarter of the height. A page opened from the home screen has none:
+  1. Open the game address in **Safari** (that is what Share needs).
+  2. Tap the **Share** button (the square with the arrow up).
+  3. Scroll down the list and tap **Add to Home Screen**, then **Add**.
+  4. Close Safari and start the game from the new **High Noon icon** on the home screen. Ride in as usual.
+- The icon remembers the host's address. If the host's address changes (another Wi-Fi, another laptop, a new `https://` certificate), the old icon no longer finds the game: add it again, and add it on the Wi-Fi you actually play on.
+- The join screen shows this tip by itself on an iPhone that is still inside Safari.
+
+**Controls**
+
+Hold the phone **sideways**. The layout follows what PUBG Mobile players know:
 
 | Where | Action |
 |---|---|
@@ -55,7 +77,7 @@ Same Wi-Fi, same address. Hold the phone **sideways**. The layout follows what P
 - **Aim assist** slows the view a little while the crosshair is on an enemy you can see. It never turns for you and can be switched off.
 - **Is my device up to it?** Open the address with `/check` behind it (also linked on the join screen): it measures 3D, the frame rate and the way to the host, and plays a shot so you hear whether sound works.
 - **Fair teams:** the players on phones are spread evenly over both teams (and marked 📱 on the scoreboard), unless they pick a side themselves.
-- **Full screen:** Android goes full screen when you ride in. On an iPhone use Share → Add to Home Screen.
+- **Full screen:** see above. Android does it by itself, an iPhone needs Share → Add to Home Screen.
 - **Screen lock:** if the phone locked and the game says the connection is lost, tap the message and ride in again; you keep your team, money and score.
 - No tilt aiming yet: browsers only allow it over HTTPS (see below).
 

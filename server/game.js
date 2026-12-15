@@ -47,7 +47,7 @@ export class Game {
     this.train = createTrain(); this.gatlings = createGatlings(map); this.horses = createHorses(map);
     resetCombos(this);
     this.departed = new Map(); this.kicked = new Set(); this.paused = false;
-    this.events = []; this.rosterDirty = false;
+    this.events = []; this.rosterDirty = false; this.sharedSnapshot = null;
     this.onMatchEnd = null;                       // (everyone who played, winning team)
     this.emptyFor = null;                         // seconds the match has been waiting for people to come back
     this.nextPlayerId = 1; this.nextDynId = 1;
@@ -240,6 +240,15 @@ export class Game {
   }
   // What everyone may see; `viewer` decides what is known about the dynamite.
   publicSnapshot(viewer) {
+    return { ...(this.sharedSnapshot ?? this.worldSnapshot()), bomb: bombView(this, viewer) };
+  }
+  // While one tick is sent to all, the part that is the same for everybody is built once. Nothing reads or changes the
+  // game in between, so the copy cannot be stale; the encoder only reads from it.
+  sendToAll(send) {
+    this.sharedSnapshot = this.worldSnapshot();
+    try { return send(); } finally { this.sharedSnapshot = null; }
+  }
+  worldSnapshot() {
     const r = this.rounds;
     return {
       t: 'snap', map: this.map.id, tick: this.tickCount, time: this.time, paused: this.paused, deadCam: this.cfg.deadCam,
@@ -251,7 +260,7 @@ export class Game {
       })),
       dyn: [...this.dynamites.values()].map(d => ({ id: d.id, x: d.x, y: d.y, z: d.z, ...(d.kind !== 'dynamite' && { kind: d.kind }) })),
       clouds: cloudsView(this), traps: trapsView(this),
-      bomb: bombView(this, viewer), drops: dropsView(this), duel: duelView(this), train: trainView(this), signal: trainSignal(this), gatlings: gatlingView(this), horses: horsesView(this),
+      drops: dropsView(this), duel: duelView(this), train: trainView(this), signal: trainSignal(this), gatlings: gatlingView(this), horses: horsesView(this),
       showdown: showdownView(this), kegs: [...this.blownKegs],
     };
   }

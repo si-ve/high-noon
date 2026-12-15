@@ -109,13 +109,13 @@ export function attachNet(webServers, game, { heartbeatMs = 5000 } = {}) {
           const roster = { t: 'roster', players: game.roster() };
           for (const [ws, s] of sessions) if (s.id !== null || s.watching) sendJson(ws, roster);
         }
-        for (const [ws, s] of sessions) {
+        game.sendToAll(() => { for (const [ws, s] of sessions) {
           if (s.id === null && !s.watching) continue;
           const events = carryEvents(s, ev, ws.bufferedAmount > MAX_BUFFERED);
           if (!events) continue;
           const snap = s.watching ? game.spectatorSnapshot() : game.snapshotFor(s.id);
           if (snap) { snap.ev = visibleTo(events, snap.me?.id, snap.me?.team); sendJson(ws, s.encode(snap)); }
-        }
+        } });
       } catch (err) { console.error('broadcast error', err); }
     },
     kick(id) {

@@ -276,6 +276,12 @@ canvas#game.showdown { filter: sepia(.55) contrast(1.12); }
 #hud.western #buymenu .item { border-color: #3a221255; background: #fff8e066; } #hud.western #buymenu .item:hover { border-color: var(--stamp); background: #fff8e0; }
 #hud.western #buymenu .item.mine { border-color: #2f6a1f; }
 #hud.western #buymenu .shelf.chosen .shelf-name { background: var(--stamp); color: #f6e6c0; }
+/* The shop hangs over the street: the panel is almost not there, and the writing a little fainter than usual. */
+#buymenu { background: rgba(22, 13, 8, .2); box-shadow: 0 6px 24px #0006; color: color-mix(in srgb, var(--paper) 90%, transparent); }
+#buymenu .item { background: #0000002e; }
+#hud.western #buymenu { background: radial-gradient(ellipse at center, #f4e6c03a 40%, #dcc28c33 100%); box-shadow: 0 6px 24px #0007, inset 0 0 40px #a5782f33;
+  color: color-mix(in srgb, var(--ink) 88%, transparent); text-shadow: 0 0 4px #f4e6c0, 0 0 9px #f4e6c0aa; }
+#hud.western #buymenu .item { background: #fff8e024; } #hud.western #buymenu .item:hover { background: #fff8e066; }
 #hud.western #scoreboard .outlaws h3, #hud.western #endscreen h2.outlaws { color: #a3281c; } #hud.western #scoreboard .lawmen h3, #hud.western #endscreen h2.lawmen { color: #2f5fa8; }
 #hud.western #endscreen .awards { color: #6b4a0c; }
 #hud.western #paused { color: #f6d98a; border: 2px solid #24140a; background: repeating-linear-gradient(91deg, #5b3a22 0 7px, #4d2f1a 7px 12px, #573620 12px 17px); }

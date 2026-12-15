@@ -238,10 +238,11 @@ function walker(sleeve) {
 // A revolver in each hand: the second one is the first, moved across and held the other way round.
 function colts(sleeve) {
   const [frame, cylinder, hammer, right] = revolver(sleeve);
+  const first = new THREE.Group(); first.name = 'first'; first.add(frame, cylinder, hammer, right);          // each gun kicks on its own
   const second = new THREE.Group(); second.name = 'second'; second.position.x = -0.46;
   second.add(frame.clone(), cylinder.clone(), hammer.clone(), fist('hand-second', [0, -0.09, 0.112], [-0.16, -0.3, 0.46], sleeve, 'y', -1));
   second.children[1].name = 'cylinder-second';
-  return [frame, cylinder, hammer, right, second];
+  return [first, second];
 }
 function sawedoff(sleeve) {
   const receiver = built('frame', [
@@ -281,13 +282,37 @@ function buffalo(sleeve) {
     box(0.012, 0.036, 0.016, DARK, 0, 0.078, -0.24), box(0.012, 0.036, 0.016, DARK, 0, 0.078, -0.02)]).children);
   return parts;
 }
+// The hand that draws a bow: the back of the hand towards you and three fingers hooked round the string, the arrow
+// between the first and the second. Nothing like a grip. `at` is where the fingers meet the string.
+function stringHand(name, at, elbow, sleeve) {
+  const [x, y, z] = at, skin = [palm(0.065, 0.045, 0.085, x + 0.034, y - 0.004, z + 0.085)];
+  [0.04, -0.004, -0.04].forEach(h => {         // forward from the knuckles, then the tips curl back round the string
+    skin.push(...finger([x + 0.026, y + h, z + 0.05], [x + 0.016, y + h, z + 0.004], 0.0135, 0.0125, SKIN), ...finger([x + 0.016, y + h, z + 0.004], [x - 0.004, y + h - 0.006, z + 0.026], 0.0125, 0.0108, SKIN_DARK));
+  });
+  skin.push(...finger([x + 0.05, y + 0.03, z + 0.1], [x + 0.036, y + 0.052, z + 0.08], 0.02, 0.014, SKIN));      // the thumb folded out of the way
+  const wrist = [x + 0.06, y - 0.03, z + 0.15], forearm = arm(wrist, elbow, sleeve);
+  skin.push(...bone([x + 0.05, y - 0.01, z + 0.11], wrist, 0.04, 0.034, SKIN, 12), ...forearm.skin);
+  const g = solid(name, skin); g.add(forearm.mesh); return g;
+}
+// The hand that holds a bow: closed round the handle, the knuckles in front and the thumb alongside, not on top.
+function bowHand(name, at, elbow, sleeve) {
+  const [x, y, z] = at, skin = [palm(0.04, 0.1, 0.09, x - 0.038, y, z + 0.01)];
+  for (let i = 0; i < 4; i++) {
+    const h = y + 0.036 - i * 0.026;
+    skin.push(...finger([x - 0.044, h, z - 0.03], [x + 0.022, h, z - 0.044], 0.0135, 0.0125, SKIN), ...finger([x + 0.022, h, z - 0.044], [x + 0.04, h, z - 0.006], 0.0125, 0.0108, SKIN_DARK));
+  }
+  skin.push(...finger([x - 0.04, y + 0.04, z + 0.03], [x + 0.012, y + 0.036, z + 0.036], 0.021, 0.014, SKIN));      // the thumb across the back of the handle
+  const wrist = [x - 0.05, y - 0.04, z + 0.07], forearm = arm(wrist, elbow, sleeve);
+  skin.push(...bone([x - 0.04, y - 0.01, z + 0.03], wrist, 0.04, 0.034, SKIN, 12), ...forearm.skin);
+  const g = solid(name, skin); g.add(forearm.mesh); return g;
+}
 function bow(sleeve) {
   const limbs = new THREE.CatmullRomCurve3([[0, 0.36, 0.02], [0, 0.22, -0.09], [0, 0, -0.12], [0, -0.22, -0.09], [0, -0.36, 0.02]].map(p => new THREE.Vector3(...p)));
   const frame = solid('frame', [part(new THREE.TubeGeometry(limbs, 24, 0.014, 8), WALNUT), box(0.036, 0.1, 0.03, '#2a1a0e', 0, 0, -0.12),
     box(0.003, 0.72, 0.003, '#e8d9b5', 0, 0, 0.02)]);
   const arrow = solid('arrow', [rod(0.006, 0.52, WOOD_LIGHT, 0.016, 0.02, -0.14, 8), tube(0.001, 0.016, 0.05, STEEL, 0.016, 0.02, -0.425, 8),
     box(0.002, 0.04, 0.07, '#b3262a', 0.016, 0.02, 0.085)]);
-  return [frame, arrow, fist('hand-right', [0.016, -0.03, 0.14], [0.2, -0.28, 0.46], sleeve), cradle('hand-left', [-0.012, 0.02, -0.12], [-0.27, -0.3, 0.14], sleeve)];
+  return [frame, arrow, bowHand('hand-right', [0, 0, -0.105], [-0.2, -0.3, 0.24], sleeve), stringHand('hand-left', [0.016, 0.02, 0.1], [0.3, -0.28, 0.5], sleeve)];
 }
 // ---- things to throw and to set ----
 function smokepot(sleeve) {

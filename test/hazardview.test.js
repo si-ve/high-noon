@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { createHazardView } from '../public/js/hazardview.js';
+import { TEAM_LOOK } from '../public/js/cowboy.js';
 import { ammoStyle, deathRecap, throwPreview } from '../public/js/logic.js';
 import { prompts } from '../public/js/prompts.js';
 import { pickTip } from '../public/js/tips.js';
@@ -90,4 +91,19 @@ test('the first time you hold something to throw you are told about the dotted l
   const seen = new Set(['welcome', 'shop']), me = { phase: 'live', alive: true, current: 'smokepot' };
   assert.equal(pickTip(seen, me), 'throwing');
   assert.equal(pickTip(seen, { ...me, current: 'beartrap' }), 'trap');
+});
+test('a trap shows the colour of its team in the centre, so that you can tell whether it is meant for you', () => {
+  const scene = new THREE.Scene(), view = createHazardView(scene);
+  view.syncTraps([{ id: 1, x: 0, y: 0, z: 0, team: 'outlaws' }, { id: 2, x: 5, y: 0, z: 0, team: 'lawmen' }]);
+  const centres = {};
+  scene.traverse(o => { if (o.name === 'team-mark') centres[Math.round(o.parent.position.x)] = '#' + o.material.color.getHexString(); });
+  assert.deepEqual(centres, { 0: TEAM_LOOK.outlaws.body, 5: TEAM_LOOK.lawmen.body });
+});
+test('the landing ring is a western red, or brass gold when the throw will burst in the air', () => {
+  const scene = new THREE.Scene(), view = createHazardView(scene), colours = [];
+  for (const airburst of [false, true]) {
+    view.setPreview({ points: [[0, 1, 0], [1, 1, 0], [2, 1, 0]], end: [3, 0, 0], radius: 3, airburst }, [1, 0, 0]);
+    scene.traverse(o => { if (o.isMesh && o.geometry.type === 'RingGeometry' && o.geometry.parameters.innerRadius > 0.5) colours.push('#' + o.material.color.getHexString()); });
+  }
+  assert.deepEqual(colours, ['#a3281c', '#d9972b']);
 });

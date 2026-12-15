@@ -12,3 +12,12 @@ test('weaponBySlot picks the owned weapon in a slot', () => {
   assert.equal(weaponBySlot(1, ['knife','revolver']), null);
 });
 test('constants sanity', () => { assert.equal(TICK_DT, 1/30); assert.equal(PHASE_RULES.freeze.buy, true); assert.equal(PHASE_RULES.freeze.move, false); });
+
+test('thrown things fly a quarter further than they did (a throw a little above level landed 7.3 m away)', async () => {
+  const { predictThrow } = await import('../shared/throwing.js');
+  for (const id of ['dynamite', 'smokepot', 'firebottle']) {
+    const [x, , z] = predictThrow([0, 1.6, 0], 0, 0.2, WEAPONS[id], []).end;
+    const metres = Math.hypot(x, z);
+    assert.ok(metres > 7.3 * 1.22 && metres < 7.3 * 1.35, `${id} landed ${metres.toFixed(1)} m away`);
+  }
+});

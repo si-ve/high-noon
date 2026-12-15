@@ -2,8 +2,10 @@
 // and the helper that shows where your own throw will go.
 import * as THREE from 'three';
 import { createBillboards } from './billboards.js';
+import { TEAM_LOOK } from './cowboy.js';
 
 const DOTS = 90, FADE_IN = 0.6, FADE_OUT = 1;
+const LANDING = '#a3281c', AIRBURST = '#d9972b';      // the helper's ring: wanted-poster red, or brass gold when the throw goes off in the air
 const SMOKE_PUFFS = 130, FIRE_FLAMES = 90, FIRE_SOOT = 8;
 const lambert = color => new THREE.MeshLambertMaterial({ color });
 // The same cloud looks the same on every screen: the puffs are placed by the cloud's number, not by chance.
@@ -28,10 +30,12 @@ function thrownModel(kind) {
   } else add(new THREE.BoxGeometry(0.12, 0.12, 0.34), '#c0262a');
   return g;
 }
-function trapModel() {
+function trapModel(team) {
   const g = new THREE.Group(), iron = lambert('#4a4d55'), steel = lambert('#8d929c');
   const jaws = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.028, 6, 24).rotateX(-Math.PI / 2), iron); jaws.position.y = 0.035; g.add(jaws);
   const plate = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.025, 12), steel); plate.position.y = 0.025; g.add(plate);
+  // The team's colour on the trigger plate: red or blue tells you whose trap it is, and so whom it bites.
+  const mark = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.01, 16), new THREE.MeshBasicMaterial({ color: (TEAM_LOOK[team] ?? TEAM_LOOK.outlaws).body, toneMapped: false })); mark.name = 'team-mark'; mark.position.y = 0.043; g.add(mark);
   const bar = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.02, 0.05), iron); bar.position.y = 0.012; g.add(bar);
   const tooth = new THREE.ConeGeometry(0.035, 0.11, 5);
   for (let i = 0; i < 14; i++) { const a = i / 14 * Math.PI * 2, t = new THREE.Mesh(tooth, steel); t.position.set(Math.cos(a) * 0.34, 0.09, Math.sin(a) * 0.34); g.add(t); }
@@ -46,9 +50,9 @@ export function createHazardView(scene) {
   smoke.mesh.renderOrder = 6; flames.mesh.renderOrder = 7; glow.mesh.renderOrder = 8; scene.add(smoke.mesh, flames.mesh, glow.mesh);
   let clock = 0;
 
-  const dots = new THREE.InstancedMesh(new THREE.SphereGeometry(0.035, 8, 6), new THREE.MeshBasicMaterial({ color: '#ff3d12', transparent: true, opacity: 0.95, depthWrite: false, toneMapped: false }), DOTS);
+  const dots = new THREE.InstancedMesh(new THREE.SphereGeometry(0.035, 8, 6), new THREE.MeshBasicMaterial({ color: LANDING, transparent: true, opacity: 0.95, depthWrite: false, toneMapped: false }), DOTS);
   dots.count = 0; dots.frustumCulled = false; scene.add(dots);
-  const ring = new THREE.Group(), ringMaterial = new THREE.MeshBasicMaterial({ color: '#ff3d12', transparent: true, opacity: 0.85, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
+  const ring = new THREE.Group(), ringMaterial = new THREE.MeshBasicMaterial({ color: LANDING, transparent: true, opacity: 0.85, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
   ring.add(new THREE.Mesh(new THREE.RingGeometry(0.93, 1, 48).rotateX(-Math.PI / 2), ringMaterial), new THREE.Mesh(new THREE.RingGeometry(0, 0.035, 16).rotateX(-Math.PI / 2), ringMaterial));
   ring.visible = false; scene.add(ring);
   const at = new THREE.Matrix4(), grow = new THREE.Vector3();
@@ -66,7 +70,7 @@ export function createHazardView(scene) {
     if (m.position.distanceToSquared(d) > 1e-4) { m.rotation.x += 0.7; m.rotation.z += 0.35; }        // tumbling while it flies
     m.position.set(d.x, d.y + 0.06, d.z);
   });
-  const syncTraps = list => sync(traps, list, trapModel, (m, d) => m.position.set(d.x, d.y, d.z));
+  const syncTraps = list => sync(traps, list, d => trapModel(d.team), (m, d) => m.position.set(d.x, d.y, d.z));
 
   function syncClouds(list) {
     const seen = new Set();
@@ -130,7 +134,7 @@ export function createHazardView(scene) {
     ring.visible = !!preview;
     if (!preview) return;
     ring.position.set(...(preview.spot ?? preview.end)); ring.position.y += 0.05; ring.scale.setScalar(preview.radius);
-    ringMaterial.color.set(preview.airburst ? '#ffd21f' : '#ff3d12');
+    ringMaterial.color.set(preview.airburst ? AIRBURST : LANDING);
   }
   function clear() { syncThrown([]); syncTraps([]); for (const [id, c] of clouds) remove(id, c); for (const cloud of [smoke, flames, glow]) { cloud.begin(); cloud.end(); } }
   const stats = () => ({ thrown: thrown.size, traps: traps.size, smoke: smoke.count, flames: flames.count, dots: dots.count, ring: ring.visible ? ring.scale.x : 0 });

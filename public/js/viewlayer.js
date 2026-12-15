@@ -17,7 +17,7 @@ export function createViewLayer(models, flashMap) {
   sun.position.set(-0.6, 1, 0.5); scene.add(hemi, sun, models.root);
   models.root.scale.setScalar(0.85);
   const anim = createGunAnim(), bits = [], flames = [];
-  let id = null, state = { reloading: false, rounds: 0, moving: 0, yawRate: 0, pitchRate: 0, aiming: false }, parts = {}, flash = 0, clock = 0;
+  let id = null, side = 1, kicks = [0, 0], state = { reloading: false, rounds: 0, moving: 0, yawRate: 0, pitchRate: 0, aiming: false }, parts = {}, flash = 0, clock = 0;
 
   // The flame: a star facing the eye and two blades reaching forward from the muzzle.
   const flame = new THREE.Group(), glow = color => ({ map: flashMap, color, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, depthTest: false });
@@ -32,6 +32,9 @@ export function createViewLayer(models, flashMap) {
   const casingGeo = new THREE.CylinderGeometry(1, 1, 1, 8);
   const casingMats = new Map([BRASS, SHELL].map(c => [c, new THREE.MeshLambertMaterial({ color: c.color })]));
   const local = (model, point) => { models.root.updateMatrixWorld(true); return model.localToWorld(new THREE.Vector3(...point)); };
+  // Twin colts: the right gun, then the left one. Everything else has one gun, which is the whole model.
+  const gunNames = ['first', 'second'];
+  const gun = () => (id === 'colts' ? models.models.colts.getObjectByName(gunNames[side]) : models.models[id]);
   function addBit(obj, life, velocity, update) {
     if (!obj.isPuff) scene.add(obj); bits.push({ obj, age: 0, life, v: velocity, update });
     while (bits.length > 40) remove(bits.shift());
@@ -39,7 +42,7 @@ export function createViewLayer(models, flashMap) {
   const remove = bit => { if (!bit.obj.isPuff) scene.remove(bit.obj); };          // casings share their material
 
   function eject(count) {
-    const model = models.models[id], kind = BUCKSHOT.has(id) ? SHELL : BRASS;
+    const model = gun(), kind = BUCKSHOT.has(id) ? SHELL : BRASS;
     for (let i = 0; i < count; i++) {
       const m = new THREE.Mesh(casingGeo, casingMats.get(kind)); m.scale.set(kind.size[0], kind.size[1], kind.size[0]);
       m.position.copy(local(model, PORT[id] ?? [0, 0.05, 0])); m.position.x += i * 0.03;
@@ -51,20 +54,21 @@ export function createViewLayer(models, flashMap) {
     get weapon() { return id; },
     setWeapon(next) {
       if (next === id) return;
-      id = next;
+      id = next; side = 1; kicks = [0, 0];     // the first shot flips it to the right gun
       for (const [k, g] of Object.entries(models.models)) g.visible = k === id;
       const model = models.models[id];
       parts = model ? Object.fromEntries(['cylinder', 'cylinder-second', 'hammer', 'lever', 'barrels', 'shells', 'spark', 'arrow', 'hand-left'].map(n => [n, model.getObjectByName(n)])) : {};
     },
     setState(next) { state = next; },
     setSleeve: color => models.setSleeve(color),
-    // Call once for every shot, swing or throw of the player.
+    // Call once for every shot, swing or throw of the player. Gives back where the flame came out, or nothing for a bow or a blade.
     shot() {
       if (!id) return;
       anim.shot(id);
       if (!GUNS.has(id)) return;
       flash = 0.055;
-      const tip = local(models.models[id], models.muzzle[id]);
+      if (id === 'colts') { side = 1 - side; kicks[side] = 1; }
+      const tip = local(gun(), models.muzzle[id]);
       flame.position.copy(tip); flame.visible = true;
       const size = FLASH[id] ?? 0.9;
       star.material.rotation = Math.random() * Math.PI; star.scale.setScalar(0.17 * size);
@@ -75,6 +79,7 @@ export function createViewLayer(models, flashMap) {
         puff.scale.setScalar(0.012);
         addBit(puff, 0.55 + i * 0.12, [(Math.random() - 0.5) * 0.1, 0.06 + Math.random() * 0.08, -0.12 - i * 0.07], (b, dt, f) => { b.obj.scale.setScalar(0.012 + f * 0.05 * size); b.obj.material.opacity = 0.4 * (1 - f); });
       }
+      return tip;
     },
     update(dt, worldLight) {
       clock += dt;
@@ -85,6 +90,10 @@ export function createViewLayer(models, flashMap) {
         if (b.age >= b.life) { remove(b); bits.splice(i, 1); continue; }
         b.obj.position.x += b.v[0] * dt; b.obj.position.y += b.v[1] * dt; b.obj.position.z += b.v[2] * dt;
         b.update(b, dt, b.age / b.life);
+      }
+      if (id === 'colts') for (const [i, name] of gunNames.entries()) {
+        kicks[i] = Math.max(0, kicks[i] - dt * 7);
+        const g = models.models.colts.getObjectByName(name); g.position.z = kicks[i] * 0.03; g.rotation.x = -kicks[i] * 0.1;
       }
       smoke.begin();
       for (const b of bits) if (b.obj.isPuff) smoke.push(b.obj.position.x, b.obj.position.y, b.obj.position.z, b.obj.scale.x * 1.3, b.obj.color, b.obj.material.opacity);

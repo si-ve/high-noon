@@ -59,6 +59,7 @@ export const CALM_EVERY = 20;           // ... but only this often
 export const CALM_SPREAD = 0.6;
 export const BOT_SKILLS = Object.freeze({ easy: { react: 1.7, miss: 1.9 }, normal: { react: 1, miss: 1 }, hard: { react: 0.55, miss: 0.5 } });
 export const SILENT_USE_TICKS = 10;
+export const STARVED_TICKS = 3;                  // ticks without any input before the server lets a player fall or slide on its own
 
 export const TEAMS = ['outlaws', 'lawmen'];
 export const TEAM_NAMES = { outlaws: 'Outlaws', lawmen: 'Lawmen' };

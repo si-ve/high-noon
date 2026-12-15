@@ -1,5 +1,5 @@
 import {
-  ABANDON_GRACE, BOMB_TIME, DEFUSE_TIME, EYE_HEIGHT, FREEZE_TIME, INPUT_QUEUE_MAX, MATCH_END_TIME, MAX_HP, MAX_INPUTS_PER_TICK,
+  ABANDON_GRACE, BOMB_TIME, DEFUSE_TIME, EYE_HEIGHT, FREEZE_TIME, INPUT_QUEUE_MAX, MATCH_END_TIME, MAX_HP, MAX_INPUTS_PER_TICK, STARVED_TICKS,
   BOT_SKILLS, CALM_SPREAD, FAN_INTERVAL, FAN_SPREAD, HORSE_SEAT, PHASE_RULES, RIDE_SPREAD, PLANT_TIME, ROUND_END_TIME, ROUND_TIME, ROUNDS_TO_WIN, SILENT_USE_TICKS, START_MONEY, TEAMS, TICK_DT,
 } from '../shared/constants.js';
 import { MAP } from '../shared/map.js';
@@ -318,12 +318,18 @@ export class Game {
     const rules = PHASE_RULES[this.phase];
     for (const p of this.players.values()) {
       if (p.alive) p.idle += dt;                        // the dead are only watching
+      // One input is one tick of walking. A tick earns one input of credit (at most MAX_INPUTS_PER_TICK saved up), so a hiccup
+      // is caught up with a short burst and a client that sends too much gains nothing. A silent tick is not simulated at all
+      // (the client never predicted it) until the silence is long enough for the player to be left standing.
+      p.inputCredit = Math.min((p.inputCredit ?? 0) + 1, MAX_INPUTS_PER_TICK);
       let n = 0;
-      while (n < MAX_INPUTS_PER_TICK && p.inputQueue.length) { this.applyInput(p, p.inputQueue.shift(), rules); n++; }
+      while (p.inputCredit >= 1 && p.inputQueue.length) { this.applyInput(p, p.inputQueue.shift(), rules); p.inputCredit--; n++; }
       if (n === 0) {
-        if (++p.silentTicks > SILENT_USE_TICKS) p.using = false;
-        if (p.alive) movePlayer(p, ZERO_KEYS, p.yaw, TICK_DT, this.map.boxes);
+        p.silentTicks++;
+        if (p.silentTicks > SILENT_USE_TICKS) p.using = false;
+        if (p.alive && p.silentTicks > STARVED_TICKS) movePlayer(p, ZERO_KEYS, p.yaw, TICK_DT, this.map.boxes);
       } else p.silentTicks = 0;
+      if (!p.inputQueue.length && n > 0) p.inputCredit = Math.min(p.inputCredit, 1);   // credit is for catching up, not for hoarding
     }
     for (const p of this.players.values()) if (p.fanning) this.fan(p, rules);
     for (const p of this.players.values()) { finishReload(p, this.time); finishDrink(this, p); }

@@ -1,12 +1,15 @@
 // Totals over all matches, kept in a small JSON file (or only in memory when no file is given).
 import fs from 'node:fs';
 import path from 'node:path';
+import { createHash } from 'node:crypto';
 
 export function createLeaderboard(file) {
-  const entries = new Map();                       // lower-case name -> entry
+  // A player is told apart by the token of the browser (kept only as a hash), a name alone only for old files and
+  // for players without one. Two people called Ann are then two entries, and one person renaming is still one.
+  const entries = new Map();                       // 'n:' + lower-case name, or 'u:' + hash of the token -> entry
   if (file && fs.existsSync(file)) {
     try {
-      for (const e of JSON.parse(fs.readFileSync(file, 'utf8'))) entries.set(e.name.toLowerCase(), e);
+      for (const e of JSON.parse(fs.readFileSync(file, 'utf8'))) entries.set(e.id ? 'u:' + e.id : 'n:' + e.name.toLowerCase(), e);
     } catch (err) {                                // keep the damaged file for the host instead of writing over it
       entries.clear(); fs.renameSync(file, file + '.bak');
       console.error(`Leaderboard file was unreadable, saved as ${file}.bak: ${err.message}`);
@@ -23,15 +26,18 @@ export function createLeaderboard(file) {
   return {
     record(players, winner) {
       for (const p of players) {
-        const key = p.name.toLowerCase();
-        const e = entries.get(key) ?? { name: p.name, matches: 0, wins: 0, kills: 0, deaths: 0, headshots: 0 };
+        const id = p.token ? createHash('sha256').update(String(p.token)).digest('hex').slice(0, 16) : null;
+        let key = id ? 'u:' + id : 'n:' + p.name.toLowerCase();
+        const old = id && !entries.has(key) ? entries.get('n:' + p.name.toLowerCase()) : null;
+        if (old && !old.id) { entries.delete('n:' + p.name.toLowerCase()); entries.set(key, old); old.id = id; }   // an old name-only entry is claimed by its first token
+        const e = entries.get(key) ?? { name: p.name, ...(id && { id }), matches: 0, wins: 0, kills: 0, deaths: 0, headshots: 0 };
         e.name = p.name; e.matches++; e.wins += p.team === winner ? 1 : 0;
         e.kills += p.kills; e.deaths += p.deaths; e.headshots += p.headshots ?? 0;
         entries.set(key, e);
       }
       save();
     },
-    top: (n = 10) => [...entries.values()].sort((a, b) => b.wins - a.wins || b.kills - a.kills || a.deaths - b.deaths).slice(0, n),
+    top: (n = 10) => [...entries.values()].sort((a, b) => b.wins - a.wins || b.kills - a.kills || a.deaths - b.deaths).slice(0, n).map(({ id, ...shown }) => shown),
     reset() { entries.clear(); save(); },
   };
 }

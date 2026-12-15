@@ -286,7 +286,7 @@ export class Game {
         this.rosterDirty = true;
       } else if (e.type === 'matchWon') {
         resetCombos(this);                                  // nothing hisses on into the end screen
-        const gone = [...this.departed.values()].map(p => ({ headshots: 0, ...p }));
+        const gone = [...this.departed].map(([token, p]) => ({ headshots: 0, token, ...p }));
         e.awards = computeAwards([...this.players.values()]);
         try { this.onMatchEnd?.([...this.players.values()].filter(p => !p.bot).concat(gone), e.team); } catch (err) { console.error('match report failed', err); }
       } else if (e.type === 'roundWon') {

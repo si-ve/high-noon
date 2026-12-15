@@ -50,6 +50,23 @@ test('the leaderboard adds up matches, survives a restart and can be reset', () 
   assert.deepEqual(again.top().map(e => e.name), ['ann', 'Ben', '__proto__'], 'wins first, then kills');
   again.reset(); assert.deepEqual(createLeaderboard(file).top(), []);
 });
+test('two people with the same name stay apart, one person who renames stays one, and no token is shown', () => {
+  const file = tmpFile(), board = createLeaderboard(file);
+  board.record([{ ...stats('Ann', { kills: 5 }), token: 'tok-1' }, { ...stats('ann', { team: 'lawmen', kills: 2 }), token: 'tok-2' }], 'outlaws');
+  board.record([{ ...stats('Annie', { kills: 1 }), token: 'tok-1' }], 'outlaws');
+  const top = createLeaderboard(file).top();
+  assert.deepEqual(top.map(e => [e.name, e.matches, e.kills]), [['Annie', 2, 6], ['ann', 1, 2]]);
+  assert.ok(!JSON.stringify(top).includes('tok-') && top.every(e => !('id' in e)));
+  board.record([{ ...stats('Zed'), token: 'tok-9' }], 'outlaws');
+  assert.ok(!fs.readFileSync(file, 'utf8').includes('tok-'), 'only a hash reaches the file');
+});
+test('an old name-only entry is taken over by the first token with that name', () => {
+  const file = tmpFile(); fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, JSON.stringify([{ name: 'Old', matches: 3, wins: 1, kills: 9, deaths: 2, headshots: 0 }]));
+  const board = createLeaderboard(file);
+  board.record([{ ...stats('old', { kills: 1 }), token: 'tok-5' }], 'outlaws');
+  assert.deepEqual(board.top().map(e => [e.name, e.matches, e.kills]), [['old', 4, 10]]);
+});
 test('a damaged leaderboard file is set aside, not overwritten', () => {
   const file = tmpFile(); fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, '{not json');
   assert.deepEqual(createLeaderboard(file).top(), []);

@@ -147,10 +147,13 @@ test('the host sets how good the bots are', () => {
   assert.equal(game.setConfig({ botSkill: 'godlike' }).ok, false);
 });
 
-test('bots carry the dynamite out of the court and plant it', () => {
-  const game = new Game({ config: { ...FAST, roundTime: 120, bombTime: 60 }, map: MAPS.gulch, rng: () => 0.1 });
-  for (let i = 0; i < 3; i++) game.addBot('outlaws');
-  game.startMatch();
-  for (let i = 0; i < 40 * 30 && game.bomb.state !== 'planted'; i++) game.tick();
-  assert.equal(game.bomb.state, 'planted', 'and got the job done');
+test('bots carry the dynamite to a site picked at random, and plant it there', () => {
+  for (const [pick, site] of [[0.1, 'A'], [0.9, 'B']]) {
+    const game = new Game({ config: { ...FAST, roundTime: 120, bombTime: 60 }, map: MAPS.gulch, rng: () => pick });
+    for (let i = 0; i < 3; i++) game.addBot('outlaws');
+    game.startMatch();
+    for (let i = 0; i < 40 * 30 && game.bomb.state !== 'planted'; i++) game.tick();
+    assert.equal(game.bomb.state, 'planted', `rng ${pick}: got the job done`);
+    assert.equal(game.bomb.site, site, `rng ${pick}: planted at site ${site}`);
+  }
 });

@@ -53,6 +53,28 @@ test('a lawman bot walks over and defuses', () => {
   Object.assign(game.bomb, { state: 'planted', carrier: null, x: 0, y: 0, z: -3, explodeAt: game.time + 60 });
   assert.ok(until(game, 45, () => game.bomb.state === 'defused'), `not defused: bot at ${bot.x.toFixed(1)},${bot.z.toFixed(1)}`);
 });
+test('with no dynamite down the Lawmen split up: one at each site, one in the Crossing', () => {
+  const game = town();
+  const robber = game.addPlayer('Robber').player;
+  const bots = [1, 2, 3].map(() => game.addBot('lawmen').player);
+  game.startMatch(); advance(game, 0.2);
+  place(robber, 0, -26);
+  until(game, 25, () => false);
+  const near = (p, x, z, r) => Math.hypot(p.x - x, p.z - z) <= r;
+  assert.ok(bots.some(p => near(p, -19, 0, 11)), 'somebody at the Bank');
+  assert.ok(bots.some(p => near(p, 19, 0, 12)), 'somebody at the Depot');
+  assert.ok(bots.some(p => near(p, 0, 6, 9)), 'somebody in the Crossing');
+});
+test('a bot standing on the rails when the train is due steps off to the nearer side', () => {
+  const game = town(), bot = game.addBot('lawmen').player;
+  game.addPlayer('Robber');
+  game.startMatch(); advance(game, 0.2);
+  Object.assign(game.train, { warned: true });
+  place(bot, 0, -0.6); until(game, 1.5, () => false);
+  assert.ok(bot.z < -1.1, `still on the rails at z ${bot.z.toFixed(2)}`);
+  place(bot, 0, 0.6); until(game, 1.5, () => false);
+  assert.ok(bot.z > 1.1, `still on the rails at z ${bot.z.toFixed(2)}`);
+});
 test('bots shoot what they can see, after a moment, and never through walls', () => {
   const game = newGame(LONG);
   const target = game.addPlayer('Target').player;

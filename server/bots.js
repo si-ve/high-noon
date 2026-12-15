@@ -46,9 +46,23 @@ function spot(game, p) {
   }
   return best;
 }
+// The site the Outlaws go for this round: picked once per round, for everybody, from the game's own random numbers.
+const plans = new WeakMap();
+function plannedSite(game) {
+  const sites = sitesOf(game.map), round = game.rounds.round, plan = plans.get(game);
+  if (plan?.round === round && plan.map === game.map.id) return sites[plan.i];
+  const i = Math.min(sites.length - 1, Math.floor(game.brainRandom() * sites.length));
+  plans.set(game, { round, map: game.map.id, i }); return sites[i];
+}
+// Where a Lawman stands guard until the dynamite is down: the Lawmen take the sites in turn, then the Crossing between them.
+function guardPost(game, p) {
+  const sites = sitesOf(game.map), mates = [...game.players.values()].filter(q => q.team === p.team).map(q => q.id).sort((a, b) => a - b);
+  const slot = mates.indexOf(p.id) % (sites.length > 1 ? sites.length + 1 : 1);
+  return sites[slot] ?? { x: 0, z: 6, radius: 4 };
+}
 // Where the bot wants to be, and whether it holds E once there.
 function objective(game, p, nav) {
-  const b = game.brainRandom, bomb = game.bomb, site = sitesOf(game.map)[0], brain = p.brain;
+  const b = game.brainRandom, bomb = game.bomb, brain = p.brain, site = sitesOf(game.map).length ? plannedSite(game) : null;
   const around = (x, z, r) => {
     if (brain.wander && game.time < brain.wanderAt && Math.hypot(brain.wander[0] - x, brain.wander[1] - z) <= r + 1) return brain.wander;
     for (let i = 0; i < 12; i++) {
@@ -72,7 +86,8 @@ function objective(game, p, nav) {
     const d = flat(p, bomb);
     return d <= DEFUSE_RANGE * 0.8 ? { to: [p.x, p.z], hold: true } : { to: [bomb.x, bomb.z] };
   }
-  return { to: around(site.x, site.z, site.radius + 5) };
+  const post = guardPost(game, p);
+  return { to: around(post.x, post.z, post.radius + 5) };
 }
 function walk(game, p, cmd, nav, to) {
   const brain = p.brain;
@@ -172,8 +187,8 @@ function shop(game, p) {
 }
 // A guard near the middle with nothing better to do sets his trap there.
 function setTrap(game, p, cmd) {
-  const site = sitesOf(game.map)[0], mine = p.team === 'lawmen' ? game.bomb.state !== 'planted' : game.bomb.state === 'planted';
-  if (!mine || game.phase !== 'live' || !site || !p.weapons.beartrap || p.riding || !p.onGround || flat(p, site) > site.radius + 6) return;
+  const site = sitesOf(game.map).find(x => flat(p, x) <= x.radius + 6), mine = p.team === 'lawmen' ? game.bomb.state !== 'planted' : game.bomb.state === 'planted';
+  if (!mine || game.phase !== 'live' || !site || !p.weapons.beartrap || p.riding || !p.onGround) return;
   cmd.slot = WEAPONS.beartrap.slot; cmd.fire = true;
 }
 // The patch of fire this spot is in, if any.
@@ -194,8 +209,9 @@ export function thinkBot(game, p, dt) {
     brain.path = null; return cmd;
   }
   const rails = game.map.train;
-  if (rails && trainDue(game) && p.y < rails.height && Math.abs(p.z - rails.z) < rails.halfWidth + 1.2) {     // off the track, to the town side
-    brain.path = null; cmd.yaw = yawToward(p.x, p.z, p.x, rails.z + rails.halfWidth + 1.2); cmd.pitch = 0; cmd.keys.f = true; return cmd;
+  if (rails && trainDue(game) && p.y < rails.height && Math.abs(p.z - rails.z) < rails.halfWidth + 1.2) {     // off the track, to the nearer side
+    const side = p.z < rails.z ? -1 : 1;
+    brain.path = null; cmd.yaw = yawToward(p.x, p.z, p.x, rails.z + side * (rails.halfWidth + 1.2)); cmd.pitch = 0; cmd.keys.f = true; return cmd;
   }
   const flames = fireAt(game, p.x, p.z);
   if (flames) { brain.path = null; cmd.yaw = yawToward(flames.x, flames.z, p.x, p.z); cmd.pitch = 0; cmd.keys.f = true; return cmd; }     // out of the fire first

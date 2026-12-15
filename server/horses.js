@@ -1,9 +1,8 @@
 // Horses to ride (map.horses). E next to a free horse mounts it: the rider is faster, sits higher and jumps further.
 // E again gets off and leaves the horse where it stands. A new round puts every horse back at its post.
 import { DEFUSE_RANGE, HORSE_REACH, HORSE_SEAT, HORSE_TRAMPLE, PHASE_RULES, PLAYER_HEIGHT } from '../shared/constants.js';
-import { movePlayer } from '../shared/physics.js';
+import { movePlayer, overlapsAny, playerAabb } from '../shared/physics.js';
 import { plantSpot } from '../shared/sites.js';
-import { overlapsAny, playerAabb } from '../shared/physics.js';
 import { mountHooked } from './combos.js';
 import { inDuel } from './duel.js';
 

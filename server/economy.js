@@ -1,7 +1,6 @@
-import { LOSS_BASE, LOSS_MAX, LOSS_STEP, MAX_MONEY, WIN_REWARD } from '../shared/constants.js';
+import { LOSS_BASE, LOSS_MAX, LOSS_STEP, MAX_MONEY, PHASE_RULES, WIN_REWARD } from '../shared/constants.js';
 import { WEAPONS, BUYABLE, ITEMS } from '../shared/weapons.js';
 import { buyProblem } from '../shared/shop.js';
-import { PHASE_RULES } from '../shared/constants.js';
 import { giveWeapon } from './player.js';
 
 export const lossBonus = streak => Math.min(LOSS_BASE + LOSS_STEP * (Math.max(1, streak) - 1), LOSS_MAX);

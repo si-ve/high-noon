@@ -12,10 +12,9 @@ import { createDecals } from './decals.js';
 import { makeViewModels } from './viewmodel.js';
 import { createViewLayer } from './viewlayer.js';
 import { CIGARETTE_TIP, HORSE_COATS, animateHorse, makeHorse, setHorseDetail } from './horse.js';
-import { HORSE_SEAT } from '../../shared/constants.js';
+import { HORSE_SEAT, LASSO_TIME } from '../../shared/constants.js';
 import { createBillboards, puff } from './billboards.js';
 import { createHazardView } from './hazardview.js';
-import { LASSO_TIME } from '../../shared/constants.js';
 import { rayWorld } from '../../shared/raycast.js';
 import { buildGatling, buildLamp, buildTrain } from './frontier.js';
 

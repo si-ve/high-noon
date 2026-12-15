@@ -240,11 +240,12 @@ function handleEvent(e) {
     case 'bounty': hud.addKill(`★ ${nameOf(e.id)} collects the $${e.amount} bounty on ${nameOf(e.target)}`); if (e.id === S.id) audio.coins(); break;
     case 'drink': if (e.id === S.id) audio.gulp(); break;
     case 'pickup': if (e.id === S.id) audio.reload(); break;
-    case 'trainWhistle':
+    case 'trainWhistle': {
       const mouth = [-e.dir * (level.train.span?.[1] ?? 40), 2, level.train.z];       // where it comes out of the rock
       audio.steam(dist(mouth), heard(mouth));
       if (S.snap?.me.alive && Math.abs(predictor.body.z - level.train.z) < 5) hud.center('🚂 Train! Get off the rails!', 2.5);     // the others only hear it
       break;
+    }
     case 'lasso':
       renderer.lasso(e.id, e.target, e.end, S.id); audio.shot('knife', dist(e.end), e.id === S.id ? undefined : heard(e.end));
       if (e.target === S.id) hud.center(`${nameOf(e.id)} has lassoed you!`, 1.5);

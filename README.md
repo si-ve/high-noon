@@ -3,7 +3,7 @@
 A Counter-Strike-1.6-style team shooter in a western town, for team events. One laptop runs the game server; everyone else joins in the browser over the Wi-Fi. Nothing to install for players.
 
 - Two teams: **Outlaws** vs **Lawmen**, 3D first-person, three low-poly maps: the town "Dusty Gulch", the diggings "Devil's Mine" and the large "Nugget Creek".
-- Outlaws try to blow up the middle of town with dynamite, Lawmen try to stop them. CS-style money and buy menu, up to 16 players.
+- Outlaws try to blow up one of the dynamite sites (in town: the Bank or the Depot, both on the railway), Lawmen try to stop them. CS-style money and buy menu, up to 16 players.
 - Western extras: showdowns, duels, wanted posters, whiskey, powder kegs, fanning the hammer, a lasso, horses to ride, a steam train and Gatling guns. Bots fill empty seats, and a big screen shows the match to the room.
 
 ## Host quick start
@@ -156,9 +156,9 @@ Open `http://localhost:3000/screen` on the host machine and put it on a projecto
 ### The dynamite
 
 - At the start of each round one random Outlaw carries the dynamite bundle. Only the Outlaws know who.
-- The carrier stands still inside the **red ring** in the middle of town and holds **E** for 3 s to plant it.
+- The carrier stands still inside a **red ring** and holds **E** for 3 s to plant it. Dusty Gulch has two: the **Bank** (indoors, west) and the **Depot** (outdoors, east); the carrier chooses. The railway runs straight through both rings, but nobody can plant on the rails themselves. Both teams are told where it was planted, and the minimap shows it.
 - A planted bundle blows after **40 s**. A Lawman stands next to it and holds **E** for 6 s to defuse it.
-- **Explosion:** the Outlaws win the round, and everybody near the middle gets hurt or killed, both teams. **Defused:** the Lawmen win.
+- **Explosion:** the Outlaws win the round, and everybody within 15 m of the bundle gets hurt or killed, both teams. **Defused:** the Lawmen win.
 - If the carrier dies, the bundle drops and another Outlaw picks it up by walking over it.
 - If the carrier does not touch mouse or keyboard for 15 s (walked off, other window), the bundle goes to another Outlaw.
 - If the Lawmen are all shot while it is planted, it still blows up before the next round starts, so run.
@@ -176,8 +176,8 @@ Open `http://localhost:3000/screen` on the host machine and put it on a projecto
 - **Planks:** fences and hitching rails only halve a bullet's damage.
 - **Lasso:** $400, one throw. **X** catches an enemy within 12 m and drags them towards you for 0.8 s; they cannot shoot.
 - **Duel (warm-up only):** look at another player and press **G**; when they press G back, both are placed face to face with revolver and knife. Shoot after **DRAW!** — either mouse button before that loses, and there is no shopping during a duel.
-- **Gatling guns (town only):** one on the general store, one on the sheriff's office; crate steps in the back alley lead up. **E** mans it: 40 rounds, then 4 s of cooling.
-- **Steam train (town only):** about every 45 s through the north back alley, announced by its whistle 3 s ahead. It stops bullets and runs over whoever stands on the rails.
+- **Gatling guns (town only):** four, on the roofs of the blocks beside the middle lane (General Store, Sheriff, Stables, Blacksmith); crate steps in the side lanes lead up. **E** mans it: 40 rounds, then 4 s of cooling.
+- **Steam train (town only):** it runs on a timetable tied to the round: the first time 25 s after the round goes live, then every 30 s, alternately west to east and east to west, out of one tunnel and into the other, straight through the Bank, the Crossing and the Depot. The signal lamp on the tower in the Crossing turns red 8 s ahead and the whistle sounds 4 s ahead. It stops bullets and runs over whoever stands on the rails, so travelling between the sites gets hard.
 - **Horses:** saddled and waiting near both camps. **E** mounts: much faster, a higher jump, and you sit higher. E again gets off and leaves the horse where it stands. A saddle is no shooting rest, a gallop into an enemy does 40 damage, and a horse stops bullets like a crate. A doorway too low for a rider puts you back on your feet; planting and defusing are done on foot. A new round puts the horses back.
 - **Cigarette:** **Z** lights one and your cowboy says "Erstma eene rooochen" (your team hears it). It steadies your hand for 6 s, once every 20 s. Next to a horse, the horse gets it.
 - **Nugget Creek:** twice as long and twice as wide as the town, two forts with a Gatling each, a creek you can wade (slowly) or cross on three bridges, and the claim to fight for on the island.
@@ -234,6 +234,7 @@ With something to throw in your hand, a dotted line shows where it flies and a r
 - `npm run test:changed`: only what your changes can affect. It looks at the files that differ from where the branch left `main` (plus new files), picks the unit tests that import them, the smoke match for server or shared code, and the browser stages that exercise them, and prints that plan first. A file no rule knows runs everything. `-- --wip` looks only at what is not committed yet, `-- --since <commit>` at another starting point, `-- --dry-run` prints the plan without running it. The rules are in `tools/test-rules.js`.
 - `npm run test:all`: everything: `npm test`, then the smoke match, then the browser check. Run it before pushing.
 - `npm run smoke`: headless 6-bot full match against a real server.
+- `npm run map:report -- gulch`: how a map measures against the guidelines in `docs/map-design-guidelines.md` (path lengths, ways into the sites, longest lines of sight). `npm run map:balance -- gulch 300` plays that many rounds of bots against bots and prints the win rate and where the dynamite goes; a fair map stays between 35 % and 65 % for each side.
 - `npm run balance` (add `-- --trials 1000`): a shooting range that fires the guns at standing targets and complains if one gun makes another pointless. Run it after changing a weapon.
 - `npm run soak -- 10`: 16 players over real connections for ten minutes; prints bandwidth, the spacing of updates, processor and memory use a minute at a time.
 - `npm run perf` (add `-- low` or `-- high` to pick the graphics chip): frame times and the arrival of server updates with 16 players. Run it before and after changing the graphics.

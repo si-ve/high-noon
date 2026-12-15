@@ -72,7 +72,7 @@ Rules that a computer can check run in `test/map-rules.test.js` for every map th
 | 12 | The train's rails stay clear of every spawn and the horses' starting points |
 | all | Everything is reachable, no spawn is inside a box, the map is closed |
 
-The first run also prints a **map report** (`npm run map:report -- gulch`): path lengths, rotation time, longest sightlines. Judging balance still takes playing it; **the aim is a win rate close to 50% over many rounds**.
+The first run also prints a **map report** (`npm run map:report -- gulch`): path lengths, rotation time, longest sightlines. Judging balance still takes playing it; **the aim is a win rate close to 50% over many rounds**. `npm run map:balance -- gulch 300` plays that many rounds of bots against bots and prints the win rate and the share of plants per site (Dusty Gulch: Outlaws 41% to 47%, the Bank about a third of the plants, the Depot two thirds).
 
 ## Checklist for a new map
 

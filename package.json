@@ -18,7 +18,8 @@
     "perf": "node tools/perf.js",
     "cert": "node tools/make-cert.js",
     "balance": "node tools/balance.js",
-    "map:report": "node tools/map-report.js"
+    "map:report": "node tools/map-report.js",
+    "map:balance": "node tools/map-balance.js"
   },
   "dependencies": {
     "three": "^0.187.0",

@@ -58,13 +58,13 @@ The sketch shows zones, not exact boxes; the table below is the contract and the
 | **A: the Bank** | x -26 to -12, z -8 to 8 | **Site A, indoors.** A hollow hall with the rails running through it end to end. The rails split it into a north wing (Outlaws' door) and a south wing (Lawmen's door); the third opening is the rail archway on the Crossing side. Plant ring radius 5, centre (-19, 0), but **not on the rails**. Close fights: shotgun, bow, dynamite (rule 13). |
 | **B: the Depot** | x 12 to 26, z -8 to 8 | **Site B, outdoors.** A rail yard with the **water tower** (plant under it at (19, 0), radius 6), a loading platform (1 m step) and a parked boxcar on a siding as long cover. Open to the north and south fences, so sightlines are long: rifles and fire bottles. Third opening: the rails toward the Crossing. |
 | **The Crossing** | x -8 to 8, z -8 to 8 | The middle. The rails run through it, with a signal tower (the landmark and the lamp), two wagons and a trough as half cover, a well as full cover. It joins the lanes and both sites. **Whoever holds the Crossing chooses the rotation.** |
-| **The rails** | z = 0, from the west rock to the east rock (x -34 to 34) | The railway through everything. A planted bomb never sits on it, and a player on it dies at a train pass (see below). |
+| **The rails** | z = 0, from the west rock to the east rock (x -26 to 26) | The railway through everything. A planted bomb never sits on it, and a player on it dies at a train pass (see below). |
 | **Rotation** | Site to site | Along your own side's road in front of the buildings (48 m, 9 s), or straight along the rails (lethal at a train pass), or over the Crossing. |
 | **Blacksmith, Stables** | In the lanes' side yards | Full cover that **breaks the lane** at two thirds, and the places the horses start. |
 | **Gatlings** | Saloon and Sheriff roofs, facing the Crossing | A roof with a price: crate steps in the open lane, seen by the other lane. Covers the Crossing but never a site (rule 22). |
 | **Duel marks** | In the Crossing, on both sides of the rails | Warm-up duels happen in the town's centre. |
 
-The rails are the **single long line** of the map (rule 13): about 60 m from rock to rock. It is allowed because it is lethal at pass times, and because the half cover along it (alternating sides) stops anyone from sniping the whole line from a safe spot. The check lists it as an exception.
+The rails are the **single long line** of the map (rule 13): 52 m from rock to rock. It is allowed because it is lethal at pass times, and because the half cover along it (alternating sides) stops anyone from sniping the whole line from a safe spot. The check lists it as an exception.
 
 The count and kinds of boxes stay about as they are now; the enterable buildings keep their lit interiors; the west half of each pair is warm wood and the east cool stone as today, now split across the rails (north warm, south cool): the colour tells whose ground it is (rule 8).
 

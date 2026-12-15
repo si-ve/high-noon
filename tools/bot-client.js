@@ -2,12 +2,15 @@ import WebSocket from 'ws';
 import { yawToward } from '../shared/physics.js';
 import { WEAPONS } from '../shared/weapons.js';
 import { createDecoder } from '../shared/wire.js';
+import { mapById } from '../shared/maps.js';
+import { navFor } from '../server/navmap.js';
 
 export function createBot(url, name) {
   return new Promise((resolve, reject) => {
     const ws = new WebSocket(url.replace(/^http/, 'ws'));
     const bot = { id: null, team: null, last: null, phases: [], events: [], buys: [], send: m => ws.readyState === 1 && ws.send(JSON.stringify(m)), close: () => ws.close(), open: () => ws.readyState === 1, bytes: () => ws._socket?.bytesRead ?? 0, snaps: 0, errors: [], peaceful: false, noDefuse: false };
     const decode = createDecoder();
+    let route = [], routeAt = -1, routeTo = null;                // waypoints to the objective: the town has buildings in the way
     let seq = 0, bought = -1, jumpAt = 0, checkAt = 0, lastPos = null, strafeUntil = 0, side = 1;
     ws.on('error', reject);
     ws.on('open', () => ws.send(JSON.stringify({ t: 'join', name })));
@@ -31,7 +34,10 @@ export function createBot(url, name) {
         const d = Math.hypot(goal.x - me.x, goal.z - me.z);
         if (d <= goal.within) input.use = true;              // arrived: stand still and hold E
         else {
-          input.yaw = yawToward(me.x, me.z, goal.x, goal.z);
+          if (m.time > routeAt || routeTo !== goal.x + ',' + goal.z) { route = navFor(mapById(m.map)).path([me.x, me.z], [goal.x, goal.z]) ?? []; routeAt = m.time + 1.5; routeTo = goal.x + ',' + goal.z; }
+          while (route.length > 1 && Math.hypot(route[0][0] - me.x, route[0][1] - me.z) < 0.6) route.shift();
+          const [wx, wz] = route[0] ?? [goal.x, goal.z];
+          input.yaw = yawToward(me.x, me.z, wx, wz);
           input.keys.f = true;
           if (m.time > checkAt) {                            // stuck on cover: hop and sidestep
             if (lastPos && Math.hypot(me.x - lastPos.x, me.z - lastPos.z) < 0.5) { strafeUntil = m.time + 0.8; side = -side; }
@@ -62,7 +68,7 @@ export function createBot(url, name) {
     function objective(m, me) {
       const b = m.bomb; if (!b) return null;
       if (bot.team === 'outlaws') {
-        if (b.mine) return { x: me.x < 0 ? -4.5 : 4.5, z: me.z < 0 ? -2.5 : 2.5, within: 1 };
+        if (b.mine) return { x: -19, z: -3, within: 1.2 };                   // the Bank, off the rails
         if (b.state === 'dropped') return { x: b.x, z: b.z, within: 0.3 };
       } else if (b.state === 'planted' && !bot.noDefuse) return { x: b.x, z: b.z, within: 1.4 };
       return null;

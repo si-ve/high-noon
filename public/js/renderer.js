@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { buildDecor } from './decor.js';
-import { bakeParts, bakeStatic, brightenInside, lampsOf, part, shadeBases } from './merge.js';
+import { bakeParts, bakeStatic, lampsOf, lightWalls, part, shadeBases } from './merge.js';
 import { art } from './art.js';
 import { surfaceOf } from './surfaces.js';
 import { droppedGun, freeCowboy, makeCowboy, prepareCowboys, setHeld, TEAM_LOOK, walk } from './cowboy.js';
@@ -382,8 +382,7 @@ export function createRenderer(canvas) {
     for (const [group, texture] of groups.values()) {
       bakeStatic(group);
       for (const m of group.children) {
-        brightenInside(m.geometry, map.interiors, 1.9);
-        shadeBases(m.geometry); brightenInside(m.geometry, map.interiors, 1.9);
+        lightWalls(m.geometry, map.interiors);
         m.castShadow = m.receiveShadow = true;
         if (m.material.vertexColors) { m.material.map = fancy ? texture : null; textured.push([m.material, texture]); }
       }

@@ -59,6 +59,10 @@ export function shadeBases(geometry, factor = 0.7) {
   for (let i = 0; i < pos.count; i++) if (pos.getY(i) < 0.05) color.setXYZ(i, color.getX(i) * factor, color.getY(i) * factor, color.getZ(i) * factor);
 }
 
+// What every baked wall gets once: the foot of it darkened, then the rooms people walk into lit up (each only once).
+export const INTERIOR_LIGHT = 1.9;
+export function lightWalls(geometry, rooms) { shadeBases(geometry); brightenInside(geometry, rooms, INTERIOR_LIGHT); }
+
 // Where the lamps are: whatever solid thing on the map gives off light (still water only shimmers).
 export function lampsOf(root) {
   const lamps = [];

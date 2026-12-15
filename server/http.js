@@ -6,6 +6,19 @@ export const isLoopback = addr => addr === '127.0.0.1' || addr === '::1' || addr
 // A request that came through a tunnel or proxy on this machine looks local but is not: those add forwarding headers.
 export const isLocal = req => isLoopback(req.socket.remoteAddress) && !['x-forwarded-for', 'cf-connecting-ip', 'x-real-ip', 'forwarded'].some(h => req.headers[h]);
 
+// A web page open in the host's own browser can send requests to this machine too (a form, or a name that points at 127.0.0.1).
+// So the admin also wants a local name in Host, no foreign Origin, and a JSON body, which a plain cross-site form cannot send.
+const LOCAL_NAMES = new Set(['localhost', '127.0.0.1', '[::1]']);
+export function adminRefusal(req, api) {
+  const host = (req.headers.host ?? '').replace(/:\d+$/, '').toLowerCase();
+  if (!LOCAL_NAMES.has(host)) return [403, 'Admin is only available under localhost'];
+  if (!api) return null;
+  const origin = req.headers.origin;
+  if (origin !== undefined) { try { if (new URL(origin).host.toLowerCase() !== req.headers.host.toLowerCase()) return [403, 'Foreign origin']; } catch { return [403, 'Foreign origin']; } }
+  if (req.method === 'POST' && !/^application\/json\b/i.test(req.headers['content-type'] ?? '')) return [415, 'Send JSON'];
+  return null;
+}
+
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.svg': 'image/svg+xml', '.json': 'application/json', '.mp3': 'audio/mpeg', '.webp': 'image/webp' };
 
 export function createHttpHandler({ game, net, board, rootDir, getPort = () => 0, secure = false }) {
@@ -64,6 +77,8 @@ export function createHttpHandler({ game, net, board, rootDir, getPort = () => 0
       try { pathname = decodeURIComponent(new URL(req.url, 'http://x').pathname); } catch { return send(res, 404, 'Not found', 'text/plain'); }
       const isAdmin = pathname === '/admin' || pathname === '/screen' || pathname.startsWith('/api/admin/');
       if (isAdmin && !isLocal(req)) return send(res, 403, 'Admin is only available on the server machine', 'text/plain');
+      const refusal = isAdmin && adminRefusal(req, pathname.startsWith('/api/admin/'));
+      if (refusal) return send(res, refusal[0], refusal[1], 'text/plain');
       if (pathname === '/') return sendFile(res, path.join(pub, 'index.html'));
       if (pathname === '/admin') return sendFile(res, path.join(pub, 'admin.html'));
       if (pathname === '/screen') return sendFile(res, path.join(pub, 'screen.html'));

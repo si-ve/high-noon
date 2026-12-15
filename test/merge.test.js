@@ -1,6 +1,6 @@
 import { test } from 'node:test'; import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { bakeStatic, brightenInside, mergeColored } from '../public/js/merge.js';
+import { bakeStatic, brightenInside, INTERIOR_LIGHT, lightWalls, mergeColored } from '../public/js/merge.js';
 import { MAP } from '../shared/map.js';
 
 const box = (color, x, extra) => { const m = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial({ color, ...extra })); m.position.x = x; return m; };
@@ -25,4 +25,14 @@ test('surfaces facing into a room are brightened, the outside of the same wall i
   const n = geo.attributes.normal, c = geo.attributes.color;
   for (let i = 0; i < c.count; i++) if (n.getX(i) !== 0) assert.ok(Math.abs(c.getX(i) - before * (n.getX(i) > 0 ? 1.6 : 1)) < 1e-6, `normal ${n.getX(i)} colour ${c.getX(i)}`);
   assert.equal(MAP.interiors.length, 6, 'Saloon, Hotel and the Bank hall, north and south');
+});
+
+test('a wall of a room is lit once: its inside face is exactly INTERIOR_LIGHT brighter, not twice over', () => {
+  const wall = box('#808080', 0); wall.scale.set(1, 3, 12); wall.position.set(-39.5, 1.5, -17); wall.updateMatrixWorld(true);
+  const geo = mergeColored([wall]), before = geo.attributes.color.getX(0);
+  lightWalls(geo, MAP.interiors);
+  const n = geo.attributes.normal, c = geo.attributes.color, p = geo.attributes.position;
+  let checked = 0;
+  for (let i = 0; i < c.count; i++) if (n.getX(i) > 0.5 && p.getY(i) > 0.5) { assert.ok(Math.abs(c.getX(i) / before - INTERIOR_LIGHT) < 1e-6, `inside face is ${(c.getX(i) / before).toFixed(2)} times its colour`); checked++; }
+  assert.ok(checked > 0);
 });

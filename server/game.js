@@ -305,8 +305,8 @@ export class Game {
     if (this.blownKegs.size && this.time >= this.kegsBackAt) this.blownKegs.clear();
   }
   tick(dt = TICK_DT) {
-    if (this.emptyFor !== null) {                       // nobody to play: wait, then give up
-      if ((this.emptyFor += dt) >= ABANDON_GRACE) this.stopMatch();
+    if (this.emptyFor !== null) {                       // nobody to play: wait, then give up (a pause stops that clock too)
+      if (!this.paused && (this.emptyFor += dt) >= ABANDON_GRACE) this.stopMatch();
       return;
     }
     if (this.paused) {                                  // time stands still; inputs are acknowledged and dropped

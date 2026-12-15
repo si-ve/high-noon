@@ -33,3 +33,15 @@ test('a silent player still falls to the ground', () => {
   advance(game, 1.5);
   assert.equal(a.y, 0);
 });
+
+test('a paused match is not given up on while everyone is away, only a running one is', () => {
+  const { game, a, b, c, d } = liveGame();
+  assert.ok(game.setPaused(true).ok ?? true);
+  for (const p of [a, b, c, d]) { p.token = 't' + p.id; game.removePlayer(p.id); }
+  assert.notEqual(game.emptyFor, null, 'the grace period has started');
+  advance(game, 200);                                   // much longer than the grace
+  assert.equal(game.phase !== 'lobby', true, 'the match is still there');
+  game.setPaused(false);
+  advance(game, 200);
+  assert.equal(game.phase, 'lobby', 'after the pause the grace runs out as before');
+});

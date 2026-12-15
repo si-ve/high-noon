@@ -1,6 +1,7 @@
 import { test, after } from 'node:test'; import assert from 'node:assert/strict';
 import WebSocket from 'ws';
 import { startServer, lanUrls } from '../server/index.js';
+import http from 'node:http';
 import { createHttpHandler, isLoopback } from '../server/http.js';
 import { createDecoder } from '../shared/wire.js';
 
@@ -96,4 +97,17 @@ test('snapshots travel compressed and in the short wire format', async () => {
   const decode = createDecoder(), last = raw.map(decode).at(-1);
   assert.ok(last.players.some(p => p.alive !== undefined) && last.map && last.me.weapons.revolver);
   c.ws.close();
+});
+
+test('admin: a web page in the host\'s browser cannot drive it (foreign host, foreign origin, form posts)', async () => {
+  const send = (headers, method = 'POST', path = '/api/admin/pause') => new Promise((resolve, reject) => {
+    const req = http.request({ host: '127.0.0.1', port: srv.port, path, method, headers }, res => { res.resume(); res.on('end', () => resolve(res.statusCode)); });
+    req.on('error', reject); req.end(method === 'POST' ? '{"on":false}' : undefined);
+  });
+  assert.equal(await send({ host: `evil.example:${srv.port}`, 'content-type': 'application/json' }), 403, 'a name that rebinds to this machine');
+  assert.equal(await send({ origin: 'http://evil.example', 'content-type': 'application/json' }), 403, 'a page from elsewhere');
+  assert.equal(await send({ 'content-type': 'text/plain' }), 415, 'a form post');
+  assert.equal(await send({ host: `evil.example:${srv.port}` }, 'GET', '/admin'), 403, 'the admin page itself');
+  assert.equal(await send({ origin: `http://127.0.0.1:${srv.port}`, 'content-type': 'application/json' }), 200, 'the admin page\'s own request');
+  assert.equal(await send({ host: `localhost:${srv.port}`, 'content-type': 'application/json' }), 200, 'by the name localhost');
 });

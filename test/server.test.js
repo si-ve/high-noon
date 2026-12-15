@@ -26,6 +26,11 @@ test('static: / has importmap, three module served as javascript', async () => {
   const r = await fetch(base + '/'); assert.equal(r.status, 200); assert.match(await r.text(), /importmap/);
   const t = await fetch(base + '/vendor/three/three.module.js'); assert.equal(t.status, 200); assert.match(t.headers.get('content-type'), /javascript/);
 });
+test('static: the home screen icon the page links to is really served', async () => {
+  for (const [file, type] of [['/icon.png', 'image/png'], ['/icon.svg', 'image/svg+xml']]) {
+    const r = await fetch(base + file); assert.equal(r.status, 200, file); assert.equal(r.headers.get('content-type'), type);
+  }
+});
 test('static: /shared works, traversal is blocked', async () => {
   assert.equal((await fetch(base + '/shared/physics.js')).status, 200);
   assert.equal((await fetch(base + '/js/..%2f..%2fpackage.json')).status, 404);

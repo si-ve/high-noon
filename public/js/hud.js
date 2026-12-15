@@ -46,7 +46,7 @@ export function createHud({ say = text => text } = {}) {
     const key = v.alive ? Object.keys(v.weapons).join() + v.current : '';
     if (key === weaponKey) return; weaponKey = key;
     const items = v.alive ? Object.keys(v.weapons).map(id => WEAPONS[id]).sort((a, b) => a.slot - b.slot).map(w => {
-      const d = document.createElement('div'); d.textContent = `${w.slot}  ${w.name}`; d.dataset.slot = w.slot; if (w.id === v.current) d.className = 'current'; return d;
+      const d = document.createElement('div'); d.textContent = `${w.slot}  ${(document.body.classList.contains('touch') && w.short) || w.name}`; d.dataset.slot = w.slot; if (w.id === v.current) d.className = 'current'; return d;
     }) : [];
     $('weapons').replaceChildren(...items);
   }

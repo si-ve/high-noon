@@ -50,8 +50,8 @@ async function newPage(name) {
 }
 
 // A phone: small, held sideways, dense pixels, and a finger for a pointer.
-async function newPhone(name, path = '/?debug=1&quality=medium') {
-  const context = await browser.newContext({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true });
+async function newPhone(name, path = '/?debug=1&quality=medium', options = {}) {
+  const context = await browser.newContext({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true, ...options });
   const page = await context.newPage();
   page.on('console', m => { if (m.type() === 'error') errors.push(`${name} console: ${m.text()}`); });
   page.on('pageerror', e => errors.push(`${name} pageerror: ${e.message}`));

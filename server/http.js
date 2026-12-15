@@ -67,6 +67,7 @@ export function createHttpHandler({ game, net, board, rootDir, getPort = () => 0
       if (pathname === '/admin') return sendFile(res, path.join(pub, 'admin.html'));
       if (pathname === '/screen') return sendFile(res, path.join(pub, 'screen.html'));
       if (pathname === '/check') return sendFile(res, path.join(pub, 'check.html'));
+      if (pathname === '/icon.png' || pathname === '/icon.svg') return sendFile(res, path.join(pub, pathname.slice(1)));
       if (pathname === '/api/ping') { res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }); return void res.end('{"ok":true}'); }      // for /check to time
       if (pathname.startsWith('/api/admin/')) return void admin(req, res, pathname.slice('/api/admin/'.length)).catch(() => send(res, 500, 'error', 'text/plain'));
       for (const [prefix, dir] of mounts) {

@@ -6,6 +6,10 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#1b120c">
+<meta name="apple-mobile-web-app-title" content="High Noon">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="apple-touch-icon" href="/icon.png">
+<link rel="icon" href="/icon.svg">
 <title>High Noon</title>
 <link rel="stylesheet" href="/css/style.css">
 <link rel="stylesheet" href="/css/touch.css">
@@ -23,6 +27,7 @@
     <input id="name" maxlength="16" placeholder="Your name" autocomplete="off" autofocus>
     <div id="look"></div>
     <button id="join-btn">Ride in</button>
+    <div id="homescreen" hidden>&#128242; For the full screen: tap <b>Share</b>, then <b>Add to Home Screen</b>, and play from there.</div>
     <div id="join-error"></div>
     <div id="howto">
       <b>How to play</b><br>
@@ -36,9 +41,9 @@
 </div>
 
 <div id="hud" hidden>
+  <div id="scope" hidden></div>
   <div id="touch"></div>
   <div id="damage"></div>
-  <div id="scope" hidden></div>
   <div id="hitdir"><span></span></div>
   <canvas id="minimap" width="200" height="150"></canvas>
   <div id="team-badge"></div>

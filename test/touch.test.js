@@ -1,5 +1,6 @@
 import { test } from 'node:test'; import assert from 'node:assert/strict';
-import { aimFriction, isTouchMode, runLocks, stickKeys, touchText } from '../public/js/touch.js';
+import { aimFriction, isTouchMode, needsHomeScreen, runLocks, stickKeys, touchText } from '../public/js/touch.js';
+import { readFileSync } from 'node:fs';
 import { TIPS, TOUCH_TIPS } from '../public/js/tips.js';
 import { guideContent } from '../public/js/calls.js';
 
@@ -74,4 +75,20 @@ test('the trail guide on a phone explains the same features with buttons', () =>
   for (const [name, text] of [...phone.features, ...phone.keys]) assert.doesNotMatch(text, KEYS, `${name}: ${text}`);
   for (const [name] of phone.keys) assert.doesNotMatch(name, KEYS, name);
   assert.match(desk.keys.map(k => k[0]).join(' '), /WASD/, 'a laptop still sees its keys');
+});
+
+const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1';
+test('only an iPhone in a browser is told to use the home screen: elsewhere a page can fill the screen by itself', () => {
+  assert.equal(needsHomeScreen(IPHONE, false), true);
+  assert.equal(needsHomeScreen(IPHONE, true), false, 'opened from the home screen there are no bars');
+  assert.equal(needsHomeScreen('Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0 Mobile Safari/537.36', false), false);
+  assert.equal(needsHomeScreen('Mozilla/5.0 (iPad; CPU OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1', false), false);
+});
+
+test('the home screen gets its own icon, 180 points square', () => {
+  const page = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
+  assert.match(page, /<link rel="apple-touch-icon" href="\/icon\.png">/);
+  const png = readFileSync(new URL('../public/icon.png', import.meta.url));
+  assert.equal(png.subarray(1, 4).toString(), 'PNG');
+  assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [180, 180]);
 });

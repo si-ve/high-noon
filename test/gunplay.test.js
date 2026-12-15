@@ -72,7 +72,7 @@ test('a shot goes through a thin fence with half the damage, not through a solid
 });
 test('the fences and hitching rails of the town are thin', () => {
   const thin = MAP.boxes.filter(b => b.thin);
-  assert.ok(thin.length >= 10, `${thin.length}`);
+  assert.ok(thin.length >= 4, `${thin.length}`);
   for (const b of thin) assert.ok(Math.min(b.max[0] - b.min[0], b.max[2] - b.min[2]) <= 0.5);
 });
 

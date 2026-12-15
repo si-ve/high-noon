@@ -19,10 +19,10 @@ test('plain coloured boxes are baked into one mesh that keeps their places and c
 });
 
 test('surfaces facing into a room are brightened, the outside of the same wall is not', () => {
-  const wall = box('#808080', 0); wall.scale.set(1, 3, 12); wall.position.set(-25.5, 1.5, -17); wall.updateMatrixWorld(true);   // saloon side wall
+  const wall = box('#808080', 0); wall.scale.set(1, 3, 12); wall.position.set(-39.5, 1.5, -17); wall.updateMatrixWorld(true);   // the Saloon's outer wall
   const geo = mergeColored([wall]), before = geo.attributes.color.getX(0);
   brightenInside(geo, MAP.interiors, 1.6);
   const n = geo.attributes.normal, c = geo.attributes.color;
   for (let i = 0; i < c.count; i++) if (n.getX(i) !== 0) assert.ok(Math.abs(c.getX(i) - before * (n.getX(i) > 0 ? 1.6 : 1)) < 1e-6, `normal ${n.getX(i)} colour ${c.getX(i)}`);
-  assert.equal(MAP.interiors.length, 4);
+  assert.equal(MAP.interiors.length, 6, 'Saloon, Hotel and the Bank hall, north and south');
 });

@@ -32,7 +32,7 @@ The rules come from competitive-shooter level design (Counter-Strike above all) 
 12. **A timed hazard (the train) is part of the layout.** It must be learnable: a fixed schedule, a warning you can hear and see, and a clear rule for what it does to each route.
 
 ### 4. Sightlines
-13. **Vary them by area**: close rooms (up to 10 m), mid-range yards (12 to 20 m), one long lane (about 30 m) that rewards rifles, plus the rails where a map has them.
+13. **Vary them by area**: close rooms (up to 10 m), mid-range yards (12 to 20 m), and a few long lines (32 to 52 m) that reward rifles. Long lines are rare: under 1% of all lines of sight from all standing places. Along the rails (up to 56 m) it is allowed, because they are deadly at train time.
 14. **Break every long line** with something at about two thirds of its length, so that the lane is two fights and not a shooting gallery.
 15. **Give every landmark at least two sightlines** from different places, so it can be taken from more than one side.
 16. **No blind T-junctions.** Round corners where a line should stay open (an angled wall or a cut corner); a hard corner only where a surprise is wanted.
@@ -66,7 +66,7 @@ Rules that a computer can check run in `test/map-rules.test.js` for every map th
 | 6 | The two spawn groups have the same path length to every site (nav search) |
 | 4 | Flood fill from each site finds exactly three openings |
 | 9, 10 | Path lengths are inside the bands above |
-| 13, 14 | Longest straight line of sight: at most 32 m, except along the rails (56 m) |
+| 13, 14 | Longest straight line of sight at most 52 m (56 m along the rails), and under 1% of all lines longer than 32 m |
 | 17 | No sight between spawn centres, and no sight from any spawn point down a lane |
 | 23 | No drop above 2.5 m, no step above 1 m on the walkable route |
 | 12 | The train's rails stay clear of every spawn and the horses' starting points |

@@ -72,7 +72,7 @@ test('a kill by powder keg is credited to whoever shot it, but never for hurting
   send(g, a, { fire: true, pitch: -0.2 });
   assert.equal(a.kills, 1); assert.ok(g.events.some(e => e.type === 'kill' && e.victim === c.id && e.killer === null && e.weapon === 'keg'));
 });
-test('the town has six kegs, mirrored left and right', () => {
+test('the town has six kegs, mirrored north and south', () => {
   const kegs = MAP.boxes.filter(b => b.kind === 'keg'); assert.equal(kegs.length, 6);
-  for (const k of kegs) assert.ok(kegs.some(o => o.min[0] === -k.max[0] && o.min[2] === k.min[2]));
+  for (const k of kegs) assert.ok(kegs.some(o => o.min[0] === k.min[0] && o.min[2] === -k.max[2]));
 });

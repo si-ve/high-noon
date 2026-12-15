@@ -1,6 +1,7 @@
 import { test } from 'node:test'; import assert from 'node:assert/strict';
 import { prompts } from '../public/js/prompts.js';
 import { MAP } from '../shared/map.js';
+import { sitesOf } from '../shared/sites.js';
 
 const gun = MAP.gatlings[0];
 const view = (over = {}, me = {}) => ({
@@ -14,7 +15,7 @@ test('nothing to do: no prompt and no button', () => {
   const r = prompts(view({ body: at(30, 0, 20) })); assert.equal(r.prompt, ''); assert.equal(r.use, '');
 });
 test('the carrier in the ring may plant', () => {
-  const r = prompts(view({ bomb: { state: 'carried', mine: true, progress: 0 }, body: at(MAP.site.x, 0, MAP.site.z) }));
+  const r = prompts(view({ bomb: { state: 'carried', mine: true, progress: 0 }, body: at(sitesOf(MAP)[0].x, 0, sitesOf(MAP)[0].z - 3) }));
   assert.equal(r.prompt, 'Hold E to plant (stand still)'); assert.equal(r.use, 'Plant'); assert.match(r.objective, /carry the dynamite/);
 });
 test('a lawman at the planted dynamite may defuse', () => {
@@ -35,5 +36,5 @@ test('mounted: get off the horse, leave the Gatling', () => {
   assert.equal(manned.use, 'Leave'); assert.equal(manned.prompt, 'Gatling: 12 rounds · E: leave it');
 });
 test('the dead have no button', () => {
-  assert.equal(prompts(view({ bomb: { state: 'carried', mine: true, progress: 0 }, body: at(MAP.site.x, 0, MAP.site.z) }, { alive: false, riding: true })).use, '');
+  assert.equal(prompts(view({ bomb: { state: 'carried', mine: true, progress: 0 }, body: at(sitesOf(MAP)[0].x, 0, sitesOf(MAP)[0].z - 3) }, { alive: false, riding: true })).use, '');
 });

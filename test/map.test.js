@@ -10,8 +10,8 @@ test('boxes are well-formed (min < max on every axis)', () => {
 });
 test('8 spawns per team on the correct side, y = 0', () => {
   assert.equal(MAP.spawns.outlaws.length, 8); assert.equal(MAP.spawns.lawmen.length, 8);
-  for (const s of MAP.spawns.outlaws) { assert.ok(s[0] < -25); assert.equal(s[1], 0); }
-  for (const s of MAP.spawns.lawmen) { assert.ok(s[0] > 25); assert.equal(s[1], 0); }
+  for (const s of MAP.spawns.outlaws) { assert.ok(s[2] < -20); assert.equal(s[1], 0); }
+  for (const s of MAP.spawns.lawmen) { assert.ok(s[2] > 20); assert.equal(s[1], 0); }
 });
 test('no spawn overlaps a box', () => {
   for (const s of [...MAP.spawns.outlaws, ...MAP.spawns.lawmen]) {
@@ -35,7 +35,9 @@ test('spawns are connected (1 m grid flood fill)', () => {
       seen.add(ni + ',' + nj); q.push([ni, nj]);
     }
   }
-  for (const s of MAP.spawns.lawmen) { const [i, j] = cell(s); assert.ok(seen.has(i + ',' + j), 'unreachable ' + s); }
+  // a spawn may stand beside a box, so its own 1 m cell can be blocked: any cell next to it counts
+  const near = ([i, j]) => [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]].some(([di, dj]) => seen.has((i + di) + ',' + (j + dj)));
+  for (const s of MAP.spawns.lawmen) assert.ok(near(cell(s)), 'unreachable ' + s);
   assert.ok(seen.size > 1500, 'reachable cells ' + seen.size);
 });
 test('no line of sight between spawn centroids at eye height', () => {

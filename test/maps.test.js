@@ -5,6 +5,7 @@ import { materialAt } from '../public/js/soundscape.js';
 import { inWater, movePlayer, overlapsAny, playerAabb } from '../shared/physics.js';
 import { rayWorld } from '../shared/raycast.js';
 import { MAPS, mapById } from '../shared/maps.js';
+import { sitesOf } from '../shared/sites.js';
 import { advance, FAST } from './helpers.js';
 
 const clear = (map, x, z) => { const a = playerAabb(x, 0, z); return !overlapsAny(a.min, a.max, map.boxes); };
@@ -24,7 +25,7 @@ for (const [id, map] of Object.entries(MAPS)) {
       assert.equal(map.spawns[team].length, 8);
       for (const [x, , z] of map.spawns[team]) { assert.ok(clear(map, x, z), `${x},${z}`); assert.ok(nav.path([first[0], first[2]], [x, z]), `unreachable ${x},${z}`); }
     }
-    assert.ok(nav.path([first[0], first[2]], [map.site.x, map.site.z - map.site.radius * 0.55]), 'site');
+    for (const s of sitesOf(map)) assert.ok(nav.path([first[0], first[2]], [s.x, s.z - s.radius * 0.55]), `site ${s.id}`);
     // The town has always had one long lane along the street's edge; the mine has no line from spawn to spawn at all.
     const middle = list => [[list.reduce((s, p) => s + p[0], 0) / list.length, 0, list.reduce((s, p) => s + p[2], 0) / list.length]];
     const [from, to] = id === 'gulch' ? [middle(map.spawns.outlaws), middle(map.spawns.lawmen)] : [map.spawns.outlaws, map.spawns.lawmen];

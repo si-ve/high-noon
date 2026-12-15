@@ -8,5 +8,5 @@ console.log(`${map.name} [${map.id}]  rules: ${map.rules ? 'yes' : 'not checked'
 for (const team of ['outlaws', 'lawmen']) for (const s of sites) { const d = walkLength(map, spawnCentre(map, team), [s.x, s.z]); console.log(`  ${team} spawn -> ${s.name}: ${f(d)}${secs(d)}`); }
 if (sites.length > 1) { const d = walkLength(map, [sites[0].x, sites[0].z], [sites[1].x, sites[1].z]); console.log(`  ${sites[0].name} <-> ${sites[1].name}: ${f(d)}${secs(d)}`); }
 for (const s of sites) console.log(`  ways into ${s.name}: ${openings(map, s)}`);
-const line = longestLine(map); console.log(`  longest line: ${f(line.max)} from x ${line.at?.[0]}, z ${line.at?.[1]}, heading ${line.at?.[2]} deg; along the rails: ${f(line.rails)}`);
+const line = longestLine(map); console.log(`  longest line: ${f(line.max)} from x ${line.at?.[0]}, z ${line.at?.[1]}, heading ${line.at?.[2]} deg; along the rails: ${f(line.rails)}; lines over 32 m: ${(line.longShare * 100).toFixed(2)}%`);
 const [a, b] = ['outlaws', 'lawmen'].map(t => spawnCentre(map, t)); console.log(`  spawns see each other: ${seesEachOther(map, a, b) ? 'YES' : 'no'}`);

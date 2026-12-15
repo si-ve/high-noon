@@ -146,9 +146,9 @@ test('a computer player steps off the rails when the whistle blows', () => {
   assert.ok(bot.z - 0.4 > LINE.z + LINE.halfWidth, `still on the rails at z ${bot.z}`);
   assert.equal(bot.alive, true);
 });
-test('the rails of Dusty Gulch are clear of crates and kegs', () => {
-  const { z, halfWidth } = MAP.train;
-  const inTheWay = MAP.boxes.filter(b => b.kind !== 'wall' && b.max[2] > z - halfWidth && b.min[2] < z + halfWidth);
+test('the rails of Dusty Gulch are clear of crates and kegs, from rock to rock', () => {
+  const { z, halfWidth, height, span } = MAP.train;
+  const inTheWay = MAP.boxes.filter(b => b.min[1] < height && b.max[0] > span[0] && b.min[0] < span[1] && b.max[2] > z - halfWidth && b.min[2] < z + halfWidth);
   assert.deepEqual(inTheWay, []);
 });
 
@@ -188,12 +188,12 @@ test('a Gatling is free again when its gunner dies or the round starts over', ()
 });
 test('crate steps lead up to both Gatling roofs', () => {
   for (const gun of MAP.gatlings) {
-    const side = Math.sign(gun.x), climber = { x: side * 10.6, y: 0, z: -22.6, vx: 0, vy: 0, vz: 0, onGround: true };
+    const side = Math.sign(gun.x), climber = { x: side * 19, y: 0, z: Math.sign(gun.z) * 20.4, vx: 0, vy: 0, vz: 0, onGround: true };
     const hop = yaw => movePlayer(climber, { f: true, j: climber.onGround }, yaw, 1 / 30, MAP.boxes);
     // Along the steps towards the middle of town until standing on the highest, then over the edge onto the roof.
     for (let i = 0; i < 90 && !(climber.onGround && climber.y === 3); i++) hop(side < 0 ? -Math.PI / 2 : Math.PI / 2);
     assert.equal(climber.y, 3, `side ${side}: on the steps at ${climber.x.toFixed(1)}, height ${climber.y}`);
-    for (let i = 0; i < 25; i++) hop(Math.PI);
+    for (let i = 0; i < 25; i++) hop(side < 0 ? -Math.PI / 2 : Math.PI / 2);
     for (let i = 0; i < 40; i++) movePlayer(climber, {}, 0, 1 / 30, MAP.boxes);     // land
     assert.equal(climber.y, gun.y, `side ${side}: reached ${climber.y} at ${climber.x.toFixed(1)},${climber.z.toFixed(1)}`);
   }

@@ -2,6 +2,7 @@
 import fs from 'node:fs';
 import { chromium } from 'playwright';
 import { startServer } from '../server/index.js';
+import { renderArgs, selectStages } from './browser-options.js';
 
 const OUT = 'test-output';
 fs.mkdirSync(OUT, { recursive: true });
@@ -24,14 +25,16 @@ const st = page => page.evaluate(() => new Promise(resolve => {
   setTimeout(read, 5000);                        // a page that draws nothing (hidden) still answers
   requestAnimationFrame(() => requestAnimationFrame(read));
 }));
-// Silent unless asked: nobody wants a saloon piano in a meeting. --sound turns the speakers on, --only a,b picks stages.
+// Silent unless asked: nobody wants a saloon piano in a meeting. --sound turns the speakers on, --only a,b picks stages
+// (with the stages they need). The graphics chip draws on Windows; --software (or CHECK_RENDER=software) draws in software.
 const SOUND = process.argv.includes('--sound');
+const SOFTWARE = process.argv.includes('--software') || process.env.CHECK_RENDER === 'software';
 const only = process.argv.find((a, i) => process.argv[i - 1] === '--only')?.split(',');
 
 const srv = await startServer({ port: 0, host: '127.0.0.1', log: () => {}, config: { freezeTime: 3, roundTime: 60, roundsToWin: 2 } });
 const url = `http://127.0.0.1:${srv.port}`;
 const admin = async (path, body) => (await fetch(`${url}/api/admin/${path}`, body === undefined ? {} : { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })).json();
-const browser = await chromium.launch({ headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--use-gl=angle', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required', ...(SOUND ? [] : ['--mute-audio'])] });
+const browser = await chromium.launch({ headless: true, args: [...renderArgs(process.platform, SOFTWARE), '--autoplay-policy=no-user-gesture-required', ...(SOUND ? [] : ['--mute-audio'])] });
 if (!SOUND) {                                     // the announcer speaks through the system, which muting does not reach
   const open = browser.newContext.bind(browser);
   browser.newContext = async options => {
@@ -83,9 +86,7 @@ try {
   for (const mod of ['./browser-stages.js', './phone-stages.js']) {
     try { const m = await import(mod); stages.push(...m.stages(ctx)); } catch (e) { if (e.code !== 'ERR_MODULE_NOT_FOUND') throw e; }
   }
-  const unknown = (only ?? []).filter(n => !stages.some(([name]) => name === n));
-  check(!unknown.length, `no such stage: ${unknown}; there are: ${stages.map(([n]) => n).join(', ')}`);
-  for (const [name, fn] of stages.filter(([n]) => !only || n === 'join' || only.includes(n))) {
+  for (const [name, fn] of selectStages(stages, only)) {
     stage = name; await fn(); console.log('  stage ok:', name);
   }
   stage = 'console-errors';

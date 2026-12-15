@@ -8,6 +8,7 @@ import { createDecoder } from '../shared/wire.js';
 const srv = await startServer({ port: 0, host: '127.0.0.1', config: { freezeTime: 0.2, roundTime: 30 }, log: () => {} });
 after(() => srv.close());
 const base = `http://127.0.0.1:${srv.port}`;
+import { waitFor } from './wait.js';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 function client() {
   return new Promise((resolve, reject) => {
@@ -60,14 +61,14 @@ test('garbage and 5 KB messages are ignored; client still receives snaps', async
 test('input before join is ignored; join afterwards works', async () => {
   const c = await client(); c.ws.send(JSON.stringify({ t: 'input', seq: 1, keys: { f: true }, yaw: 0, pitch: 0 })); c.ws.send(JSON.stringify({ t: 'buy', item: 'rifle' }));
   await sleep(150); assert.equal(c.msgs.length, 0);
-  c.ws.send(JSON.stringify({ t: 'join', name: 'Late' })); await sleep(200); assert.equal(c.of('welcome').length, 1); c.ws.close();
+  c.ws.send(JSON.stringify({ t: 'join', name: 'Late' })); await waitFor(() => c.of('welcome').length, { what: 'the welcome' }); assert.equal(c.of('welcome').length, 1); c.ws.close();
 });
 test('admin: start match → freeze; buy works; kick closes socket; leaving removes player', async () => {
-  const c = await client(); c.ws.send(JSON.stringify({ t: 'join', name: 'K' })); await sleep(100);
+  const c = await client(); c.ws.send(JSON.stringify({ t: 'join', name: 'K' })); await waitFor(() => c.of('welcome').length, { what: 'the welcome' });
   let st = await (await fetch(base + '/api/admin/state')).json(); assert.equal(st.phase, 'lobby');
   assert.equal((await post('/api/admin/config', { roundsToWin: 3 })).ok, true);
-  assert.equal((await post('/api/admin/start')).ok, true); await sleep(60);
-  c.ws.send(JSON.stringify({ t: 'buy', item: 'dynamite' })); await sleep(60);
+  assert.equal((await post('/api/admin/start')).ok, true);
+  c.ws.send(JSON.stringify({ t: 'buy', item: 'dynamite' })); await waitFor(() => c.of('buyResult').length, { what: 'the buy answer' });
   assert.equal(c.of('buyResult')[0].ok, true);
   st = await (await fetch(base + '/api/admin/state')).json(); assert.equal(st.roundsToWin, 3); assert.ok(st.players.length >= 1);
   const me = st.players.find(p => p.name === 'K'); assert.equal((await post('/api/admin/kick', { id: me.id })).ok, true);
@@ -75,8 +76,9 @@ test('admin: start match → freeze; buy works; kick closes socket; leaving remo
   await post('/api/admin/stop');
 });
 test('closing the socket removes the player', async () => {
-  const c = await client(); c.ws.send(JSON.stringify({ t: 'join', name: 'Bye' })); await sleep(100);
-  c.ws.close(); await sleep(150); const st = await (await fetch(base + '/api/admin/state')).json(); assert.equal(st.players.find(p => p.name === 'Bye'), undefined);
+  const c = await client(); c.ws.send(JSON.stringify({ t: 'join', name: 'Bye' })); await waitFor(() => c.of('welcome').length, { what: 'the welcome' });
+  c.ws.close();
+  await waitFor(async () => !(await (await fetch(base + '/api/admin/state')).json()).players.some(p => p.name === 'Bye'), { what: 'the player to be removed' });
 });
 test('lanUrls returns http URLs with port', () => { for (const u of lanUrls(3000)) assert.match(u, /^http:\/\/\d+\.\d+\.\d+\.\d+:3000$/); });
 test('static: the painted art is served as images and cannot be escaped from', async () => {
@@ -89,7 +91,7 @@ test('static: music is served as audio', async () => {
   assert.equal((await fetch(base + '/music/..%2f..%2fpackage.json')).status, 404);
 });
 test('snapshots travel compressed and in the short wire format', async () => {
-  const c = await client(); c.ws.send(JSON.stringify({ t: 'join', name: 'Wire' })); await sleep(400);
+  const c = await client(); c.ws.send(JSON.stringify({ t: 'join', name: 'Wire' })); await waitFor(() => c.of('snap').length > 3, { what: 'a few snapshots' });
   assert.match(String(c.ws.extensions), /permessage-deflate/);
   const raw = c.of('snap'); assert.ok(raw.length > 3);
   assert.ok(Array.isArray(raw[0].P) && raw[0].players === undefined, 'players as rows');
@@ -114,13 +116,13 @@ test('admin: a web page in the host\'s browser cannot drive it (foreign host, fo
 
 test('kick: the player is sent away with a reason, loses their place, and cannot come straight back', async () => {
   const c = await client(); c.ws.send(JSON.stringify({ t: 'join', name: 'Rowdy', token: 'kick-me-1' }));
-  await sleep(150);
+  await waitFor(() => c.of('welcome').length, { what: 'the welcome' });
   const id = c.of('welcome')[0].id;
   const closed = new Promise(r => c.ws.on('close', code => r(code)));
   assert.equal((await post('/api/admin/kick', { id })).ok, true);
   assert.equal(await closed, 4000);
   const again = await client(); again.ws.send(JSON.stringify({ t: 'join', name: 'Rowdy', token: 'kick-me-1' }));
-  await sleep(150);
+  await waitFor(() => again.of('reject').length, { what: 'the refusal' });
   assert.equal(again.of('reject')[0]?.reason, 'kicked');
   await post('/api/admin/stop', {}); again.ws.close();
 });

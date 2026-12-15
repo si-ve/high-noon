@@ -31,9 +31,11 @@ export function stages(ctx) {
     ['host-move', async () => {
       const a = await st(A), b = await st(B), button = () => A.evaluate(() => document.getElementById('team-switch').textContent);
       const name = t => t === 'outlaws' ? 'Outlaws' : 'Lawmen';
-      ctx.game.moveToTeam(a.id, b.team); await sleep(500);
+      ctx.game.moveToTeam(a.id, b.team);
+      await until(async () => (await st(A)).team === b.team && (await button()).includes(name(a.team)), 5000, 'the button to offer the old team after a host move');
       check((await button()).includes(name(a.team)), 'after a host move the button must offer the old team, got: ' + await button());
-      ctx.game.moveToTeam(a.id, a.team); await sleep(500);
+      ctx.game.moveToTeam(a.id, a.team);
+      await until(async () => (await st(A)).team === a.team, 5000, 'the move back');
     }],
     ['buy', async () => {
       check((await admin('start', {})).ok, 'start match');

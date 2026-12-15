@@ -3,3 +3,5 @@ node_modules/
 test-output/
 .worktrees/
 data/
+art/incoming/
+art/candidates/

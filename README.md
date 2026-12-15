@@ -240,6 +240,12 @@ With something to throw in your hand, a dotted line shows where it flies and a r
 - `npm run perf` (add `-- low` or `-- high` to pick the graphics chip): frame times and the arrival of server updates with 16 players. Run it before and after changing the graphics.
 - `npm run check:browser`: real Chromium pages play through the features, the big screen included; screenshots land in `test-output/` (needs `npx playwright install chromium` once). It is silent; add `-- --sound` to hear it, or `-- --only western,hosting` to run single stages (with the stages they need). On Windows it draws with the graphics chip, which is several times faster; `-- --software` draws in software instead.
 
+### Art from image generators
+
+The game draws everything in the browser; pictures are an optional extra on top (surface textures, a mountain horizon, metal and wood for the guns), kept under 3 MB all together. Friends with an image generator can help: see [art/CONTRIBUTING.md](art/CONTRIBUTING.md) for how, [art/STATUS.md](art/STATUS.md) for what is still open and [art/PROMPTS.md](art/PROMPTS.md) for the prompts. `art/specs.js` is the one list they all come from.
+
+`npm run art` takes the pictures in `art/incoming/` (or `-- --from <folder>`, `-- --source "ChatGPT"` records the generator), crops and scales them, flattens the light, makes tiles repeat, cuts out the green, shrinks them to the budget and writes WebP files and `manifest.json` to `public/art/`, plus a contact sheet in `test-output/art-sheet.png` to look at. `npm run art:docs` rewrites the prompt pack and the status board. AI-made pictures are probably not protected by copyright, and the repository is public, so anyone may reuse them.
+
 ## Playtest checklist (do this with 2+ real devices)
 
 - [ ] Two or more devices join via the printed address.

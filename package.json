@@ -19,7 +19,9 @@
     "cert": "node tools/make-cert.js",
     "balance": "node tools/balance.js",
     "map:report": "node tools/map-report.js",
-    "map:balance": "node tools/map-balance.js"
+    "map:balance": "node tools/map-balance.js",
+    "art": "node tools/ingest-art.js",
+    "art:docs": "node tools/art-prompts.js"
   },
   "dependencies": {
     "three": "^0.187.0",

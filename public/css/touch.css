@@ -91,9 +91,14 @@ body.touch #hud #poster { top: 86px; right: auto; left: calc(env(safe-area-inset
 
 /* windows: tappable, and scrolling inside themselves */
 body.touch #hud :is(#buymenu, #shouts, #scoreboard, #settings, #endscreen, #guide, #netwarn) { pointer-events: auto; touch-action: pan-y; }
-body.touch #hud #buymenu { left: 50%; top: 50%; transform: translate(-50%, -50%); min-width: 300px; font-size: 14px; line-height: 1.2; max-height: 94vh; overflow-y: auto; padding: 8px 12px; }
-body.touch #hud #buymenu .item { padding: 5px 4px; border-bottom: 1px solid #8884; }
-body.touch #hud #buymenu h3 { margin: 0 0 4px; font-size: 12px; }
+body.touch #hud #buymenu { width: 98vw; max-height: 96vh; padding: 6px 8px; }
+body.touch #hud #buymenu .heading { font-size: 14px; letter-spacing: 2px; } body.touch #hud #buymenu .purse { font-size: 12px; }
+body.touch #hud #buymenu .shelves { gap: 4px; margin-top: 4px; }
+body.touch #hud #buymenu .shelf-name { font-size: 9px; letter-spacing: 1px; }
+body.touch #hud #buymenu .item { margin-top: 3px; padding: 4px 4px; }
+body.touch #hud #buymenu .head { font-size: 11px; flex-wrap: wrap; gap: 0 4px; } body.touch #hud #buymenu .price { font-size: 11px; }
+body.touch #hud #buymenu :is(.key, .blurb, .bars, .hint, .cost) { display: none; }
+body.touch #hud #buymenu .foot { justify-content: flex-end; margin-top: 4px; }
 body.touch #hud #shouts { left: 50%; top: 50%; transform: translate(-50%, -50%); font-size: 16px; white-space: nowrap; }
 body.touch #hud #shouts div { padding: 6px 18px; }
 body.touch #hud #settings { min-width: 0; width: min(420px, 92vw); max-height: 94vh; padding: 10px 16px; font-size: 14px; }

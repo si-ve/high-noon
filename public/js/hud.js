@@ -1,5 +1,6 @@
 import { TEAM_NAMES } from '../../shared/constants.js';
 import { WEAPONS } from '../../shared/weapons.js';
+import { ammoStyle } from './logic.js';
 
 const $ = id => document.getElementById(id);
 const fmtTime = s => `${Math.floor(Math.ceil(s) / 60)}:${String(Math.ceil(s) % 60).padStart(2, '0')}`;
@@ -24,11 +25,11 @@ export function createHud({ say = text => text } = {}) {
     const w = WEAPONS[v.current], st = v.weapons[v.current], show = v.alive && w?.kind === 'hitscan' && st;
     const key = show ? `${v.current}:${st.mag}` : '';
     if (key === ammoKey) return; ammoKey = key;
-    const root = $('cylinder'); root.className = show ? v.current : ''; root.replaceChildren();
+    const root = $('cylinder'), style = show ? ammoStyle(v.current) : ''; root.className = style; root.replaceChildren();
     if (!show) return;
     for (let i = 0; i < w.mag; i++) {
       const c = document.createElement('i'); if (i < st.mag) c.className = 'loaded';
-      if (v.current === 'revolver') { const a = i / w.mag * Math.PI * 2; c.style.left = `${32 + Math.sin(a) * 23}px`; c.style.top = `${32 - Math.cos(a) * 23}px`; }
+      if (style === 'revolver') { const a = i / w.mag * Math.PI * 2; c.style.left = `${32 + Math.sin(a) * 23}px`; c.style.top = `${32 - Math.cos(a) * 23}px`; }
       root.append(c);
     }
   }
@@ -39,7 +40,7 @@ export function createHud({ say = text => text } = {}) {
     const w = WEAPONS[v.current], st = v.weapons[v.current];
     if (!w || !st) return '';
     if (w.kind === 'hitscan') return `${st.mag} / ${st.reserve}`;
-    if (w.kind === 'throw') return `x${st.count}`;
+    if (w.kind === 'throw' || w.kind === 'trap') return `x${st.count}`;
     return '—';
   }
   function weaponBar(v) {

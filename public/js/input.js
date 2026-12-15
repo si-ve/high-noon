@@ -14,7 +14,7 @@ export function createInput(canvas, { touch = false } = {}) {
   const real = e => remap[e.code] ?? e.code;
   let aimLatch = false, aimTapAt = 0;                 // a short tap on C keeps the sights up until the next tap (for trackpads)
   const locked = () => document.pointerLockElement === canvas;
-  const lock = () => { if (!touch) canvas.requestPointerLock?.(); };
+  const lock = () => { if (!touch) canvas.requestPointerLock?.()?.catch?.(() => {}); };     // refused: the next click captures it
   // What the thumbs hold. `tapped` keeps a press that was over before the next input step.
   const finger = { move: {}, held: new Set(), tapped: new Set(), sneak: false };
   let touchSens = 1;

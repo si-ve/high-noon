@@ -17,7 +17,7 @@ import { createLookPicker } from './lookpicker.js';
 import { createCalls, SHOUTS } from './calls.js';
 import { createTips } from './tips.js';
 import { chooseSpectateTarget, nextTarget } from './spectate.js';
-import { deathRecap, hitAngle, musicFor, nextSlot, roundText, streakText, surfaceNormal, timeOfDay } from './logic.js';
+import { deathRecap, hitAngle, musicFor, nextSlot, roundText, streakText, surfaceNormal, throwPreview, timeOfDay } from './logic.js';
 import { createRecoil } from './recoil.js';
 import { aimFriction, isTouchMode, touchText } from './touch.js';
 import { createTouchControls } from './touch-controls.js';
@@ -47,7 +47,15 @@ const recoil = createRecoil();
 const lookPicker = createLookPicker($('look'));
 const calls = createCalls({ menu: $('shouts'), chat: $('chat'), guide: $('guide'), touch: TOUCH, onPick: n => input.press(`Digit${n}`) });
 const tips = createTips($('tip'), { touch: TOUCH });
-const buyMenu = createBuyMenu($('buymenu'), { onBuy: item => S.conn?.send({ t: 'buy', item }) });
+// An open shop frees the mouse for clicking, and takes it back when it closes.
+const buyMenu = createBuyMenu($('buymenu'), {
+  onBuy: item => S.conn?.send({ t: 'buy', item }),
+  onOpenChange: open => {
+    $('hud').classList.toggle('shopping', open);
+    if (open && input.locked()) { S.relock = true; input.unlock(); }
+    else if (!open && S.relock) { S.relock = false; input.lock(); }
+  },
+});
 // Graphics: the setting picks a preset; 'auto' starts as high as the device usually manages and steps down if it stutters.
 let qualityFromUrl = new URLSearchParams(location.search).get('quality'), savedQuality = null;    // ?quality=high: for measuring and testing
 const newAuto = () => createAutoQuality(TOUCH ? 'medium' : 'high');
@@ -81,7 +89,7 @@ const S = {
 
 const WARMUP_TEXT = 'Warm-up – waiting for the host (B: free guns)';
 const BUY_ERRORS = {
-  'no-money': 'Not enough money', 'slot-taken': 'You already carry a primary weapon', 'already-owned': 'You already carry that',
+  'no-money': 'Not enough money', 'slot-taken': 'You already carry one of that kind', 'already-owned': 'You already carry that',
   'not-buy-time': 'Buying is only possible during buy time and warm-up', 'not-alive': 'You are dead', 'unknown-item': 'Unknown item', 'in-duel': 'Not during a duel',
 };
 const nameOf = id => S.roster.find(p => p.id === id)?.name ?? '?';
@@ -110,12 +118,12 @@ function requestTeamSwitch() {
   S.conn.send({ t: 'team', team: S.team === 'outlaws' ? 'lawmen' : 'outlaws' });
 }
 const dueling = () => !!S.snap?.duel && (S.snap.duel.a === S.id || S.snap.duel.b === S.id);
-const canMove = () => !!S.snap?.me.alive && !S.snap.paused && PHASE_RULES[S.phase].move && !S.snap.me.roped && !S.snap.me.gatling && !dueling();
-// C aims any gun; the right mouse button also does for the long guns (on the revolver it fans the hammer).
+const canMove = () => !!S.snap?.me.alive && !S.snap.paused && PHASE_RULES[S.phase].move && !S.snap.me.roped && !S.snap.me.trapped && !S.snap.me.gatling && !dueling();
+// C aims any gun; the right mouse button does too, except on the revolver, where it fans the hammer.
 function aiming() {
   const me = S.snap?.me;
   if (!me?.alive || me.reloading || me.drinking || !WEAPONS[me.current] || WEAPONS[me.current].kind !== 'hitscan') return false;
-  return input.aimKey() || (me.current !== 'revolver' && input.aiming());
+  return input.aimKey() || (!WEAPONS[me.current].fan && input.aiming());
 }
 const canFly = () => !!S.snap && !S.snap.me.alive && S.phase !== 'lobby' && S.snap.deadCam;
 
@@ -157,24 +165,31 @@ function handleEvent(e) {
       } else if (mine) {
         const yaw = input.look().yaw;     // start own tracers at the gun, lower right of the view
         from = [e.from[0] + Math.cos(yaw) * 0.22, e.from[1] - 0.18, e.from[2] - Math.sin(yaw) * 0.22];
-        renderer.muzzleFlash();
-        recoil.shot(e.weapon, { aim: aiming(), fan: input.aiming() && e.weapon === 'revolver' });
-      } else if (e.weapon !== 'knife') {
-        renderer.flashAt([0, 1, 2].map(i => e.from[i] + (first[i] - e.from[i]) / len * 0.7 - (i === 1 ? 0.35 : 0)));
+        renderer.muzzleFlash(!!WEAPONS[e.weapon]?.silent);
+        recoil.shot(e.weapon, { aim: aiming(), fan: input.aiming() && !!WEAPONS[e.weapon]?.fan });
+      } else if (e.weapon !== 'knife' && !WEAPONS[e.weapon]?.silent) {
+        renderer.flashAt([0, 1, 2].map(i => e.from[i] + (first[i] - e.from[i]) / len * 0.7 - (i === 1 ? 0.35 : 0)), WEAPONS[e.weapon]?.smoke);
       }
-      if (e.weapon !== 'knife') e.ends.forEach((end, i) => {
+      const unseen = !mine && !!WEAPONS[e.weapon]?.silent;     // an arrow from somebody else gives nothing away
+      if (e.weapon !== 'knife' && !unseen) e.ends.forEach((end, i) => {
         renderer.tracer(from, end);
         const normal = surfaceNormal(end, level.boxes); if (normal) renderer.bulletHole(end, normal);
         const material = i < 3 && materialAt(end, level.boxes); if (material) audio.impact(material, dist(end), heard(end));   // a few pellets are enough to hear
       });
       audio.shot(e.weapon, mine ? 0 : dist(e.from), mine ? undefined : heard(e.from));
-      if (!mine && e.weapon !== 'knife' && S.snap?.me.alive) {
+      if (!mine && e.weapon !== 'knife' && !unseen && S.snap?.me.alive) {
         const close = e.ends.map(end => nearMiss(e.from, end, S.cam)).find(Boolean);
         if (close) audio.whiz(heard(close.point));
       }
       break;
     }
     case 'throw': audio.shot('dynamite', 0); break;
+    case 'cloud': audio.cloud(e.kind, dist(e.pos), heard(e.pos)); break;
+    case 'trapSet': audio.trap(false, dist(e.pos), heard(e.pos)); break;
+    case 'trapSprung':
+      audio.trap(true, dist(e.pos), heard(e.pos));
+      if (e.target === S.id) hud.center('Caught in a bear trap!', 2.5);
+      break;
     case 'hit':
       if (e.attacker === S.id) { hud.hitMarker(e.damage, e.headshot); audio.hit(e.headshot); }
       if (e.target === S.id) {
@@ -242,7 +257,7 @@ function onSnap(snap) {
   S.snap = snap; S.phase = snap.phase; S.lastAlive = snap.me.alive; S.team = snap.me.team; S.lastSnapAt = performance.now();
   interp.push(snap.time * 1000, snap.players, performance.now());
   useMap(snap.map);
-  renderer.syncDynamites(snap.dyn); renderer.syncDrops(snap.drops); renderer.setTrain(snap.train);
+  renderer.syncDynamites(snap.dyn); renderer.syncClouds(snap.clouds); renderer.syncTraps(snap.traps); renderer.syncDrops(snap.drops); renderer.setTrain(snap.train);
   renderer.setKegs(snap.kegs);
   $('game').classList.toggle('showdown', !!snap.showdown);
   const corr = predictor.reconcile(snap.me, snap.ack, { boxes: level.boxes, canMove: canMove() });
@@ -304,6 +319,7 @@ input.onKey((code, isDown) => {
   if (digit && buyMenu.handleDigit(Number(digit[1]))) return true;
   // The Esc that released the mouse opened the panel; only a later one closes it.
   if (code === 'Escape' && settings.isOpen() && performance.now() - settingsOpenedAt > 250) { settings.close(); return true; }
+  if (code === 'Escape' && buyMenu.isOpen()) { buyMenu.close(); return true; }
   if (code === 'Escape' && calls.guideOpen()) { calls.closeGuide(); return true; }
   if (code === 'Escape' && calls.menuOpen()) { calls.closeMenu(); return true; }
   if (endScreen.isOpen() && (code === 'Enter' || code === 'Escape' || code === 'Space')) { endScreen.hide(); return true; }
@@ -336,7 +352,7 @@ input.onWheel(dir => {
 // Releasing the mouse with Esc opens the settings; capturing it again closes them.
 let wasLocked = false, settingsOpenedAt = 0;
 document.addEventListener('pointerlockchange', () => {
-  if (input.locked()) settings.close(); else if (wasLocked && S.connected && !endScreen.isOpen()) { settings.open(); settingsOpenedAt = performance.now(); }
+  if (input.locked()) settings.close(); else if (wasLocked && S.connected && !endScreen.isOpen() && !buyMenu.isOpen() && !S.relock) { settings.open(); settingsOpenedAt = performance.now(); }
   wasLocked = input.locked();
 });
 const spectateNext = () => { if (S.snap && !S.snap.me.alive && S.phase !== 'lobby') S.spectateId = nextTarget(S.snap.players, S.team, S.id, S.spectateId); };
@@ -431,8 +447,10 @@ function frame(now) {
   renderer.setGatlings(S.snap?.gatlings, id => (id === S.id ? input.look() : others.get(id)));
   chug(dt);
   renderer.setBomb(S.snap?.bomb);
-  const sights = aiming(), zoomed = sights && me.current === 'rifle';       // only the rifle has a scope to look through
-  renderer.setZoom(zoomed ? 32 : sights ? 56 : null); input.setZoomFactor(zoomed ? 0.4 : sights ? 0.7 : 1);
+  const sights = aiming(), scope = sights ? WEAPONS[me.current] : null, zoomed = !!scope?.scope;      // two rifles have one to look through
+  renderer.setZoom(zoomed ? scope.zoom : sights ? 56 : null); input.setZoomFactor(zoomed ? scope.zoom / 80 : sights ? 0.7 : 1);
+  if (!zoomed) S.scopedAt = null; else S.scopedAt ??= now;
+  $('hud').classList.toggle('settling', zoomed && now - S.scopedAt < (scope.settle ?? 0) * 1000);    // not true yet
   if (me?.alive) input.addPitch(recoil.update(dt, input.takeMousePitch())); else input.takeMousePitch();
   let spectating = '';
   if (me && me.alive) {
@@ -448,7 +466,9 @@ function frame(now) {
       moving: b.onGround ? Math.min(1, Math.hypot(b.vx, b.vz) / WALK_SPEED) : 0, yawRate: turn, pitchRate: dt > 0 ? (look.pitch - S.lastLook.pitch) / dt : 0, aiming: sights,
     });
     S.lastLook = look;
+    renderer.setPreview(throwPreview(me, S.cam, look, b, level.boxes), [Math.cos(look.yaw), 0, -Math.sin(look.yaw)]);
   } else {
+    renderer.setPreview(null);
     renderer.setViewModel(null); renderer.setSway(0);
     const t = watching != null ? others.get(watching) : null;
     if (freecam.on && canFly()) {
@@ -491,6 +511,7 @@ function frame(now) {
     const duel = S.snap.showdown?.ids;
     minimap.draw({ train: S.snap.train, me: { ...predictor.body, alive: me.alive }, myYaw: input.look().yaw, myId: S.id, myTeam: S.team, others, bomb, kegs: S.snap.kegs, pings: [...S.pings.values()], horses: (S.snap.horses ?? []).filter(h => h.by === null), rival: duel?.includes(S.id) ? duel.find(id => id !== S.id) : null });
   }
+  $('smokescreen').style.opacity = renderer.smokeAt(S.cam ?? [0, 0, 0]) * 0.96;
   renderer.render(dt);
 }
 requestAnimationFrame(frame);

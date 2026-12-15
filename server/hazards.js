@@ -1,0 +1,66 @@
+// What a thrown pot or a set trap leaves in the town: clouds of smoke, patches of fire and bear traps.
+import { PHASE_RULES } from '../shared/constants.js';
+import { floorUnder, trapSpot } from '../shared/throwing.js';
+import { rayWorld } from '../shared/raycast.js';
+import { WEAPONS } from '../shared/weapons.js';
+import { inDuel } from './duel.js';
+
+const WARMUP_LIFE = 20;          // seconds a trap stays in the warm-up; in a match until the next round
+
+export function clearHazards(game) { game.clouds.length = 0; game.traps.length = 0; }
+
+export function openCloud(game, thrown, weapon) {
+  const y = floorUnder(thrown.x, thrown.y, thrown.z, game.map.boxes);
+  const cloud = { id: thrown.id, kind: weapon.effect, x: thrown.x, y, z: thrown.z, r: weapon.radius, until: game.time + weapon.duration, nextBurnAt: game.time, owner: thrown.owner, team: thrown.team };
+  game.clouds.push(cloud);
+  game.events.push({ type: 'cloud', kind: cloud.kind, pos: [cloud.x, cloud.y, cloud.z] });
+}
+// Fire takes friend and foe alike, but not through a wall. Only enemies count for whoever threw it.
+function burn(game, cloud) {
+  const fire = WEAPONS.firebottle, from = [cloud.x, cloud.y + 0.5, cloud.z];
+  const owner = game.players.get(cloud.owner) ?? null;
+  for (const p of [...game.players.values()]) {
+    if (!p.alive || Math.hypot(p.x - cloud.x, p.z - cloud.z) > cloud.r || Math.abs(p.y - cloud.y) > 2.2) continue;
+    const to = [p.x - from[0], p.y + 0.9 - from[1], p.z - from[2]], far = Math.hypot(...to);
+    if (far > 0.01 && rayWorld(from, to.map(v => v / far), game.map.boxes, far) < far - 0.01) continue;
+    game.applyDamage(owner && owner.team !== p.team ? owner : null, p, fire.damage, false, 'firebottle', from);
+  }
+}
+export function placeTrap(game, p, weapon) {
+  if (!p.onGround) return false;
+  const [x, y, z] = trapSpot(p, p.yaw, game.map.boxes);
+  game.traps.push({ id: game.nextDynId++, x, y, z, owner: p.id, team: p.team, until: game.phase === 'lobby' ? game.time + WARMUP_LIFE : Infinity });
+  game.events.push({ type: 'trapSet', id: p.id, pos: [x, y, z] });
+  return true;
+}
+function spring(game) {
+  const trap = WEAPONS.beartrap;
+  game.traps = game.traps.filter(t => {
+    if (game.time >= t.until) return false;
+    const p = [...game.players.values()].find(q => q.alive && q.team !== t.team && !inDuel(game, q) && Math.hypot(q.x - t.x, q.z - t.z) <= trap.radius && Math.abs(q.y - t.y) < 0.6);
+    if (!p || !PHASE_RULES[game.phase].fire) return true;
+    p.trappedUntil = game.time + trap.hold;
+    game.events.push({ type: 'trapSprung', target: p.id, pos: [t.x, t.y, t.z] });
+    game.applyDamage(game.players.get(t.owner) ?? null, p, trap.damage, false, 'beartrap', [t.x, t.y, t.z]);
+    return false;
+  });
+}
+export function tickHazards(game) {
+  game.clouds = game.clouds.filter(c => game.time < c.until);
+  for (const c of game.clouds) {
+    if (c.kind !== 'fire' || !PHASE_RULES[game.phase].fire) continue;
+    if (game.time >= c.nextBurnAt) { c.nextBurnAt = game.time + WEAPONS.firebottle.every; burn(game, c); }
+  }
+  spring(game);
+}
+// Does a line from `a` to `b` go through smoke? Bots cannot see through it.
+export function smoked(game, a, b) {
+  const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], len2 = d[0] * d[0] + d[1] * d[1] + d[2] * d[2];
+  return game.clouds.some(c => {
+    if (c.kind !== 'smoke') return false;
+    const m = [c.x, c.y + 1.2, c.z], t = len2 ? Math.max(0, Math.min(1, ((m[0] - a[0]) * d[0] + (m[1] - a[1]) * d[1] + (m[2] - a[2]) * d[2]) / len2)) : 0;
+    return Math.hypot(a[0] + d[0] * t - m[0], a[1] + d[1] * t - m[1], a[2] + d[2] * t - m[2]) < c.r * 0.85;
+  });
+}
+export const cloudsView = game => game.clouds.map(({ id, kind, x, y, z, r }) => ({ id, kind, x, y, z, r }));
+export const trapsView = game => game.traps.map(({ id, x, y, z, team }) => ({ id, x, y, z, team }));

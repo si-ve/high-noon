@@ -4,7 +4,7 @@ import {
 } from '../shared/constants.js';
 import { MAP } from '../shared/map.js';
 import { MAPS } from '../shared/maps.js';
-import { viewDir, yawToward, movePlayer } from '../shared/physics.js';
+import { yawToward, movePlayer } from '../shared/physics.js';
 import { moveSpread, WEAPONS, GATLING } from '../shared/weapons.js';
 import { recordPositions, rewound } from './lagcomp.js';
 import { blastKegs, shootKegs } from './kegs.js';
@@ -24,6 +24,8 @@ import { challenge, duelDeath, endDuelFor, duelTargets, duelView, falseStart, in
 import { assignBomb, bombView, createBomb, dropIfCarrier, resetBomb, tickBomb } from './bomb.js';
 import { addMoney, roundPayout, tryBuy } from './economy.js';
 import { explosionDamage, fireHitscan, fireMelee, stepDynamite } from './combat.js';
+import { launch } from '../shared/throwing.js';
+import { clearHazards, cloudsView, openCloud, placeTrap, tickHazards, trapsView } from './hazards.js';
 import { canSwitch, isFull, pickTeam, sanitizeName, splitPhones, uniqueName } from './lobby.js';
 import {
   consumeAmmo, createPlayer, finishReload, refillAmmo, resetLoadout, startReload, switchToSlot,
@@ -40,7 +42,7 @@ export class Game {
     this.time = 0; this.tickCount = 0;
     this.rounds = createRoundState(this.cfg);
     this.players = new Map(); this.dynamites = new Map(); this.bomb = createBomb();
-    this.showdown = createShowdown(); this.blownKegs = new Set(); this.drops = new Map(); this.nextDropId = 1; this.duel = null; this.challenges = new Map();
+    this.showdown = createShowdown(); this.clouds = []; this.traps = []; this.blownKegs = new Set(); this.drops = new Map(); this.nextDropId = 1; this.duel = null; this.challenges = new Map();
     this.train = createTrain(); this.gatlings = createGatlings(map); this.horses = createHorses(map);
     this.departed = new Map(); this.paused = false;
     this.events = []; this.rosterDirty = false;
@@ -118,7 +120,7 @@ export class Game {
     const list = this.map.spawns[p.team];
     const mates = [...this.players.values()].filter(q => q.team === p.team);
     const s = spot ?? list[mates.indexOf(p) % list.length];
-    Object.assign(p, { nextPingAt: 0, nextShoutAt: 0, nextSmokeAt: 0, calmUntil: 0, nextCalmAt: 0, trampledUntil: 0, blocked: 0, riding: false, x: s[0], y: s[1], z: s[2], vx: 0, vy: 0, vz: 0, onGround: true, alive: true, hp: MAX_HP, pitch: 0, nextFireAt: 0, reloadUntil: 0, using: false, sneaking: false, fanning: false, roped: null, history: [] });
+    Object.assign(p, { nextPingAt: 0, nextShoutAt: 0, nextSmokeAt: 0, calmUntil: 0, nextCalmAt: 0, trampledUntil: 0, trappedUntil: 0, aimedSince: null, blocked: 0, riding: false, x: s[0], y: s[1], z: s[2], vx: 0, vy: 0, vz: 0, onGround: true, alive: true, hp: MAX_HP, pitch: 0, nextFireAt: 0, reloadUntil: 0, using: false, sneaking: false, fanning: false, roped: null, history: [] });
     resetDrink(p);
     p.yaw = yawToward(s[0], s[2], 0, 0);
     p.inputQueue.length = 0;
@@ -149,7 +151,7 @@ export class Game {
   useMap(map) {
     if (map === this.map) return;
     this.map = map;
-    this.dynamites.clear(); this.drops.clear(); this.blownKegs.clear(); resetDuel(this); resetBomb(this);
+    this.dynamites.clear(); this.drops.clear(); clearHazards(this); this.blownKegs.clear(); resetDuel(this); resetBomb(this);
     this.train = createTrain(); this.train.next += this.time; this.gatlings = createGatlings(map); this.horses = createHorses(map);
     for (const p of this.players.values()) { if (p.brain) p.brain = newBrain(); p.roped = null; resetLoadout(p); this.spawn(p); }
     this.rosterDirty = true;
@@ -236,7 +238,8 @@ export class Game {
         wanted: p.wanted, hat: p.hat, scarf: p.scarf, riding: !!p.riding,
         moving: p.alive && !p.sneaking && p.onGround && (p.vx !== 0 || p.vz !== 0),
       })),
-      dyn: [...this.dynamites.values()].map(d => ({ id: d.id, x: d.x, y: d.y, z: d.z })),
+      dyn: [...this.dynamites.values()].map(d => ({ id: d.id, x: d.x, y: d.y, z: d.z, ...(d.kind !== 'dynamite' && { kind: d.kind }) })),
+      clouds: cloudsView(this), traps: trapsView(this),
       bomb: bombView(this, viewer), drops: dropsView(this), duel: duelView(this), train: trainView(this), gatlings: gatlingView(this), horses: horsesView(this),
       showdown: showdownView(this), kegs: [...this.blownKegs],
     };
@@ -252,7 +255,7 @@ export class Game {
       me: {
         id: me.id, team: me.team, alive: me.alive, hp: me.hp, money: me.money, current: me.current,
         weapons: JSON.parse(JSON.stringify(me.weapons)), reloading: me.reloadUntil > 0,
-        whiskey: me.whiskey, lasso: me.lasso, roped: !!me.roped, riding: !!me.riding, calm: Math.max(0, (me.calmUntil ?? 0) - this.time), gatling: gun && { rounds: gun.rounds, cooling: gun.rounds <= 0 }, drinking: me.drinkUntil > 0, tipsy: Math.max(0, me.tipsyUntil - this.time),
+        whiskey: me.whiskey, lasso: me.lasso, roped: !!me.roped, trapped: this.time < me.trappedUntil, riding: !!me.riding, calm: Math.max(0, (me.calmUntil ?? 0) - this.time), gatling: gun && { rounds: gun.rounds, cooling: gun.rounds <= 0 }, drinking: me.drinkUntil > 0, tipsy: Math.max(0, me.tipsyUntil - this.time),
         x: me.x, y: me.y, z: me.z, vx: me.vx, vy: me.vy, vz: me.vz, onGround: me.onGround,
       },
     };
@@ -272,12 +275,12 @@ export class Game {
         rewardShowdown(this, e.team);
         for (const p of this.players.values()) addMoney(p, roundPayout(p.team === e.team, this.rounds.lossStreak[p.team]));
       } else if (e.type === 'phase' && e.phase === 'lobby') {
-        this.dynamites.clear(); this.drops.clear(); this.gatlings = createGatlings(this.map); this.horses = createHorses(this.map);
+        this.dynamites.clear(); this.drops.clear(); clearHazards(this); this.gatlings = createGatlings(this.map); this.horses = createHorses(this.map);
         for (const p of this.players.values()) { resetLoadout(p); resetWanted(p); this.spawn(p); }
         resetBomb(this); resetShowdown(this); this.blownKegs.clear();
         this.rosterDirty = true;
       } else if (e.type === 'phase' && e.phase === 'freeze') {
-        this.dynamites.clear(); this.drops.clear(); this.gatlings = createGatlings(this.map); this.horses = createHorses(this.map);
+        this.dynamites.clear(); this.drops.clear(); clearHazards(this); this.gatlings = createGatlings(this.map); this.horses = createHorses(this.map);
         for (const p of this.players.values()) {
           if (!p.alive && !p.keepLoadout) resetLoadout(p);
           p.keepLoadout = false;
@@ -322,11 +325,13 @@ export class Game {
     for (const p of this.players.values()) { finishReload(p, this.time); finishDrink(this, p); }
     for (const [id, d] of this.dynamites) {
       stepDynamite(d, dt, this.map.boxes);
-      if (this.time >= d.explodeAt) this.explode(id, d);
+      const w = WEAPONS[d.kind];
+      if (this.time >= d.explodeAt || (w.onImpact && d.stuck)) this.burst(id, d, w);
     }
     tickRopes(this);
     tickDuel(this);
     tickDrops(this);
+    tickHazards(this);
     tickGatlings(this);
     tickHorses(this);
     tickTrain(this, dt);
@@ -367,12 +372,14 @@ export class Game {
     if (cmd.slot > 0 && switchToSlot(p, cmd.slot)) p.drinkUntil = 0;     // switching puts the bottle away
     if (cmd.drink && rules.move) startDrink(this, p);
     p.using = cmd.use === true && !p.riding; p.sneaking = cmd.keys.walk === true && !p.riding; p.aiming = cmd.aim === true;
+    p.aimedSince = p.aiming ? p.aimedSince ?? this.time : null;               // how long the sights have been up
     const before = p.riding ? { x: p.x, y: p.y, z: p.z, vx: p.vx, vy: p.vy, vz: p.vz, onGround: p.onGround } : null;
-    movePlayer(p, rules.move && !inDuel(this, p) ? cmd.keys : ZERO_KEYS, p.yaw, TICK_DT, this.map.boxes);      // duellists stand their ground
+    const held = !rules.move || inDuel(this, p) || this.time < p.trappedUntil;        // duellists stand their ground, a bear trap holds fast
+    movePlayer(p, held ? ZERO_KEYS : cmd.keys, p.yaw, TICK_DT, this.map.boxes);
     if (before && rules.move) ducksOff(this, p, before, cmd.keys, p.yaw, TICK_DT);
     if (cmd.reload && startReload(p, this.time)) this.events.push({ type: 'reload', id: p.id });
     p.viewTime = cmd.at;
-    if (cmd.alt && !p.altHeld && rules.fire && p.current === 'revolver' && p.reloadUntil === 0 && p.weapons.revolver?.mag > 0) p.fanning = true;
+    if (cmd.alt && !p.altHeld && rules.fire && WEAPONS[p.current]?.fan && p.reloadUntil === 0 && p.weapons[p.current]?.mag > 0) p.fanning = true;
     p.altHeld = cmd.alt === true;
     if (cmd.fire && !p.fanning && rules.fire && !(inDuel(this, p) && !this.duel.drawn)) this.tryFire(p);
   }
@@ -396,17 +403,20 @@ export class Game {
   tryFire(p, { extraSpread = 0, interval } = {}) {
     let w = WEAPONS[p.current];
     if (!w || this.time < p.nextFireAt || p.reloadUntil > 0 || p.drinkUntil > 0 || holdFire(this)) return;
-    if (p.aiming && (w.id === 'revolver' || w.id === 'shotgun')) w = { ...w, spread: w.spread / 2 };      // down the sights
+    const settled = !w.settle || this.time - (p.aimedSince ?? this.time) >= w.settle - 1e-9;
+    if (p.aiming && settled && w.spread) w = { ...w, spread: w.spread * (w.aimSpread ?? 0.5) };                     // down the sights
     const calm = this.time < (p.calmUntil ?? 0) ? CALM_SPREAD : 1, speed = Math.hypot(p.vx, p.vz);          // a cigarette steadies the hand
     if (calm < 1 && w.spread) w = { ...w, spread: w.spread * calm };
-    const loose = (extraSpread + moveSpread(speed, p.onGround) + (p.riding ? RIDE_SPREAD * (speed > 3.5 ? 2.5 : 1) : 0)) * calm;
+    const loose = (extraSpread + moveSpread(speed, p.onGround) + (p.riding && !w.saddle ? RIDE_SPREAD * (speed > 3.5 ? 2.5 : 1) : 0)) * calm;
     const args = { origin: this.eye(p), yaw: p.yaw, pitch: p.pitch, weapon: w, shooter: p, players: duelTargets(this, p, rewound(this, p.viewTime)), boxes: w.kind === 'hitscan' ? [...solidBoxes(this), ...horseBoxes(this, p)] : solidBoxes(this), rng: this.rng, extraSpread: loose };
-    if (w.kind === 'throw') {
+    if (w.kind === 'throw' || w.kind === 'trap') {
       const st = p.weapons[w.id]; if (!st || st.count <= 0) return;
+      if (w.kind === 'trap' && !placeTrap(this, p, w)) return;            // only from solid ground
       st.count--; if (st.count <= 0) { delete p.weapons[w.id]; switchToSlot(p, 2); }
       p.nextFireAt = this.time + w.interval;
-      const dir = viewDir(p.yaw, p.pitch), o = args.origin, id = this.nextDynId++;
-      this.dynamites.set(id, { id, owner: p.id, team: p.team, x: o[0], y: o[1], z: o[2], vx: dir[0] * w.throwSpeed, vy: dir[1] * w.throwSpeed, vz: dir[2] * w.throwSpeed, stuck: false, explodeAt: this.time + w.fuse });
+      if (w.kind === 'trap') return;
+      const id = this.nextDynId++;
+      this.dynamites.set(id, { id, kind: w.id, owner: p.id, team: p.team, ...launch(args.origin, p.yaw, p.pitch, w.throwSpeed), explodeAt: this.time + w.fuse });
       this.events.push({ type: 'throw', id: p.id });
       return;
     }
@@ -418,6 +428,7 @@ export class Game {
     this.events.push({ type: 'shot', id: p.id, weapon: w.id, from: args.origin, ends: r.ends });
     for (const h of r.hits) this.applyDamage(p, this.players.get(h.targetId), h.damage, h.headshot, w.id);
     if (w.kind === 'hitscan') shootKegs(this, p, r.ends);
+    if (w.autoReload && p.weapons[w.id]?.mag === 0 && startReload(p, this.time)) this.events.push({ type: 'reload', id: p.id });
   }
   // attacker is null for the big explosion; `from` is where the damage came from (for the hit-direction indicator).
   applyDamage(attacker, target, damage, headshot, weaponId, from = attacker && [attacker.x, attacker.y, attacker.z]) {
@@ -442,8 +453,13 @@ export class Game {
     const recap = attacker?.x !== undefined && { dist: Math.round(Math.hypot(attacker.x - target.x, attacker.z - target.z)), killerHp: Math.max(0, attacker.hp) };
     this.events.push({ type: 'kill', killer: attacker?.id ?? null, victim: target.id, weapon: weaponId, headshot, ...recap });
   }
-  explode(id, d) {
+  // The end of a thrown thing: a blast, or a cloud that stays.
+  burst(id, d, w) {
     this.dynamites.delete(id);
+    if (w.effect === 'blast') this.explode(d);
+    else openCloud(this, d, w);
+  }
+  explode(d) {
     const pos = [d.x, d.y, d.z];
     this.events.push({ type: 'explode', pos });
     const owner = this.players.get(d.owner) ?? { id: d.owner, team: d.team, kills: 0, money: 0 };

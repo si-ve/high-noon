@@ -37,9 +37,10 @@ export function stages(ctx) {
       await until(async () => !!(await box(button('shop'))), 3000, 'shop button');
       await tap(button('shop'));
       await until(async () => (await st(P)).buyMenuOpen, 3000, 'shop by tapping');
-      await tap('#buymenu .item:nth-of-type(1)');
+      await P.screenshot({ path: 'test-output/phone-shop.png' });
+      await tap('#buymenu .buy-rifle');
       await until(async () => !!(await me()).weapons.rifle, 3000, 'a rifle by tapping');
-      await tap('#buymenu .item:last-of-type');
+      await tap('#buymenu .item.close');
       await until(async () => !(await st(P)).buyMenuOpen, 3000, 'shop closed by tapping');
       check((await admin('start', {})).ok, 'start with the phone');
     }],

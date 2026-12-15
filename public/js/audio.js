@@ -1,10 +1,16 @@
 // Sound effects are synthesized with WebAudio – no effect files. Every method is a safe no-op if audio is unavailable.
 // A gunshot is layered: crack (sharp attack) + driven noise body + low thump + canyon echoes.
-const SHOTS = {
+export const SHOTS = {
   revolver: { gain: 0.9, crack: 4200, body: { dur: 0.2, f0: 2600, f1: 380 }, thump: { f0: 190, f1: 48, dur: 0.2 }, echo: 0.22 },
   rifle: { gain: 1.0, crack: 5200, body: { dur: 0.32, f0: 3600, f1: 260 }, thump: { f0: 150, f1: 38, dur: 0.3 }, echo: 0.35 },
   shotgun: { gain: 1.3, crack: 3000, body: { dur: 0.45, f0: 2000, f1: 150 }, thump: { f0: 120, f1: 30, dur: 0.45 }, echo: 0.3 },
   gatling: { gain: 0.6, crack: 4600, body: { dur: 0.09, f0: 3000, f1: 420 }, thump: { f0: 170, f1: 60, dur: 0.08 }, echo: 0.08 },
+  walker: { gain: 1.1, crack: 3600, body: { dur: 0.28, f0: 2200, f1: 250 }, thump: { f0: 150, f1: 36, dur: 0.3 }, echo: 0.28 },
+  colts: { gain: 0.75, crack: 4600, body: { dur: 0.14, f0: 2900, f1: 450 }, thump: { f0: 200, f1: 60, dur: 0.13 }, echo: 0.14 },
+  sawedoff: { gain: 1.35, crack: 2600, body: { dur: 0.38, f0: 1700, f1: 170 }, thump: { f0: 130, f1: 34, dur: 0.38 }, echo: 0.2 },
+  carbine: { gain: 0.9, crack: 5600, body: { dur: 0.22, f0: 3400, f1: 380 }, thump: { f0: 170, f1: 48, dur: 0.2 }, echo: 0.28 },
+  evans: { gain: 0.75, crack: 4800, body: { dur: 0.15, f0: 3100, f1: 400 }, thump: { f0: 175, f1: 55, dur: 0.13 }, echo: 0.16 },
+  buffalo: { gain: 1.5, crack: 3800, body: { dur: 0.6, f0: 2600, f1: 120 }, thump: { f0: 105, f1: 24, dur: 0.6 }, echo: 0.55 },
 };
 const attenuate = d => 1 / (1 + Math.max(0, d) / 15);
 const SALOON = [-20, -17], HORSES = [[-38.8, -18], [-38.8, 18], [38.8, -18], [38.8, 18]];
@@ -71,6 +77,11 @@ export function createAudio() {
     setVolume(v) { volume = v; if (master) master.gain.value = v * 0.6; },
     shot: safe((weaponId, distance = 0, place) => {
       const s = SHOTS[weaponId], out = from(place);
+      if (weaponId === 'bow') {                                // a twang that does not carry
+        const near = Math.max(0, 1 - distance / 14);
+        if (near) { tone({ freq: 190, freq2: 120, dur: 0.18, gain: 0.45 * near, wave: 'triangle', out }); burst({ dur: 0.1, type: 'bandpass', f0: 2400, f1: 900, q: 2, gain: 0.25 * near, out }); }
+        return;
+      }
       if (!s) { burst({ dur: 0.14, type: 'bandpass', f0: 3500, f1: 1200, q: 1.2, gain: 0.25 * attenuate(distance), out }); return; }  // knife / throw whoosh
       const v = attenuate(distance) * s.gain, dim = 1 / (1 + distance / 30), body = from(place);
       burst({ dur: 0.018, type: 'highpass', f0: s.crack, gain: 1.1 * v * dim, out });
@@ -186,6 +197,23 @@ export function createAudio() {
       burst({ dur: 0.05, type: 'highpass', f0: 2500, gain: 0.8 * v, out });
       burst({ dur: 1.4, f0: 1200, f1: 60, q: 0.5, gain: 1.6 * v, out: drive });
       tone({ freq: 80, freq2: 24, dur: 1.1, gain: 1.2 * v, out });
+    }),
+    // A pot or a bottle bursting; dynamite makes its own noise.
+    cloud: safe((kind, distance = 0, place) => {
+      if (kind !== 'smoke' && kind !== 'fire') return;
+      const v = attenuate(distance), out = from(place);
+      for (let i = 0; i < 6; i++) tone({ freq: 2000 + Math.random() * 2600, dur: 0.08, gain: 0.12 * v, delay: Math.random() * 0.08, out });     // shards
+      burst({ dur: 0.09, type: 'highpass', f0: 2600, gain: 0.7 * v, out });
+      if (kind === 'smoke') burst({ dur: 2.4, type: 'bandpass', f0: 4200, f1: 1800, q: 0.8, gain: 0.5 * v, delay: 0.05, out });
+      else {
+        burst({ dur: 0.9, f0: 900, f1: 220, gain: 1.1 * v, delay: 0.04, out });
+        for (let i = 0; i < 40; i++) burst({ dur: 0.03, type: 'bandpass', f0: 900 + Math.random() * 2200, q: 2, gain: (0.15 + Math.random() * 0.3) * v, delay: 0.3 + Math.random() * 5, out });   // crackling
+      }
+    }),
+    trap: safe((sprung, distance = 0, place) => {
+      const v = attenuate(distance), out = from(place);
+      burst({ dur: 0.04, type: 'highpass', f0: 2200, gain: (sprung ? 1.2 : 0.4) * v, out });
+      [620, 1310, 2150].forEach((freq, i) => tone({ freq, freq2: freq * 0.92, dur: sprung ? 0.4 : 0.09, gain: (sprung ? 0.4 : 0.14) * v / (i + 1), wave: 'square', lp: 4000, delay: sprung ? 0 : i * 0.06, out }));
     }),
     bigExplosion: safe(() => {                                 // heard everywhere at full force
       burst({ dur: 0.08, type: 'highpass', f0: 2000, gain: 1.4 });

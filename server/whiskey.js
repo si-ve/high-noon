@@ -11,5 +11,5 @@ export function startDrink(game, p) {
 }
 export function finishDrink(game, p) {
   if (!(p.drinkUntil > 0) || game.time < p.drinkUntil) return;
-  p.drinkUntil = 0; p.whiskey--; p.hp = Math.min(MAX_HP, p.hp + WHISKEY_HEAL); p.tipsyUntil = game.time + TIPSY_TIME;
+  p.drinkUntil = 0; p.whiskey--; p.hp = Math.min(MAX_HP, p.hp + WHISKEY_HEAL); p.tipsyUntil = p.boozeUntil = game.time + TIPSY_TIME;
 }

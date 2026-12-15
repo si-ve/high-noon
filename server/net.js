@@ -7,6 +7,9 @@ const JOIN_TIMEOUT_MS = 10000;
 const MAX_BUFFERED = 256 * 1024;
 const TAKEOVER_WAIT_MS = 1000;
 
+// What of this tick's events one connection gets: team calls (`only`) go to that team alone, pop-ups (`onlyId`) to one player.
+export const visibleTo = (events, id, team) => events.filter(e => (!e.only || e.only === team) && (!e.onlyId || e.onlyId === id));
+
 // Does the other end still answer? A browser replies to a ping even from a background tab.
 const answers = ws => new Promise(resolve => {
   const done = alive => { clearTimeout(timer); ws.off('pong', pong); resolve(alive); };
@@ -98,8 +101,7 @@ export function attachNet(httpServer, game, { heartbeatMs = 5000 } = {}) {
         for (const [ws, s] of sessions) {
           if ((s.id === null && !s.watching) || ws.bufferedAmount > MAX_BUFFERED) continue;
           const snap = s.watching ? game.spectatorSnapshot() : game.snapshotFor(s.id);
-          // Team calls (`only`) go to that team alone.
-          if (snap) { snap.ev = ev.filter(e => !e.only || e.only === snap.me?.team); sendJson(ws, s.encode(snap)); }
+          if (snap) { snap.ev = visibleTo(ev, snap.me?.id, snap.me?.team); sendJson(ws, s.encode(snap)); }
         }
       } catch (err) { console.error('broadcast error', err); }
     },

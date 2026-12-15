@@ -47,6 +47,7 @@ export const PICKUP_RANGE = 1.2;
 export const DEFUSE_RANGE = 1.8;
 export const SNEAK_FACTOR = 0.45;
 export const HORSE_SPEED = 10;          // a rider is nearly twice as fast as a walker
+export const HOOKED_SPEED = 14;        // a horse that is hooked on cigarettes (server/combos.js)
 export const HORSE_JUMP = 9;            // clears a crate or a fence
 export const HORSE_SEAT = 0.85;         // how much higher a rider sits
 export const HORSE_REACH = 2.2;

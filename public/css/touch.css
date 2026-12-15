@@ -92,6 +92,8 @@ body.touch #hud #weapons div.current { transform: none; }     /* the desktop sli
 body.touch #hud #center { top: 35%; font-size: 15px; letter-spacing: 1px; white-space: normal; width: max-content; max-width: 56vw; }
 body.touch #hud #deathinfo { top: 44%; font-size: 13px; white-space: normal; width: max-content; max-width: 60vw; text-align: center; }
 body.touch #hud #streak { top: 40%; font-size: 17px; }
+body.touch #hud #combo { top: 48%; }
+body.touch #hud #combo div { font-size: 12px; padding: 2px 8px; }
 body.touch #hud #prompt { top: 60%; font-size: 13px; }
 body.touch #hud #progress { top: 66%; width: 200px; }
 body.touch #hud #reloading { top: 55%; font-size: 13px; }

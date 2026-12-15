@@ -99,6 +99,13 @@ export function createHud({ say = text => text } = {}) {
       root.replaceChildren(line('WANTED', 'title'), line('DEAD OR ALIVE', 'sub'), line(name, 'name'), line(`$${amount} REWARD`, 'reward'));
       root.hidden = false; clearTimeout(posterTimer); posterTimer = setTimeout(() => { root.hidden = true; }, 3500);
     },
+    // A cigarette combo fired: its line, stacked when one cigarette sets off several.
+    combo(text) {
+      const box = $('combo'), d = document.createElement('div');
+      d.textContent = text; box.append(d);
+      while (box.children.length > 3) box.firstChild.remove();
+      setTimeout(() => d.remove(), 3500);
+    },
     setBaseMessage(text) { baseMsg = text; if (!centerTimer) showBase(); },
     center(text, seconds = 0) {
       clearTimeout(centerTimer); centerTimer = 0; set('center', text);

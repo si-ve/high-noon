@@ -6,7 +6,7 @@ export function yawToward(fromX, fromZ, toX, toZ) {
   return Math.atan2(-(toX - fromX), -(toZ - fromZ));
 }
 
-import { GRAVITY, WADE_FACTOR, HORSE_JUMP, HORSE_SEAT, HORSE_SPEED, JUMP_VELOCITY, PLAYER_HALF_WIDTH, PLAYER_HEIGHT, SNEAK_FACTOR, WALK_SPEED } from './constants.js';
+import { GRAVITY, WADE_FACTOR, HOOKED_SPEED, HORSE_JUMP, HORSE_SEAT, HORSE_SPEED, JUMP_VELOCITY, PLAYER_HALF_WIDTH, PLAYER_HEIGHT, SNEAK_FACTOR, WALK_SPEED } from './constants.js';
 
 const EPS = 1e-4;
 
@@ -38,7 +38,7 @@ export function movePlayer(body, keys, yaw, dt, boxes) {
   const len = Math.hypot(wx, wz);
   const tall = body.riding ? PLAYER_HEIGHT + HORSE_SEAT : PLAYER_HEIGHT;     // on horseback: faster, taller, a bigger jump
   const wet = body.y < 0.3 && inWater(boxes.water, body.x, body.z) ? WADE_FACTOR : 1;
-  const speed = (body.riding ? HORSE_SPEED : keys.walk ? WALK_SPEED * SNEAK_FACTOR : WALK_SPEED) * wet;
+  const speed = (body.riding ? (body.gallop ? HOOKED_SPEED : HORSE_SPEED) : keys.walk ? WALK_SPEED * SNEAK_FACTOR : WALK_SPEED) * wet;
   if (len > 0) { wx = wx / len * speed; wz = wz / len * speed; }
   body.vx = wx; body.vz = wz;
   if (keys.j && body.onGround) body.vy = (body.riding ? HORSE_JUMP : JUMP_VELOCITY) * (wet < 1 ? 0.7 : 1);

@@ -27,7 +27,7 @@ export function createEndScreen(root, { touch = false } = {}) {
   return api;
 }
 
-const DEFAULTS = { sensitivity: 1, sfx: 0.8, music: 0.5, quality: 'auto', fpsCap: 0, post: false, announcer: true, fps: true, hud: 'western', keys: {}, touchSens: 1, touchSize: 1, assist: true };
+const DEFAULTS = { sensitivity: 1, sfx: 0.8, music: 0.5, quality: 'auto', fpsCap: 0, post: false, announcer: true, fps: true, hud: 'western', keys: {}, touchSens: 1, touchSize: 1, assist: true, fov: 75, calm: typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches };
 // What can be put on another key: [action, label, the key it has by default].
 export const ACTIONS = [
   ['forward', 'Forward', 'KeyW'], ['back', 'Back', 'KeyS'], ['left', 'Left', 'KeyA'], ['right', 'Right', 'KeyD'], ['jump', 'Jump', 'Space'], ['sneak', 'Sneak', 'ShiftLeft'],
@@ -48,14 +48,14 @@ export function createSettings(root, { onChange, onResume, touch = false }) {
   const save = () => { try { localStorage.setItem('highnoon-settings', JSON.stringify(values)); } catch {} };
   root.append(el('h3', 'Settings'));
   const speed = touch ? [['touchSens', 'Look speed', 0.3, 3], ['touchSize', 'Button size', 0.8, 1.25]] : [['sensitivity', 'Mouse sensitivity', 0.2, 3]];
-  for (const [key, label, min, max] of [...speed, ['sfx', 'Sound effects', 0, 1], ['music', 'Music', 0, 1]]) {
+  for (const [key, label, min, max] of [...speed, ['fov', 'Field of view', 60, 100], ['sfx', 'Sound effects', 0, 1], ['music', 'Music', 0, 1]]) {
     const row = el('label', label), input = el('input');
-    input.type = 'range'; input.min = min; input.max = max; input.step = 0.05; input.value = values[key]; input.id = 'set-' + key;
+    input.type = 'range'; input.min = min; input.max = max; input.step = max - min > 10 ? 1 : 0.05; input.value = values[key]; input.id = 'set-' + key;
     input.addEventListener('input', () => { values[key] = Number(input.value); save(); onChange(values); });
     row.append(input); root.append(row);
   }
   const controls = {};
-  for (const [key, label] of [...(touch ? [['assist', 'Aim assist']] : []), ['post', 'Glow and film colours (slower, High only)'], ['announcer', 'Announcer voice'], ['fps', touch ? 'Show frame rate' : 'Show frame rate (F9)']]) {
+  for (const [key, label] of [...(touch ? [['assist', 'Aim assist']] : []), ['post', 'Glow and film colours (slower, High only)'], ['calm', 'Calm view (no screen shake or sway)'], ['announcer', 'Announcer voice'], ['fps', touch ? 'Show frame rate' : 'Show frame rate (F9)']]) {
     const row = el('label', label, 'check'), input = el('input');
     input.type = 'checkbox'; input.checked = values[key]; input.id = 'set-' + key; input.tabIndex = -1;
     input.addEventListener('change', () => { values[key] = input.checked; save(); onChange(values); input.blur(); });

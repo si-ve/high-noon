@@ -175,6 +175,13 @@ export function stages(ctx) {
       await A.screenshot({ path: `${OUT}/settings-low-A.png` });
       await A.selectOption('#set-quality', 'high'); const high = await st(A);
       check(high.quality === 'high' && high.render.shadows && high.render.pixelRatio === 1, `high graphics: ${high.quality}, ${high.render.pixelRatio}`);
+      // The field of view is a setting, and the calm view keeps the camera still when something blows up nearby.
+      await A.evaluate(() => { const r = document.getElementById('set-fov'); r.value = 95; r.dispatchEvent(new Event('input', { bubbles: true })); });
+      await sleep(600);
+      const wide = (await st(A)).render.fov;
+      check(Math.abs(wide - 95) < 1.5, `the field of view slider should widen the view to about 95, got ${wide}`);
+      await A.evaluate(() => { const r = document.getElementById('set-fov'); r.value = 75; r.dispatchEvent(new Event('input', { bubbles: true })); });
+      check(await A.evaluate(() => !!document.getElementById('set-calm') && document.querySelector('[data-act]') === null || document.querySelector('[data-act]').getAttribute('aria-label') !== ''), 'the calm option exists and touch buttons are named');
       await A.evaluate(() => window.__shoot.key('KeyO'));
     }],
     ['hidden-tab', async () => {

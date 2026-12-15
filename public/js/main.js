@@ -81,6 +81,7 @@ const settings = createSettings($('settings'), {
     input.setTouchSensitivity(v.touchSens); $('touch').style.setProperty('--touch-scale', v.touchSize);
     input.setSensitivity(v.sensitivity); audio.setVolume(v.sfx); audio.setAnnouncer(v.announcer); music.setVolume(v.music); applyGraphics(v);
     input.setBindings(keyRemap(v.keys)); $('fps').hidden = !v.fps;
+    renderer.setFov(v.fov); renderer.setCalm(v.calm);
     hud.setStyle(hudFromUrl ?? v.hud); hudFromUrl = null;                 // the address picks the look once; after that the settings do
   },
   onResume: () => input.lock(),

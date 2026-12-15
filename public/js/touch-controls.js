@@ -6,6 +6,10 @@ const STICK_ZONE = { width: 0.42, top: 0.35 };       // the lower left of the sc
 const TAP = { moved: 10, ms: 300 };
 
 // [action, what the button shows]. Where each sits is in touch.css.
+const NAMES = {
+  fire: 'Fire', fire2: 'Fire', aim: 'Aim', fan: 'Fan the hammer', jump: 'Jump', sneak: 'Sneak', reload: 'Reload', use: 'Use or ride', shop: 'Shop', duel: 'Duel',
+  fly: 'Fly', mark: 'Mark a spot', shout: 'Shout', smoke: 'Smoke', lasso: 'Lasso', whiskey: 'Drink whiskey', scores: 'Scoreboard', help: 'Guide', settings: 'Settings',
+};
 const BUTTONS = [
   ['fire', '🔥'], ['fire2', '🔥'], ['aim', '🎯'], ['fan', '💥'], ['jump', '⤒'], ['sneak', '🤫'], ['reload', '↻'], ['use', ''],
   ['shop', '🛒'], ['duel', '⚔'], ['fly', '🕊'], ['mark', '📍'], ['shout', '📢'], ['smoke', '🚬'], ['lasso', '➰'], ['whiskey', '🥃'],
@@ -18,7 +22,7 @@ export function createTouchControls(root, { input, slots, onTap, friction }) {
   const make = (cls, parent = root) => { const e = document.createElement('div'); e.className = cls; parent.append(e); return e; };
   const pad = make('look'), stick = make('stick'), knob = make('knob', stick);
   stick.hidden = true;
-  const buttons = Object.fromEntries(BUTTONS.map(([act, face]) => { const b = make(`btn btn-${act}`); b.dataset.act = act; b.textContent = face; return [act, b]; }));
+  const buttons = Object.fromEntries(BUTTONS.map(([act, face]) => { const b = make(`btn btn-${act}`); b.dataset.act = act; b.textContent = face; b.setAttribute('role', 'button'); b.setAttribute('aria-label', NAMES[act]); return [act, b]; }));
   const fingers = new Map();                          // pointer id -> what that finger is doing
   let scoresShown = false, locked = false, last = {};
 

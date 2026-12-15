@@ -18,7 +18,7 @@ import { createHazardView } from './hazardview.js';
 import { rayWorld } from '../../shared/raycast.js';
 import { buildGatling, buildLamp, buildTrain } from './frontier.js';
 
-const BASE_FOV = 75, MAX_EFFECTS = 180;
+const MAX_EFFECTS = 180;
 const box = (w, h, d, color) => new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshLambertMaterial({ color }));
 // Sprites share one geometry inside three.js and player models share theirs per team: neither may be disposed with one object.
 const dispose = obj => obj.traverse(o => { o.skeleton?.dispose(); if (o.userData.shared) return; if (!o.isSprite) o.geometry?.dispose(); o.material?.map?.dispose(); o.material?.dispose(); });
@@ -159,7 +159,8 @@ export function createRenderer(canvas) {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color('#e8b27a');
   scene.fog = new THREE.Fog('#e8b27a', 90, 320);
-  const camera = new THREE.PerspectiveCamera(BASE_FOV, 1, 0.05, 700);
+  let baseFov = 75, calm = false;                    // from the settings: the field of view, and no shake or sway
+  const camera = new THREE.PerspectiveCamera(baseFov, 1, 0.05, 700);
   camera.rotation.order = 'YXZ'; scene.add(camera);
 
   const hemisphere = new THREE.HemisphereLight('#d4e0ff', '#b8926a', 1.75); scene.add(hemisphere);
@@ -512,7 +513,7 @@ export function createRenderer(canvas) {
   const setViewState = state => view.setState(state);
   const setSleeve = team => view.setSleeve((TEAM_LOOK[team] ?? TEAM_LOOK.outlaws).body);
   const setZoom = fov => { zoom = fov; };      // null: normal view
-  const setSway = amount => { sway = amount; };     // tipsy from whiskey
+  const setSway = amount => { sway = calm ? 0 : amount; };     // tipsy from whiskey
   // Shadows and wood grain cost some speed: the settings can switch them off.
   // "Glow and film colours": the picture is drawn into a buffer first, then bright spots bleed a little and the colours
   // get more contrast and warmth. Costs a second full-screen pass, so it is off unless asked for.
@@ -553,7 +554,9 @@ export function createRenderer(canvas) {
     const grain = world?.getObjectByName('sand-detail'); if (grain) grain.visible = on;
     for (const [m, texture] of textured) { const map = on ? texture : null; if (m.map !== map) { m.map = map; m.needsUpdate = true; } }
   }
-  const shake = amount => { shakeAmount = Math.max(shakeAmount, amount); };
+  const shake = amount => { if (!calm) shakeAmount = Math.max(shakeAmount, amount); };
+  const setFov = degrees => { baseFov = degrees; };
+  const setCalm = on => { calm = on; if (on) { shakeAmount = 0; sway = 0; } };
 
   const drop = e => { if (!e.obj) return; if (!e.obj.isPuff) scene.remove(e.obj); e.obj.material.dispose(); };   // effect geometry is shared
   // Events keep arriving while a background tab draws nothing, so nothing may queue up there.
@@ -654,7 +657,7 @@ export function createRenderer(canvas) {
     if (clock > flashUntil && !booming) light.intensity = 0;
     if (booming) { light.intensity = Math.max(0, light.intensity - dt * 700); booming = light.intensity > 0; }
     shakeAmount = Math.max(0, shakeAmount - dt * 2);
-    const fov = zoom ?? BASE_FOV;
+    const fov = zoom ?? baseFov;
     if (Math.abs(camera.fov - fov) > 0.1) { camera.fov += (fov - camera.fov) * Math.min(1, dt * 14); camera.updateProjectionMatrix(); }
     view.update(dt, hemisphere);
     renderer.info.reset();
@@ -677,5 +680,5 @@ export function createRenderer(canvas) {
     nameTags: [...players.values()].filter(m => m.visible && m.userData.tag).length, bombVisible: bomb.visible, fov: camera.fov, stars: [...players.values()].filter(m => m.visible && m.userData.star).length, blownKegs: kegs.filter(k => k.geometry === kegBlown).length,
     map: mapId, drops: drops.size, train: !!trainModel?.visible, gatlings: guns.length, drawCalls: renderer.info.render.calls, triangles: renderer.info.render.triangles, holding: view.weapon, marks: marks.size, bubbles: bubbles.size, smokers: smokers.size, reveals: reveals.size, decals: decals.count, corpses: corpses.length, hour: ambience?.hour, pointLights: countPointLights(),
   });
-  return { smoke, reveal, cough, flame, hiss, buildMap, setTrain, setSignal, setHorses, horseSmoke, noteReload, setPost, setResolution, horses: () => horses, setGatlings, gatlingShot, lasso, syncPlayers, syncDynamites: hazards.syncThrown, syncClouds: hazards.syncClouds, syncTraps: hazards.syncTraps, setPreview: hazards.setPreview, smokeAt: hazards.smokeAt, syncDrops, setBomb, setCamera, setViewModel, setViewState, setSleeve, setFancy, setZoom, setSway, setKegs, setTimeOfDay, bulletHole, noteHeadshot, clearRound, ping, say, shake, tracer, muzzleFlash, flashAt, explosion, bigExplosion, render, resize, stats };
+  return { smoke, reveal, cough, flame, hiss, buildMap, setTrain, setSignal, setHorses, horseSmoke, noteReload, setPost, setResolution, horses: () => horses, setGatlings, gatlingShot, lasso, syncPlayers, syncDynamites: hazards.syncThrown, syncClouds: hazards.syncClouds, syncTraps: hazards.syncTraps, setPreview: hazards.setPreview, smokeAt: hazards.smokeAt, syncDrops, setBomb, setCamera, setViewModel, setViewState, setSleeve, setFancy, setZoom, setSway, setFov, setCalm, setKegs, setTimeOfDay, bulletHole, noteHeadshot, clearRound, ping, say, shake, tracer, muzzleFlash, flashAt, explosion, bigExplosion, render, resize, stats };
 }

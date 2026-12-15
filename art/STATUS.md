@@ -2,11 +2,9 @@
 
 Written by `npm run art:docs` from `art/specs.js` and `public/art/manifest.json`. An asset is done when its file is in `public/art/`. A done asset with a note can be remade: send a better picture under the same name.
 
-**27 of 31 done, 4 open.**
+**31 of 31 done, 0 open.**
 
-Open, round 3: `vault-steel.png`, `palisade.png`, `roof-clay.png`, `matcap-copper.png`
-
-Prompts for all of them: [PROMPTS.md](PROMPTS.md). To take some, open an issue called "Art: name, name" so two people do not make the same ones.
+Everything on the list is made. Ideas for more are welcome as issues.
 
 | Asset | Kind | Round | Status | Made with | Used for | Notes |
 |---|---|---|---|---|---|---|
@@ -37,7 +35,7 @@ Prompts for all of them: [PROMPTS.md](PROMPTS.md). To take some, open an issue c
 | gravel | tile | 3 | done | Gemini | the railway bed between and beside the rails |  |
 | stone-blocks | tile | 3 | done | Gemini | the tunnel portals, the Bank, the vault, the signal tower foot |  |
 | painted-boards | tile | 3 | done | Gemini | the cool south half of the town, the pump house, the Depot |  |
-| vault-steel | tile | 3 | OPEN |  | the Bank vault, the water tank bands, the boxcar |  |
-| palisade | tile | 3 | OPEN |  | the stockade round each team's court |  |
-| roof-clay | tile | 3 | OPEN |  | the roofs of the south half of the town |  |
-| matcap-copper | matcap | 3 | OPEN |  | the boiler, the signal lamps, the water tower pipes |  |
+| vault-steel | tile | 3 | done | Gemini | the Bank vault, the water tank bands, the boxcar |  |
+| palisade | tile | 3 | done | Gemini | the stockade round each team's court |  |
+| roof-clay | tile | 3 | done | Gemini | the roofs of the south half of the town |  |
+| matcap-copper | matcap | 3 | done | Gemini | the boiler, the signal lamps, the water tower pipes |  |

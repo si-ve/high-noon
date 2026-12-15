@@ -167,7 +167,7 @@ Seamless tileable texture, perfectly square, seen straight on (flat, orthographi
 
 ### vault-steel.png
 
-Round 3. Used for: the Bank vault, the water tank bands, the boxcar. Ends up 512×512, at most 80 KB. Status: open.
+Round 3. Used for: the Bank vault, the water tank bands, the boxcar. Ends up 512×512, at most 80 KB. Status: done (Gemini).
 
 ```
 Seamless tileable texture, perfectly square, seen straight on (flat, orthographic: no perspective, no vanishing point). Heavy riveted steel plates joined by seams with rows of round rivets, dark blue-grey painted iron, a little wear on the edges, matte. Even, flat lighting with NO cast shadows, NO highlights and NO vignette; the tones stay mid-range (no pure black, no pure white). The pattern runs off every edge and must continue seamlessly: the left edge matches the right edge and the top edge matches the bottom edge. No border, no frame, no objects. Hand-painted, stylised look for a low-poly western video game: soft painterly shading with a gentle brush texture, a slightly desaturated warm desert palette, not photorealistic. No text, no logos, no people.
@@ -175,7 +175,7 @@ Seamless tileable texture, perfectly square, seen straight on (flat, orthographi
 
 ### palisade.png
 
-Round 3. Used for: the stockade round each team's court. Ends up 512×512, at most 80 KB. Status: open.
+Round 3. Used for: the stockade round each team's court. Ends up 512×512, at most 80 KB. Status: done (Gemini).
 
 ```
 Seamless tileable texture, perfectly square, seen straight on (flat, orthographic: no perspective, no vanishing point). A wall of upright rough logs standing side by side, bark and grain visible, small gaps between logs, weathered brown-grey, low contrast. Even, flat lighting with NO cast shadows, NO highlights and NO vignette; the tones stay mid-range (no pure black, no pure white). The pattern runs off every edge and must continue seamlessly: the left edge matches the right edge and the top edge matches the bottom edge. No border, no frame, no objects. Hand-painted, stylised look for a low-poly western video game: soft painterly shading with a gentle brush texture, a slightly desaturated warm desert palette, not photorealistic. No text, no logos, no people.
@@ -183,7 +183,7 @@ Seamless tileable texture, perfectly square, seen straight on (flat, orthographi
 
 ### roof-clay.png
 
-Round 3. Used for: the roofs of the south half of the town. Ends up 512×512, at most 80 KB. Status: open.
+Round 3. Used for: the roofs of the south half of the town. Ends up 512×512, at most 80 KB. Status: done (Gemini).
 
 ```
 Seamless tileable texture, perfectly square, seen straight on (flat, orthographic: no perspective, no vanishing point). Curved clay roof tiles in overlapping rows, sun-faded terracotta with moss-free chips and uneven tones, muted orange-brown, low saturation. Even, flat lighting with NO cast shadows, NO highlights and NO vignette; the tones stay mid-range (no pure black, no pure white). The pattern runs off every edge and must continue seamlessly: the left edge matches the right edge and the top edge matches the bottom edge. No border, no frame, no objects. Hand-painted, stylised look for a low-poly western video game: soft painterly shading with a gentle brush texture, a slightly desaturated warm desert palette, not photorealistic. No text, no logos, no people.
@@ -243,7 +243,7 @@ A single perfect sphere (a "material ball" for a matcap), centred in a square im
 
 ### matcap-copper.png
 
-Round 3. Used for: the boiler, the signal lamps, the water tower pipes. Ends up 256×256, at most 30 KB. Status: open.
+Round 3. Used for: the boiler, the signal lamps, the water tower pipes. Ends up 256×256, at most 30 KB. Status: done (Gemini).
 
 ```
 A single perfect sphere (a "material ball" for a matcap), centred in a square image on a flat, solid, pure green (#00FF00) background, seen straight on with an orthographic camera. The sphere fills about 90 percent of the image width. No floor, no cast shadow, nothing reflected from the background. Soft studio light: a large soft key light from the upper left, a warm orange bounce from the lower right, a thin rim light. Material: polished copper with a soft green-brown patina in the crevices, semi-gloss, warm orange highlights. Hand-painted, stylised look for a low-poly western video game: soft painterly shading with a gentle brush texture, a slightly desaturated warm desert palette, not photorealistic. No text, no logos, no people.

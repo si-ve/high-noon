@@ -322,5 +322,53 @@
   "source": "Gemini",
   "original": "stone-blocks.jpg sha256:e91ad811df75",
   "made": "2026-12-15"
+ },
+ "matcap-copper": {
+  "kind": "matcap",
+  "w": 256,
+  "h": 256,
+  "bytes": 7646,
+  "quality": 90,
+  "seamBefore": null,
+  "seamAfter": null,
+  "source": "Gemini",
+  "original": "matcap-copper.png sha256:111736b17388",
+  "made": "2026-12-15"
+ },
+ "palisade": {
+  "kind": "tile",
+  "w": 512,
+  "h": 512,
+  "bytes": 24114,
+  "quality": 82,
+  "seamBefore": 4.59,
+  "seamAfter": 0.81,
+  "source": "Gemini",
+  "original": "palisade.png sha256:711f1984b04f",
+  "made": "2026-12-15"
+ },
+ "roof-clay": {
+  "kind": "tile",
+  "w": 512,
+  "h": 512,
+  "bytes": 28304,
+  "quality": 82,
+  "seamBefore": 2.65,
+  "seamAfter": 0.37,
+  "source": "Gemini",
+  "original": "roof-clay.png sha256:d993658594ef",
+  "made": "2026-12-15"
+ },
+ "vault-steel": {
+  "kind": "tile",
+  "w": 512,
+  "h": 512,
+  "bytes": 12250,
+  "quality": 82,
+  "seamBefore": 0.26,
+  "seamAfter": 0.26,
+  "source": "Gemini",
+  "original": "vault-steel.png sha256:c2bcbcd46d5b",
+  "made": "2026-12-15"
  }
 }

@@ -278,6 +278,12 @@ export class Game {
         resetDuel(this);
         for (const p of this.players.values()) { p.money = START_MONEY; p.kills = 0; p.deaths = 0; p.plants = 0; p.defuses = 0; p.headshots = 0; p.kegKills = 0; p.keepLoadout = false; p.used.clear(); resetLoadout(p); resetWanted(p); }
         this.rosterDirty = true;
+      } else if (e.type === 'sidesSwapped') {
+        resetDuel(this);
+        const other = t => t === 'outlaws' ? 'lawmen' : 'outlaws';
+        for (const p of this.players.values()) { p.team = other(p.team); p.money = START_MONEY; p.keepLoadout = false; p.used.clear(); resetLoadout(p); resetWanted(p); }
+        for (const d of this.departed.values()) { d.team = other(d.team); d.money = START_MONEY; delete d.weapons; delete d.current; }
+        this.rosterDirty = true;
       } else if (e.type === 'matchWon') {
         resetCombos(this);                                  // nothing hisses on into the end screen
         const gone = [...this.departed.values()].map(p => ({ headshots: 0, ...p }));

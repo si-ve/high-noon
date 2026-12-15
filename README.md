@@ -153,6 +153,10 @@ Open `http://localhost:3000/screen` on the host machine and put it on a projecto
 
 ## Rules
 
+### Half-time
+
+- In a match of four or more rounds to win, the sides swap after the round before the halfway point (after round 7 when it is first to 8). Everybody changes team, the scores and losing streaks go with the people, and the money and guns are reset. Short matches have no half-time.
+
 ### The dynamite
 
 - At the start of each round one random Outlaw carries the dynamite bundle. Only the Outlaws know who.

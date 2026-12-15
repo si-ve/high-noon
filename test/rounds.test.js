@@ -49,3 +49,26 @@ test('objective planted: no timeout, outlaw wipe ignored, lawman wipe wins', () 
   const x = live(); assert.deepEqual(tickRound(x, 100, { outlaws: 0, lawmen: 1 }, 'planted'), []);
   assert.equal(tickRound(x, 0.1, { outlaws: 0, lawmen: 0 }, 'planted')[0].team, 'outlaws');
 });
+
+test('half-time: after roundsToWin - 1 rounds the sides, the scores and the losing streaks trade places', async () => {
+  const { SWAP_MIN_ROUNDS } = await import('../server/rounds.js');
+  const s = createRoundState({ ...cfg, roundsToWin: 5 }); startMatch(s); tickRound(s, 1.01, both);
+  let swapped = 0;
+  for (let round = 1; round <= 4; round++) {
+    const ev = tickRound(s, 0.1, { outlaws: 1, lawmen: 0 });                        // outlaws win each round
+    assert.equal(ev[0].type, 'roundWon');
+    const next = tickRound(s, 1.01, both);                                           // round end over → the next freeze
+    swapped += next.filter(e => e.type === 'sidesSwapped').length;
+    if (round < 4) assert.equal(next.some(e => e.type === 'sidesSwapped'), false, `no swap after round ${round}`);
+    else assert.equal(next[0].type, 'sidesSwapped', 'the swap comes before the new phase');
+    tickRound(s, 1.01, both);                                                         // freeze → live
+  }
+  assert.equal(swapped, 1);
+  assert.deepEqual(s.score, { outlaws: 0, lawmen: 4 }, 'the four wins go with the people who won them');
+  assert.ok(SWAP_MIN_ROUNDS >= 3);
+});
+test('a short match (first to 2) has no half-time', () => {
+  const s = createRoundState(cfg); startMatch(s); tickRound(s, 1.01, both);
+  tickRound(s, 0.1, { outlaws: 1, lawmen: 0 });
+  assert.equal(tickRound(s, 1.01, both).some(e => e.type === 'sidesSwapped'), false);
+});

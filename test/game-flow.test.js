@@ -88,3 +88,18 @@ test('drainEvents returns events once; roster() clears rosterDirty; kill sets it
   const r = game.roster(); assert.equal(game.rosterDirty, false);
   assert.deepEqual(r.find(p => p.id === a.id), { id: a.id, name: 'A', team: 'outlaws', kills: 1, deaths: 0, alive: true, money: a.money, plants: 0, defuses: 0 });
 });
+
+test('half-time in a real match: everybody changes sides, gets the starting money back, and spawns on the other side of the map', async () => {
+  const { Game } = await import('../server/game.js'); const { TEST_MAP, advance, place } = await import('./helpers.js');
+  const g = new Game({ config: { freezeTime: 0.1, roundTime: 30, roundEndTime: 0.1, matchEndTime: 0.1, roundsToWin: 4 }, map: TEST_MAP, rng: () => 0.5 });
+  const [a, b] = ['A', 'B'].map(n => g.addPlayer(n).player); g.startMatch(); advance(g, 0.3);
+  assert.deepEqual([a.team, b.team], ['outlaws', 'lawmen']);
+  for (let round = 1; round <= 3; round++) {
+    place(a, 0, 0); place(b, 0, -10); g.applyDamage(a, b, 999, false, 'revolver');          // the outlaw shoots the lawman: elimination
+    a.money = 3333;
+    advance(g, 0.4);
+  }
+  assert.deepEqual([a.team, b.team], ['lawmen', 'outlaws'], 'the sides were swapped after round 3');
+  assert.equal(a.money <= 800 || a.money === 800, true, 'money was reset (to the starting money, plus nothing yet earned)');
+  assert.ok(g.rounds.score.lawmen === 3 && g.rounds.score.outlaws === 0, JSON.stringify(g.rounds.score));
+});

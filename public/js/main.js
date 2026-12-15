@@ -24,6 +24,7 @@ import { createTouchControls } from './touch-controls.js';
 import { prompts } from './prompts.js';
 import { announce, locate, lowHealth, materialAt, nearMiss } from './soundscape.js';
 import { mapById } from '../../shared/maps.js';
+import { siteNames } from '../../shared/sites.js';
 import { COMBO_LINES } from '../../shared/combos.js';
 import { yawToward } from '../../shared/physics.js';
 import { EYE_HEIGHT, HORSE_SEAT, HORSE_SMOKE_LINE, PHASE_RULES, SMOKE_LINE, TICK_DT, WALK_SPEED } from '../../shared/constants.js';
@@ -157,7 +158,7 @@ function handleEvent(e) {
     case 'reveal': renderer.reveal(e.id, e.seconds); break;
     case 'flash': S.flashUntil = performance.now() + e.seconds * 1000; break;
     case 'phase':
-      if (e.phase === 'freeze') { hud.center(S.team === 'outlaws' ? 'Buy time! Then plant the dynamite' : 'Buy time! Then guard the middle', 4); hud.setDeathInfo(''); endScreen.hide(); }
+      if (e.phase === 'freeze') { hud.center(S.team === 'outlaws' ? 'Buy time! Then plant the dynamite' : `Buy time! Then guard ${siteNames(level)}`, 4); hud.setDeathInfo(''); endScreen.hide(); }
       else if (e.phase === 'live') { hud.center('Draw!', 1.5); audio.roundStart(); }
       break;
     case 'roundWon':
@@ -166,7 +167,7 @@ function handleEvent(e) {
     case 'matchWon':
       S.matchWinner = e.team; hud.center('', 0);
       endScreen.show(e.team, S.snap.score, S.roster, S.id, e.awards); input.unlock(); updateMusic(); break;
-    case 'planted': hud.center('The dynamite is planted!', 3); audio.planted(); S.fuseTimer = 1; break;
+    case 'planted': hud.center(`The dynamite is planted${e.name ? ` at the ${e.name}` : ''}!`, 3); audio.planted(); S.fuseTimer = 1; break;
     case 'defused': hud.center('Dynamite defused!', 3); audio.defused(); break;
     case 'bombExplode': renderer.bigExplosion(e.pos); audio.bigExplosion(); break;
     case 'shot': {

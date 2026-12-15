@@ -3,6 +3,7 @@ import { BOT_SKILLS, DEFUSE_RANGE, EYE_HEIGHT, HORSE_SEAT, LASSO_RANGE } from '.
 import { yawToward } from '../shared/physics.js';
 import { rayWorld } from '../shared/raycast.js';
 import { LONG_GUNS, WEAPONS } from '../shared/weapons.js';
+import { sitesOf } from '../shared/sites.js';
 import { navFor } from './navmap.js';
 import { botDuelInput, inDuel } from './duel.js';
 import { solidBoxes, trainDue } from './train.js';
@@ -47,7 +48,7 @@ function spot(game, p) {
 }
 // Where the bot wants to be, and whether it holds E once there.
 function objective(game, p, nav) {
-  const b = game.brainRandom, bomb = game.bomb, site = game.map.site, brain = p.brain;
+  const b = game.brainRandom, bomb = game.bomb, site = sitesOf(game.map)[0], brain = p.brain;
   const around = (x, z, r) => {
     if (brain.wander && game.time < brain.wanderAt && Math.hypot(brain.wander[0] - x, brain.wander[1] - z) <= r + 1) return brain.wander;
     for (let i = 0; i < 12; i++) {
@@ -171,7 +172,7 @@ function shop(game, p) {
 }
 // A guard near the middle with nothing better to do sets his trap there.
 function setTrap(game, p, cmd) {
-  const site = game.map.site, mine = p.team === 'lawmen' ? game.bomb.state !== 'planted' : game.bomb.state === 'planted';
+  const site = sitesOf(game.map)[0], mine = p.team === 'lawmen' ? game.bomb.state !== 'planted' : game.bomb.state === 'planted';
   if (!mine || game.phase !== 'live' || !site || !p.weapons.beartrap || p.riding || !p.onGround || flat(p, site) > site.radius + 6) return;
   cmd.slot = WEAPONS.beartrap.slot; cmd.fire = true;
 }

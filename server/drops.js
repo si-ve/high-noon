@@ -1,5 +1,6 @@
 // Long guns stay where their owner fell. Walk over one to take it if you carry none; E swaps.
 import { DEFUSE_RANGE, PHASE_RULES, PICKUP_RANGE } from '../shared/constants.js';
+import { plantSpot } from '../shared/sites.js';
 import { rayWorld } from '../shared/raycast.js';
 import { LONG_GUNS } from '../shared/weapons.js';
 import { inDuel } from './duel.js';
@@ -26,9 +27,9 @@ function take(game, p, drop) {
 }
 // Here E means plant or defuse, so it does not also swap guns.
 function atTheBundle(game, p) {
-  const b = game.bomb, site = game.map.site;
+  const b = game.bomb;
   if (b.state === 'planted') return p.team === 'lawmen' && Math.hypot(p.x - b.x, p.z - b.z) <= DEFUSE_RANGE;
-  return b.state === 'carried' && b.carrier === p.id && !!site && Math.hypot(p.x - site.x, p.z - site.z) <= site.radius;
+  return b.state === 'carried' && b.carrier === p.id && !!plantSpot(game.map, p.x, p.z);
 }
 export function tickDrops(game) {
   for (const d of game.drops.values()) if (game.time >= d.until) game.drops.delete(d.id);

@@ -1,3 +1,4 @@
+import { sitesOf } from '../../shared/sites.js';
 // Top-down radar: walls, plant site, me, teammates and (if known) the dynamite. Enemies only for a moment, after a Last Smoke.
 const DOT = { outlaws: '#ff6b5a', lawmen: '#6aa8ff' };
 
@@ -17,7 +18,12 @@ export function createMinimap(canvas, map) {
     b.fillRect(px(box.min[0]), pz(box.min[2]), Math.max(1, (box.max[0] - box.min[0]) * scale), Math.max(1, (box.max[2] - box.min[2]) * scale));
   }
   if (map.train) { b.strokeStyle = '#3a2414'; b.lineWidth = 2; b.setLineDash([3, 2]); b.beginPath(); b.moveTo(0, pz(map.train.z)); b.lineTo(base.width, pz(map.train.z)); b.stroke(); b.setLineDash([]); }
-  b.strokeStyle = '#ff4a3a'; b.lineWidth = 1.5; b.beginPath(); b.arc(px(map.site.x), pz(map.site.z), map.site.radius * scale, 0, Math.PI * 2); b.stroke();
+  const sites = sitesOf(map);
+  b.strokeStyle = '#ff4a3a'; b.fillStyle = '#ff4a3a'; b.lineWidth = 1.5; b.font = 'bold 11px serif'; b.textAlign = 'center';
+  for (const s of sites) {
+    b.beginPath(); b.arc(px(s.x), pz(s.z), s.radius * scale, 0, Math.PI * 2); b.stroke();
+    if (sites.length > 1) b.fillText(s.id, px(s.x), pz(s.z) + 4);
+  }
 
   return {
     draw({ me, myYaw, myId, myTeam, others, bomb, kegs = [], rival = null, pings = [], train = null, horses = [], enemies = false }) {

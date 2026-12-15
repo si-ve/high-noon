@@ -1,6 +1,10 @@
 // The objective line, what can be done right here, and the name of that action for the phone's use button.
 import { HORSE_REACH, PICKUP_RANGE } from '../../shared/constants.js';
+import { plantSpot, siteNames } from '../../shared/sites.js';
 import { LONG_GUNS, WEAPONS } from '../../shared/weapons.js';
+
+// " at the Bank" once the bundle is planted on a map with named sites.
+const planted = (level, bomb) => { const s = level.sites?.find(x => x.id === bomb.site); return s ? ` at the ${s.name}` : ''; };
 
 // Texts for the dynamite objective, from what this player is allowed to know.
 function objective({ me, bomb, body, level, phase, nameOf }) {
@@ -8,13 +12,13 @@ function objective({ me, bomb, body, level, phase, nameOf }) {
   if (phase !== 'live' && phase !== 'freeze') return out;
   const near = (p, r) => Math.hypot(body.x - p.x, body.z - p.z) <= r;
   if (me.team === 'outlaws') {
-    if (bomb.state === 'planted') out.objective = 'Planted! Keep the Lawmen away';
-    else if (bomb.mine) out.objective = '🧨 You carry the dynamite – plant it in the red ring';
+    if (bomb.state === 'planted') out.objective = `Planted${planted(level, bomb)}! Keep the Lawmen away`;
+    else if (bomb.mine) out.objective = '🧨 You carry the dynamite – plant it in a red ring';
     else if (bomb.state === 'dropped') out.objective = 'The dynamite was dropped – pick it up!';
     else if (bomb.carrier !== null) out.objective = `Protect ${nameOf(bomb.carrier)}, who carries the dynamite`;
-    if (phase === 'live' && me.alive && bomb.mine && near(level.site, level.site.radius)) { out.prompt = bomb.progress > 0 ? 'Planting…' : 'Hold E to plant (stand still)'; out.use = 'Plant'; }
+    if (phase === 'live' && me.alive && bomb.mine && plantSpot(level, body.x, body.z)) { out.prompt = bomb.progress > 0 ? 'Planting…' : 'Hold E to plant (stand still)'; out.use = 'Plant'; }
   } else {
-    out.objective = bomb.state === 'planted' ? '🧨 Defuse the dynamite before it blows!' : 'Stop the Outlaws from planting in the middle';
+    out.objective = bomb.state === 'planted' ? `🧨 Defuse the dynamite${planted(level, bomb)} before it blows!` : `Stop the Outlaws from planting in ${siteNames(level)}`;
     if (phase === 'live' && me.alive && bomb.state === 'planted' && near(bomb, 1.8)) { out.prompt = bomb.progress > 0 ? 'Defusing…' : 'Hold E to defuse (stand still)'; out.use = 'Defuse'; }
   }
   if (bomb.state === 'exploded' || bomb.state === 'defused') out.objective = '';

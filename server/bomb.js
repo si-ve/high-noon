@@ -2,6 +2,7 @@
 import {
   BOMB_DAMAGE, BOMB_RADIUS, CARRIER_IDLE, DEFUSE_RANGE, DEFUSE_REWARD, PICKUP_RANGE, PLANT_REWARD,
 } from '../shared/constants.js';
+import { plantSpot } from '../shared/sites.js';
 import { walksAway } from './combos.js';
 import { addMoney } from './economy.js';
 import { blastKegs } from './kegs.js';
@@ -10,9 +11,9 @@ const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const still = p => p.vx === 0 && p.vz === 0 && p.onGround;
 
 export function createBomb() {
-  return { state: 'none', carrier: null, x: 0, y: 0, z: 0, explodeAt: 0, progress: 0, actor: null };
+  return { state: 'none', carrier: null, site: null, x: 0, y: 0, z: 0, explodeAt: 0, progress: 0, actor: null };
 }
-function clear(b) { Object.assign(b, { state: 'none', carrier: null, x: 0, y: 0, z: 0, explodeAt: 0, progress: 0, actor: null }); }
+function clear(b) { Object.assign(b, { state: 'none', carrier: null, site: null, x: 0, y: 0, z: 0, explodeAt: 0, progress: 0, actor: null }); }
 
 export function resetBomb(game) { clear(game.bomb); }
 
@@ -43,7 +44,7 @@ export function dropIfCarrier(game, p) {
   Object.assign(b, { state: 'dropped', carrier: null, x: p.x, y: p.y, z: p.z, progress: 0 });
 }
 
-function inSite(game, p) { const s = game.map.site; return !!s && flat(p, s) <= s.radius; }
+const siteOf = (game, p) => plantSpot(game.map, p.x, p.z);
 
 // Advances the hold-to-act timer for `candidate`; returns true when it completes.
 function channel(b, candidate, needed, dt) {
@@ -63,11 +64,12 @@ export function tickBomb(game, dt) {
   if (b.state === 'carried' && phase === 'live') {
     handOverIfAbsent(game);
     const p = game.players.get(b.carrier);
-    const planting = p && p.alive && p.using && still(p) && inSite(game, p) ? p : null;
+    const planting = p && p.alive && p.using && still(p) && siteOf(game, p) ? p : null;
     if (channel(b, planting, game.cfg.plantTime, dt)) {
-      Object.assign(b, { state: 'planted', carrier: null, x: p.x, y: p.y, z: p.z, explodeAt: game.time + game.cfg.bombTime, progress: 0, actor: null });
+      const site = siteOf(game, p);
+      Object.assign(b, { state: 'planted', carrier: null, site: site.id, x: p.x, y: p.y, z: p.z, explodeAt: game.time + game.cfg.bombTime, progress: 0, actor: null });
       addMoney(p, PLANT_REWARD); p.plants++; game.rosterDirty = true;
-      game.events.push({ type: 'planted', id: p.id, pos: [b.x, b.y, b.z] });
+      game.events.push({ type: 'planted', id: p.id, pos: [b.x, b.y, b.z], site: site.id, name: game.map.sites ? site.name : null });
     }
     return;
   }
@@ -112,6 +114,6 @@ export function bombView(game, viewer) {
     progress: b.actor === viewer.id ? b.progress : 0,
   };
   if (!hidden && (b.state === 'dropped' || b.state === 'planted')) Object.assign(view, { x: b.x, y: b.y, z: b.z });
-  if (b.state === 'planted') view.timeLeft = Math.max(0, b.explodeAt - game.time);
+  if (b.state === 'planted') Object.assign(view, { timeLeft: Math.max(0, b.explodeAt - game.time), site: b.site });
   return view;
 }

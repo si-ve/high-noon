@@ -2,6 +2,7 @@
 // E again gets off and leaves the horse where it stands. A new round puts every horse back at its post.
 import { DEFUSE_RANGE, HORSE_REACH, HORSE_SEAT, HORSE_TRAMPLE, PHASE_RULES, PLAYER_HEIGHT } from '../shared/constants.js';
 import { movePlayer } from '../shared/physics.js';
+import { plantSpot } from '../shared/sites.js';
 import { overlapsAny, playerAabb } from '../shared/physics.js';
 import { mountHooked } from './combos.js';
 import { inDuel } from './duel.js';
@@ -11,8 +12,8 @@ export const horseOf = (game, p) => game.horses.find(h => h.by === p.id) ?? null
 
 // E means something else here: planting in the ring or defusing the bundle comes first.
 function busy(game, p) {
-  const b = game.bomb, site = game.map.site;
-  if (b.state === 'carried' && b.carrier === p.id && site && Math.hypot(p.x - site.x, p.z - site.z) <= site.radius) return true;
+  const b = game.bomb;
+  if (b.state === 'carried' && b.carrier === p.id && plantSpot(game.map, p.x, p.z)) return true;
   return b.state === 'planted' && p.team === 'lawmen' && Math.hypot(p.x - b.x, p.z - b.z) <= DEFUSE_RANGE;
 }
 function free(game, h) {

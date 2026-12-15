@@ -37,7 +37,7 @@ function handle(e) {
     case 'kill':
       if (e.headshot) renderer.noteHeadshot(e.victim);
       feed(`${e.killer === null ? '💥' : nameOf(e.killer)} ▸ ${nameOf(e.victim)}${e.headshot ? ' ✶' : ''}`); break;
-    case 'planted': banner('The dynamite is planted!'); break;
+    case 'planted': banner(`The dynamite is planted${e.name ? ` at the ${e.name}` : ''}!`); break;
     case 'defused': banner('Dynamite defused!'); break;
     case 'roundWon': banner(roundText(e.reason, e.team)); break;
     case 'matchWon': awards = e.awards ?? []; banner(`${TEAM_NAMES[e.team].toUpperCase()} WIN THE MATCH`, 10); refresh(); break;

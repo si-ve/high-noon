@@ -10,6 +10,12 @@ const along = (axis, r, length, color, x, y, z, sides = 10) => {
 };
 const baked = (parts, material) => new THREE.Mesh(bakeParts(parts), material);
 
+// The lens of a signal lamp, on top of its housing (which is part of the baked town). The renderer changes its colour: red when a train is on its way.
+export function buildLamp() {
+  const lens = new THREE.Mesh(new THREE.SphereGeometry(0.5, 16, 12), new THREE.MeshBasicMaterial({ color: '#46e06a', fog: false }));
+  lens.userData.lens = lens; return lens;
+}
+
 // The train, 16 m long around its middle, heading towards +x. `halfWidth` and `height` come from the map's rails.
 export function buildTrain({ halfWidth, height }) {
   const w = halfWidth * 1.8, IRON = '#22252b', DARK = '#15171b', RED = '#8a2a1a', GOLD = '#c9a227', parts = [];

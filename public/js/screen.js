@@ -91,7 +91,7 @@ async function refresh() {
 function onSnap(m) {
   if (m.map !== level.id) { level = mapById(m.map); renderer.buildMap(level); }
   snap = m; interp.push(m.time * 1000, m.players, performance.now());
-  renderer.syncDynamites(m.dyn); renderer.syncClouds(m.clouds); renderer.syncTraps(m.traps); renderer.setKegs(m.kegs); renderer.syncDrops(m.drops); renderer.setTrain(m.train);
+  renderer.syncDynamites(m.dyn); renderer.syncClouds(m.clouds); renderer.syncTraps(m.traps); renderer.setKegs(m.kegs); renderer.syncDrops(m.drops); renderer.setTrain(m.train); renderer.setSignal(m.signal);
   if (phase !== m.phase) {
     phase = m.phase;
     if (phase === 'freeze' || phase === 'lobby') { renderer.clearRound(); if (phase === 'freeze') awards = []; }

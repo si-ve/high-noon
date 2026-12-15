@@ -240,7 +240,8 @@ function handleEvent(e) {
     case 'drink': if (e.id === S.id) audio.gulp(); break;
     case 'pickup': if (e.id === S.id) audio.reload(); break;
     case 'trainWhistle':
-      audio.steam(dist([-e.dir * 40, 2, level.train.z]), heard([-e.dir * 40, 2, level.train.z]));
+      const mouth = [-e.dir * (level.train.span?.[1] ?? 40), 2, level.train.z];       // where it comes out of the rock
+      audio.steam(dist(mouth), heard(mouth));
       if (S.snap?.me.alive && Math.abs(predictor.body.z - level.train.z) < 5) hud.center('🚂 Train! Get off the rails!', 2.5);     // the others only hear it
       break;
     case 'lasso':
@@ -273,7 +274,7 @@ function onSnap(snap) {
   S.snap = snap; S.phase = snap.phase; S.lastAlive = snap.me.alive; S.team = snap.me.team; S.lastSnapAt = performance.now();
   interp.push(snap.time * 1000, snap.players, performance.now());
   useMap(snap.map);
-  renderer.syncDynamites(snap.dyn); renderer.syncClouds(snap.clouds); renderer.syncTraps(snap.traps); renderer.syncDrops(snap.drops); renderer.setTrain(snap.train);
+  renderer.syncDynamites(snap.dyn); renderer.syncClouds(snap.clouds); renderer.syncTraps(snap.traps); renderer.syncDrops(snap.drops); renderer.setTrain(snap.train); renderer.setSignal(snap.signal);
   renderer.setKegs(snap.kegs);
   $('game').classList.toggle('showdown', !!snap.showdown);
   const corr = predictor.reconcile(snap.me, snap.ack, { boxes: level.boxes, canMove: canMove() });

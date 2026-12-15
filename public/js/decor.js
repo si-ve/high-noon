@@ -24,46 +24,21 @@ export function textPlane(text, width, height) {
   return new THREE.Mesh(new THREE.PlaneGeometry(width, height), new THREE.MeshBasicMaterial({ map: t }));
 }
 
-// One building facade on the street side. `face` is the z of the wall, `dir` +1 if the street is toward +z, -1 otherwise.
-function facade(g, { name, x0, x1, face, dir, door, windows, front, low }) {
-  const cx = (x0 + x1) / 2, w = x1 - x0, out = d => face + dir * d;
-  const shutter = front === '#8a5a33' ? '#2f5d50' : '#7a2e25', slat = front === '#8a5a33' ? '#244a40' : '#5f221b';
-  if (!low) {                                                                   // false front above the roof
-    box(g, w * 0.86, 1.6, 0.14, front, cx, 4.7, out(-0.08));
-    box(g, w * 0.9, 0.14, 0.24, '#3a2414', cx, 5.55, out(-0.08));
-  }
-  const sign = textPlane(name, Math.min(w * 0.74, 7), low ? 0.95 : 1.1);        // low: nothing blocks the view from the roof
-  sign.position.set(cx, low ? 3.75 : 4.7, out(0.02)); sign.rotation.y = dir > 0 ? 0 : Math.PI; g.add(sign);
-  for (const wx of windows) {
-    box(g, 1.3, 1.2, 0.06, '#d9c79a', wx, 1.75, out(0.03));
-    box(g, 1.1, 1.0, 0.06, '#27333d', wx, 1.75, out(0.055));
-    box(g, 0.07, 1.0, 0.04, '#d9c79a', wx, 1.75, out(0.09));
-    box(g, 1.1, 0.07, 0.04, '#d9c79a', wx, 1.75, out(0.09));
-    box(g, 1.56, 0.08, 0.18, '#e9d3a3', wx, 1.11, out(0.09)); box(g, 1.5, 0.11, 0.1, '#e9d3a3', wx, 2.41, out(0.06));       // sill and lintel
-    for (const s of [-1, 1]) {                                                                                            // shutters, folded back
-      box(g, 0.36, 1.2, 0.05, shutter, wx + s * 0.85, 1.75, out(0.045));
-      for (let i = 0; i < 5; i++) box(g, 0.28, 0.035, 0.025, slat, wx + s * 0.85, 1.29 + i * 0.23, out(0.08));
-    }
-  }
-  for (const px of [x0 + 0.12, x1 - 0.12]) box(g, 0.24, 3.15, 0.1, '#e9d3a3', px, 1.575, out(0.05));                        // corner boards
-  if (!low) for (let x = x0 + w * 0.07 + 0.2; x < x1 - w * 0.07 - 0.1; x += 0.46) box(g, 0.14, 0.16, 0.1, '#3a2414', x, 5.4, out(0.03));   // dentils under the cornice
-  box(g, w, 0.2, 0.06, '#4a2b17', cx, 3.07, out(1.47));                                                                     // porch fascia
-  for (const px of [x0 + 0.15, x1 - 0.15]) for (const s of [-1, 1]) {                                                       // brackets under the porch roof
-    if ((px < cx) === (s < 0)) continue;
-    const b = box(g, 0.5, 0.07, 0.07, '#4a2b17', px + s * 0.2, 2.95, out(1.42)); b.rotation.z = s * 0.75;
-  }
-  if (door !== undefined) {
-    for (const s of [-1.08, 1.08]) box(g, 0.16, 2.9, 0.12, '#e9d3a3', door + s, 1.45, out(0.06));
-    box(g, 2.3, 0.18, 0.12, '#e9d3a3', door, 2.95, out(0.06));
-  }
-  box(g, w, 0.1, 1.5, '#5a3a20', cx, 3.2, out(0.75));                          // porch roof
-  for (const px of [x0 + 0.15, x1 - 0.15]) box(g, 0.12, 3.2, 0.12, '#4a2b17', px, 1.6, out(1.42));
+// A painted sign on a wall. `face` is the way the wall looks: +x, -x, +z or -z.
+function wallSign(g, name, width, x, y, z, face) {
+  const sign = textPlane(name, width, width * 0.22);
+  sign.position.set(x, y, z); sign.rotation.y = { '+z': 0, '-z': Math.PI, '+x': Math.PI / 2, '-x': -Math.PI / 2 }[face]; g.add(sign);
 }
 
-function solidDoor(g, x, face, dir) {
-  box(g, 1.35, 2.35, 0.06, '#e9d3a3', x, 1.17, face + dir * 0.03);
-  box(g, 1.15, 2.2, 0.06, '#3a2414', x, 1.1, face + dir * 0.055);
-  box(g, 0.08, 0.08, 0.06, '#d4af37', x + 0.38, 1.05, face + dir * 0.1);
+// The railway between the two tunnel mouths, and the dark portals in the rock. Nothing here has collision.
+function railway(g, { z, halfWidth, span: [x0, x1] }) {
+  for (const s of [-1, 1]) box(g, x1 - x0, 0.07, 0.09, '#4a4c52', (x0 + x1) / 2, 0.06, z + s * 0.7);
+  for (let x = x0 + 0.5; x < x1; x += 0.9) box(g, 0.24, 0.04, halfWidth * 2, '#4a2f1a', x, 0.02, z);
+  for (const [x, s] of [[x0, -1], [x1, 1]]) {
+    box(g, 0.06, 3.4, halfWidth * 2, '#0d0906', x - s * 0.03, 1.7, z);                                 // the dark mouth
+    for (const side of [-1, 1]) box(g, 0.5, 3.7, 0.3, '#8f887a', x - s * 0.25, 1.85, z + side * (halfWidth + 0.15));
+    box(g, 0.5, 0.4, halfWidth * 2 + 0.6, '#8f887a', x - s * 0.25, 3.6, z);
+  }
 }
 
 function cactus(g, x, z, s = 1) {
@@ -133,39 +108,22 @@ export function buildDecor(map) {
     box(g, w * 0.7, 5, w * 0.42, '#c9805a', x, h + 1.4, z);
   });
 
-  // Facades. North row faces the street toward +z, south row toward -z.
-  const front = { w: '#8a5a33', e: '#8f887a' };
-  facade(g, { name: 'SALOON', x0: -26, x1: -14, face: -10, dir: 1, door: -20, windows: [-23.5, -16.5], front: front.w });
-  facade(g, { name: 'BANK', x0: 14, x1: 26, face: -10, dir: 1, door: 20, windows: [16.5, 23.5], front: front.e });
-  const low = !!map.gatlings;
-  facade(g, { name: 'GENERAL STORE', low, x0: -10, x1: -3, face: -10, dir: 1, windows: [-8.6, -4.4], front: front.w });
-  facade(g, { name: 'SHERIFF', low, x0: 3, x1: 10, face: -10, dir: 1, windows: [4.4, 8.6], front: front.e });
-  facade(g, { name: 'HOTEL', x0: -26, x1: -14, face: 10, dir: -1, door: -20, windows: [-23.5, -16.5], front: front.w });
-  facade(g, { name: 'UNDERTAKER', x0: 14, x1: 26, face: 10, dir: -1, door: 20, windows: [16.5, 23.5], front: front.e });
-  facade(g, { name: 'STABLES', x0: -10, x1: -3, face: 10, dir: -1, windows: [-8.6, -4.4], front: front.w });
-  facade(g, { name: 'BLACKSMITH', x0: 3, x1: 10, face: 10, dir: -1, windows: [4.4, 8.6], front: front.e });
-  for (const x of [-6.5, 6.5]) { solidDoor(g, x, -10, 1); solidDoor(g, x, 10, -1); }
+  // Signs on the big houses (beside their doors, facing the lanes), the blocks, the Bank and the Depot gate; the south half is the mirror
+  for (const m of [-1, 1]) {
+    wallSign(g, m < 0 ? 'SALOON' : 'THEATRE', 4.4, -26.94, 2.7, m * 16, '+x'); wallSign(g, m < 0 ? 'HOTEL' : 'UNDERTAKER', 4.4, 26.94, 2.7, m * 16, '-x');
+    wallSign(g, m < 0 ? 'GENERAL STORE' : 'STABLES', 4.4, -14.06, 3.2, m * 15, '-x'); wallSign(g, m < 0 ? 'SHERIFF' : 'BLACKSMITH', 4.4, 14.06, 3.2, m * 15, '+x');
+    wallSign(g, 'BANK', 3.4, -19, 3.0, m * 8.03, m < 0 ? '-z' : '+z');
+    box(g, 4.6, 0.3, 0.3, '#4a2b17', 19, 2.75, m * 7.7); wallSign(g, 'DEPOT', 3.4, 19, 3.35, m * 7.7 + (m < 0 ? -0.17 : 0.17), m < 0 ? '-z' : '+z');   // the lintel over the gate
+  }
+  for (const at of map.signals ?? []) box(g, 0.9, 0.9, 0.9, '#15171b', at.x, at.y + 0.45, at.z);     // the lamp housings (the lenses are the renderer's, they change colour)
 
-  // Lanterns and shelves inside the enterable buildings
-  for (const [x, z] of [[-20, -17], [20, -17], [-20, 17], [20, 17]]) {
+  // Lanterns in every enterable room (they glow; no real light, for the cost)
+  for (const r of map.interiors ?? []) {
+    const x = (r.min[0] + r.max[0]) / 2, z = (r.min[2] + r.max[2]) / 2;
     box(g, 0.05, 0.6, 0.05, '#222222', x, 3.2, z);
-    box(g, 0.34, 0.34, 0.34, '#ffd27a', x, 2.75, z, { emissive: '#ffb23c', emissiveIntensity: 1 });   // glows; no real light (cost)
+    box(g, 0.34, 0.34, 0.34, '#ffd27a', x, 2.75, z, { emissive: '#ffb23c', emissiveIntensity: 1 });
   }
-  for (const x of [-20.5, 20.5]) {
-    box(g, 6, 0.1, 0.3, '#3a2414', x, 1.9, -22.8); box(g, 6, 0.1, 0.3, '#3a2414', x, 2.5, -22.8);
-    for (let i = 0; i < 12; i++) if (i < 5 || i > 6) box(g, 0.14, 0.34, 0.14, ['#3f7a4a', '#8a5a1e', '#6a2a2a'][i % 3], x - 2.75 + i * 0.5, 2.12, -22.8);
-  }
-
-  if (map.train) {                                                              // the railway and where it enters town
-    const { z, halfWidth } = map.train, length = map.size.maxX - map.size.minX;
-    for (const s of [-1, 1]) box(g, length, 0.07, 0.09, '#4a4c52', 0, 0.06, z + s * 0.7);
-    for (let x = map.size.minX + 0.5; x < map.size.maxX; x += 0.9) box(g, 0.24, 0.04, halfWidth * 2, '#4a2f1a', x, 0.02, z);
-    for (const x of [map.size.minX + 0.03, map.size.maxX - 0.03]) {
-      box(g, 0.06, 3.4, halfWidth * 2 + 0.3, '#0d0906', x, 1.7, z);
-      for (const s of [-1, 1]) box(g, 0.3, 3.7, 0.3, '#8f887a', x, 1.85, z + s * (halfWidth + 0.3));
-      box(g, 0.3, 0.4, halfWidth * 2 + 0.9, '#8f887a', x, 3.6, z);
-    }
-  }
+  if (map.train) railway(g, map.train);
 
   // Pebbles (deterministic; the wheel ruts are painted on the ground)
   let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -176,10 +134,10 @@ export function buildDecor(map) {
   box(g, 0.5, 14, 0.5, '#4a2b17', -12, 7, -37);
   for (let k = 0; k < 4; k++) { const blade = box(g, 0.5, 4.2, 0.1, '#d9cfba', -12, 14, -36.6); blade.rotation.z = k * Math.PI / 4; }
 
-  // Plant site: painted ring under the water tower
-  if (map.site) {
-    const ring = new THREE.Mesh(new THREE.RingGeometry(map.site.radius - 0.25, map.site.radius, 64), new THREE.MeshBasicMaterial({ color: '#b3262a', transparent: true, opacity: 0.75 }));
-    ring.rotation.x = -Math.PI / 2; ring.position.set(map.site.x, 0.02, map.site.z); g.add(ring);
+  // Plant sites: painted rings
+  for (const site of map.sites ?? (map.site ? [map.site] : [])) {
+    const ring = new THREE.Mesh(new THREE.RingGeometry(site.radius - 0.25, site.radius, 64), new THREE.MeshBasicMaterial({ color: '#b3262a', transparent: true, opacity: 0.75 }));
+    ring.rotation.x = -Math.PI / 2; ring.position.set(site.x, 0.02, site.z); g.add(ring);
   }
   return g;
 }

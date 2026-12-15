@@ -99,7 +99,7 @@ export function stages(ctx) {
       await until(async () => (await st(A)).phase === 'live' && (await st(A)).me.alive, 15000, 'next round live');
       if (!carol.alive) game.spawn(carol);              // she joined after that round had begun, on a slow machine
       game.bomb.state = 'carried'; game.bomb.carrier = ids.a;
-      put(ids.a, 0, -4.5); put(ids.b, 25, 20); put(carol.id, -6, -5);
+      put(ids.a, -19, -3); put(ids.b, 25, 20); put(carol.id, -19, -6);          // in the ring of the Bank, off the rails
       await sleep(700);
       let a = await st(A), b = await st(B);
       check(a.render.nameTags === 1, `A should see one teammate name tag, got ${a.render.nameTags} (Carol ${carol.team}, alive ${carol.alive}, ${game.phase})`);
@@ -117,7 +117,7 @@ export function stages(ctx) {
       a = await st(A); b = await st(B);
       check(a.render.bombVisible && b.render.bombVisible, 'both see the planted bundle');
       check(/🧨/.test(b.hud.timer), 'fuse timer: ' + b.hud.timer);
-      put(ids.a, -20, 3); put(ids.b, 0, -3.2);
+      put(ids.a, -20, 3); put(ids.b, -19, -2.4);
       await B.evaluate(() => window.__shoot.input({ use: true, yaw: 0, pitch: -0.6 }));
       await sleep(2500); await B.screenshot({ path: `${OUT}/defusing-B.png` });
       await until(async () => (await st(B)).bomb.state === 'defused', 7000, 'defused');
@@ -360,13 +360,14 @@ export function stages(ctx) {
       const toward = (from, to) => ({ yaw: Math.atan2(-(to.x - from.x), -(to.z - from.z)), pitch: -0.05 });
       check(me().team !== bob().team, 'Alice and Bob are on different teams');
 
-      put(me(), -30, 2); put(bob(), -21, 2); await send({ yaw: -1.5708, pitch: -0.05 }); await sleep(500);
+      game.train.next = game.time + 600; game.train.warned = false;                            // no pass while the first things are tried
+      put(me(), -25.5, -15); put(bob(), -17, -15); await send({ yaw: -1.5708, pitch: -0.05 }); await sleep(500);          // the west lane, clear for 10 m
       await A.evaluate(() => window.__shoot.key('KeyB')); await A.evaluate(() => { window.__shoot.key('Digit4'); window.__shoot.key('Digit2'); }); await A.evaluate(() => window.__shoot.key('KeyB'));
       await until(async () => (await st(A)).me.lasso === 1, 3000, 'a lasso from the shop');
       await A.evaluate(() => window.__shoot.key('KeyX'));
-      await until(async () => bob().x < -23, 4000, 'Bob dragged by the lasso');
+      await until(async () => bob().x < -20, 4000, 'Bob dragged by the lasso');
 
-      put(me(), -23, -5.5); put(bob(), -11, -5.5); await send(toward(me(), bob())); await sleep(600);
+      put(me(), -5, -2.5); put(bob(), 5, -2.5); await send(toward(me(), bob())); await sleep(600);          // the marks in the Crossing
       await A.evaluate(() => window.__shoot.key('KeyG')); await sleep(400);
       game.challenge(ids.b);
       await until(async () => /Stand ready/.test((await st(A)).hud.center), 3000, 'the duel is set up');
@@ -375,7 +376,7 @@ export function stages(ctx) {
       await until(async () => !game.duel, 6000, 'the duel is decided');
       await send(null); await sleep(300);
 
-      put(me(), -6.5, -11, 4); await send({ yaw: 3.1416, pitch: -0.25 });
+      put(me(), -11, -16.5, 5); await send({ yaw: 3.1416, pitch: -0.25 });                                   // on the roof of the block, by the Gatling
       await until(async () => /man the Gatling/.test((await st(A)).hud.prompt), 3000, 'Gatling prompt');
       await send({ yaw: 3.1416, pitch: -0.25, use: true });
       await until(async () => !!(await st(A)).me.gatling, 3000, 'Gatling manned');
@@ -387,10 +388,10 @@ export function stages(ctx) {
       await send({ yaw: 3.1416, pitch: -0.25, use: true });
       await until(async () => !(await st(A)).me.gatling, 3000, 'Gatling left');
 
-      put(me(), 4, -23.6); await send({ yaw: 0.9, pitch: 0 });
+      put(me(), 3, -3); await send({ yaw: 1.9, pitch: 0 });                                                   // beside the rails in the Crossing, looking west along them
       game.train.next = game.time + 3.2; game.train.dir = 1; game.train.warned = false; game.train.x = null;
       await until(async () => /Get off the rails/.test((await st(A)).hud.center), 5000, 'whistle and warning next to the rails');
-      await until(async () => (await st(A)).render.train && game.train.x > -10, 9000, 'the train in the alley');
+      await until(async () => (await st(A)).render.train && game.train.x > -10, 9000, 'the train in the Crossing');
       await A.screenshot({ path: `${OUT}/train-A.png` });
 
       put(me(), -16, 0); game.drops.set(999, { id: 999, weapon: 'shotgun', state: { mag: 2, reserve: 8 }, x: -16, y: 0, z: 0, until: game.time + 20 });

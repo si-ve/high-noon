@@ -15,7 +15,7 @@ import { createBillboards, puff } from './billboards.js';
 import { createHazardView } from './hazardview.js';
 import { LASSO_TIME } from '../../shared/constants.js';
 import { rayWorld } from '../../shared/raycast.js';
-import { buildGatling, buildTrain } from './frontier.js';
+import { buildGatling, buildLamp, buildTrain } from './frontier.js';
 
 const BASE_FOV = 75, MAX_EFFECTS = 180;
 const box = (w, h, d, color) => new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshLambertMaterial({ color }));
@@ -264,10 +264,11 @@ export function createRenderer(canvas) {
   }
 
   // The train (null between its visits) and the Gatling guns, which follow their gunner's aim.
-  let rails = null, trainModel = null, trainState = null, puffAt = 0, guns = [];
+  let rails = null, trainModel = null, trainState = null, puffAt = 0, guns = [], lamps = [];
   const firedAt = new Map();
   function buildFrontier(map) {
-    for (const old of [trainModel, ...guns]) if (old) { scene.remove(old); dispose(old); }
+    for (const old of [trainModel, ...guns, ...lamps]) if (old) { scene.remove(old); dispose(old); }
+    lamps = (map.signals ?? []).map(at => { const l = buildLamp(); l.position.set(at.x, at.y + 1.2, at.z); scene.add(l); return l; });
     rails = map.train ?? null; trainModel = rails ? buildTrain(rails) : null; trainState = null;
     if (trainModel) { trainModel.visible = false; trainModel.position.z = rails.z; scene.add(trainModel); }
     guns = (map.gatlings ?? []).map(at => {
@@ -277,6 +278,11 @@ export function createRenderer(canvas) {
   function aimGun(g, yaw, pitch) {
     const { at, tilt } = g.userData;
     g.position.set(at.x - Math.sin(yaw) * 1.05, at.y + 0.95, at.z - Math.cos(yaw) * 1.05); g.rotation.y = yaw; tilt.rotation.x = pitch;
+  }
+  // The signal lamps: red from shortly before a pass until the train is gone, green otherwise, dark when the map has no timetable.
+  function setSignal(signal) {
+    const color = signal?.lamp === 'red' ? '#ff3b2f' : signal ? '#46e06a' : '#555555';
+    for (const l of lamps) l.userData.lens.material.color.set(color);
   }
   function setTrain(train) {
     trainState = train && { ...train };
@@ -667,5 +673,5 @@ export function createRenderer(canvas) {
     nameTags: [...players.values()].filter(m => m.visible && m.userData.tag).length, bombVisible: bomb.visible, fov: camera.fov, stars: [...players.values()].filter(m => m.visible && m.userData.star).length, blownKegs: kegs.filter(k => k.geometry === kegBlown).length,
     map: mapId, drops: drops.size, train: !!trainModel?.visible, gatlings: guns.length, drawCalls: renderer.info.render.calls, triangles: renderer.info.render.triangles, holding: view.weapon, marks: marks.size, bubbles: bubbles.size, smokers: smokers.size, reveals: reveals.size, decals: decals.count, corpses: corpses.length, hour: ambience?.hour, pointLights: countPointLights(),
   });
-  return { smoke, reveal, cough, flame, hiss, buildMap, setTrain, setHorses, horseSmoke, noteReload, setPost, setResolution, horses: () => horses, setGatlings, gatlingShot, lasso, syncPlayers, syncDynamites: hazards.syncThrown, syncClouds: hazards.syncClouds, syncTraps: hazards.syncTraps, setPreview: hazards.setPreview, smokeAt: hazards.smokeAt, syncDrops, setBomb, setCamera, setViewModel, setViewState, setSleeve, setFancy, setZoom, setSway, setKegs, setTimeOfDay, bulletHole, noteHeadshot, clearRound, ping, say, shake, tracer, muzzleFlash, flashAt, explosion, bigExplosion, render, resize, stats };
+  return { smoke, reveal, cough, flame, hiss, buildMap, setTrain, setSignal, setHorses, horseSmoke, noteReload, setPost, setResolution, horses: () => horses, setGatlings, gatlingShot, lasso, syncPlayers, syncDynamites: hazards.syncThrown, syncClouds: hazards.syncClouds, syncTraps: hazards.syncTraps, setPreview: hazards.setPreview, smokeAt: hazards.smokeAt, syncDrops, setBomb, setCamera, setViewModel, setViewState, setSleeve, setFancy, setZoom, setSway, setKegs, setTimeOfDay, bulletHole, noteHeadshot, clearRound, ping, say, shake, tracer, muzzleFlash, flashAt, explosion, bigExplosion, render, resize, stats };
 }

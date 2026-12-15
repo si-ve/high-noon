@@ -17,7 +17,7 @@ export function createMinimap(canvas, map) {
     b.fillStyle = box.kind === 'cover' || box.kind === 'prop' ? '#8a6a45' : '#d6b98a';
     b.fillRect(px(box.min[0]), pz(box.min[2]), Math.max(1, (box.max[0] - box.min[0]) * scale), Math.max(1, (box.max[2] - box.min[2]) * scale));
   }
-  if (map.train) { b.strokeStyle = '#3a2414'; b.lineWidth = 2; b.setLineDash([3, 2]); b.beginPath(); b.moveTo(0, pz(map.train.z)); b.lineTo(base.width, pz(map.train.z)); b.stroke(); b.setLineDash([]); }
+  if (map.train) { b.strokeStyle = '#3a2414'; b.lineWidth = 2; b.setLineDash([3, 2]); b.beginPath(); const [r0, r1] = map.train.span ?? [minX, minX + base.width / scale]; b.moveTo(px(r0), pz(map.train.z)); b.lineTo(px(r1), pz(map.train.z)); b.stroke(); b.setLineDash([]); }
   const sites = sitesOf(map);
   b.strokeStyle = '#ff4a3a'; b.fillStyle = '#ff4a3a'; b.lineWidth = 1.5; b.font = 'bold 11px serif'; b.textAlign = 'center';
   for (const s of sites) {

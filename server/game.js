@@ -19,7 +19,7 @@ import { randomSpot } from './warmup.js';
 import { dropGun, dropsView, tickDrops } from './drops.js';
 import { createGatlings, gatlingOf, gatlingView, tickGatlings, toggleGatling } from './gatling.js';
 import { createHorses, ducksOff, horseBoxes, horseOf, horsesView, tickHorses, toggleHorse } from './horses.js';
-import { createTrain, solidBoxes, tickTrain, trainView } from './train.js';
+import { createTrain, solidBoxes, tickTrain, trainSignal, trainView } from './train.js';
 import { throwLasso, tickRopes } from './lasso.js';
 import { challenge, duelDeath, endDuelFor, duelTargets, duelView, falseStart, inDuel, resetDuel, tickDuel } from './duel.js';
 import { assignBomb, bombView, createBomb, dropIfCarrier, resetBomb, tickBomb } from './bomb.js';
@@ -242,7 +242,7 @@ export class Game {
       })),
       dyn: [...this.dynamites.values()].map(d => ({ id: d.id, x: d.x, y: d.y, z: d.z, ...(d.kind !== 'dynamite' && { kind: d.kind }) })),
       clouds: cloudsView(this), traps: trapsView(this),
-      bomb: bombView(this, viewer), drops: dropsView(this), duel: duelView(this), train: trainView(this), gatlings: gatlingView(this), horses: horsesView(this),
+      bomb: bombView(this, viewer), drops: dropsView(this), duel: duelView(this), train: trainView(this), signal: trainSignal(this), gatlings: gatlingView(this), horses: horsesView(this),
       showdown: showdownView(this), kegs: [...this.blownKegs],
     };
   }

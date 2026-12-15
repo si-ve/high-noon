@@ -14,13 +14,13 @@ Prompts for all of them: [PROMPTS.md](PROMPTS.md). To take some, open an issue c
 | sand | tile | 1 | done | Gemini | the street and the ground |  |
 | adobe | tile | 1 | done | Gemini | plastered and stone buildings |  |
 | brick | tile | 1 | done | Gemini | the red buildings, chimneys |  |
-| canvas | tile | 1 | done | Gemini | awnings, tents, sacks | the stain pattern repeats visibly when tiled; a calmer weave would be better |
+| canvas | tile | 1 | done | Gemini | awnings, tents, sacks |  |
 | rock | tile | 1 | done | Gemini | the mine, cliffs, the creek |  |
-| rust-metal | tile | 1 | done | Gemini | the train, the water tower, Gatling guns | the rust spots repeat visibly when tiled |
+| rust-metal | tile | 1 | done | Gemini | the train, the water tower, Gatling guns |  |
 | matcap-steel | matcap | 1 | done | Gemini | revolver, rifle and shotgun barrels |  |
 | matcap-brass | matcap | 1 | done | Gemini | hammers, trim, cartridges |  |
 | matcap-walnut | matcap | 1 | done | Gemini | grips and stocks |  |
-| backdrop-mesas | backdrop | 1 | done | Gemini | the horizon all around the town | two mesa tops keep a green tint; the source picture was only 1728 px wide |
+| backdrop-mesas | backdrop | 1 | done | Gemini | the horizon all around the town | two mesa tops keep a green tint, the source picture was only 1728 px wide; a retry painted bushes on a mesa top and left smudges, so this older one stays |
 | leather | tile | 2 | done | Gemini | holsters, belts, boots, saddles |  |
 | felt | tile | 2 | done | Gemini | hats, vests |  |
 | fabric | tile | 2 | done | Gemini | shirts, bandanas, sleeves |  |
@@ -33,7 +33,7 @@ Prompts for all of them: [PROMPTS.md](PROMPTS.md). To take some, open an issue c
 | matcap-iron | matcap | 2 | done | Gemini | Gatling guns, stoves, the train |  |
 | matcap-nickel | matcap | 2 | done | Gemini | plated revolvers, buckles, badges |  |
 | matcap-red-paint | matcap | 2 | done | Gemini | dynamite, powder kegs |  |
-| backdrop-hills | backdrop | 2 | done | Gemini | the horizon of Nugget Creek | a faint green tint on the top-left ridge; the source picture was only 1493 px wide |
+| backdrop-hills | backdrop | 2 | done | Gemini | the horizon of Nugget Creek | drier than the prompt asks for (few green hills); the source picture was only 1728 px wide |
 | gravel | tile | 3 | done | Gemini | the railway bed between and beside the rails |  |
 | stone-blocks | tile | 3 | done | Gemini | the tunnel portals, the Bank, the vault, the signal tower foot |  |
 | painted-boards | tile | 3 | done | Gemini | the cool south half of the town, the pump house, the Depot |  |

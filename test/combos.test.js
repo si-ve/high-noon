@@ -154,6 +154,16 @@ test('three on a match needs three in a hurry', () => {
   assert.deepEqual(popups(game, e), []);
 });
 
+test('a dead or departed teammate is no match to count', () => {
+  const dead = liveGame(), gone = liveGame();
+  const e1 = thirdOutlaw(dead.game), e2 = thirdOutlaw(gone.game);
+  light(dead.game, dead.a); light(dead.game, dead.c); dead.a.alive = false; light(dead.game, e1);
+  assert.deepEqual(popups(dead.game, e1), []);
+  light(gone.game, gone.a); light(gone.game, gone.c); gone.game.removePlayer(gone.a.id); light(gone.game, e2);
+  assert.deepEqual(popups(gone.game, e2), []);
+  assert.equal(gone.game.events.some(x => x.type === 'reveal'), false);
+});
+
 // ---- lasso, whiskey, bounty, showdown ----
 test('a cigarette burns through the lasso', () => {
   const { game, a, b } = liveGame(); a.roped = { by: b.id, until: game.time + 1 };
@@ -270,6 +280,12 @@ test('a hissing keg does not survive into the next round', () => {
   const { game, a, b, d } = withKeg(); light(game, a);
   b.alive = false; d.alive = false; advance(game, 4);
   assert.equal(game.blownKegs.size, 0);
+});
+
+test('a hissing keg does not blow once the match is won', () => {
+  const { game, a } = withKeg(); light(game, a);
+  game.applyRoundEvents([{ type: 'matchWon', team: 'lawmen' }]); advance(game, 3.5);
+  assert.equal(game.blownKegs.size, 0); assert.equal(a.hp, 100);
 });
 
 test('the keg still blows if the smoker left', () => {

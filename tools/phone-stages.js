@@ -11,18 +11,19 @@ export function stages(ctx) {
   const tap = async (selector, id = 9) => { const at = await box(selector); check(at, 'no button ' + selector); await down(id, at.x, at.y); await sleep(60); await up(id); };
   const button = name => `#touch [data-act="${name}"]`;
   // Whatever can be touched or must be read may not lie on top of each other, and nothing may hang off the screen.
-  const layout = () => P.evaluate(() => {
-    const shown = [...document.querySelectorAll('#touch [data-act], #weapons div, #hp, #ammo, #money, #minimap, #timer, #score')]
+  const layout = (more = '') => P.evaluate(more => {
+    const shown = [...document.querySelectorAll('#touch [data-act], #weapons div, #hp, #ammo, #money, #minimap, #timer, #score' + more)]
       .filter(e => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden' && e.textContent.length + e.offsetWidth > 0)
-      .map(e => ({ name: e.dataset.act ?? e.id ?? 'slot', r: e.getBoundingClientRect() })).filter(e => e.r.width > 0);
+      .map(e => ({ name: e.dataset.act ?? (e.id || e.parentElement.id || 'slot'), r: e.getBoundingClientRect() })).filter(e => e.r.width > 0);
     const bad = [];
     for (const [i, a] of shown.entries()) {
       if (a.r.left < 0 || a.r.top < 0 || a.r.right > innerWidth + 0.5 || a.r.bottom > innerHeight + 0.5) bad.push(`${a.name} off screen`);
       for (const b of shown.slice(i + 1)) if (Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left) > 2 && Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top) > 2) bad.push(`${a.name} over ${b.name}`);
     }
+    if (more.includes('#combo') && !shown.some(e => e.name === 'combo')) bad.push('no pop-up was on screen');
     return bad;
-  });
-  const me = async () => (await st(P)).me;
+  }, more);
+  const me =async () => (await st(P)).me;
   return [
     ['phone-join', async () => {
       await admin('stop', {});
@@ -81,6 +82,15 @@ export function stages(ctx) {
       await until(async () => (await P.textContent(button('use'))).includes('Get off'), 3000, 'the button now gets off');
       await tap(button('use'));
       await until(async () => !(await me()).riding, 3000, 'dismounted');
+    }],
+    ['phone-combo', async () => {                                             // a combo pop-up may not hide the crosshair or the buttons
+      await P.evaluate(() => window.__shoot.feed([{ type: 'combo', combo: 'stareDown' }, { type: 'combo', combo: 'lastSmoke' }]));
+      await until(async () => !!(await box('#combo div')), 2000, 'the pop-up shows on the phone');
+      await P.addStyleTag({ content: '#combo div { animation: none !important; }' });   // measure the boxes where they rest
+      const bad = await layout(', #combo div, #crosshair, #prompt, #progress, #reloading');
+      check(bad.length === 0, 'pop-up layout: ' + bad.join(', '));
+      await P.screenshot({ path: `${OUT}/phone-combo.png` });
+      await until(async () => (await st(P)).hud.combo === '', 6000, 'the pop-up goes away');
     }],
     ['phone-screens', async () => {
       await P.evaluate(() => document.fullscreenElement && document.exitFullscreen()); await sleep(400);     // joining went full screen

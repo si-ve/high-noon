@@ -83,7 +83,7 @@ function peacePipe(game, p) {
 }
 export const atPeace = (game, p, q) => p.peace?.id === q.id && p.peace.until > game.time;
 function threeOnAMatch(game, p) {
-  const before = new Set(game.lights.filter(l => l.team === p.team && game.time - l.at <= MATCH_WINDOW).map(l => l.id));
+  const before = new Set(game.lights.filter(l => l.team === p.team && game.time - l.at <= MATCH_WINDOW && game.players.get(l.id)?.alive).map(l => l.id));
   game.lights.push({ id: p.id, team: p.team, at: game.time });
   if (before.size === 2 && !before.has(p.id) && fire(game, p, 'threeOnAMatch')) game.events.push({ type: 'reveal', id: p.id, seconds: REVEAL_TIME, only: rivals(p.team) });
 }

@@ -1,4 +1,4 @@
-import { ABANDON_GRACE, BOMB_TIME, DEFUSE_TIME, EYE_HEIGHT, FREEZE_TIME, INPUT_QUEUE_MAX, MATCH_END_TIME, MAX_INPUTS_PER_TICK, STARVED_TICKS, BOT_SKILLS, CALM_SPREAD, FAN_INTERVAL, FAN_SPREAD, HORSE_SEAT, PHASE_RULES, RIDE_SPREAD, PLANT_TIME, ROUND_END_TIME, ROUND_TIME, ROUNDS_TO_WIN, SILENT_USE_TICKS, START_MONEY, TEAMS, TICK_DT } from '../shared/constants.js';
+import { ABANDON_GRACE, BOMB_TIME, DEFUSE_TIME, EYE_HEIGHT, FREEZE_TIME, INPUT_QUEUE_MAX, MATCH_END_TIME, MAX_INPUTS_PER_TICK, STARVED_TICKS, BOT_SKILLS, CALM_SPREAD, FAN_INTERVAL, FAN_SPREAD, HORSE_SEAT, PHASE_RULES, RIDE_SPREAD, PLANT_TIME, ROUND_END_TIME, ROUND_TIME, ROUNDS_TO_WIN, SILENT_USE_TICKS, START_MONEY, TICK_DT } from '../shared/constants.js';
 import { MAP } from '../shared/map.js';
 import { MAPS } from '../shared/maps.js';
 import { movePlayer } from '../shared/physics.js';
@@ -18,16 +18,16 @@ import { createGatlings, gatlingOf, tickGatlings, toggleGatling } from './gatlin
 import { createHorses, ducksOff, horseBoxes, horseOf, tickHorses, toggleHorse } from './horses.js';
 import { createTrain, solidBoxes, tickTrain } from './train.js';
 import { throwLasso, tickRopes } from './lasso.js';
-import { challenge, duelDeath, endDuelFor, duelTargets, falseStart, inDuel, resetDuel, tickDuel } from './duel.js';
+import { challenge, duelDeath, duelTargets, falseStart, inDuel, resetDuel, tickDuel } from './duel.js';
 import { assignBomb, createBomb, dropIfCarrier, resetBomb, tickBomb } from './bomb.js';
 import { addMoney, roundPayout, tryBuy } from './economy.js';
 import { explosionDamage, fireHitscan, fireMelee, stepDynamite } from './combat.js';
 import { launch } from '../shared/throwing.js';
 import { clearHazards, openCloud, placeTrap, tickHazards } from './hazards.js';
-import { canSwitch, splitPhones } from './lobby.js';
+import { splitPhones } from './lobby.js';
 import { consumeAmmo, finishReload, refillAmmo, resetLoadout, startReload, switchToSlot } from './player.js';
 import { standingBoxes } from '../shared/standing.js';
-import { addBot, addPlayer, kickPlayer, removeBot, removePlayer, spawn, teamCounts } from './membership.js';
+import { addBot, addPlayer, kickPlayer, moveToTeam, removeBot, removePlayer, shuffleTeams, spawn, switchTeam, teamCounts } from './membership.js';
 
 import { publicSnapshot, rosterOf, snapshotFor, spectatorSnapshot, worldSnapshot } from './views.js';
 
@@ -121,25 +121,8 @@ export class Game {
     if (changes?.botSkill !== undefined) this.cfg.botSkill = changes.botSkill;
     return { ok: true };
   }
-  moveToTeam(id, team) {
-    const p = this.players.get(id);
-    if (!p) return { ok: false, reason: 'unknown-player' };
-    if (!TEAMS.includes(team)) return { ok: false, reason: 'invalid' };
-    if (this.phase !== 'lobby') return { ok: false, reason: 'not-in-lobby' };
-    endDuelFor(this, p); p.team = team; p.chose = true; this.spawn(p); this.rosterDirty = true;
-    return { ok: true };
-  }
-  shuffleTeams() {
-    if (this.phase !== 'lobby') return { ok: false, reason: 'not-in-lobby' };
-    const mix = list => { for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(this.rng() * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; } return list; };
-    const all = [...this.players.values()];
-    // Dealt one by one: first the phones, then the other people, then the bots, so that each kind ends up split.
-    const list = [...mix(all.filter(p => p.touch)), ...mix(all.filter(p => !p.touch && !p.bot)), ...mix(all.filter(p => p.bot))];
-    list.forEach((p, i) => { endDuelFor(this, p); p.team = TEAMS[i % 2]; p.chose = false; });
-    for (const p of list) this.spawn(p);
-    this.rosterDirty = true;
-    return { ok: true };
-  }
+  moveToTeam(id, team) { return moveToTeam(this, id, team); }
+  shuffleTeams() { return shuffleTeams(this); }
   buy(id, item) {
     const p = this.players.get(id);
     if (!p) return { ok: false, reason: 'unknown-player' };
@@ -147,21 +130,7 @@ export class Game {
     if (inDuel(this, p)) return { ok: false, reason: 'in-duel' };        // revolver and knife, nothing else
     return tryBuy(p, item, this.phase);
   }
-  switchTeam(id, team) {
-    const p = this.players.get(id);
-    if (!p) return { ok: false, reason: 'unknown-player' };
-    if (this.phase !== 'lobby') return { ok: false, reason: 'not-in-lobby' };
-    let swap = null;                        // a bot makes room by changing sides the other way
-    if (!canSwitch(this.teamCounts(), p.team, team)) {
-      swap = p.team !== team && [...this.players.values()].find(q => q.bot && q.team === team);
-      if (!swap) return { ok: false, reason: 'unbalanced' };
-      swap.team = p.team;
-    }
-    endDuelFor(this, p); if (swap) endDuelFor(this, swap);
-    p.chose = true;                         // the start of the match leaves them where they are
-    p.team = team; this.spawn(p); if (swap) this.spawn(swap); this.rosterDirty = true;
-    return { ok: true };
-  }
+  switchTeam(id, team) { return switchTeam(this, id, team); }
   ping(id) { ping(this, id); }
   lasso(id) { const p = this.players.get(id); if (p) throwLasso(this, p); }
   challenge(id) { const p = this.players.get(id); if (p) challenge(this, p); }

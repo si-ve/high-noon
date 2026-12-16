@@ -6,7 +6,8 @@ import { resetRound } from './combos.js';
 import { BOT_NAMES, newBrain } from './bots.js';
 import { resetDrink } from './whiskey.js';
 import { dropIfCarrier } from './bomb.js';
-import { isFull, pickTeam, sanitizeName, uniqueName } from './lobby.js';
+import { canSwitch, isFull, pickTeam, sanitizeName, uniqueName } from './lobby.js';
+import { endDuelFor } from './duel.js';
 import { createPlayer, resetLoadout } from './player.js';
 import { stopMatch as roundsStop } from './rounds.js';
 
@@ -96,4 +97,41 @@ export function spawn(game, p, spot) {
     resetDrink(p); resetRound(p);
     p.yaw = yawToward(s[0], s[2], 0, 0);
     p.inputQueue.length = 0;
+}
+
+export function moveToTeam(game, id, team) {
+    const p = game.players.get(id);
+    if (!p) return { ok: false, reason: 'unknown-player' };
+    if (!TEAMS.includes(team)) return { ok: false, reason: 'invalid' };
+    if (game.phase !== 'lobby') return { ok: false, reason: 'not-in-lobby' };
+    endDuelFor(game, p); p.team = team; p.chose = true; game.spawn(p); game.rosterDirty = true;
+    return { ok: true };
+}
+
+export function shuffleTeams(game) {
+    if (game.phase !== 'lobby') return { ok: false, reason: 'not-in-lobby' };
+    const mix = list => { for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(game.rng() * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; } return list; };
+    const all = [...game.players.values()];
+    // Dealt one by one: first the phones, then the other people, then the bots, so that each kind ends up split.
+    const list = [...mix(all.filter(p => p.touch)), ...mix(all.filter(p => !p.touch && !p.bot)), ...mix(all.filter(p => p.bot))];
+    list.forEach((p, i) => { endDuelFor(game, p); p.team = TEAMS[i % 2]; p.chose = false; });
+    for (const p of list) game.spawn(p);
+    game.rosterDirty = true;
+    return { ok: true };
+}
+
+export function switchTeam(game, id, team) {
+    const p = game.players.get(id);
+    if (!p) return { ok: false, reason: 'unknown-player' };
+    if (game.phase !== 'lobby') return { ok: false, reason: 'not-in-lobby' };
+    let swap = null;                        // a bot makes room by changing sides the other way
+    if (!canSwitch(game.teamCounts(), p.team, team)) {
+      swap = p.team !== team && [...game.players.values()].find(q => q.bot && q.team === team);
+      if (!swap) return { ok: false, reason: 'unbalanced' };
+      swap.team = p.team;
+    }
+    endDuelFor(game, p); if (swap) endDuelFor(game, swap);
+    p.chose = true;                         // the start of the match leaves them where they are
+    p.team = team; game.spawn(p); if (swap) game.spawn(swap); game.rosterDirty = true;
+    return { ok: true };
 }

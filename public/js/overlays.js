@@ -1,5 +1,6 @@
 import { TEAM_NAMES } from '../../shared/constants.js';
 import { awardText } from './logic.js';
+import { assistLevel } from './touch.js';
 
 const el = (tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; };
 
@@ -27,7 +28,7 @@ export function createEndScreen(root, { touch = false } = {}) {
   return api;
 }
 
-const DEFAULTS = { sensitivity: 1, sfx: 0.8, music: 0.5, quality: 'auto', fpsCap: 0, post: false, announcer: true, fps: true, hud: 'western', keys: {}, touchSens: 1, touchSize: 1, assist: true, fov: 75, calm: typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches };
+const DEFAULTS = { sensitivity: 1, sfx: 0.8, music: 0.5, quality: 'auto', fpsCap: 0, post: false, announcer: true, fps: true, hud: 'western', keys: {}, touchSens: 1, touchSize: 1, assist: 'mid', fov: 75, calm: typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches };
 // What can be put on another key: [action, label, the key it has by default].
 export const ACTIONS = [
   ['forward', 'Forward', 'KeyW'], ['back', 'Back', 'KeyS'], ['left', 'Left', 'KeyA'], ['right', 'Right', 'KeyD'], ['jump', 'Jump', 'Space'], ['sneak', 'Sneak', 'ShiftLeft'],
@@ -55,13 +56,15 @@ export function createSettings(root, { onChange, onResume, touch = false }) {
     row.append(input); root.append(row);
   }
   const controls = {};
-  for (const [key, label] of [...(touch ? [['assist', 'Aim assist']] : []), ['post', 'Glow and film colours (slower, High only)'], ['calm', 'Calm view (no screen shake or sway)'], ['announcer', 'Announcer voice'], ['fps', touch ? 'Show frame rate' : 'Show frame rate (F9)']]) {
+  values.assist = assistLevel(values.assist);          // an old file has true or false
+  for (const [key, label] of [['post', 'Glow and film colours (slower, High only)'], ['calm', 'Calm view (no screen shake or sway)'], ['announcer', 'Announcer voice'], ['fps', touch ? 'Show frame rate' : 'Show frame rate (F9)']]) {
     const row = el('label', label, 'check'), input = el('input');
     input.type = 'checkbox'; input.checked = values[key]; input.id = 'set-' + key; input.tabIndex = -1;
     input.addEventListener('change', () => { values[key] = input.checked; save(); onChange(values); input.blur(); });
     row.append(input); root.append(row); controls[key] = v => { input.checked = v; };
   }
   for (const [key, label, options] of [
+    ...(touch ? [['assist', 'Aim assist', [['off', 'Off'], ['mid', 'Mid (slows the view on an enemy)'], ['high', 'High (slows it a lot, and catches a wider zone)']]]] : []),
     ['quality', 'Graphics', [['auto', 'Auto (lowers itself if it stutters)'], ['high', 'High'], ['medium', 'Medium'], ['low', 'Low']]],
     ['fpsCap', 'Frame rate limit', [[0, 'none'], [60, '60'], [30, '30 (saves battery)']]],
     ['hud', touch ? 'HUD style' : 'HUD style (F8)', [['western', 'western'], ['minimal', 'minimal']]],

@@ -1,5 +1,5 @@
 import { test } from 'node:test'; import assert from 'node:assert/strict';
-import { aimFriction, isTouchMode, needsHomeScreen, runLocks, stickKeys, touchText } from '../public/js/touch.js';
+import { aimFriction, assistLevel, isTouchMode, needsHomeScreen, runLocks, stickKeys, touchText } from '../public/js/touch.js';
 import { readFileSync } from 'node:fs';
 import { TIPS, TOUCH_TIPS } from '../public/js/tips.js';
 import { guideContent } from '../public/js/calls.js';
@@ -34,6 +34,22 @@ test('aim assist slows the view on an enemy in the crosshair, and only there', (
   assert.equal(aimFriction(eye, 0.4, -0.04, [foe], []), 1, 'looking past him');
   assert.equal(aimFriction(eye, Math.PI, -0.04, [foe], []), 1, 'looking the other way');
   assert.ok(aimFriction(eye, -Math.PI / 2, -0.04, [{ ...foe, x: 10, z: 0 }], []) < 0.6, 'yaw turns the same way as the game does');
+});
+test('aim assist has three levels: off does nothing, mid is what the game always had, high is far stronger and catches a wider zone', () => {
+  const aim = (level, yaw = 0) => aimFriction(eye, yaw, -0.04, [foe], [], level);
+  assert.equal(aim('off'), 1);
+  assert.equal(aim('mid'), 0.45, 'mid is the old strength');
+  assert.equal(aimFriction(eye, 0, -0.04, [foe], []), aim('mid'), 'and the default');
+  assert.ok(aim('high') <= aim('mid') / 2, 'high slows the view at least twice as much');
+  // 10 m away: mid catches up to atan(0.7 / 10) = 4.0 degrees off the enemy, high up to atan(1.5 / 10) = 8.5 degrees
+  const off = deg => (deg * Math.PI) / 180;
+  assert.equal(aim('mid', off(6)), 1);
+  assert.equal(aim('high', off(6)), aim('high'));
+  assert.equal(aim('high', off(10)), 1, 'still a zone, not the whole screen');
+  assert.equal(aim('nonsense'), aim('mid'), 'an unknown level falls back to mid');
+});
+test('an old settings file with aim assist true or false still means mid or off', () => {
+  assert.deepEqual([true, false, 'high', 'off', undefined, 'x'].map(assistLevel), ['mid', 'off', 'high', 'off', 'mid', 'mid']);
 });
 test('aim assist never works through a wall or on the dead, and not from across the map', () => {
   const wall = [{ min: [-2, 0, -6], max: [2, 3, -5] }];

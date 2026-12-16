@@ -22,7 +22,7 @@ import { createTips } from './tips.js';
 import { chooseSpectateTarget, nextTarget } from './spectate.js';
 import { musicFor, nextSlot, throwPreview, timeOfDay } from './logic.js';
 import { createRecoil } from './recoil.js';
-import { aimFriction, isTouchMode, needsHomeScreen, touchText } from './touch.js';
+import { aimFriction, assistLevel, isTouchMode, needsHomeScreen, touchText } from './touch.js';
 import { createTouchControls } from './touch-controls.js';
 import { prompts } from './prompts.js';
 import { locate, lowHealth } from './soundscape.js';
@@ -273,10 +273,11 @@ function friction() {
   return frictionAt.value;
 }
 function frictionNow() {
-  if (!settings.values().assist || !S.snap?.me.alive) return 1;
+  const level = assistLevel(settings.values().assist);
+  if (level === 'off' || !S.snap?.me.alive) return 1;
   const teams = new Map(S.snap.players.map(p => [p.id, p.team])), look = input.look();
   const enemies = [...interp.sample(performance.now())].filter(([id]) => id !== S.id && teams.get(id) !== S.team).map(([, p]) => p);
-  return aimFriction(S.cam, look.yaw, look.pitch, enemies, walls);
+  return aimFriction(S.cam, look.yaw, look.pitch, enemies, walls, level);
 }
 const controls = TOUCH ? createTouchControls($('touch'), { input, slots: $('weapons'), onTap: spectateNext, friction }) : null;
 if (TOUCH) {

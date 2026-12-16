@@ -52,7 +52,7 @@ export function stages(ctx) {
       const far = async () => { const me = (await st(A)).me; return Math.hypot(me.x - start.x, me.z - start.z) >= 3; };
       await until(far, 6000, 'A walking 3 m');
       await A.evaluate(() => window.__shoot.input(null));
-      await sleep(500);
+      await until(async () => { const me = (await st(A)).me; return Math.hypot(me.vx, me.vz) < 0.1; }, 3000, 'A to stand still');
       const a = await st(A);
       const moved = Math.hypot(a.me.x - start.x, a.me.z - start.z);
       check(moved >= 3, 'A should have moved >= 3 m, moved ' + moved.toFixed(2));
@@ -73,7 +73,7 @@ export function stages(ctx) {
       const end = Date.now() + 450;
       while (Date.now() < end) { if ((await st(A)).render.effects >= 1) sawEffect = true; await sleep(30); }
       await A.evaluate(() => window.__shoot.input(null));
-      await sleep(500);
+      await until(async () => parseInt((await st(A)).hud.ammo, 10) <= 5, 3000, 'the ammo to drop after firing');
       const ammo = (await st(A)).hud.ammo, mag = parseInt(ammo, 10);
       check(Number.isInteger(mag) && mag <= 5 && ammo.includes('/'), `ammo should drop to <= 5 after firing (before ${ammo0}, after ${ammo})`);
       check(sawEffect, 'no effect (tracer/flash) was rendered while firing');
@@ -100,7 +100,7 @@ export function stages(ctx) {
       check(victim.alive && killer.alive, 'both must be alive before the staged kill');
       game.applyDamage(killer, victim, 999, false, 'revolver');
       await until(async () => (await st(A)).me.alive === false, 2000, 'A dead');
-      await sleep(400);
+      await until(async () => /Spectating Bob/.test((await st(A)).hud.spectating ?? ''), 3000, 'A to spectate Bob');
       const d = await st(A);
       check(/Spectating Bob/.test(d.hud.spectating ?? ''), 'A should spectate Bob, got: ' + d.hud.spectating);
       check(d.render.remotePlayers === 0, 'the watched player must not be drawn in front of the camera, visible models: ' + d.render.remotePlayers);
@@ -114,7 +114,7 @@ export function stages(ctx) {
       if (!carol.alive) game.spawn(carol);              // she joined after that round had begun, on a slow machine
       game.bomb.state = 'carried'; game.bomb.carrier = ids.a;
       put(ids.a, -19, -3); put(ids.b, 25, 20); put(carol.id, -19, -6);          // in the ring of the Bank, off the rails
-      await sleep(700);
+      await until(async () => (await st(A)).render.nameTags === 1, 3000, 'A to see its teammate');
       let a = await st(A), b = await st(B);
       check(a.render.nameTags === 1, `A should see one teammate name tag, got ${a.render.nameTags} (Carol ${carol.team}, alive ${carol.alive}, ${game.phase})`);
       check(b.render.nameTags === 0, 'B must not see enemy name tags, got ' + b.render.nameTags);
@@ -127,7 +127,7 @@ export function stages(ctx) {
       await sleep(1500); await A.screenshot({ path: `${OUT}/planting-A.png` });
       await until(async () => (await st(A)).bomb.state === 'planted', 5000, 'planted');
       await A.evaluate(() => window.__shoot.input(null));
-      await sleep(400);
+      await until(async () => (await st(A)).render.bombVisible && (await st(B)).render.bombVisible, 3000, 'both to see the planted bundle');
       a = await st(A); b = await st(B);
       check(a.render.bombVisible && b.render.bombVisible, 'both see the planted bundle');
       check(/🧨/.test(b.hud.timer), 'fuse timer: ' + b.hud.timer);
@@ -139,13 +139,13 @@ export function stages(ctx) {
     }, { needs: ['dead-view'] }],
     ['match-end', async () => {
       await until(async () => (await st(A)).endScreenOpen && (await st(B)).endScreenOpen, 8000, 'end screen');
-      await sleep(600);
+      await until(() => A.evaluate(() => /Gunslinger:|Demolition expert:/.test(document.getElementById('endscreen').textContent)), 3000, 'the awards on the result screen');
       check(/Gunslinger:|Demolition expert:/.test(await A.evaluate(() => document.getElementById('endscreen').textContent)), 'awards on the result screen');
       const a = await st(A), b = await st(B);
       check(a.music.track === 'failure' && b.music.track === 'cowboys', `result music: A ${a.music.track}, B ${b.music.track}`);
       await A.screenshot({ path: `${OUT}/end-A.png` });
       await until(async () => (await st(A)).phase === 'lobby', 15000, 'back in lobby');
-      await sleep(300);
+      await until(async () => (await st(A)).music.track === 'cowboys', 3000, 'the lobby music');
       check((await st(A)).music.track === 'cowboys', 'lobby music');
       // The settings lie on top of the result screen, so Esc must close them first.
       check((await st(A)).endScreenOpen, 'result screen stays open in the lobby');

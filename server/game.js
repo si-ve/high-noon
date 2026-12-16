@@ -1,20 +1,17 @@
-import {
-  ABANDON_GRACE, BOMB_TIME, DEFUSE_TIME, EYE_HEIGHT, FREEZE_TIME, INPUT_QUEUE_MAX, MATCH_END_TIME, MAX_HP, MAX_INPUTS_PER_TICK, STARVED_TICKS,
-  BOT_SKILLS, CALM_SPREAD, FAN_INTERVAL, FAN_SPREAD, HORSE_SEAT, PHASE_RULES, RIDE_SPREAD, PLANT_TIME, ROUND_END_TIME, ROUND_TIME, ROUNDS_TO_WIN, SILENT_USE_TICKS, START_MONEY, TEAMS, TICK_DT,
-} from '../shared/constants.js';
+import { ABANDON_GRACE, BOMB_TIME, DEFUSE_TIME, EYE_HEIGHT, FREEZE_TIME, INPUT_QUEUE_MAX, MATCH_END_TIME, MAX_INPUTS_PER_TICK, STARVED_TICKS, BOT_SKILLS, CALM_SPREAD, FAN_INTERVAL, FAN_SPREAD, HORSE_SEAT, PHASE_RULES, RIDE_SPREAD, PLANT_TIME, ROUND_END_TIME, ROUND_TIME, ROUNDS_TO_WIN, SILENT_USE_TICKS, START_MONEY, TEAMS, TICK_DT } from '../shared/constants.js';
 import { MAP } from '../shared/map.js';
 import { MAPS } from '../shared/maps.js';
-import { yawToward, movePlayer } from '../shared/physics.js';
+import { movePlayer } from '../shared/physics.js';
 import { moveSpread, WEAPONS, GATLING } from '../shared/weapons.js';
 import { recordPositions, rewound } from './lagcomp.js';
 import { blastKegs, shootKegs } from './kegs.js';
 import { armShowdown, createShowdown, holdFire, resetShowdown, rewardShowdown, tickShowdown } from './showdown.js';
 import { noteKill, resetWanted } from './wanted.js';
 import { ping, shout, smoke } from './teamwork.js';
-import { armCombos, atPeace, payBounties, resetCombos, resetRound, takeShortFuse, tickCombos } from './combos.js';
+import { armCombos, atPeace, payBounties, resetCombos, takeShortFuse, tickCombos } from './combos.js';
 import { computeAwards } from './awards.js';
-import { BOT_NAMES, newBrain, thinkBot } from './bots.js';
-import { finishDrink, resetDrink, startDrink } from './whiskey.js';
+import { newBrain, thinkBot } from './bots.js';
+import { finishDrink, startDrink } from './whiskey.js';
 import { randomSpot } from './warmup.js';
 import { dropGun, tickDrops } from './drops.js';
 import { createGatlings, gatlingOf, tickGatlings, toggleGatling } from './gatling.js';
@@ -27,12 +24,13 @@ import { addMoney, roundPayout, tryBuy } from './economy.js';
 import { explosionDamage, fireHitscan, fireMelee, stepDynamite } from './combat.js';
 import { launch } from '../shared/throwing.js';
 import { clearHazards, openCloud, placeTrap, tickHazards } from './hazards.js';
-import { canSwitch, isFull, pickTeam, sanitizeName, splitPhones, uniqueName } from './lobby.js';
-import {
-  consumeAmmo, createPlayer, finishReload, refillAmmo, resetLoadout, startReload, switchToSlot,
-} from './player.js';
+import { canSwitch, splitPhones } from './lobby.js';
+import { consumeAmmo, finishReload, refillAmmo, resetLoadout, startReload, switchToSlot } from './player.js';
 import { standingBoxes } from '../shared/standing.js';
+import { addBot, addPlayer, kickPlayer, removeBot, removePlayer, spawn, teamCounts } from './membership.js';
+
 import { publicSnapshot, rosterOf, snapshotFor, spectatorSnapshot, worldSnapshot } from './views.js';
+
 import { createRoundState, startMatch as roundsStart, stopMatch as roundsStop, tickRound } from './rounds.js';
 
 const ZERO_KEYS = Object.freeze({ f: false, b: false, l: false, r: false, j: false });
@@ -63,87 +61,15 @@ export class Game {
   get phase() { return this.rounds.phase; }
 
   // ---- players ----
-  teamCounts(only = () => true) {
-    const c = { outlaws: 0, lawmen: 0 };
-    for (const p of this.players.values()) if (only(p)) c[p.team]++;
-    return c;
-  }
+  teamCounts(only) { return teamCounts(this, only); }
   // The host sent somebody away: unlike a dropped connection, nothing is kept for them, and their browser may not come back until the match is over.
-  kickPlayer(id) {
-    const p = this.players.get(id);
-    if (!p) return false;
-    this.removePlayer(id);
-    if (p.token) { this.kicked.add(p.token); this.departed.delete(p.token); }
-    return true;
-  }
-  addPlayer(name, token, look, { touch = false } = {}) {
-    if (token && this.kicked.has(token)) return { ok: false, reason: 'kicked' };
-    if (isFull(this.players.size) && !this.removeBot()) return { ok: false, reason: 'server-full' };   // people before bots
-    const taken = [...this.players.values()].map(p => p.name);
-    const before = this.phase === 'lobby' ? null : this.departed.get(token);
-    const p = createPlayer(this.nextPlayerId++, uniqueName(before?.name ?? sanitizeName(name), taken), before?.team ?? pickTeam(this.teamCounts(), this.teamCounts(p => p.touch), touch));
-    resetLoadout(p);
-    p.token = token;
-    p.hat = look?.hat ?? p.id % 3; p.scarf = look?.scarf ?? p.id % 5;
-    if (before) {                           // back after a dropped connection: same money, score and, for survivors, guns
-      this.departed.delete(token);
-      const { name: _, team: __, weapons, current, ...kept } = before;
-      Object.assign(p, kept);
-      if (weapons) Object.assign(p, { weapons, current, keepLoadout: this.phase !== 'freeze' });
-    }
-    p.touch = touch;                        // as it joined this time, not as before
-    this.players.set(p.id, p);
-    this.emptyFor = null;                   // somebody is here: play on
-    // Joining in the lobby or during freeze time means you can play (and buy) right away; later joiners wait for the next freeze.
-    if (this.phase === 'lobby' || this.phase === 'freeze') this.spawn(p);
-    this.rosterDirty = true;
-    return { ok: true, player: p };
-  }
-  addBot(team) {
-    if (isFull(this.players.size)) return { ok: false, reason: 'server-full' };
-    const taken = [...this.players.values()].map(p => p.name);
-    const name = BOT_NAMES.map(n => `${n} (bot)`).find(n => !taken.includes(n)) ?? uniqueName('Bot', taken);
-    const waiting = this.emptyFor;
-    const r = this.addPlayer(name, undefined, { hat: this.nextPlayerId % 3, scarf: this.nextPlayerId % 5 });
-    if (!r.ok) return r;
-    this.emptyFor = waiting;                // a bot does not count as somebody coming back
-    r.player.name = name; r.player.bot = true; r.player.brain = newBrain();
-    if (TEAMS.includes(team) && team !== r.player.team) { r.player.team = team; if (r.player.alive) this.spawn(r.player); }
-    return r;
-  }
+  kickPlayer(id) { return kickPlayer(this, id); }
+  addPlayer(name, token, look, options) { return addPlayer(this, name, token, look, options); }
+  addBot(team) { return addBot(this, team); }
   // Without an id: the newest bot of the larger team. Returns false if there is none.
-  removeBot(id) {
-    const counts = this.teamCounts();
-    const bot = id !== undefined ? this.players.get(id) : [...this.players.values()].filter(p => p.bot).sort((a, b) => counts[b.team] - counts[a.team] || b.id - a.id)[0];
-    if (!bot?.bot) return false;
-    this.removePlayer(bot.id);
-    return true;
-  }
-  removePlayer(id) {
-    const leaving = this.players.get(id);
-    if (!leaving) return;
-    dropIfCarrier(this, leaving);
-    if (leaving.token && this.phase !== 'lobby') {
-      const { name, team, money, kills, deaths, plants, defuses, headshots, kegKills, whiskey, lasso, used, weapons, current, alive } = leaving;
-      this.departed.set(leaving.token, { name, team, money, kills, deaths, plants, defuses, headshots, kegKills, used, ...(alive && { weapons, current, whiskey, lasso }) });
-    }
-    this.players.delete(id);
-    this.rosterDirty = true;
-    const nobody = this.players.size === 0 || (!leaving.bot && [...this.players.values()].every(p => p.bot));     // bots do not play on alone
-    if (nobody && this.phase !== 'lobby') {
-      if (this.departed.size) this.emptyFor = 0;      // a Wi-Fi hiccup: keep the score and money for a while
-      else this.applyRoundEvents(roundsStop(this.rounds));
-    }
-  }
-  spawn(p, spot) {
-    const list = this.map.spawns[p.team];
-    const mates = [...this.players.values()].filter(q => q.team === p.team);
-    const s = spot ?? list[mates.indexOf(p) % list.length];
-    Object.assign(p, { nextPingAt: 0, nextShoutAt: 0, nextSmokeAt: 0, calmUntil: 0, nextCalmAt: 0, trampledUntil: 0, trappedUntil: 0, aimedSince: null, blocked: 0, riding: false, x: s[0], y: s[1], z: s[2], vx: 0, vy: 0, vz: 0, onGround: true, alive: true, hp: MAX_HP, pitch: 0, nextFireAt: 0, reloadUntil: 0, using: false, sneaking: false, fanning: false, roped: null, history: [] });
-    resetDrink(p); resetRound(p);
-    p.yaw = yawToward(s[0], s[2], 0, 0);
-    p.inputQueue.length = 0;
-  }
+  removeBot(id) { return removeBot(this, id); }
+  removePlayer(id) { return removePlayer(this, id); }
+  spawn(p, spot) { return spawn(this, p, spot); }
   queueInput(id, cmd) {
     const p = this.players.get(id);
     if (!p) return;

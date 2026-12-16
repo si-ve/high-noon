@@ -60,3 +60,18 @@ export const spawnCentre = (map, team) => {
   const list = map.spawns[team];
   return [list.reduce((s, p) => s + p[0], 0) / list.length, list.reduce((s, p) => s + p[2], 0) / list.length];
 };
+
+// The train's timing, in seconds after the head leaves the rock (dir +1: from the west end, dir -1: from the east). `lanes` are the places a player
+// might want to cross or hide: where the head arrives (`from`), where the tail leaves (`to`), `shut` = how long a point is blocked, and `fromLamp`: how long after the
+// lamp went red the lane is clear again. `crossGap`: how far ahead of the head you must be to cross the rails on foot.
+export function trainWindows(map, walk = 5.5, dir = 1) {
+  const line = map.train, { length, halfWidth, speed = 14, span = [map.size.minX, map.size.maxX], timetable: plan } = line;
+  const mouth = span[0], at = x => (x - mouth) / speed;
+  const lane = (name, x, site) => { const reached = at(dir > 0 ? x : -x); return { name, x, site: !!site, from: reached, to: reached + length / speed, fromLamp: (plan?.lamp ?? 0) + reached + length / speed }; };
+  return {
+    length, speed, shut: length / speed, pass: (span[1] - span[0] + length) / speed,
+    lanes: [lane('Bank', map.sites[0].x, true), lane('Crossing', 0), lane('Depot', map.sites[1].x, true)].sort((p, q) => p.x - q.x),
+    crossGap: (2 * halfWidth + 0.6) / walk * speed,
+    passes: plan ? Math.floor((120 - plan.first) / plan.every) + 1 : 0,
+  };
+}

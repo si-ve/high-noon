@@ -48,16 +48,17 @@ function spot(game, p) {
 }
 // The site the Outlaws go for this round: picked once per round, for everybody, from the game's own random numbers.
 const plans = new WeakMap();
-function plannedSite(game) {
+export function plannedSite(game) {
   const sites = sitesOf(game.map), round = game.rounds.round, plan = plans.get(game);
   if (plan?.round === round && plan.map === game.map.id) return sites[plan.i];
   const i = Math.min(sites.length - 1, Math.floor(game.brainRandom() * sites.length));
   plans.set(game, { round, map: game.map.id, i }); return sites[i];
 }
-// Where a Lawman stands guard until the dynamite is down: the Lawmen take the sites in turn, then the Crossing between them.
-function guardPost(game, p) {
+// Where a Lawman stands guard until the dynamite is down: the Lawmen take the sites in turn, then the Crossing between them. Whoever is left over (four men, three posts)
+// takes the next post along each round, so one site is not always the one with two guards.
+export function guardPost(game, p) {
   const sites = sitesOf(game.map), mates = [...game.players.values()].filter(q => q.team === p.team).map(q => q.id).sort((a, b) => a - b);
-  const slot = mates.indexOf(p.id) % (sites.length > 1 ? sites.length + 1 : 1);
+  const slot = (mates.indexOf(p.id) + game.rounds.round) % (sites.length > 1 ? sites.length + 1 : 1);
   return sites[slot] ?? { x: 0, z: 6, radius: 4 };
 }
 // Where the bot wants to be, and whether it holds E once there.

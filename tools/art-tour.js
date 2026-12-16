@@ -16,8 +16,8 @@ const SPOTS = {
     ['street-north', 0, 0, -24, 3.1416, -0.05],       // the Outlaws' gate, looking south down the street
     ['crossing', 0, 0, 6, 0, -0.03],                   // the Crossing and the railway, looking north
     ['rails', -24, 0, 1.6, -1.5708, -0.04],            // along the rails to the east
-    ['bank', -19, 0, -14, 0, 0.0],                     // the Bank from the north court
-    ['depot', 19, 0, 14, 3.1416, 0.0],                 // the Depot yard from the south court
+    ['bank', -19, 0, -14, 3.1416, 0.0],                // the Bank from the north court (yaw pi faces south, towards z = 0)
+    ['depot', 19, 0, 14, 0, 0.0],                      // the Depot yard from the south court
     ['saloon', -34, 0, -16, -1.5708, 0.0],             // a big house from its door
     ['roof', -11, 5.2, -16.5, -1.5708, -0.25],         // up on a block roof
     ['south-gate', 0, 0, 24, 0, -0.05],                // the Lawmen's gate, looking north
@@ -43,7 +43,7 @@ try {
   const state = () => page.evaluate(() => window.__shoot.state());
   for (let i = 0; i < 100 && (await state()).phase !== 'live'; i++) await sleep(150);
   const me = () => [...srv.game.players.values()][0];
-  srv.game.train && (srv.game.train.next = srv.game.time + 3600);          // no train in the picture
+  if (srv.game.train) Object.assign(srv.game.train, { phase: srv.game.phase, warned: false, next: srv.game.time + 3600 });          // no train in the picture (and no whistle banner)
   await sleep(2500);                                                        // the textures arrive
   for (const [name, x, y, z, yaw, pitch] of SPOTS[MAP]) {
     Object.assign(me(), { x, y, z, vx: 0, vy: 0, vz: 0, onGround: y === 0 });

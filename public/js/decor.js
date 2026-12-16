@@ -122,6 +122,19 @@ export function buildDecor(map) {
     wallSign(g, 'BANK', 3.4, -19, 3.0, m * 8.03, m < 0 ? '-z' : '+z');
     box(g, 4.6, 0.3, 0.3, '#4a2b17', 19, 2.75, m * 7.7); wallSign(g, 'DEPOT', 3.4, 19, 3.35, m * 7.7 + (m < 0 ? -0.17 : 0.17), m < 0 ? '-z' : '+z');   // the lintel over the gate
   }
+  // Wagons (the 2.2 m plank boxes): four wheels, one at each end of each long side. Wheels are only for the eye, a hand's width outside the box.
+  for (const b of map.boxes) {
+    if (b.kind !== 'prop' || b.color !== '#7a5a3a' || b.max[1] !== 2.2) continue;
+    const w = b.max[0] - b.min[0], d = b.max[2] - b.min[2], alongX = w >= d, len = alongX ? w : d, cx = (b.min[0] + b.max[0]) / 2, cz = (b.min[2] + b.max[2]) / 2, R = 0.62;
+    for (const along of [-0.3, 0.3]) for (const side of [-1, 1]) {
+      const wheel = new THREE.Mesh(new THREE.CylinderGeometry(R, R, 0.14, 14), mat('#2e2118')), hub = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.2, 8), mat('#c9a227'));
+      for (const m of [wheel, hub]) {
+        m.userData.wheel = m === wheel;
+        if (alongX) { m.rotation.x = Math.PI / 2; m.position.set(cx + along * len, R, cz + side * (d / 2 + 0.07)); } else { m.rotation.z = Math.PI / 2; m.position.set(cx + side * (w / 2 + 0.07), R, cz + along * len); }
+        g.add(m);
+      }
+    }
+  }
   for (const at of map.signals ?? []) box(g, 0.9, 0.9, 0.9, '#15171b', at.x, at.y + 0.45, at.z);     // the lamp housings (the lenses are the renderer's, they change colour)
 
   // Lanterns in every enterable room (they glow; no real light, for the cost)

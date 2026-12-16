@@ -1,7 +1,8 @@
 import { test } from 'node:test'; import assert from 'node:assert/strict';
 import { Game } from '../server/game.js';
 import { place, advance, TEST_MAP, FAST } from './helpers.js';
-import { trainSignal } from '../server/train.js';
+import { solidBoxes, trainSignal, trainView } from '../server/train.js';
+import { rayWorld } from '../shared/raycast.js';
 
 const LINE = { z: 0, halfWidth: 1.1, height: 3, length: 16, timetable: { first: 25, every: 30, lamp: 8, warn: 4 } };
 const TOWN = { ...TEST_MAP, train: LINE };
@@ -59,4 +60,50 @@ test('a map without a timetable keeps the old rhythm', () => {
   const game = new Game({ config: CFG, map: { ...TEST_MAP, train: { z: 0, halfWidth: 1.1, height: 3, length: 16 } }, rng: () => 0.5 });
   game.addPlayer('A'); advance(game, 17); assert.equal(of(game.events, 'trainWhistle').length, 0);
   advance(game, 1); assert.equal(of(game.events, 'trainWhistle').length, 1, 'in the lobby at 17 s: the old 20 s start');
+});
+
+// ---- the long train of Gulch V2: its length and speed are the map's, and the pass runs rock to rock ----
+const LONG = { z: 0, halfWidth: 1.1, height: 3, length: 44, speed: 9, span: [-26, 26], timetable: { first: 10, every: 34, lamp: 7, warn: 4 } };
+const LONG_TOWN = { ...TEST_MAP, train: LONG };
+function longGame(round = 1) {
+  const game = new Game({ config: { ...CFG, roundTime: 600 }, map: LONG_TOWN, rng: () => 0.5 });
+  const [a, b] = ['A', 'B'].map(n => game.addPlayer(n).player);
+  game.startMatch(); game.rounds.round = round; advance(game, 1.2);
+  place(a, 0, -20); place(b, 0, 20); game.drainEvents();
+  return { game, a, b };
+}
+// Seconds (to a tick) for which a shot across the rails at x is stopped, and for which the train is on the line at all.
+function pass(game, x) {
+  let blocked = 0, inTown = 0;
+  for (let i = 0; i < 40 * 30; i++) {
+    game.tick();
+    if (game.train.x !== null) inTown++;
+    if (rayWorld([x, 1.6, -3], [0, 0, 1], solidBoxes(game), 6) < 6) blocked++;
+    if (game.train.x === null && inTown) break;
+  }
+  return { blocked: blocked / 30, inTown: inTown / 30 };
+}
+test('the train runs at the speed the map gives it, and the snapshot says so', () => {
+  const { game } = longGame();
+  advance(game, 10.5); const view = trainView(game); assert.equal(view.speed, 9);
+  const x0 = game.train.x; advance(game, 1); assert.ok(Math.abs(Math.abs(game.train.x - x0) - 9) < 0.5, `moved ${game.train.x - x0} m in a second`);
+});
+test('the head comes out of the rock when the timetable says, and the tail goes back in 96 m later', () => {
+  const { game } = longGame();
+  for (let i = 0; i < 20 * 30 && game.train.x === null; i++) game.tick();
+  assert.ok(Math.abs(game.train.x - (-26 - 22)) < 0.4, `the middle is at ${game.train.x}`);   // the head (22 m in front of the middle) is at the mouth of the rock
+  const { inTown } = pass(game, 3); assert.ok(Math.abs(inTown - 96 / 9) < 0.2, `${inTown} s from rock to rock`);
+});
+test('a lane across the rails is shut for length / speed seconds, enough to plant behind it and not enough to defuse', () => {
+  const { game } = longGame(); advance(game, 10.5);
+  const { blocked } = pass(game, 3);
+  assert.ok(Math.abs(blocked - 44 / 9) < 0.15, `blocked ${blocked} s`);
+  assert.ok(blocked >= game.cfg.plantTime + 1.5, 'a plant fits behind it with a margin');
+  assert.ok(blocked < game.cfg.defuseTime, 'a whole defuse does not');
+});
+test('the first train of a round runs east on odd rounds and west on even ones, whatever ran before', () => {
+  for (const [round, dir] of [[1, 1], [2, -1], [3, 1], [4, -1]]) {
+    const { game } = longGame(round); advance(game, 10.3);
+    assert.equal(game.train.dir, dir, `round ${round}`); assert.ok(game.train.x * dir < 0, 'it enters from the side it runs away from');
+  }
 });

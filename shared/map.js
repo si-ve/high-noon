@@ -58,8 +58,8 @@ function half(sign, T) {
   box(-7, -6, 0, 1, -19, -18, T.crate, 'cover'); box(6, 7, 0, 1, -19, -18, T.crate, 'cover'); box(-0.5, 0.5, 0, 0.95, -20.5, -19.5, T.barrel, 'cover');
   box(-2, 2, 0, 2.2, -11, -8.5, '#7a5a3a', 'prop');                        // the freight wagon at the mouth of the mid lane
 
-  // ---- The Bank (Site A, indoors, x -26 to -12): the rails run through the hall; doors north (the lane), south (the Lawmen's lane), and the arch east ----
-  room(-26, -12, -8, 0, { n: [[-20, -18]], s: [[-26, -12]], w: [[-7, -1]], e: [[-2.5, 0]] });          // the north half of the hall; the south half is its mirror
+  // ---- The Bank (Site A, indoors, x -26 to -12): the rails run through the hall; doors north (the lane), south (the Lawmen's lane), and the arch east: 8 m wide, because the shortest way for the Outlaws runs through the Crossing and a 5 m arch was a funnel (docs/gulch-v2-review.md, part 3) ----
+  room(-26, -12, -8, 0, { n: [[-20, -18]], s: [[-26, -12]], w: [[-7, -1]], e: [[-4, 0]] });          // the north half of the hall; the south half is its mirror
   box(-25, -21, 0, 3.5, -7, -3.5, T.solid2, 'building');                                          // the vault
   box(-17, -14, 0, 0.95, -5.5, -4.5, T.trim, 'cover');                                            // the teller's counter
   box(-23.5, -22.5, 0, 1, -2.5, -1.5, T.crate, 'cover');
@@ -113,7 +113,8 @@ export const MAP = {
   horses: [{ x: -12.5, z: -26, yaw: 0 }, { x: 12.5, z: -26, yaw: 0 }, { x: -12.5, z: 26, yaw: Math.PI }, { x: 12.5, z: 26, yaw: Math.PI }],   // by the court gates (E to ride)
   sites: [{ id: 'A', name: 'Bank', x: -19, z: 0, radius: 5 }, { id: 'B', name: 'Depot', x: 19, z: 0, radius: 6 }],
   duel: [[-5, -2.5], [5, -2.5]],                                                          // the two duellists' marks, in the Crossing beside the rails
-  train: { z: 0, halfWidth: 1.1, height: 3, length: 16, span: [-26, 26], timetable: { first: 25, every: 30, lamp: 8, warn: 4 } },   // rails from rock to rock
-  signals: [{ x: 0, y: 8, z: -5.5 }, { x: 0, y: 8, z: 5.5 }],                             // the lamps on the signal towers
+  train: { z: 0, halfWidth: 1.1, height: 3, length: 44, speed: 9, span: [-26, 26], timetable: { first: 10, every: 34, lamp: 7, warn: 4 } },   // rails from rock to rock; 44 m of train at 9 m/s shuts a lane for 4.9 s (docs/gulch-v2-review.md)
+  // The lamps: on the Crossing's signal tower, on the vault's east face (inside, the hall has a roof) and on top of each water tank (the Depot's yard), so that every site sees the warning
+  signals: [{ x: 0, y: 8, z: -5.5 }, { x: 0, y: 8, z: 5.5 }, { x: -20.55, y: 1.6, z: -5 }, { x: -20.55, y: 1.6, z: 5 }, { x: 19, y: 8, z: -3 }, { x: 19, y: 8, z: 3 }],
   gatlings: [{ x: -11, y: 4, z: -16.5 }, { x: 11, y: 4, z: -16.5 }, { x: -11, y: 4, z: 16.5 }, { x: 11, y: 4, z: 16.5 }],   // on the blocks beside the mid lane
 };

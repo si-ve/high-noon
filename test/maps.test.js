@@ -10,8 +10,8 @@ import { advance, FAST } from './helpers.js';
 
 const clear = (map, x, z) => { const a = playerAabb(x, 0, z); return !overlapsAny(a.min, a.max, map.boxes); };
 
-test('there are three maps, the town first; the creek is twice as long and twice as wide', () => {
-  assert.deepEqual(Object.keys(MAPS), ['gulch', 'mine', 'creek']);
+test('there are four maps, the town first and its V2 next; the creek is twice as long and twice as wide', () => {
+  assert.deepEqual(Object.keys(MAPS), ['gulch', 'gulch2', 'mine', 'creek']);
   assert.deepEqual(MAPS.creek.size, { minX: -80, maxX: 80, minZ: -60, maxZ: 60 });
   for (const [id, map] of Object.entries(MAPS)) assert.equal(map.id, id);
   assert.deepEqual(MAPS.mine.size, MAPS.gulch.size);
@@ -28,7 +28,7 @@ for (const [id, map] of Object.entries(MAPS)) {
     for (const s of sitesOf(map)) assert.ok(nav.path([first[0], first[2]], [s.x, s.z - s.radius * 0.55]), `site ${s.id}`);
     // The town has always had one long lane along the street's edge; the mine has no line from spawn to spawn at all.
     const middle = list => [[list.reduce((s, p) => s + p[0], 0) / list.length, 0, list.reduce((s, p) => s + p[2], 0) / list.length]];
-    const [from, to] = id === 'gulch' ? [middle(map.spawns.outlaws), middle(map.spawns.lawmen)] : [map.spawns.outlaws, map.spawns.lawmen];
+    const [from, to] = id.startsWith('gulch') ? [middle(map.spawns.outlaws), middle(map.spawns.lawmen)] : [map.spawns.outlaws, map.spawns.lawmen];
     for (const [ax, , az] of from) for (const [bx, , bz] of to) {
       const d = Math.hypot(bx - ax, bz - az);
       assert.ok(rayWorld([ax, 1.6, az], [(bx - ax) / d, 0, (bz - az) / d], map.boxes, d) < d, `${ax},${az} sees ${bx},${bz}`);
@@ -123,4 +123,28 @@ test('the town says where its piano, horses and tumbleweeds are, and weeds roll 
   }
   assert.ok(!MAPS.mine.ambient, 'the mine has nothing of it');
   for (const w of MAPS.creek.ambient.weeds) assert.ok(w.x0 >= MAPS.creek.size.minX && w.x1 <= MAPS.creek.size.maxX);
+});
+
+// ---- Dusty Gulch V2: one horse a side in the open, and Gatling guns that rest pointing at the middle of the map ----
+test('gulch2 has one horse for each team, in the open and not at a wall, and nothing grazing', () => {
+  const map = MAPS.gulch2;
+  assert.equal(map.horses.length, 2);
+  assert.deepEqual(map.horses.map(h => Math.sign(h.z)).sort(), [-1, 1], 'one in the north court, one in the south');
+  assert.equal(map.ambient.horses.length, 2);
+  assert.deepEqual(map.ambient.idleHorses, []);
+  for (const h of map.horses) {
+    const body = { min: [h.x - 0.4, 0.55, h.z - 1.1], max: [h.x + 0.4, 1.5, h.z + 1.1] };
+    assert.ok(!overlapsAny(body.min, body.max, map.boxes), `the horse at ${h.x},${h.z} stands in something`);
+    for (const dz of [-1, 1]) for (const dx of [-1, 1]) assert.ok(clear(map, h.x + dx * 2.5, h.z + dz * 2.5), `a wall within 2.5 m of the horse at ${h.x},${h.z}`);
+    assert.ok(map.spawns.outlaws.concat(map.spawns.lawmen).every(([x, , z]) => Math.hypot(x - h.x, z - h.z) >= 3), 'a spawn too close to the horse');
+  }
+  assert.equal(MAPS.gulch.horses.length, 4, 'the first Gulch keeps its four');
+});
+test('gulch2: every Gatling gun rests pointing at the middle of the map, a little down', () => {
+  for (const g of MAPS.gulch2.gatlings) {
+    const forward = [-Math.sin(g.yaw), -Math.cos(g.yaw)], toMiddle = [-g.x, -g.z], d = Math.hypot(...toMiddle);
+    assert.ok(Math.abs(forward[0] * toMiddle[0] / d + forward[1] * toMiddle[1] / d - 1) < 1e-9, `gun at ${g.x},${g.z} looks elsewhere`);
+    assert.ok(g.pitch < 0 && g.pitch > -0.5, 'down at the street, not at the ground');
+  }
+  assert.ok(MAPS.gulch.gatlings.every(g => g.yaw === undefined), 'the first Gulch keeps the old rest');
 });

@@ -226,7 +226,7 @@ export function createRenderer(canvas) {
     rails = map.train ?? null; trainModel = rails ? buildTrain(rails) : null; trainState = null;
     if (trainModel) { trainModel.visible = false; trainModel.position.z = rails.z; scene.add(trainModel); }
     guns = (map.gatlings ?? []).map(at => {
-      const g = buildGatling(); g.userData.at = at; scene.add(g); aimGun(g, Math.PI, 0); return g;        // at rest it looks down on the street
+      const g = buildGatling(); g.userData.at = at; scene.add(g); aimGun(g, at.yaw ?? Math.PI, at.pitch ?? 0); return g;        // at rest it looks where the map says (down on the street by default)
     });
   }
   function aimGun(g, yaw, pitch) {
@@ -288,7 +288,7 @@ export function createRenderer(canvas) {
   function setGatlings(list, aimOf) {
     guns.forEach((g, i) => {
       const by = list?.[i]?.by ?? null, aim = by === null ? null : aimOf(by);
-      aimGun(g, aim ? aim.yaw : Math.PI, aim ? aim.pitch : 0); g.userData.by = by;
+      const { at } = g.userData; aimGun(g, aim ? aim.yaw : at.yaw ?? Math.PI, aim ? aim.pitch : at.pitch ?? 0); g.userData.by = by;
     });
   }
   const gatlingShot = id => firedAt.set(id, clock);

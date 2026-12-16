@@ -2,6 +2,7 @@ import { standingBoxes } from '../../shared/standing.js';
 import { connect } from './net.js';
 import { installDebug } from './debug.js';
 import { createEventHandler } from './events.js';
+import { createReconnect } from './reconnect.js';
 import { createRenderer } from './renderer.js';
 import { LEVELS, createAutoQuality, createPacer, preset } from './quality.js';
 import { createStepper } from './stepper.js';
@@ -206,26 +207,14 @@ function listen(c) {
   c.on('buyResult', m => { if (!m.ok) hud.center(BUY_ERRORS[m.reason] ?? 'Cannot buy that', 2); });
   c.on('close', ev => { S.connected = false; $('netwarn').hidden = false; if (ev.code === 4000) giveUp('The host sent you away from this match.'); else reconnect(); });
 }
-// A dropped connection (Wi-Fi, a locked phone) is answered with new tries: the server knows this browser by its token and gives
-// back the team and the money. Only a kick, or several minutes of silence, ends it.
-let tries = null;
-const later = ms => new Promise(r => setTimeout(r, ms));
-function giveUp(text) { tries = Infinity; $('netwarn').hidden = false; $('netwarn').textContent = text; }
-async function reconnect() {
-  if (tries !== null) return;
-  tries = 0;
-  $('netwarn').textContent = 'Connection lost – trying to get back…';
-  while (tries < RECONNECT_TRIES) {
-    await later(Math.min(500 * 2 ** tries, 4000)); tries++;
-    try {
-      const c = await connect(S.typedName ?? S.name, lookPicker.value(), { touch: TOUCH });
-      S.conn = c; Object.assign(S, { id: c.id, team: c.team, name: c.name, connected: true, lastSnapAt: performance.now(), snap: null });
-      listen(c); tries = null; $('netwarn').hidden = true; return;
-    } catch (err) { if (err.reason === 'kicked') return giveUp(err.message); }
-  }
-  giveUp(TOUCH ? 'Connection lost – tap to rejoin' : 'Connection lost – press F5 to rejoin');
-}
-const RECONNECT_TRIES = 40;
+const reconnector = createReconnect({
+  connect: () => connect(S.typedName ?? S.name, lookPicker.value(), { touch: TOUCH }),
+  onLost: () => { $('netwarn').textContent = 'Connection lost – trying to get back…'; },
+  onBack: c => { S.conn = c; Object.assign(S, { id: c.id, team: c.team, name: c.name, connected: true, lastSnapAt: performance.now(), snap: null }); listen(c); $('netwarn').hidden = true; },
+  onGiveUp: text => { $('netwarn').hidden = false; $('netwarn').textContent = text; },
+  finalText: TOUCH ? 'Connection lost – tap to rejoin' : 'Connection lost – press F5 to rejoin',
+});
+const { giveUp, start: reconnect } = reconnector;
 
 input.onKey((code, isDown) => {
   if (!S.connected) return false;
@@ -293,7 +282,7 @@ const controls = TOUCH ? createTouchControls($('touch'), { input, slots: $('weap
 if (TOUCH) {
   document.addEventListener('visibilitychange', () => { if (document.hidden) controls.release(); });
   // A locked phone drops the connection; the server knows this browser again after a reload.
-  $('netwarn').addEventListener('click', () => { if (tries === Infinity) location.reload(); });
+  $('netwarn').addEventListener('click', () => { if (reconnector.tries === Infinity) location.reload(); });
 }
 // Browsers only allow sound after a first click or key press: start the menu music then.
 for (const type of ['pointerdown', 'keydown']) addEventListener(type, () => { audio.unlock(); music.unlock(); updateMusic(); }, { once: true });

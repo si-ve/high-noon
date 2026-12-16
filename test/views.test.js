@@ -49,3 +49,24 @@ test('keyRemap: a key moved to another action stands for the default key of that
   assert.equal(map.ArrowUp, 'KeyW');
   assert.equal(map.KeyW, 'Unbound');
 });
+
+test('reconnect: tries again with growing pauses, comes back once, and stops for a kick', async () => {
+  const { createReconnect } = await import('../public/js/reconnect.js');
+  const log = [], waits = [];
+  let fails = 3;
+  const r = createReconnect({
+    connect: async () => { if (fails-- > 0) throw new Error('down'); return { id: 7 }; },
+    onLost: () => log.push('lost'), onBack: c => log.push('back ' + c.id), onGiveUp: t => log.push('gave up: ' + t), finalText: 'final',
+    wait: async ms => { waits.push(ms); },
+  });
+  await Promise.all([r.start(), r.start()]);          // a second call while trying does nothing
+  assert.deepEqual(log, ['lost', 'back 7']);
+  assert.deepEqual(waits, [500, 1000, 2000, 4000], 'the pauses grow and are capped');
+  assert.equal(r.tries, null);
+  const kicked = createReconnect({ connect: async () => { throw Object.assign(new Error('The host sent you away'), { reason: 'kicked' }); }, onLost() {}, onBack() { log.push('wrong'); }, onGiveUp: t => log.push(t), finalText: 'final', wait: async () => {} });
+  await kicked.start();
+  assert.equal(log.at(-1), 'The host sent you away'); assert.ok(!log.includes('wrong'));
+  const hopeless = createReconnect({ connect: async () => { throw new Error('down'); }, onLost() {}, onBack() {}, onGiveUp: t => log.push(t), finalText: 'final', maxTries: 3, wait: async () => {} });
+  await hopeless.start();
+  assert.equal(log.at(-1), 'final'); assert.equal(hopeless.tries, Infinity);
+});

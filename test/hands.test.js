@@ -3,6 +3,8 @@ import * as THREE from 'three';
 import { makeViewModels } from '../public/js/viewmodel.js';
 import { createGunAnim } from '../public/js/gunanim.js';
 import { depth, inside, span, spanAll } from '../public/js/hold.js';
+import { loft } from '../public/js/shapes.js';
+import { bakeParts } from '../public/js/merge.js';
 
 // The hands hold the guns instead of being inside them. Each hand says what it holds (userData.avoid: the grip, the
 // stock, the fore-end... as the gun is built from them, in the hand's own group); no part of the hand may be inside
@@ -15,12 +17,18 @@ function handsOf(id) {
   vm.models[id].traverse(o => { if (/^hand-/.test(o.name) && o.visible && o.userData.avoid) out.push(o); });
   return out;
 }
-// Every point of the hand's skin, in the coordinates of the group it hangs in (as the solids are).
+// Every corner of the hand's skin (fingers, thumb, palm, wrist: each corner once), in the coordinates of the group it
+// hangs in (as the solids are).
+const corners = new WeakMap();
 function skinPoints(hand) {
   hand.updateMatrix();
-  const skin = hand.children.find(m => m.isMesh && !m.userData.sleeve), p = skin.geometry.attributes.position, v = new THREE.Vector3(), out = [];
-  for (let i = 0; i < p.count; i += 3) { v.fromBufferAttribute(p, i).applyMatrix4(hand.matrix); out.push(v.clone()); }
-  return out;
+  const skin = hand.children.find(m => m.isMesh && !m.userData.sleeve), p = skin.geometry.attributes.position;
+  if (!corners.has(skin)) {
+    const seen = new Map();
+    for (let i = 0; i < p.count; i++) { const k = `${p.getX(i).toFixed(5)},${p.getY(i).toFixed(5)},${p.getZ(i).toFixed(5)}`; if (!seen.has(k)) seen.set(k, new THREE.Vector3().fromBufferAttribute(p, i)); }
+    corners.set(skin, [...seen.values()]);
+  }
+  return corners.get(skin).map(v => v.clone().applyMatrix4(hand.matrix));
 }
 // A solid on a part that moves (on: 'lever', 'barrels') is given where that part rests: a point is taken back from
 // where the part is now to where it rests before it is measured.
@@ -70,6 +78,22 @@ test('the outline geometry: spans across a grip, inside, and how deep a point is
   // a curve counts by its shape, not by the straight line to its end (which would give z = 0.5 at this height)
   const curved = [[0, 0], [0, 1, 1, 1], [1, 0]];
   assert.ok(Math.abs(span(curved, 'y', 0.5)[0] - (1 - Math.SQRT1_2) ** 2) < 0.01);
+});
+
+test('a finger is one closed, smooth form, its faces outwards, its shading kept when baked', () => {
+  const finger = loft([[0, 0, 0], [0, 0, -0.03], [0, -0.02, -0.05], [0, -0.04, -0.05]], { size: u => [0.012 - 0.002 * u, 0.013 - 0.002 * u], toward: p => [0, -0.03, -0.03], skin: '#d9a27a', crease: '#a46c4a', nail: '#efc6aa' });
+  const g = finger.geometry, index = g.index.array, pos = g.attributes.position, edges = new Map();
+  for (let i = 0; i < index.length; i += 3) for (let k = 0; k < 3; k++) {
+    const a = index[i + k], b = index[i + (k + 1) % 3], key = Math.min(a, b) + ',' + Math.max(a, b);
+    edges.set(key, (edges.get(key) ?? 0) + 1);
+  }
+  assert.ok([...edges.values()].every(n => n === 2), 'closed: every edge between two faces');
+  let volume = 0; const [a, b, c] = [0, 1, 2].map(() => new THREE.Vector3());
+  for (let i = 0; i < index.length; i += 3) { a.fromBufferAttribute(pos, index[i]); b.fromBufferAttribute(pos, index[i + 1]); c.fromBufferAttribute(pos, index[i + 2]); volume += a.dot(b.clone().cross(c)) / 6; }
+  assert.ok(volume > 0, 'faces outwards');
+  const baked = bakeParts([finger]), col = baked.attributes.color, tones = new Set();
+  for (let i = 0; i < col.count; i++) tones.add(col.getX(i).toFixed(3));
+  assert.ok(tones.size > 5, 'darker between fingers and in the creases, a lighter nail');
 });
 
 const HELD = ['revolver', 'walker', 'colts', 'sawedoff', 'rifle', 'carbine', 'evans', 'buffalo', 'shotgun', 'knife', 'dynamite', 'bottle', 'firebottle', 'smokepot'];

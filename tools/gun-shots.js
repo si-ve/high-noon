@@ -3,13 +3,14 @@
 // node tools/gun-shots.js [--tag before] [--plain] [--hands] [--only revolver,rifle]  → test-output/guns/<tag>-<id>-side.png, -game.png
 // --plain draws the guns without the finish pictures (as the low graphics setting does). --hands: instead of the side
 // view, close views of the hands on the gun from the left, the right and above (-left.png, -right.png, -top.png).
+// --close (with --hands): also the hands alone filling the picture, for judging the fingers (-close-left.png ...).
 import fs from 'node:fs';
 import { chromium } from 'playwright';
 import { startServer } from '../server/index.js';
 import { renderArgs } from './browser-options.js';
 
 const arg = (name, fallback) => { const i = process.argv.indexOf('--' + name); return i > 0 ? process.argv[i + 1] : fallback; };
-const TAG = arg('tag', 'guns'), ONLY = arg('only', null)?.split(','), PLAIN = process.argv.includes('--plain'), HANDS = process.argv.includes('--hands');
+const TAG = arg('tag', 'guns'), ONLY = arg('only', null)?.split(','), PLAIN = process.argv.includes('--plain'), HANDS = process.argv.includes('--hands'), CLOSE = process.argv.includes('--close');
 const OUT = 'test-output/guns'; fs.mkdirSync(OUT, { recursive: true });
 
 // The page: three.js and the game's own view models and view layer, nothing else of the game.
@@ -31,14 +32,16 @@ function count(root) {
 }
 // A flat picture of the model from one side: 'left' (as the reference sheets), 'right' or 'top'; hands shown or not.
 const DIRS = { left: [-3, 0, 0], right: [3, 0, 0], top: [0, 3, 0] };
-function ortho(model, dir, withHands) {
+// close: framed on the hands' skin only.
+function ortho(model, dir, withHands, close = false) {
   const hidden = []; if (!withHands) model.traverse(o => { if (/^hand-/.test(o.name) && o.visible) { hidden.push(o); o.visible = false; } });
   const pose = [models.root.position.clone(), models.root.rotation.clone(), models.root.scale.clone()];
   models.root.position.set(0, 0, 0); models.root.rotation.set(0, 0, 0); models.root.scale.setScalar(1); models.root.updateMatrixWorld(true);
   const box = new THREE.Box3();
-  model.traverseVisible(o => { if (o.isMesh && !(withHands && o.userData.sleeve)) box.expandByObject(o); });
+  const inHand = o => { for (let up = o.parent; up; up = up.parent) if (/^hand-/.test(up.name)) return true; return false; };
+  model.traverseVisible(o => { if (o.isMesh && !(withHands && o.userData.sleeve) && (!close || inHand(o))) box.expandByObject(o); });
   const c = box.getCenter(new THREE.Vector3()), size = box.getSize(new THREE.Vector3());
-  const across = dir === 'top' ? size.x : size.y, half = Math.max(size.z / 2 / 2, across / 2) * 1.08;
+  const across = dir === 'top' ? size.x : size.y, half = Math.max(size.z / 2 / 2, across / 2) * (close ? 1.15 : 1.08);
   const cam = new THREE.OrthographicCamera(-half * 2, half * 2, half, -half, 0.01, 10);
   cam.position.set(c.x + DIRS[dir][0], c.y + DIRS[dir][1], c.z + DIRS[dir][2]);
   if (dir === 'top') cam.up.set(-1, 0, 0);
@@ -53,7 +56,7 @@ function ortho(model, dir, withHands) {
   for (const h of hidden) h.visible = true;
   return png;
 }
-window.shoot = async (id, fancy, hands) => {
+window.shoot = async (id, fancy, hands, close) => {
   layer.setFinish(fancy);
   layer.setWeapon(id);
   for (let i = 0; i < 40; i++) layer.update(0.02, light);         // drawn, settled
@@ -66,6 +69,7 @@ window.shoot = async (id, fancy, hands) => {
   // From the side, flat, hands hidden: the outline against the reference sheet. With --hands: the hands from the
   // left (the side you see), the right and above, close up.
   if (hands) for (const dir of ['left', 'right', 'top']) out[dir] = ortho(model, dir, true);
+  if (hands && close) for (const dir of ['left', 'right', 'top']) out['close-' + dir] = ortho(model, dir, true, true);
   else out.side = ortho(model, 'left', false);
   const handParts = []; model.traverse(o => { if (/^hand-/.test(o.name) && o.visible) handParts.push(o); });
   const all = count(model); for (const h of handParts) h.visible = false; const gun = count(model); for (const h of handParts) h.visible = true;
@@ -90,12 +94,12 @@ try {
   await page.waitForTimeout(1500);
   const rows = [];
   for (const id of all) {
-    const r = await page.evaluate(([id, fancy, hands]) => window.shoot(id, fancy, hands), [id, !PLAIN, HANDS]);
-    for (const view of HANDS ? ['game', 'left', 'right', 'top'] : ['game', 'side']) fs.writeFileSync(`${OUT}/${TAG}-${id}-${view}.png`, Buffer.from(r[view].split(',')[1], 'base64'));
+    const r = await page.evaluate(([id, fancy, hands, close]) => window.shoot(id, fancy, hands, close), [id, !PLAIN, HANDS, CLOSE]);
+    for (const view of Object.keys(r).filter(k => typeof r[k] === 'string')) fs.writeFileSync(`${OUT}/${TAG}-${id}-${view}.png`, Buffer.from(r[view].split(',')[1], 'base64'));
     rows.push({ id, drawCalls: r.all.calls, triangles: r.all.triangles, gunDrawCalls: r.gun.calls, gunTriangles: r.gun.triangles });
   }
   console.table(rows);
   fs.writeFileSync(`${OUT}/${TAG}-counts.json`, JSON.stringify(rows, null, 1) + '\n');
   if (problems.length) console.log('errors:\n' + problems.slice(0, 8).join('\n'));
-  console.log(`${all.length * (HANDS ? 4 : 2)} pictures in ${OUT}/`);
+  console.log(`${all.length * (HANDS ? (CLOSE ? 7 : 4) : 2)} pictures in ${OUT}/`);
 } finally { await browser.close(); await srv.close(); }

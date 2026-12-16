@@ -8,8 +8,8 @@ export function mergeColored(meshes) {
   for (const m of meshes) {
     const g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone();
     g.applyMatrix4(m.matrixWorld);
-    const c = m.material.color;
-    for (let i = 0; i < g.attributes.position.count; i++) color.push(c.r, c.g, c.b);
+    const c = m.material.color, own = g.attributes.color;                    // a shape coloured corner by corner keeps its colours
+    for (let i = 0; i < g.attributes.position.count; i++) if (own) color.push(own.getX(i), own.getY(i), own.getZ(i)); else color.push(c.r, c.g, c.b);
     if (finishes) for (let i = 0; i < g.attributes.position.count; i++) finish.push(m.userData.finish ?? 0);
     for (const v of g.attributes.position.array) position.push(v);
     for (const v of g.attributes.normal.array) normal.push(v);

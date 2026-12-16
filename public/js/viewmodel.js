@@ -3,7 +3,7 @@
 // Coordinates are those of the camera: -z is forward, +x right, +y up; the origin is where the gun is balanced.
 import * as THREE from 'three';
 import { bakeParts, part } from './merge.js';
-import { ball, bone } from './shapes.js';
+import { ball, bone, loft } from './shapes.js';
 import { SHAPES } from './gunshapes.js';
 import { art } from './art.js';
 import { span, spanAll } from './hold.js';
@@ -31,11 +31,20 @@ function solid(name, parts) {
   return g;
 }
 
-// Forearm from the wrist to the elbow: skin at the wrist, then a rolled shirt sleeve in the team colour.
-function arm(wrist, elbow, sleeve) {
+// Forearm from the wrist to the elbow: skin at the wrist, then a rolled shirt sleeve in the team colour. hand: where
+// the skin comes from, so that hand, wrist and forearm are one form ({ path: points before the wrist, sizes: their
+// [half-thickness, half-width], toward: what the hand holds }).
+function arm(wrist, elbow, sleeve, hand = { path: [], sizes: [], toward: p => [p[0] + 1, p[1], p[2]] }) {
   const at = f => wrist.map((v, i) => v + (elbow[i] - v) * f);
-  const skin = bone(wrist, at(0.3), 0.034, 0.042, SKIN, 12);
-  const cloth = bakeParts([...bone(at(0.25), at(0.33), 0.062, 0.062, '#ffffff', 14), limb(at(0.32), elbow, 0.052, 0.072, '#ffffff', 14), ball(0.056, '#ffffff', ...at(0.6), 1, 1, 1, 12, 8), limb(elbow, at(1.5), 0.072, 0.082, '#ffffff', 14)]);
+  const side = p => [p[0] + 1, p[1], p[2]];                                               // any way round: these are round
+  const path = [...hand.path, wrist, at(0.15), at(0.3)], sizes = [...hand.sizes, [0.031, 0.034], [0.036, 0.038], [0.042, 0.043]];
+  const along = [0]; path.slice(1).forEach((p, i) => along.push(along[i] + Math.hypot(...p.map((v, k) => v - path[i][k]))));
+  const size = u => { const t = u * along[along.length - 1], i = Math.min(along.findIndex(a => a >= t) || 1, along.length - 1), f = (t - along[i - 1]) / (along[i] - along[i - 1] || 1);
+    return [0, 1].map(k => lerp(sizes[i - 1][k], sizes[i][k], f)); };
+  const skin = [loft(path, { size, toward: hand.toward, rings: 4 + 2 * hand.path.length, sides: 12, pad: hand.path.length ? 0.85 : 1, skin: SKIN, crease: CREASE, sideShade: 0.05 })];
+  // the sleeve rolled up into a cuff, then the arm in it
+  const cuff = loft([at(0.24), at(0.34)], { size: u => { const r = 0.056 + 0.007 * Math.sin(Math.PI * u); return [r, r]; }, toward: side, rings: 4, sides: 16, pad: 1, skin: '#ffffff', crease: '#ffffff' });
+  const cloth = bakeParts([cuff, limb(at(0.32), elbow, 0.052, 0.072, '#ffffff', 14), ball(0.056, '#ffffff', ...at(0.6), 1, 1, 1, 12, 8), limb(elbow, at(1.5), 0.072, 0.082, '#ffffff', 14)]);
   cloth.deleteAttribute('color');
   const mesh = new THREE.Mesh(cloth, sleeve); mesh.userData.sleeve = true;
   return { skin, mesh };
@@ -73,6 +82,15 @@ function sections(plates, along, at) {
 // Round things held upright (a bottle, a bundle of sticks, a pot): circles round the line through z, radius(y) (the
 // widest a finger's thickness meets).
 const rings = (z, ys, radius) => ys.map(y => { const d = Math.max(radius(y - FINGER), radius(y), radius(y + FINGER)); return { c: [z, y], d, hw: d, round: true }; });
+// ---- the skin of a hand that holds: each finger, thumb and palm one smooth form (loft() in shapes.js) ----
+const CREASE = '#a46c4a', NAIL = '#efc6aa';
+// A finger or thumb through its joints, base first (buried in the palm), tapering from r0 to r1, the pad towards
+// `toward` (a point on what it holds, for each point along it).
+const digit = (path, r0, r1, toward, rings = 9) => loft(path, { size: u => { const r = r0 + (r1 - r0) * u; return [0.9 * r, 1.1 * r]; }, toward, rings, skin: SKIN, crease: CREASE, nail: NAIL });   // a little wider than deep: they close up side by side
+// The palm, or the back of the hand down to the wrist: a flat form, its width running `across` (along the knuckles).
+const slab = (path, size, toward, across, rings = 5) => loft(path, { size, toward, across, rings, sides: 12, pad: 0.85, square: 0.8, skin: SKIN, crease: CREASE, sideShade: 0.12 });
+const lerp = (a, b, u) => a + (b - a) * u;
+
 // A hand closed round sections: palm on the hand's own side (side 1: the right hand, palm on +x), fingers round the
 // front or underside to the far side, the thumb from the web over the back to the far side, pointing forward. trigger
 // ([z, y]): the first finger curls round it instead (`index`: the section it starts from). thumb: the thumb's section.
@@ -81,60 +99,62 @@ function grasp(name, hold, elbow, sleeve) {
   const N = along === 'y' ? [-1, 0] : [0, -1];                                            // (z, y): the front of a grip, the underside of a stock
   const first = levels[0].c, last = levels[levels.length - 1].c, run = Math.hypot(first[0] - last[0], first[1] - last[1]);
   const A = run > 1e-6 ? [(first[0] - last[0]) / run, (first[1] - last[1]) / run] : (along === 'y' ? [0, 1] : [-1, 0]);   // little finger to first
+  const across = [0, A[1], A[0]];
   // A point by its sideways x, how far towards the front (n) and along the hand (a) from a section's middle: [x, y, z].
   const at = (x, s, n, a = 0) => [x, s.c[1] + n * N[1] + a * A[1], s.c[0] + n * N[0] + a * A[0]];
   // Round: by its angle from the front, towards the palm's side.
   const around = (s, degrees, out = r) => { const t = degrees * Math.PI / 180; return at(side * (s.d + out) * Math.sin(t), s, (s.d + out) * Math.cos(t)); };
-  // A chain of joints tapering from r0 to r1; a joint shared by two bones gets its ball once.
-  const link = (points, r0, r1, colors) => { const rad = i => r0 - (r0 - r1) * i / (points.length - 1);
-    points.slice(1).forEach((p, i) => { const [tube, start, end] = finger(points[i], p, rad(i), rad(i + 1), colors[i]); skin.push(...(i ? [tube, end] : [tube, start, end])); }); };
-  const COLORS = [SKIN, SKIN, SKIN_DARK];
-  for (const s of levels) {
-    const loop = s.round ? [around(s, 95), around(s, 45), around(s, -15), around(s, -65)]
-      : [at(side * (s.hw + r), s, Math.max(0.35 * s.d, s.d - 0.035)), at(side * (s.hw + 0.6 * r), s, s.d + r), at(-side * (s.hw + 0.6 * r), s, s.d + r), at(-side * (s.hw + r), s, Math.max(0.3 * s.d, s.d - 0.03))];   // a deep grip: the tips reach only so far
-    link(loop, 0.0135, 0.0105, COLORS);
-  }
+  // The line through a section's middle, along the hand: what the pads press towards.
+  const axis = s => (along === 'y' ? p => [0, p[1], s.c[0]] : p => [0, s.c[1], p[2]]);
+  const PALM = 0.016;                                                                     // half the palm's thickness
+  // the fingers: each a little less far round than the one before, the little finger smaller
+  levels.forEach((s, i) => {
+    const small = i === 3 ? 0.86 : 1, knuckle = Math.max(0.35 * s.d, s.d - 0.035), tip = Math.max(0.3 * s.d, s.d - [0.024, 0.03, 0.032, 0.034][i]);
+    const loop = s.round ? [around(s, 122, PALM), around(s, 95), around(s, 45), around(s, -15), around(s, -62 + 4 * i)]
+      : [at(side * (s.hw + PALM), s, knuckle - 0.022), at(side * (s.hw + r), s, knuckle), at(side * (s.hw + 0.6 * r), s, s.d + r), at(-side * (s.hw + 0.6 * r), s, s.d + r), at(-side * (s.hw + r), s, tip)];
+    skin.push(digit(loop, 0.0135 * small, 0.0112 * small, axis(s)));
+  });
   if (index && trigger) {                                                                // into the guard and round the front of the trigger
     const [tz, ty] = trigger, front = index.c[0] - index.d;
-    link([at(side * (index.hw + r), index, 0.35 * index.d), [side * (index.hw + 0.9 * r), index.c[1], front - 0.9 * r], [side * 0.005, ty - 0.017, tz - 0.012], [-side * 0.012, ty - 0.015, tz - 0.005]], 0.0135, 0.0105, COLORS);
+    skin.push(digit([at(side * (index.hw + PALM), index, 0.35 * index.d - 0.022), at(side * (index.hw + r), index, 0.35 * index.d), [side * (index.hw + 0.9 * r), index.c[1], front - 0.9 * r], [side * 0.005, ty - 0.017, tz - 0.012], [-side * 0.012, ty - 0.015, tz - 0.005]], 0.0135, 0.0112, axis(index)));
   }
-  // the thumb
-  const tr = 0.016, tip = p => [p[0], p[1] + 0.003, p[2] - 0.03];
-  const thumbPath = thumb.round ? [around(thumb, 165, tr), around(thumb, -150, tr), around(thumb, -110, tr)]
-    : [at(side * thumb.hw * 0.4, thumb, -(thumb.d + tr)), at(-side * (thumb.hw + 0.7 * tr), thumb, -(thumb.d + 0.7 * tr)), at(-side * (thumb.hw + tr), thumb, Math.min(-0.4 * thumb.d, 0.035 - thumb.d), along === 'z' ? 0.025 : 0)];   // over a stock it lies forward
-  thumbPath.push(tip(thumbPath[2]));
-  link(thumbPath, 0.019, 0.012, [SKIN, SKIN, SKIN]);
-  // palm on the hand's side and the pad of the hand behind (the web between thumb and finger)
+  // the thumb: from its ball over the back to the far side. Behind an upright grip it grows out of the heel of the hand,
+  // which covers the grip's back (one form from the bottom of the grip); on a stock or a round thing out of the palm.
+  const tr = 0.016, tipOf = p => [p[0], p[1] + 0.003, p[2] - 0.03], upright = along === 'y' && !thumb.round, low = levels[levels.length - 1];
+  const root = thumb.round ? [around(thumb, 135, PALM)] : upright ? [at(side * 0.5 * low.hw, low, -(low.d + 0.022), -0.022), at(side * 0.4 * low.hw, low, -(low.d + 0.02)), at(side * 0.4 * thumb.hw, thumb, -(thumb.d + 0.019), -0.02)]
+    : [at(side * (thumb.hw + PALM), thumb, -(thumb.d - 0.016)), at(side * (thumb.hw + 0.01), thumb, -(thumb.d + 0.012))];
+  const thumbPath = thumb.round ? [...root, around(thumb, 165, tr), around(thumb, -150, tr), around(thumb, -110, tr)]
+    : [...root, at(side * thumb.hw * 0.4, thumb, -(thumb.d + tr)), at(-side * (thumb.hw + 0.7 * tr), thumb, -(thumb.d + 0.7 * tr)), at(-side * (thumb.hw + tr), thumb, Math.min(-0.4 * thumb.d, 0.035 - thumb.d), along === 'z' ? 0.025 : 0)];   // over a stock it lies forward
+  thumbPath.push(tipOf(thumbPath[thumbPath.length - 1]));
+  const heelU = upright ? 0.3 : 0, thumbSize = u => u < heelU ? [0.019, 0.021] : (r => [0.9 * r, 1.05 * r])(lerp(0.0195, 0.0115, (u - heelU) / (1 - heelU)));
+  skin.push(loft(thumbPath, { size: thumbSize, toward: axis(thumb), rings: upright ? 14 : 11, skin: SKIN, crease: CREASE, nail: NAIL }));
+  // the palm against the hand's side of what it holds, from the heel to the knuckles
   const mid = { c: [(first[0] + last[0]) / 2, (first[1] + last[1]) / 2], d: levels.reduce((t, s) => t + s.d, 0) / levels.length, hw: Math.max(...levels.map(s => s.hw)) };
-  const tilt = Math.atan2(A[0], A[1]);
-  const flat = (p, sx, sy, sz) => { const m = ball(0.5, SKIN, ...p, sx, sy, sz, 14, 10); m.rotation.x = tilt; return m; };
-  if (levels[0].round && along === 'y') {                                                 // round and upright: the palm wraps the side and the back
-    const widest = { ...mid, d: Math.max(...levels.map(s => s.d)) }, p = flat(around(widest, 120, 0.017), 0.034, run + 0.05, 1.4 * mid.d + 0.016), t = 120 * Math.PI / 180;
-    p.rotation.set(0, Math.atan2(Math.cos(t), side * Math.sin(t)), 0); skin.push(p);
-  } else skin.push(flat(at(side * (mid.hw + 0.017), mid, -0.1 * mid.d), 0.034, run + 0.05, 2 * mid.d + 0.016));
-  // an upright grip: the heel of the hand covers its back, joined to the palm (a stock has only the thumb on top)
-  if (along === 'y' && !levels[0].round) {
-    const low = levels[levels.length - 1];
-    skin.push(...bone(at(side * 0.4 * thumb.hw, thumb, -(thumb.d + 0.018)), at(side * 0.4 * low.hw, low, -(low.d + 0.02)), 0.018, 0.02, SKIN, 12));
-  }
-  // wrist and arm: behind the grip, or below and behind a stock
+  const wide = run / 2 + 0.017, palmSize = u => [PALM, wide * lerp(0.86, 1, u)];
+  const knuckles = Math.max(0.35 * mid.d, mid.d - 0.035) - 0.016;
+  const palmPath = levels[0].round ? (() => { const w = { ...mid, d: Math.max(...levels.map(s => s.d)) }; return [around(w, 168, PALM), around(w, 134, PALM), around(w, 104, PALM)]; })()
+    : [at(side * (mid.hw + PALM), mid, -(mid.d - (along === 'z' ? 0.016 : 0.006))), at(side * (mid.hw + PALM), mid, (knuckles - mid.d) / 2), at(side * (mid.hw + PALM), mid, knuckles)];
+  skin.push(slab(palmPath, palmSize, axis(mid), across));
+  // the back of the hand down to the wrist, and the arm: behind the grip, or below and behind a stock
   const wrist = along === 'y' ? at(side * (mid.hw + 0.02), mid, -(mid.d + 0.012), -(run / 2 + 0.035)) : at(side * (mid.hw + 0.035), mid, 0.3 * mid.d, -(run / 2 + 0.03));
-  const forearm = arm(wrist, elbow, sleeve);
-  skin.push(...bone(at(side * (mid.hw + 0.036), mid, 0, -run * 0.2), wrist, 0.034, 0.034, SKIN, 12).slice(0, 2), ...forearm.skin);   // the forearm brings the wrist's ball
+  const from = palmPath[1], forearm = arm(wrist, elbow, sleeve, { path: [from, wrist.map((v, i) => lerp(from[i], v, 0.5) + (i ? 0 : side * 0.006))], sizes: [[PALM, 0.03], [0.024, 0.032]], toward: axis(mid) });
+  skin.push(...forearm.skin);                                                              // from inside the palm, one form down the arm
   const g = solid(name, skin); g.add(forearm.mesh); g.userData.avoid = avoid; return g;
 }
 // The supporting hand under a barrel or fore-end: palm below, fingers up the far side, thumb up the near side.
 // under: { z, bottom, half (half its width), top (how high the fingers may reach) }.
 function cradle(name, under, elbow, sleeve, avoid = []) {
-  const { z, bottom, half, top } = under, y = bottom - 0.0185, skin = [palm(0.085, 0.032, 0.11, -0.004, y, z)];
+  const { z, bottom, half, top } = under, y = bottom - 0.0185, skin = [], base = Math.min(0.03, half);
+  const toward = p => [0, Math.min(Math.max(p[1], bottom + 0.012), top), p[2]];            // the pads press in towards the bar
+  skin.push(slab([[-0.034, y - 0.004, z + 0.008], [-0.004, y, z], [base - 0.004, y + 0.001, z]], u => [0.016, lerp(0.046, 0.056, u)], () => [0, 1, z], [0, 0, 1]));
   for (let i = 0; i < 4; i++) {
-    const d = z - 0.04 + i * 0.027;
-    const corner = [half + 0.006, bottom - 0.011, d], side = [half + 0.0135, bottom + 0.02, d];
-    skin.push(...finger([Math.min(0.03, half), y, d], corner, 0.0135, 0.013, SKIN), ...finger(corner, side, 0.013, 0.0125, SKIN), ...finger(side, [half + 0.011, Math.min(y + 0.072, top), d], 0.0125, 0.0108, SKIN_DARK));
+    const d = z - 0.04 + i * 0.027, small = i === 3 ? 0.86 : 1;
+    const corner = [half + 0.006, bottom - 0.011, d], up = [half + 0.0135, bottom + 0.02, d];
+    skin.push(digit([[base - 0.014, y + 0.002, d], [base, y, d], corner, up, [half + 0.011, Math.min(y + 0.072 - 0.004 * i, top), d]], 0.0135 * small, 0.0112 * small, toward));
   }
-  skin.push(...finger([-(half + 0.0155), y + 0.005, z + 0.02], [-(half + 0.022), Math.min(y + 0.062, top), z - 0.03], 0.021, 0.013, SKIN));
-  const wrist = [-0.05, y - 0.02, z + 0.05], forearm = arm(wrist, elbow, sleeve);
-  skin.push(...bone([-0.03, y - 0.022, z + 0.02], wrist, 0.034, 0.034, SKIN, 12).slice(0, 2), ...forearm.skin);
+  skin.push(digit([[-0.022, y - 0.002, z + 0.03], [-(half + 0.0155), y + 0.005, z + 0.02], [-(half + 0.022), Math.min(y + 0.062, top), z - 0.03]], 0.021, 0.0125, toward));
+  const wrist = [-0.05, y - 0.02, z + 0.05], forearm = arm(wrist, elbow, sleeve, { path: [[-0.022, y - 0.006, z + 0.014], [-0.036, y - 0.013, z + 0.032]], sizes: [[0.016, 0.036], [0.022, 0.034]], toward: () => [0, 1, z] });
+  skin.push(...forearm.skin);
   const g = solid(name, skin); g.add(forearm.mesh); g.userData.avoid = avoid; return g;
 }
 // The free hand that fetches ammunition: a fist with a cartridge in it.

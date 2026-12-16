@@ -16,26 +16,40 @@ export function buildLamp() {
   lens.userData.lens = lens; return lens;
 }
 
-// The train, 16 m long around its middle, heading towards +x. `halfWidth` and `height` come from the map's rails.
-export function buildTrain({ halfWidth, height }) {
-  const w = halfWidth * 1.8, IRON = '#22252b', DARK = '#15171b', RED = '#8a2a1a', GOLD = '#c9a227', parts = [];
-  const wheels = (xs, r) => { for (const x of xs) for (const side of [-1, 1]) parts.push(along('z', r, 0.14, DARK, x, r, side * (w / 2 - 0.12), 14), along('z', r * 0.3, 0.16, GOLD, x, r, side * (w / 2 - 0.1))); };
+// The train, `length` m long around its middle (the map's rails say how long), heading towards +x: the locomotive and its coal car at the head, then boxcars and
+// a flatcar of crates, a red caboose at the tail. `halfWidth` and `height` come from the map's rails.
+export const TRAIN_CHIMNEY = 1.6;           // metres behind the head
+export function buildTrain({ halfWidth, height, length = 16 }) {
+  const w = halfWidth * 1.8, IRON = '#22252b', DARK = '#15171b', RED = '#8a2a1a', GOLD = '#c9a227', parts = [], head = length / 2 - 8;    // the head group is built as if 16 m long, then moved up front
+  const wheels = (xs, r) => { for (const x of xs) for (const side of [-1, 1]) parts.push(along('z', r, 0.14, DARK, x + head, r, side * (w / 2 - 0.12), 14), along('z', r * 0.3, 0.16, GOLD, x + head, r, side * (w / 2 - 0.1))); };
+  const at = (b, x) => { b.position.x += head + x; return b; };                                                       // box() with its x moved
+  const hb = (bw, bh, bd, color, x, y, z) => at(box(bw, bh, bd, color, 0, y, z), x), hc = (axis, r, len, color, x, y, z, sides) => at(along(axis, r, len, color, 0, y, z, sides), x);
   // Locomotive
-  parts.push(along('x', 0.75, 3.6, IRON, 5.2, 1.55, 0, 16), along('x', 0.8, 0.2, GOLD, 7, 1.55, 0, 16), along('x', 0.62, 0.12, DARK, 7.12, 1.55, 0, 16));
-  for (const x of [4.2, 5.4]) parts.push(along('x', 0.78, 0.1, GOLD, x, 1.55, 0, 16));
-  parts.push(along('y', 0.2, 0.7, DARK, 6.4, 2.55, 0), along('y', 0.34, 0.25, DARK, 6.4, 3.0, 0), along('y', 0.26, 0.35, GOLD, 5.1, 2.35, 0));
-  parts.push(box(2.0, 1.6, w, RED, 2.5, 1.7, 0), box(2.3, 0.18, w + 0.2, DARK, 2.5, 2.6, 0), box(0.7, 0.6, w + 0.04, '#27333d', 2.6, 2.0, 0));
-  parts.push(box(6.6, 0.3, w * 0.9, DARK, 4.6, 0.75, 0), box(0.3, 0.3, 0.3, '#ffd27a', 6.9, 2.4, 0));
-  for (let i = 0; i < 4; i++) parts.push(box(0.18, 0.12, w * (1 - i * 0.2), GOLD, 7.6 + i * 0.16, 0.65 - i * 0.14, 0));     // cow catcher
+  parts.push(hc('x', 0.75, 3.6, IRON, 5.2, 1.55, 0, 16), hc('x', 0.8, 0.2, GOLD, 7, 1.55, 0, 16), hc('x', 0.62, 0.12, DARK, 7.12, 1.55, 0, 16));
+  for (const x of [4.2, 5.4]) parts.push(hc('x', 0.78, 0.1, GOLD, x, 1.55, 0, 16));
+  parts.push(hc('y', 0.2, 0.7, DARK, 6.4, 2.55, 0), hc('y', 0.34, 0.25, DARK, 6.4, 3.0, 0), hc('y', 0.26, 0.35, GOLD, 5.1, 2.35, 0));
+  parts.push(hb(2.0, 1.6, w, RED, 2.5, 1.7, 0), hb(2.3, 0.18, w + 0.2, DARK, 2.5, 2.6, 0), hb(0.7, 0.6, w + 0.04, '#27333d', 2.6, 2.0, 0));
+  parts.push(hb(6.6, 0.3, w * 0.9, DARK, 4.6, 0.75, 0), hb(0.3, 0.3, 0.3, '#ffd27a', 6.9, 2.4, 0));
+  for (let i = 0; i < 4; i++) parts.push(hb(0.18, 0.12, w * (1 - i * 0.2), GOLD, 7.6 + i * 0.16, 0.65 - i * 0.14, 0));     // cow catcher
   wheels([2.3, 3.7], 0.55); wheels([5.5, 6.6], 0.38);
-  // Coal car and one wagon
-  parts.push(box(2.8, 1.2, w, IRON, -0.4, 1.35, 0), box(2.4, 0.35, w - 0.4, '#0d0d0f', -0.4, 2.05, 0), box(3, 0.25, w * 0.9, DARK, -0.4, 0.65, 0));
+  // The coal car behind it
+  parts.push(hb(2.8, 1.2, w, IRON, -0.4, 1.35, 0), hb(2.4, 0.35, w - 0.4, '#0d0d0f', -0.4, 2.05, 0), hb(3, 0.25, w * 0.9, DARK, -0.4, 0.65, 0));
   wheels([-1.3, 0.5], 0.36);
-  parts.push(box(5.6, height - 1.2, w, '#7a4a25', -5.2, 0.9 + (height - 1.2) / 2, 0), box(5.9, 0.16, w + 0.2, '#3a2414', -5.2, height - 0.22, 0), box(6, 0.25, w * 0.9, DARK, -5.2, 0.7, 0));
-  for (let x = -7.6; x <= -2.8; x += 0.8) parts.push(box(0.07, height - 1.2, w + 0.04, '#5a3418', x, 0.9 + (height - 1.2) / 2, 0));
-  parts.push(box(1.3, 1.4, w + 0.08, '#3a2414', -5.2, 1.7, 0));
-  wheels([-7.2, -6.2, -4.2, -3.2], 0.36);
-  for (const x of [-2.1, 1.3]) parts.push(box(0.6, 0.12, 0.2, IRON, x, 0.85, 0));                 // couplers
+  // The cars, from the coal car back to the tail: each 5.6 m, the gaps shared out so the last one ends at the tail
+  const back = head - 1.8, cars = Math.max(1, Math.round((back + length / 2) / 6)), pitch = (back + length / 2) / cars, TINT = ['#7a4a25', '#6a4a30', '#7a4a25', '#5a4636'];
+  for (let i = 0; i < cars; i++) {
+    const x = back - pitch * (i + 0.5), last = i === cars - 1, flat = i === 2 && cars > 3, body = last ? RED : TINT[i % TINT.length];
+    parts.push(box(5.6, 0.25, w * 0.9, DARK, x, 0.7, 0));                                                                // the frame
+    if (flat) { for (const dx of [-1.5, 0, 1.5]) parts.push(box(1.2, 1.0, w * 0.8, '#a07a45', x + dx, 1.35, 0)); }        // a flatcar with crates, a gap to see through (the box is solid for bullets, the picture is not)
+    else {
+      parts.push(box(5.6, height - 1.2, w, body, x, 0.9 + (height - 1.2) / 2, 0), box(5.9, 0.16, w + 0.2, '#3a2414', x, height - 0.22, 0));
+      for (let dx = -2.4; dx <= 2.4; dx += 0.8) parts.push(box(0.07, height - 1.2, w + 0.04, last ? '#5a1a10' : '#5a3418', x + dx, 0.9 + (height - 1.2) / 2, 0));
+      parts.push(box(1.3, 1.4, w + 0.08, '#3a2414', x, 1.7, 0));                                                          // the door
+    }
+    if (last) parts.push(box(1.6, 0.6, w * 0.7, '#3a2414', x - 0.6, height + 0.1, 0));                                    // the caboose's cupola
+    for (const dx of [-2.0, -1.0, 1.0, 2.0]) for (const side of [-1, 1]) parts.push(along('z', 0.36, 0.14, DARK, x + dx, 0.36, side * (w / 2 - 0.12), 14), along('z', 0.11, 0.16, GOLD, x + dx, 0.36, side * (w / 2 - 0.1)));
+    parts.push(box(0.6, 0.12, 0.2, IRON, x + pitch / 2, 0.85, 0));                                                        // the coupler to the car in front
+  }
   return baked(parts, new THREE.MeshLambertMaterial({ vertexColors: true }));
 }
 

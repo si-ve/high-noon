@@ -28,7 +28,7 @@ function feed(text) {
 
 function handle(e) {
   switch (e.type) {
-    case 'trainWhistle': feed('🚂 A train is coming!'); break;
+    case 'trainWhistle': feed(`🚂 A train is coming from the ${e.dir > 0 ? 'west' : 'east'}!`); break;
     case 'shot': if (e.weapon === 'gatling') renderer.gatlingShot(e.id); if (e.weapon !== 'knife' && !WEAPONS[e.weapon]?.silent) for (const end of e.ends) {
       renderer.tracer(e.from, end); const normal = surfaceNormal(end, level.boxes); if (normal) renderer.bulletHole(end, normal);
     } renderer.flashAt(e.from); break;

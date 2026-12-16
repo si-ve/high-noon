@@ -26,3 +26,12 @@ test('a scenery horse far from the eye is drawn from fewer triangles', () => {
   ambience.update(0.1, near.position.clone().add(new THREE.Vector3(2, 1.6, 0)));
   for (const h of far) assert.ok(count(h) < count(near) / 2, `${count(h)} triangles far away, ${count(near)} near`);
 });
+
+test('every wagon in the town stands on four wheels, and the wheels are only for the eye', () => {
+  const map = MAPS.gulch, wagons = map.boxes.filter(b => b.kind === 'prop' && b.color === '#7a5a3a' && b.max[1] === 2.2);
+  assert.ok(wagons.length >= 8, `${wagons.length} wagons`);
+  const decor = buildDecor(map), wheels = [];
+  decor.traverse(o => { if (o.userData.wheel) wheels.push(o); });
+  assert.equal(wheels.length, wagons.length * 4);
+  for (const w of wheels) assert.ok(w.position.y >= 0.3 && w.position.y <= 0.8, 'a wheel sits on the ground');
+});

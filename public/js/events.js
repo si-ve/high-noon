@@ -118,7 +118,11 @@ export function createEventHandler(ctx) {
       case 'trainWhistle': {
         const mouth = [-e.dir * (ctx.level.train.span?.[1] ?? 40), 2, ctx.level.train.z];       // where it comes out of the rock
         audio.steam(dist(mouth), heard(mouth));
-        if (S.snap?.me.alive && Math.abs(predictor.body.z - ctx.level.train.z) < 5) hud.center('🚂 Train! Get off the rails!', 2.5);     // the others only hear it
+        const from = e.dir > 0 ? 'west' : 'east';                                                  // it runs east when it comes out of the west rock
+        if (S.snap?.me.alive) {
+          if (Math.abs(predictor.body.z - ctx.level.train.z) < 5) hud.center(`🚂 Train from the ${from}! Get off the rails!`, 2.5);
+          else hud.center(`🚂 Train from the ${from}`, 1.8);                                      // everybody is told which way it comes: it shuts the lanes in that order
+        }
         break;
       }
       case 'lasso':

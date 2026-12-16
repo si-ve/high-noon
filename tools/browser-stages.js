@@ -419,8 +419,9 @@ export function stages(ctx) {
       put(me(), 3, -3); await send({ yaw: 1.9, pitch: 0 });                                                   // beside the rails in the Crossing, looking west along them
       game.train.next = game.time + 3.2; game.train.dir = 1; game.train.warned = false; game.train.x = null;
       await until(async () => /Get off the rails/.test((await st(A)).hud.center), 5000, 'whistle and warning next to the rails');
-      await until(async () => (await st(A)).render.train && game.train.x > -10, 9000, 'the train in the Crossing');
+      await until(async () => (await st(A)).render.train && game.train.x > -10, 12000, 'the train in the Crossing');
       await A.screenshot({ path: `${OUT}/train-A.png` });
+      await until(async () => game.train.x === null, 15000, 'the 44 m train has left town');                // its tail is still on the rails at the loose gun below
 
       put(me(), -16, 0); game.drops.set(999, { id: 999, weapon: 'shotgun', state: { mag: 2, reserve: 8 }, x: -16, y: 0, z: 0, until: game.time + 20 });
       delete me().weapons.rifle; me().current = 'revolver';

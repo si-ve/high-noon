@@ -18,7 +18,7 @@ import { createHazardView } from './hazardview.js';
 import { rayWorld } from '../../shared/raycast.js';
 import { createFilm } from './film.js';
 import { canvasTexture, createSigns, dispose } from './sprites.js';
-import { buildGatling, buildLamp, buildTrain } from './frontier.js';
+import { TRAIN_CHIMNEY, buildGatling, buildLamp, buildTrain } from './frontier.js';
 
 const MAX_EFFECTS = 180;
 const box = (w, h, d, color) => new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshLambertMaterial({ color }));
@@ -298,7 +298,7 @@ export function createRenderer(canvas) {
     trainModel.position.x += trainState.dir * trainState.speed * dt;             // glide between snapshots
     if (clock < puffAt) return;
     puffAt = clock + 0.12;
-    const from = [trainModel.position.x + trainState.dir * 6.4, 3.3, rails.z], smoke = sphere(from, '#d9d2c4', 0.7);
+    const from = [trainModel.position.x + trainState.dir * (rails.length / 2 - TRAIN_CHIMNEY), 3.3, rails.z], smoke = sphere(from, '#d9d2c4', 0.7);
     smoke.scale.setScalar(0.3);
     addEffect(smoke, 2.2, (o, f) => { o.position.y = from[1] + f * 3; o.scale.setScalar(0.3 + f * 1.1); o.material.opacity = 0.6 * (1 - f); });
   }

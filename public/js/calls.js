@@ -17,7 +17,7 @@ const FEATURES = [
   ['➰ Lasso', `$${ITEMS.lasso.price} in the shop. X throws it (${LASSO_RANGE} m): your enemy is dragged over and cannot shoot.`],
   ['⚔ Duel', 'Warm-up only. Look at someone and press G; they press G back. Wait for DRAW!'],
   ['🔫 Gatling', 'On the two north roofs, up the crate steps. E mans it; 40 rounds, then it cools.'],
-  ['🚂 Train', 'Runs through the north alley. The whistle gives you 3 seconds. It stops bullets.'],
+  ['🚂 Train', 'A 44 m train along the rails, rock to rock. The lamp goes red 7 s ahead, the whistle gives you 4 s and says which way it runs. It stops bullets, shuts the rails for 5 s and runs over whoever is on them.'],
   ['🎯 Aiming', 'Hold C (or right mouse, except on the revolver) for the sights. Guns kick: pull down.'],
   ['🪵 Planks', 'Fences and hitching rails only halve a bullet.'],
   ['🚬 Cigarette', `Z lights one, free of charge: “${SMOKE_LINE}”. Your team hears it.`],

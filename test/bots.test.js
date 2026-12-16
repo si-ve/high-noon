@@ -149,3 +149,17 @@ test('bots shop again in round 1 of a match that follows a stopped one', () => {
   g.stopMatch(); g.startMatch();
   assert.equal(bot.brain.boughtRound, null, 'the new match starts with a clean list');
 });
+
+// ---- Gulch V2: the guards of a team that is not a multiple of the posts take turns at the extra post ----
+import { guardPost } from '../server/bots.js';
+test('four Lawmen guard three posts (the Bank, the Depot, the Crossing): the second man at a post moves on every round, so no site is always the harder one', () => {
+  const game = town(); for (let i = 0; i < 4; i++) game.addBot('lawmen');
+  const lawmen = [...game.players.values()].filter(p => p.team === 'lawmen'), doubled = [];
+  for (const round of [1, 2, 3, 4]) {
+    game.rounds.round = round;
+    const posts = lawmen.map(p => guardPost(game, p).id ?? 'Crossing'), count = id => posts.filter(q => q === id).length;
+    assert.deepEqual(['A', 'B', 'Crossing'].map(count).sort(), [1, 1, 2], `round ${round}: ${posts}`);
+    doubled.push(['A', 'B', 'Crossing'].find(id => count(id) === 2));
+  }
+  assert.deepEqual(new Set(doubled), new Set(['A', 'B', 'Crossing']), `the post with two men: ${doubled}`);
+});

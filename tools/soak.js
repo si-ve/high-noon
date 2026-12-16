@@ -36,7 +36,7 @@ if (process.argv[2] === 'serve') {
     bot.onSnap = () => { const now = performance.now(); if (recording && last) gaps.push(now - last); last = now; };
     bots.push(bot);
   }
-  const startIfIdle = async () => { if (bots[0].last?.phase === 'lobby') await fetch(url + '/api/admin/start', { method: 'POST', body: '{}' }); };
+  const startIfIdle = async () => { if (bots[0].last?.phase === 'lobby') await fetch(url + '/api/admin/start', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' }); };
   await sleep(500); await startIfIdle();
   await sleep(2000);                                                  // joining is over
   const received = () => bots.reduce((n, b) => n + b.bytes(), 0);

@@ -8,7 +8,7 @@ import { yawToward, movePlayer } from '../shared/physics.js';
 import { moveSpread, WEAPONS, GATLING } from '../shared/weapons.js';
 import { recordPositions, rewound } from './lagcomp.js';
 import { blastKegs, shootKegs } from './kegs.js';
-import { armShowdown, createShowdown, holdFire, resetShowdown, rewardShowdown, showdownView, tickShowdown } from './showdown.js';
+import { armShowdown, createShowdown, holdFire, resetShowdown, rewardShowdown, tickShowdown } from './showdown.js';
 import { noteKill, resetWanted } from './wanted.js';
 import { ping, shout, smoke } from './teamwork.js';
 import { armCombos, atPeace, payBounties, resetCombos, resetRound, takeShortFuse, tickCombos } from './combos.js';
@@ -16,22 +16,23 @@ import { computeAwards } from './awards.js';
 import { BOT_NAMES, newBrain, thinkBot } from './bots.js';
 import { finishDrink, resetDrink, startDrink } from './whiskey.js';
 import { randomSpot } from './warmup.js';
-import { dropGun, dropsView, tickDrops } from './drops.js';
-import { createGatlings, gatlingOf, gatlingView, tickGatlings, toggleGatling } from './gatling.js';
-import { createHorses, ducksOff, horseBoxes, horseOf, horsesView, tickHorses, toggleHorse } from './horses.js';
-import { createTrain, solidBoxes, tickTrain, trainSignal, trainView } from './train.js';
+import { dropGun, tickDrops } from './drops.js';
+import { createGatlings, gatlingOf, tickGatlings, toggleGatling } from './gatling.js';
+import { createHorses, ducksOff, horseBoxes, horseOf, tickHorses, toggleHorse } from './horses.js';
+import { createTrain, solidBoxes, tickTrain } from './train.js';
 import { throwLasso, tickRopes } from './lasso.js';
-import { challenge, duelDeath, endDuelFor, duelTargets, duelView, falseStart, inDuel, resetDuel, tickDuel } from './duel.js';
-import { assignBomb, bombView, createBomb, dropIfCarrier, resetBomb, tickBomb } from './bomb.js';
+import { challenge, duelDeath, endDuelFor, duelTargets, falseStart, inDuel, resetDuel, tickDuel } from './duel.js';
+import { assignBomb, createBomb, dropIfCarrier, resetBomb, tickBomb } from './bomb.js';
 import { addMoney, roundPayout, tryBuy } from './economy.js';
 import { explosionDamage, fireHitscan, fireMelee, stepDynamite } from './combat.js';
 import { launch } from '../shared/throwing.js';
-import { clearHazards, cloudsView, openCloud, placeTrap, tickHazards, trapsView } from './hazards.js';
+import { clearHazards, openCloud, placeTrap, tickHazards } from './hazards.js';
 import { canSwitch, isFull, pickTeam, sanitizeName, splitPhones, uniqueName } from './lobby.js';
 import {
   consumeAmmo, createPlayer, finishReload, refillAmmo, resetLoadout, startReload, switchToSlot,
 } from './player.js';
 import { standingBoxes } from '../shared/standing.js';
+import { publicSnapshot, rosterOf, snapshotFor, spectatorSnapshot, worldSnapshot } from './views.js';
 import { createRoundState, startMatch as roundsStart, stopMatch as roundsStop, tickRound } from './rounds.js';
 
 const ZERO_KEYS = Object.freeze({ f: false, b: false, l: false, r: false, j: false });
@@ -241,51 +242,17 @@ export class Game {
   shout(id, n) { shout(this, id, n); }
   smoke(id) { smoke(this, id); }
   drainEvents() { const e = this.events; this.events = []; return e; }
-  roster() { this.rosterDirty = false; return this.rosterList(); }
-  rosterList() {                                      // without marking the roster as sent
-    return [...this.players.values()].map(p => ({ id: p.id, name: p.name, team: p.team, kills: p.kills, deaths: p.deaths, alive: p.alive, money: p.money, plants: p.plants, defuses: p.defuses, ...(p.bot && { bot: true }), ...(p.touch && { touch: true }) }));
-  }
-  // What everyone may see; `viewer` decides what is known about the dynamite.
-  publicSnapshot(viewer) {
-    return { ...(this.sharedSnapshot ?? this.worldSnapshot()), bomb: bombView(this, viewer) };
-  }
+  roster() { this.rosterDirty = false; return rosterOf(this); }
+  rosterList() { return rosterOf(this); }                // without marking the roster as sent
+  publicSnapshot(viewer) { return publicSnapshot(this, viewer); }
+  spectatorSnapshot() { return spectatorSnapshot(this); }
+  snapshotFor(id) { return snapshotFor(this, id); }
+  worldSnapshot() { return worldSnapshot(this); }
   // While one tick is sent to all, the part that is the same for everybody is built once. Nothing reads or changes the
   // game in between, so the copy cannot be stale; the encoder only reads from it.
   sendToAll(send) {
-    this.sharedSnapshot = this.worldSnapshot();
+    this.sharedSnapshot = worldSnapshot(this);
     try { return send(); } finally { this.sharedSnapshot = null; }
-  }
-  worldSnapshot() {
-    const r = this.rounds;
-    return {
-      t: 'snap', map: this.map.id, tick: this.tickCount, time: this.time, paused: this.paused, deadCam: this.cfg.deadCam,
-      phase: r.phase, timeLeft: Math.max(0, r.timeLeft), round: r.round, score: r.score, roundsToWin: this.cfg.roundsToWin,
-      players: [...this.players.values()].map(p => ({
-        id: p.id, team: p.team, alive: p.alive, x: p.x, y: p.y, z: p.z, yaw: p.yaw, pitch: p.pitch, weapon: gatlingOf(this, p) ? 'gatling' : p.current,
-        wanted: p.wanted, hat: p.hat, scarf: p.scarf, riding: !!p.riding,
-        moving: p.alive && !p.sneaking && p.onGround && (p.vx !== 0 || p.vz !== 0),
-      })),
-      dyn: [...this.dynamites.values()].map(d => ({ id: d.id, x: d.x, y: d.y, z: d.z, ...(d.kind !== 'dynamite' && { kind: d.kind }) })),
-      clouds: cloudsView(this), traps: trapsView(this),
-      drops: dropsView(this), duel: duelView(this), train: trainView(this), signal: trainSignal(this), gatlings: gatlingView(this), horses: horsesView(this),
-      showdown: showdownView(this), kegs: [...this.blownKegs],
-    };
-  }
-  // The big screen sees what the defenders see: never the carrier, never where the bundle was dropped.
-  spectatorSnapshot() { return this.publicSnapshot({ id: null, team: 'lawmen' }); }
-  snapshotFor(id) {
-    const me = this.players.get(id);
-    if (!me) return null;
-    const gun = gatlingOf(this, me);
-    return {
-      ...this.publicSnapshot(me), ack: me.lastSeq,
-      me: {
-        id: me.id, team: me.team, alive: me.alive, hp: me.hp, money: me.money, current: me.current,
-        weapons: JSON.parse(JSON.stringify(me.weapons)), reloading: me.reloadUntil > 0,
-        whiskey: me.whiskey, lasso: me.lasso, roped: !!me.roped, trapped: this.time < me.trappedUntil, riding: !!me.riding, gallop: !!me.gallop, calm: Math.max(0, (me.calmUntil ?? 0) - this.time), gatling: gun && { rounds: gun.rounds, cooling: gun.rounds <= 0 }, drinking: me.drinkUntil > 0, tipsy: Math.max(0, me.tipsyUntil - this.time),
-        x: me.x, y: me.y, z: me.z, vx: me.vx, vy: me.vy, vz: me.vz, onGround: me.onGround,
-      },
-    };
   }
   applyRoundEvents(events) {
     for (const e of events) {

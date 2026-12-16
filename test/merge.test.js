@@ -36,3 +36,12 @@ test('a wall of a room is lit once: its inside face is exactly INTERIOR_LIGHT br
   for (let i = 0; i < c.count; i++) if (n.getX(i) > 0.5 && p.getY(i) > 0.5) { assert.ok(Math.abs(c.getX(i) / before - INTERIOR_LIGHT) < 1e-6, `inside face is ${(c.getX(i) / before).toFixed(2)} times its colour`); checked++; }
   assert.ok(checked > 0);
 });
+
+test('a part may say which finish it has: the baked mesh carries it for every one of its corners', () => {
+  const a = box('#ff0000', 0), b = box('#00ff00', 3), plain = box('#0000ff', 6); a.userData.finish = 2; b.userData.finish = 5;
+  for (const m of [a, b, plain]) m.updateMatrixWorld(true);
+  const geo = mergeColored([a, b, plain]), f = geo.attributes.finish, per = f.count / 3;
+  assert.equal(f.count, geo.attributes.position.count);
+  assert.deepEqual([f.getX(0), f.getX(per), f.getX(2 * per)], [2, 5, 0], 'a part without one gets 0, no finish');
+  assert.equal(mergeColored([plain]).attributes.finish, undefined, 'nothing asked, nothing added');
+});

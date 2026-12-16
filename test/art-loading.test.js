@@ -24,3 +24,13 @@ test('when the picture arrives every texture of it is released and refilled, so 
   assert.equal(a.image, b.image, 'the same picture');
   assert.equal(art.tile('planks', 3).image, a.image, 'a texture made later starts with the picture already in it');
 });
+
+test('a picture of cells is used as it is: no smaller copies (they would mix neighbouring cells), and it says when it is there', async () => {
+  const THREE = await import('three');
+  const a = art.atlas('gun-finishes');
+  assert.equal(art.atlas('gun-finishes'), a, 'one texture');
+  assert.equal(a.generateMipmaps, false); assert.equal(a.minFilter, THREE.LinearFilter); assert.equal(a.colorSpace, THREE.NoColorSpace);
+  assert.equal(art.ready(a), false, 'the 2 px stand-in is not the picture');
+  arrive.shift()();
+  assert.equal(art.ready(a), true);
+});

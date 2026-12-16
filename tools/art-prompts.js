@@ -8,7 +8,8 @@ import { ASSETS, TOTAL_BUDGET_KB } from '../art/specs.js';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const GROUPS = [['tile', 'Surface textures', 'Square pictures that repeat. They are multiplied over the colours the town already has, so they are kept calm and mid-toned.'],
   ['matcap', 'Metal, wood and paint for the guns and props', 'A lit ball. The game paints a gun with it, so it looks like steel or wood without any lights.'],
-  ['backdrop', 'The horizon', 'A wide strip of distant land that goes around the map. The green is cut out by the tool.']];
+  ['backdrop', 'The horizon', 'A wide strip of distant land that goes around the map. The green is cut out by the tool.'],
+  ['swatches', 'Finishes for the guns in your hands', 'A grid of small material samples on one sheet. The tool cuts the cells apart, makes each repeat, and keeps only its pattern, which the game lays over the colours of the guns.']];
 
 const doneText = m => (m ? `done${m.source ? ` (${m.source})` : ''}` : 'open');
 

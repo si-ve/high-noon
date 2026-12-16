@@ -470,6 +470,7 @@ export function createRenderer(canvas) {
   // Drawn pixels per CSS pixel.
   function setResolution(ratio) { if (ratio !== renderer.getPixelRatio()) { renderer.setPixelRatio(ratio); resize(); } }
   function setFancy(on) {
+    view.setFinish(on);                // before the check below: the guns start plain, so the low setting never fetches their picture
     if (on === fancy) return;
     fancy = on; sun.castShadow = on; repaintShadows();
     const grain = world?.getObjectByName('sand-detail'); if (grain) grain.visible = on;

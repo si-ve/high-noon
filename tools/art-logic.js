@@ -149,3 +149,43 @@ export function checkBudget(files, totalKB) {
   if (total > totalKB) problems.push(`Together the files are ${Math.round(total)} KB, the budget is ${totalKB} KB`);
   return problems;
 }
+
+// The cells of a sheet of swatches in reading order, each shrunk by `inset` (a share of the cell) on every side:
+// generators draw worn, rounded borders and leave lines of the green between the cells.
+export function gridRects(w, h, cols, rows, inset) {
+  const out = [], cw = w / cols, ch = h / rows;
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+    out.push({ x: Math.round(c * cw + cw * inset), y: Math.round(r * ch + ch * inset), w: Math.round(cw * (1 - 2 * inset)), h: Math.round(ch * (1 - 2 * inset)) });
+  }
+  return out;
+}
+
+// The pattern of a picture around a middle grey, each channel on its own: 128 is "no change" when the game doubles it
+// and multiplies it onto a colour, so the colour stays what the code says and only the grain, the scratches or the
+// mottling are added, and with `tint` the colour where the channels differ (case-hardened steel); without it the
+// pattern is grey, from the brightness alone. strength: 1 = all of it.
+export function detail(img, strength, tint = true) {
+  const out = copy(img), n = img.w * img.h, mean = [0, 0, 0], d = img.data;
+  const value = (i, k) => (tint ? d[i * 4 + k] : 0.299 * d[i * 4] + 0.587 * d[i * 4 + 1] + 0.114 * d[i * 4 + 2]);
+  for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) mean[k] += value(i, k) / n;
+  for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) out.data[i * 4 + k] = Math.round(128 * (1 + strength * (value(i, k) / Math.max(1, mean[k]) - 1)));
+  return out;
+}
+
+// A quarter turn clockwise.
+export function turn(img) {
+  const out = makeImage(img.h, img.w);
+  for (let y = 0; y < img.h; y++) for (let x = 0; x < img.w; x++) out.data.set(img.data.subarray((y * img.w + x) * 4, (y * img.w + x) * 4 + 4), (x * out.w + (img.h - 1 - y)) * 4);
+  return out;
+}
+
+// Equal cells laid out `cols` to a row; places left over are middle grey (no pattern).
+export function atlas(cells, cols) {
+  const { w, h } = cells[0], rows = Math.ceil(cells.length / cols), out = makeImage(w * cols, h * rows);
+  out.data.fill(128); for (let i = 3; i < out.data.length; i += 4) out.data[i] = 255;
+  cells.forEach((c, k) => {
+    const ox = (k % cols) * w, oy = Math.floor(k / cols) * h;
+    for (let y = 0; y < h; y++) out.data.set(c.data.subarray(y * w * 4, (y + 1) * w * 4), ((oy + y) * out.w + ox) * 4);
+  });
+  return out;
+}

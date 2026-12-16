@@ -2,7 +2,7 @@
 
 Written by `npm run art:docs` from `art/specs.js` and `public/art/manifest.json`. An asset is done when its file is in `public/art/`. A done asset with a note can be remade: send a better picture under the same name.
 
-**31 of 31 done, 0 open.**
+**32 of 32 done, 0 open.**
 
 Everything on the list is made. Ideas for more are welcome as issues.
 
@@ -39,3 +39,4 @@ Everything on the list is made. Ideas for more are welcome as issues.
 | palisade | tile | 3 | done | Gemini | the stockade round each team's court |  |
 | roof-clay | tile | 3 | done | Gemini | the roofs of the south half of the town |  |
 | matcap-copper | matcap | 3 | done | Gemini | the boiler, the signal lamps, the water tower pipes |  |
+| gun-finishes | swatches | 4 | done | Gemini | the guns in your hands: wood grain, bluing, case-hardening, engraving, brass, bone |  |

@@ -1,14 +1,16 @@
 // Bakes many small single-coloured meshes into one vertex-coloured mesh: one draw call instead of hundreds.
 import * as THREE from 'three';
 
-// Geometry with position, normal and colour for all `meshes`, in world space (call updateMatrixWorld first).
+// Geometry with position, normal and colour for all `meshes`, in world space (call updateMatrixWorld first). A mesh
+// with userData.finish (a number, 0 = none) passes it on as the attribute `finish` (the guns, see viewmodel.js).
 export function mergeColored(meshes) {
-  const position = [], normal = [], color = [], uv = [];
+  const position = [], normal = [], color = [], uv = [], finish = [], finishes = meshes.some(m => m.userData.finish !== undefined);
   for (const m of meshes) {
     const g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone();
     g.applyMatrix4(m.matrixWorld);
     const c = m.material.color;
     for (let i = 0; i < g.attributes.position.count; i++) color.push(c.r, c.g, c.b);
+    if (finishes) for (let i = 0; i < g.attributes.position.count; i++) finish.push(m.userData.finish ?? 0);
     for (const v of g.attributes.position.array) position.push(v);
     for (const v of g.attributes.normal.array) normal.push(v);
     // Texture coordinates in metres, projected along the side each face looks at (for the wood grain).
@@ -25,6 +27,7 @@ export function mergeColored(meshes) {
   out.setAttribute('normal', new THREE.Float32BufferAttribute(normal, 3));
   out.setAttribute('color', new THREE.Float32BufferAttribute(color, 3));
   out.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  if (finishes) out.setAttribute('finish', new THREE.Float32BufferAttribute(finish, 1));
   return out;
 }
 

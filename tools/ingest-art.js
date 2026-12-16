@@ -9,14 +9,14 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { chromium } from 'playwright';
 import { ASSETS, TOTAL_BUDGET_KB, nameOf } from '../art/specs.js';
-import { SEAM_LIMIT, checkBudget, coverRect, encodeWithin, flatten, keyOut, makeTileable, matcapRect, seamScore } from './art-logic.js';
+import { SEAM_LIMIT, atlas, checkBudget, coverRect, detail, encodeWithin, flatten, gridRects, keyOut, makeTileable, matcapRect, seamScore, turn } from './art-logic.js';
 import { writeDocs } from './art-prompts.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PICTURE = /\.(png|jpe?g|webp)$/i;
 
 // What the browser does for us. Pixels travel as base64.
-const codec = page => ({
+export const codec = page => ({
   decode: bytes => page.evaluate(async b64 => {
     const raw = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
     window.bmp = await createImageBitmap(new Blob([raw])); return { w: window.bmp.width, h: window.bmp.height };
@@ -49,6 +49,18 @@ async function prepare(kind, spec, source, c) {
     const k = Math.min(1, 512 / Math.max(source.w, source.h)), small = await c.crop({ x: 0, y: 0, w: source.w, h: source.h }, Math.round(source.w * k), Math.round(source.h * k));
     const r = matcapRect(small);
     return { img: await c.crop({ x: Math.round(r.x / k), y: Math.round(r.y / k), w: Math.round(r.w / k), h: Math.round(r.h / k) }, dw, dh), seamBefore: null, seamAfter: null, notes };
+  }
+  if (kind === 'swatches') {                                // each cell from well inside its border, made to repeat, kept as a pattern
+    const [cols, rows] = spec.grid, cw = dw / cols, ch = dh / rows, cells = [];
+    let before = 0, after = 0;
+    for (const [i, rect] of gridRects(source.w, source.h, cols, rows, spec.inset).entries()) {
+      const [, strength, quarter, tint] = spec.cells[i];
+      let cell = flatten(await c.crop(rect, cw, ch)); before = Math.max(before, seamScore(cell));
+      cell = makeTileable(cell, 'xy', SEAM_LIMIT); after = Math.max(after, seamScore(cell));
+      cells.push(detail(quarter ? turn(cell) : cell, strength, tint));
+    }
+    if (after > SEAM_LIMIT) notes.push(`a cell still shows a seam (${after.toFixed(1)}): look at the sheet`);
+    return { img: atlas(cells, cols), seamBefore: before, seamAfter: after, notes };
   }
   const rect = coverRect(source.w, source.h, dw, dh);
   if (rect.w < dw || rect.h < dh) notes.push(`the picture is small (${rect.w}×${rect.h} used for ${dw}×${dh}); a bigger one will look sharper`);
@@ -99,6 +111,7 @@ async function contactSheet(page, dir, manifest, file, log) {
   const card = (name, m) => {
     const uri = `data:image/webp;base64,${fs.readFileSync(path.join(dir, `${name}.webp`)).toString('base64')}`;
     const view = m.kind === 'tile' ? `<div class="tile" style="background-image:url(${uri})"></div>`
+      : m.kind === 'swatches' ? `<div class="tile" style="background-image:url(${uri});background-size:384px"></div>`
       : m.kind === 'matcap' ? `<div class="ball"><img src="${uri}"></div>` : `<div class="sky"><img src="${uri}"></div>`;
     return `<figure class="${m.kind}">${view}<figcaption>${name}<br>${Math.round(m.bytes / 1024)} KB${m.seamAfter == null ? '' : `, seam ${m.seamAfter}`}</figcaption></figure>`;
   };

@@ -116,11 +116,12 @@ test('the budget names every file over its limit and the total', () => {
 
 test('every asset is fully described, and together they fit the budget', () => {
   for (const [name, a] of Object.entries(ASSETS)) {
-    assert.match(name, /^[a-z0-9-]+$/); assert.ok(['tile', 'matcap', 'backdrop'].includes(a.kind), name);
+    assert.match(name, /^[a-z0-9-]+$/); assert.ok(['tile', 'matcap', 'backdrop', 'swatches'].includes(a.kind), name);
     assert.ok(a.size.length === 2 && a.maxKB > 0 && a.quality >= 50 && a.use, name);
     if (a.kind === 'tile') assert.match(a.prompt, /Seamless/, name);
     if (a.kind !== 'tile') assert.match(a.prompt, /#00FF00/, `${name} needs the green to cut out`);
     assert.ok(a.prompt.length > 200 && !/\n/.test(a.prompt), `${name} must paste as a single line`);
+    if (a.kind === 'swatches') assert.equal(a.cells.length, a.grid[0] * a.grid[1], `${name}: a cell for every place on the sheet`);
   }
   assert.ok(Object.values(ASSETS).reduce((s, a) => s + a.maxKB, 0) <= TOTAL_BUDGET_KB);
 });

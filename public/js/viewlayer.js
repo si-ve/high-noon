@@ -61,6 +61,8 @@ export function createViewLayer(models, flashMap) {
     },
     setState(next) { state = next; },
     setSleeve: color => models.setSleeve(color),
+    // The painted finishes on the guns, for the pretty settings (see viewmodel.js).
+    setFinish: on => models.setFinish?.(on),
     // Call once for every shot, swing or throw of the player. Gives back where the flame came out, or nothing for a bow or a blade.
     shot() {
       if (!id) return;
@@ -99,6 +101,7 @@ export function createViewLayer(models, flashMap) {
       for (const b of bits) if (b.obj.isPuff) smoke.push(b.obj.position.x, b.obj.position.y, b.obj.position.z, b.obj.scale.x * 1.3, b.obj.color, b.obj.material.opacity);
       smoke.end();
       models.root.visible = !!id;
+      models.tick?.();
       if (!id) return;
       const pose = anim.update(dt, { ...state, weapon: id });
       models.root.position.set(...pose.pos); models.root.rotation.set(...pose.rot);

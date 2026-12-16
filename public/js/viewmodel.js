@@ -4,6 +4,8 @@
 import * as THREE from 'three';
 import { bakeParts, part } from './merge.js';
 import { ball, bone } from './shapes.js';
+import { SHAPES } from './gunshapes.js';
+import { art } from './art.js';
 
 const SKIN = '#d9a27a', SKIN_DARK = '#c48c66', STEEL = '#6a6e77', BLUED = '#2e3036', DARK = '#191a1e', BRASS = '#c9a227', WOOD_LIGHT = '#946033';
 const paint = new THREE.MeshLambertMaterial({ vertexColors: true });
@@ -114,29 +116,88 @@ function guard(radius, wire, color, y, z, stretch = 1) {
   const m = part(geo, color, 0, y, z); m.rotation.y = Math.PI / 2; return m;
 }
 const trigger = (z, y, x = 0) => plate([[z, y], [z + 0.012, y], [z + 0.012, y - 0.014, z + 0.004, y - 0.028], [z - 0.002, y - 0.026], [z + 0.005, y - 0.014, z, y]], 0.006, DARK, 0.001, null, x);
+// The painted finishes (public/art/gun-finishes.webp, 3 x 3 cells, see art/specs.js) multiplied over those colours:
+// each part takes the cell its colour calls for, repeated every so many metres. Middle grey in a cell changes nothing.
+// Only on the pretty settings, and only once the picture is there; without it the guns keep their plain colours.
+const FINISH = { walnut: 1, hickory: 2, blued: 3, 'case-hardened': 4, nickel: 5, brass: 6, bone: 7, leather: 8, iron: 9 };
+const FINISH_OF = {
+  '6b3f1f': 'walnut', '4a3320': 'walnut', '946033': 'hickory', '474b54': 'case-hardened', '4a4d55': 'case-hardened',
+  '6a6e77': 'blued', '2e3036': 'blued', '3a3d44': 'blued', '4c5057': 'blued', '878c96': 'nickel', 'a9adb3': 'nickel',
+  'b3b6bb': 'nickel', 'b9bcc1': 'nickel', 'c9a227': 'brass', '8f7420': 'brass', 'b08f2c': 'brass', 'e9e2d2': 'bone',
+};
+// metres per repeat, in cell order: the wood grain long, the bluing and engraving fine
+const FINISH_SCALE = [0.25, 0.25, 0.12, 0.1, 0.12, 0.1, 0.08, 0.12, 0.12];
+const finishMap = { value: null };
+function withFinish(shader) {
+  shader.uniforms.finishMap = finishMap;
+  shader.vertexShader = shader.vertexShader
+    .replace('#include <common>', '#include <common>\n#ifdef GUN_FINISH\nattribute float finish;\nvarying float vFinish;\nvarying vec2 vFinishUv;\n#endif')
+    .replace('#include <uv_vertex>', '#include <uv_vertex>\n#ifdef GUN_FINISH\nvFinish = finish;\nvFinishUv = uv;\n#endif');
+  shader.fragmentShader = shader.fragmentShader
+    .replace('#include <common>', `#include <common>\n#ifdef GUN_FINISH\nuniform sampler2D finishMap;\nvarying float vFinish;\nvarying vec2 vFinishUv;\nconst float FINISH_SCALE[9] = float[9](${FINISH_SCALE.map(s => s.toFixed(3)).join(', ')});\n#endif`)
+    .replace('#include <color_fragment>', `#include <color_fragment>
+#ifdef GUN_FINISH
+if (vFinish > 0.5) {
+  int k = int(vFinish + 0.5) - 1;
+  vec2 cell = vec2(float(k % 3), float(k / 3));
+  vec2 at = (cell + 0.02 + fract(vFinishUv / FINISH_SCALE[k]) * 0.96) / 3.0;
+  diffuseColor.rgb *= texture2D(finishMap, vec2(at.x, 1.0 - at.y)).rgb * 2.0;
+}
+#endif`);
+}
+metal.onBeforeCompile = timber.onBeforeCompile = withFinish;
+const finishing = { wanted: false, on: false, texture: null };
+function setFinish(on) { finishing.wanted = on; }
+// Once a frame: fetches the picture the first time it is wanted, and switches the shader part on or off.
+function tickFinish() {
+  if (finishing.wanted && !finishing.texture) finishMap.value = finishing.texture = art.atlas('gun-finishes');
+  const on = finishing.wanted && art.ready(finishing.texture);
+  if (on === finishing.on) return;
+  finishing.on = on;
+  for (const m of [metal, timber]) { if (on) m.defines = { ...m.defines, GUN_FINISH: '' }; else delete m.defines?.GUN_FINISH; m.needsUpdate = true; }
+}
+const finishOf = m => FINISH[FINISH_OF[m.material.color.getHexString()]] ?? 0;
 // A group of that name: its steel and brass in one mesh, its wood in another.
 function built(name, steel, wood = []) {
   const g = new THREE.Group(); g.name = name;
+  for (const m of [...steel, ...wood]) m.userData.finish = finishOf(m);
   if (steel.length) g.add(new THREE.Mesh(bakeParts(steel), metal));
   if (wood.length) g.add(new THREE.Mesh(bakeParts(wood), timber));
   return g;
 }
 
-function revolver(sleeve) {
+// The revolvers. Frame and grip are traced from painted guns (see gunshapes.js); the barrel stays round. Each look says
+// where its painted cylinder sits, so that the cylinder (a part of its own, it turns) fills the frame's window, and
+// where the hammer, the guard and the screws are on that frame. window: [z0, y0, z1, y1]; the rest [y, z] pairs, metres.
+const SAA = {
+  shape: 'revolver', frameWidth: 0.032, window: [-0.063, -0.014, 0.015, 0.056], cylinder: { at: [0.021, -0.024], radius: 0.0343, length: 0.076 },
+  hammer: [0.022, 0.044], guard: [0.031, -0.035, 0.008], trigger: [0.014, -0.034], pins: [[-0.024, 0.03], [-0.024, -0.05], [0.018, 0.046]], gripScrew: [-0.075, 0.104],
+  barrel: color => [tube(0.0145, 0.0158, 0.262, color, 0, 0.042, -0.194, 28), rod(0.0092, 0.004, DARK, 0, 0.042, -0.3245, 16),          // barrel and bore
+    tube(0.0082, 0.0082, 0.16, GUNMETAL, 0, 0.015, -0.142, 16), rod(0.0105, 0.014, GUNMETAL, 0, 0.015, -0.228, 16),                      // ejector rod
+    box(0.006, 0.02, 0.13, GUNMETAL, 0, 0.028, -0.13), plate([[-0.322, 0.055], [-0.294, 0.055], [-0.29, 0.077], [-0.316, 0.067]], 0.005, BRASS, 0.001),
+    box(0.008, 0.004, 0.016, DARK, 0, 0.066, 0.012)],                                                                                  // front sight, rear sight notch
+};
+// The Walker: open on top, a lug under the barrel with the loading lever, a long fat cylinder, a heavy octagonal barrel.
+const WALKER = {
+  shape: 'walker', frameWidth: 0.036, window: null, cylinder: { at: [0.021, -0.044], radius: 0.04, length: 0.094 },
+  hammer: [0.021, 0.026], guard: [0.031, -0.04, -0.006], trigger: [0.006, -0.038], pins: [[-0.015, 0.031], [-0.031, 0.004], [0.024, -0.183], [0.032, -0.133]], gripScrew: null,
+  barrel: color => [faceted(tube(0.0195, 0.021, 0.3, color, 0, 0.042, -0.262, 8)), rod(0.011, 0.004, DARK, 0, 0.042, -0.4125, 12),
+    tube(0.0055, 0.0055, 0.2, GUNMETAL, 0, 0.013, -0.3, 12), box(0.007, 0.012, 0.03, GUNMETAL, 0, 0.018, -0.392),                       // loading lever and its catch
+    plate([[-0.408, 0.062], [-0.38, 0.062], [-0.376, 0.086], [-0.402, 0.076]], 0.006, BRASS, 0.001)],
+};
+// How a revolver is finished: blued with a walnut grip, or nickel with pearl (the twin Colts).
+const BLUED_LOOK = { ...SAA, barrel: SAA.barrel(STEEL), frame: '#474b54', grip: WALNUT, cylinder: { ...SAA.cylinder, color: STEEL } };
+const NICKEL_LOOK = { ...SAA, barrel: SAA.barrel('#a9adb3'), frame: '#b3b6bb', grip: '#e9e2d2', cylinder: { ...SAA.cylinder, color: '#b9bcc1' } };
+const WALKER_LOOK = { ...WALKER, barrel: WALKER.barrel(GUNMETAL), frame: '#4a4d55', grip: WALNUT, cylinder: { ...WALKER.cylinder, color: STEEL } };
+function revolver(sleeve, look = BLUED_LOOK) {
+  const { frame: outline, grip } = SHAPES[look.shape];
   const frame = built('frame', [
-    tube(0.0145, 0.0158, 0.262, STEEL, 0, 0.042, -0.194, 28), rod(0.0092, 0.004, DARK, 0, 0.042, -0.3245, 16),                 // barrel and bore
-    tube(0.0082, 0.0082, 0.16, GUNMETAL, 0, 0.015, -0.142, 16), rod(0.0105, 0.014, GUNMETAL, 0, 0.015, -0.228, 16),              // ejector rod
-    box(0.006, 0.02, 0.13, GUNMETAL, 0, 0.028, -0.13),
-    plate([[-0.322, 0.055], [-0.294, 0.055], [-0.29, 0.077], [-0.316, 0.067]], 0.005, BRASS, 0.001),                             // front sight
-    plate([[0.098, 0.064], [0.074, 0.078], [-0.06, 0.078], [-0.067, 0.062], [-0.067, 0.0], [-0.05, -0.03], [0.045, -0.036], [0.072, -0.048], [0.1, -0.03]], 0.032, '#474b54', 0.005,
-      [[-0.042, 0.068], [0.044, 0.068], [0.044, -0.024], [-0.042, -0.024]]),                                                     // frame around the cylinder
-    rod(0.04, 0.008, '#474b54', 0, 0.022, 0.05, 28), box(0.008, 0.006, 0.02, DARK, 0, 0.081, 0.062),                                // recoil shield, rear sight
-    guard(0.028, 0.0042, BRASS, -0.04, 0.02, 1.15), trigger(0.012, -0.036),
-    pin(0.0045, 0.036, STEEL, 0, -0.012, 0.03), pin(0.0045, 0.036, STEEL, 0, -0.014, -0.034), pin(0.0035, 0.036, STEEL, 0, 0.05, 0.07),
-    plate([[0.058, -0.036], [0.108, -0.024], [0.132, -0.07, 0.164, -0.152], [0.168, -0.178, 0.15, -0.19], [0.104, -0.18], [0.096, -0.12, 0.07, -0.064]], 0.03, BRASS, 0.006),   // grip frame
-    pin(0.006, 0.05, BRASS_DARK, 0, -0.105, 0.122),
+    ...look.barrel,
+    plate(outline, look.frameWidth, look.frame, 0.005, look.window && rounded(...look.window, 0.004)),                              // frame and grip frame
+    guard(look.guard[0], 0.0042, BRASS, look.guard[1], look.guard[2], 1.12), trigger(...look.trigger),
+    ...look.pins.map(([y, z]) => pin(0.0045, look.frameWidth + 0.003, STEEL, 0, y, z)),
   ], [
-    plate([[0.064, -0.044], [0.104, -0.034], [0.126, -0.074, 0.156, -0.15], [0.158, -0.17, 0.146, -0.18], [0.11, -0.172], [0.102, -0.12, 0.076, -0.068]], 0.046, WALNUT, 0.012),   // grip panels
+    plate(grip, 0.046, look.grip, 0.006), ...(look.gripScrew ? [pin(0.005, 0.05, BRASS_DARK, 0, ...look.gripScrew)] : []),        // grip panels
   ]);
   const chambers = [];
   for (let i = 0; i < 6; i++) {
@@ -145,59 +206,78 @@ function revolver(sleeve) {
       box(0.006, 0.002, 0.008, DARK, Math.cos(a) * 0.0436, Math.sin(a) * 0.0436, 0.026, 0, 0, a - Math.PI / 2),                           // bolt notches
       rod(0.0092, 0.002, DARK, Math.cos(a) * 0.027, Math.sin(a) * 0.027, -0.0385, 14), rod(0.0098, 0.006, BRASS, Math.cos(a) * 0.027, Math.sin(a) * 0.027, 0.039, 14));
   }
-  const cylinder = built('cylinder', [tube(0.044, 0.044, 0.076, STEEL, 0, 0, 0, 36), rod(0.006, 0.092, GUNMETAL, 0, 0, -0.006, 12), ...chambers]); cylinder.position.set(0, 0.022, 0.002);
+  // Built at one size and scaled to the painted one.
+  const c = look.cylinder, cylinder = built('cylinder', [tube(0.044, 0.044, 0.076, c.color, 0, 0, 0, 36), rod(0.006, 0.092, GUNMETAL, 0, 0, -0.006, 12), ...chambers]);
+  cylinder.position.set(0, ...c.at); cylinder.scale.set(c.radius / 0.044, c.radius / 0.044, c.length / 0.076);
   const hammer = built('hammer', [plate([[-0.007, -0.006], [0.008, -0.006], [0.014, 0.028], [0.034, 0.046], [0.03, 0.056], [0.006, 0.05], [-0.007, 0.03]], 0.012, GUNMETAL, 0.002),
-    box(0.014, 0.004, 0.012, DARK, 0, 0.052, 0.026, -0.3)]); hammer.position.set(0, 0.048, 0.078);
+    box(0.014, 0.004, 0.012, DARK, 0, 0.052, 0.026, -0.3)]); hammer.position.set(0, ...look.hammer);
   return [frame, cylinder, hammer, fist('hand-right', [0, -0.09, 0.112], [0.16, -0.3, 0.46], sleeve), loader([-0.06, -0.01, 0.06], [-0.3, -0.34, 0.4], sleeve, BRASS)];
 }
-function rifle(sleeve) {
+// The lever-action rifles. Receiver, stock and butt plate are traced from painted guns (see gunshapes.js); barrel,
+// magazine and fore-end stay round, and the lever (a part of its own) and the hands sit where the painting has them.
+// receiver and foreEnd: [front, back] in z; lever: [y, z]; hammer: how far its spur sits behind the Winchester's.
+const WINCHESTER = {
+  shape: 'rifle', octagon: true, magazine: true, receiver: [-0.072, 0.146], foreEnd: [-0.321, -0.072], cap: -0.335, band: -0.259,
+  sidePlate: rounded(-0.006, 0.004, 0.087, 0.05, 0.01), pins: [[0.024, 0.084], [-0.01, 0.052], [-0.003, 0.117]], hammer: 0, trigger: [0.088, -0.012], lever: [-0.012, 0.032], hand: 0.17,
+};
+function rifle(sleeve, look = WINCHESTER) {
+  const { receiver, stock, butt } = SHAPES[look.shape], [front, back] = look.receiver, middle = (front + back) / 2, barrel = 0.69 + front + 0.01;
   const body = built('frame', [
-    faceted(tube(0.0165, 0.0182, 0.56, BLUED, 0, 0.04, -0.41, 8)), rod(0.0085, 0.004, DARK, 0, 0.04, -0.6885, 12),              // octagonal barrel
-    tube(0.0125, 0.0125, 0.5, GUNMETAL, 0, 0.008, -0.385, 18), rod(0.0138, 0.012, BRASS, 0, 0.008, -0.632, 18),                  // magazine under it
-    box(0.008, 0.03, 0.016, BLUED, 0, 0.024, -0.6), box(0.008, 0.03, 0.016, BLUED, 0, 0.024, -0.44),
+    look.octagon ? faceted(tube(0.0165, 0.0182, barrel, BLUED, 0, 0.04, -0.69 + barrel / 2, 8)) : tube(0.0155, 0.0165, barrel, BLUED, 0, 0.04, -0.69 + barrel / 2, 24),
+    rod(0.0085, 0.004, DARK, 0, 0.04, -0.6885, 12),                                                                              // barrel, into the receiver, and bore
+    ...(look.magazine ? [tube(0.0125, 0.0125, 0.5, GUNMETAL, 0, 0.008, -0.385, 18), rod(0.0138, 0.012, BRASS, 0, 0.008, -0.632, 18),   // magazine under it
+      box(0.008, 0.03, 0.016, BLUED, 0, 0.024, -0.6), box(0.008, 0.03, 0.016, BLUED, 0, 0.024, -0.44)] : []),
     plate([[-0.682, 0.056], [-0.656, 0.056], [-0.652, 0.078], [-0.676, 0.068]], 0.005, BRASS, 0.001),                            // front sight
     plate([[-0.14, 0.058], [-0.1, 0.058], [-0.098, 0.078], [-0.106, 0.078], [-0.112, 0.066]], 0.016, DARK, 0.001),               // rear sight
-    tube(0.0305, 0.0305, 0.016, BRASS, 0, 0.008, -0.4, 22),                                                                      // fore-end cap
-    plate([[-0.14, 0.06], [0.05, 0.06], [0.086, 0.036], [0.086, -0.02], [0.06, -0.036], [-0.14, -0.036]], 0.056, BRASS, 0.006),  // receiver
-    plate(rounded(-0.1, -0.02, 0.04, 0.042, 0.012), 0.06, '#b08f2c', 0.002),                                                     // side plates
-    pin(0.005, 0.063, BRASS_DARK, 0, 0.03, -0.118), pin(0.005, 0.063, BRASS_DARK, 0, -0.016, 0.062), pin(0.004, 0.063, BRASS_DARK, 0, 0.044, 0.06),
-    box(0.004, 0.016, 0.04, BRASS_DARK, 0.029, 0.0, 0.012), box(0.026, 0.004, 0.07, DARK, 0, 0.0605, -0.04),                     // loading gate, ejection port
-    plate([[0.05, 0.05], [0.066, 0.05], [0.078, 0.084], [0.092, 0.09], [0.088, 0.099], [0.064, 0.09]], 0.012, GUNMETAL, 0.002),  // hammer
-    trigger(0.03, -0.036),
-    plate([[0.426, 0.014], [0.44, 0.014], [0.452, -0.132], [0.438, -0.136]], 0.05, BLUED, 0.004),                                // butt plate
+    ...(look.cap ? [tube(0.0305, 0.0305, 0.028, BRASS, 0, 0.008, look.cap, 22)] : []), tube(0.031, 0.031, 0.012, BLUED, 0, 0.008, look.band, 22),   // fore-end cap, band
+    plate(receiver, 0.056, BRASS, 0.006),
+    ...(look.sidePlate ? [plate(look.sidePlate, 0.06, '#b08f2c', 0.002)] : []),
+    ...look.pins.map(([y, z], i) => pin(i ? 0.004 : 0.005, 0.063, BRASS_DARK, 0, y, z)),
+    box(0.004, 0.016, 0.04, BRASS_DARK, 0.029, 0.018, middle), box(0.026, 0.004, 0.07, DARK, 0, 0.058, middle),                 // loading gate, ejection port
+    plate([[0.075, 0.05], [0.091, 0.05], [0.1, 0.064], [0.113, 0.068], [0.11, 0.076], [0.09, 0.07]].map(([z, y]) => [z + look.hammer, y]), 0.012, GUNMETAL, 0.002),
+    trigger(...look.trigger),
+    plate(butt, 0.05, BLUED, 0.001),                                                                                             // butt plate
   ], [
-    tube(0.027, 0.0295, 0.25, WOOD_LIGHT, 0, 0.007, -0.27, 22),                                                                  // fore-end
-    plate([[0.08, 0.036], [0.15, 0.022], [0.2, 0.01, 0.26, 0.016], [0.43, 0.012], [0.44, -0.13], [0.2, -0.064], [0.13, -0.042], [0.08, -0.036]], 0.05, WALNUT, 0.014),   // stock
+    tube(0.027, 0.0295, look.foreEnd[1] - look.foreEnd[0], WOOD_LIGHT, 0, 0.007, (look.foreEnd[0] + look.foreEnd[1]) / 2, 22),
+    plate(stock, 0.05, WALNUT, 0.014),
   ]);
   const lever = built('lever', [plate(rounded(0, -0.062, 0.176, -0.002, 0.022), 0.014, BLUED, 0.004, rounded(0.012, -0.05, 0.164, -0.014, 0.014)), box(0.012, 0.012, 0.05, BLUED, 0, -0.004, -0.02)]);
-  lever.position.set(0, -0.034, -0.05);
-  return [body, lever, fist('hand-right', [0, -0.075, 0.15], [0.17, -0.3, 0.5], sleeve), cradle('hand-left', [0, 0.008, -0.29], [-0.27, -0.3, 0.12], sleeve)];
+  lever.position.set(0, ...look.lever);
+  return [body, lever, fist('hand-right', [0, -0.075, look.hand], [0.17, -0.3, look.hand + 0.35], sleeve), cradle('hand-left', [0, 0.008, -0.25], [-0.27, -0.3, 0.16], sleeve)];
 }
+// A part of the gun's outline moved into the frame of a part that moves (the barrels turn about their hinge).
+const shifted = (outline, dz, dy) => outline.map(([z, y]) => [z + dz, y + dy]);
+// An outline made deeper: everything below `from` stretched down k times as far.
+const deeper = (outline, from, k) => outline.map(([z, y]) => [z, y < from ? from + (y - from) * k : y]);
+// Stock, butt pad and fore-end traced from a painted coach gun (see gunshapes.js); receiver and barrels as built.
 function shotgun(sleeve) {
+  const { stock, butt, foreEnd } = SHAPES.shotgun;
   const receiver = built('frame', [
-    plate([[-0.055, 0.056], [0.05, 0.056], [0.08, 0.03], [0.08, -0.02], [0.05, -0.04], [-0.055, -0.04]], 0.104, STEEL, 0.01),
-    plate(rounded(-0.04, -0.016, 0.06, 0.04, 0.014), 0.109, '#878c96', 0.002),                                                   // lock plates
+    plate([[-0.055, 0.056], [0.07, 0.056], [0.1, 0.03], [0.1, -0.02], [0.07, -0.04], [-0.055, -0.04]], 0.104, STEEL, 0.01),       // back to where the stock begins
+    plate(rounded(-0.04, -0.016, 0.075, 0.04, 0.014), 0.109, '#878c96', 0.002),                                                  // lock plates
     pin(0.005, 0.112, GUNMETAL, 0, 0.026, -0.022), pin(0.005, 0.112, GUNMETAL, 0, -0.002, 0.044),
     box(0.012, 0.006, 0.055, BLUED, 0.004, 0.06, 0.04, 0, 0.3, 0), rod(0.008, 0.008, BLUED, 0, 0.06, 0.016, 12),                 // top lever
     guard(0.03, 0.0045, BLUED, -0.042, 0.052, 1.4), trigger(0.036, -0.04, -0.007), trigger(0.058, -0.04, 0.007),
-    plate([[0.44, 0.01], [0.455, 0.01], [0.468, -0.14], [0.452, -0.138]], 0.058, DARK, 0.005),                                   // butt pad
+    plate(butt, 0.058, DARK, 0.002),                                                                                             // butt pad
   ], [
-    plate([[0.075, 0.034], [0.15, 0.02], [0.2, 0.006, 0.26, 0.012], [0.44, 0.008], [0.452, -0.136], [0.21, -0.068], [0.13, -0.046], [0.075, -0.04]], 0.058, WALNUT, 0.016),
+    plate(stock, 0.058, WALNUT, 0.016),
   ]);
   const cock = x => [plate([[-0.006, -0.006], [0.006, -0.006], [0.01, 0.02], [0.026, 0.034], [0.022, 0.043], [0.002, 0.036], [-0.006, 0.02]], 0.012, GUNMETAL, 0.002, null, x)];
   const hammer = built('hammer', [...cock(-0.034), ...cock(0.034)]); hammer.position.set(0, 0.05, 0.06);
-  // Everything in front of the hinge tips down together when the gun is broken open.
-  const grip = tube(0.03, 0.034, 0.2, WOOD_LIGHT, 0, 0.0, -0.19, 22); grip.scale.x = 1.65;
+  // Everything in front of the hinge tips down together when the gun is broken open. The fore-end is painted under
+  // slimmer barrels: it is moved so that it hangs below these, deeper and wider, its back just short of the receiver.
+  const hinge = [-0.052, -0.004], back = Math.max(...foreEnd.map(([z]) => z));
+  const grip = plate(shifted(deeper(foreEnd, 0.045, 1.6), -0.06 - back - hinge[0], -0.029 - hinge[1]), 0.112, WOOD_LIGHT, 0.02);
   const barrels = built('barrels', [
     tube(0.0265, 0.03, 0.5, BLUED, -0.03, 0.038, -0.25, 28), tube(0.0265, 0.03, 0.5, BLUED, 0.03, 0.038, -0.25, 28),
     rod(0.021, 0.004, DARK, -0.03, 0.038, -0.5005, 18), rod(0.021, 0.004, DARK, 0.03, 0.038, -0.5005, 18),
     box(0.012, 0.008, 0.49, DARK, 0, 0.066, -0.25), box(0.012, 0.012, 0.49, GUNMETAL, 0, 0.018, -0.25),                          // ribs
     part(new THREE.SphereGeometry(0.0055, 12, 8), BRASS, 0, 0.074, -0.49),                                                      // bead
-    box(0.03, 0.008, 0.07, STEEL, 0, -0.034, -0.17), tube(0.031, 0.031, 0.012, STEEL, -0.03, 0.038, -0.006, 28), tube(0.031, 0.031, 0.012, STEEL, 0.03, 0.038, -0.006, 28),
+    tube(0.031, 0.031, 0.012, DARK, -0.03, 0.038, -0.006, 28), tube(0.031, 0.031, 0.012, DARK, 0.03, 0.038, -0.006, 28),       // breech, a dark joint
   ], [grip]);
   const shells = solid('shells', [rod(0.022, 0.065, '#b3262a', -0.03, 0.038, 0.02), rod(0.022, 0.065, '#b3262a', 0.03, 0.038, 0.02), rod(0.023, 0.016, BRASS, -0.03, 0.038, 0.052), rod(0.023, 0.016, BRASS, 0.03, 0.038, 0.052)]);
-  shells.visible = false; barrels.add(shells); barrels.position.set(0, -0.004, -0.052);
-  return [receiver, hammer, barrels, fist('hand-right', [0, -0.078, 0.155], [0.17, -0.3, 0.5], sleeve), cradle('hand-left', [0, -0.002, -0.25], [-0.27, -0.3, 0.14], sleeve)];
+  shells.visible = false; barrels.add(shells); barrels.position.set(0, hinge[1], hinge[0]);
+  return [receiver, hammer, barrels, fist('hand-right', [0, -0.078, 0.155], [0.17, -0.3, 0.5], sleeve), cradle('hand-left', [0, -0.006, -0.2], [-0.27, -0.3, 0.19], sleeve)];
 }
 function knife(sleeve) {
   // Bowie blade: straight spine, clipped point, curved belly. Drawn in (forward, up) and turned to face down -z.
@@ -228,16 +308,10 @@ function bottle(sleeve) {
 
 // ---- the newer guns: most are one of the above, made heavier, shorter or longer ----
 // A heavier, longer revolver with a bigger cylinder.
-function walker(sleeve) {
-  const parts = revolver(sleeve), [frame, cylinder] = parts;
-  frame.add(...built('heavy', [tube(0.0195, 0.021, 0.3, GUNMETAL, 0, 0.042, -0.262, 8), rod(0.011, 0.004, DARK, 0, 0.042, -0.4125, 12),
-    plate([[-0.408, 0.062], [-0.38, 0.062], [-0.376, 0.086], [-0.402, 0.076]], 0.006, BRASS, 0.001)]).children);
-  cylinder.scale.set(1.18, 1.18, 1.1);
-  return parts;
-}
-// A revolver in each hand: the second one is the first, moved across and held the other way round.
+const walker = sleeve => revolver(sleeve, WALKER_LOOK);
+// A revolver in each hand: the second one is the first, moved across and held the other way round. Nickel and pearl.
 function colts(sleeve) {
-  const [frame, cylinder, hammer, right] = revolver(sleeve);
+  const [frame, cylinder, hammer, right] = revolver(sleeve, NICKEL_LOOK);
   const first = new THREE.Group(); first.name = 'first'; first.add(frame, cylinder, hammer, right);          // each gun kicks on its own
   const second = new THREE.Group(); second.name = 'second'; second.position.x = -0.46;
   second.add(frame.clone(), cylinder.clone(), hammer.clone(), fist('hand-second', [0, -0.09, 0.112], [-0.16, -0.3, 0.46], sleeve, 'y', -1));
@@ -262,22 +336,42 @@ function sawedoff(sleeve) {
 }
 // Short, for the saddle, with the ring it hangs by.
 function carbine(sleeve) {
-  const [body, lever, right, left] = rifle(sleeve);
-  body.scale.z = 0.82;
-  body.add(part(new THREE.TorusGeometry(0.022, 0.004, 8, 18), BRASS, -0.032, -0.012, 0.02));
+  const [body, lever, right, left] = rifle(sleeve), short = 0.82;
+  body.scale.z = short; lever.position.z *= short; right.position.z = WINCHESTER.hand * (short - 1);       // the lever and the hand move with the receiver
+  const ring = part(new THREE.TorusGeometry(0.022, 0.004, 8, 18), BRASS, -0.031, 0.012, 0.07); ring.rotation.y = Math.PI / 2;
+  body.add(...built('ring', [ring]).children);
   return [body, lever, right, left];
 }
-// The magazine of the Evans runs through a fat stock and fore-end.
+// The heavy repeater: a long brass magazine tube along the round barrel, a deep brass receiver, a thick stock with a
+// brass butt plate. Receiver, stock and butt plate are traced (see gunshapes.js) and drawn deeper than painted: the
+// receiver stands well below the magazine, the stock is heavier. The lever, hammer and hands work as on the Winchester.
 function evans(sleeve) {
-  const parts = rifle(sleeve), [body] = parts;
-  body.add(...built('drum', [tube(0.028, 0.028, 0.36, BRASS, 0, 0.002, -0.33, 18), rod(0.031, 0.02, BRASS_DARK, 0, 0.002, -0.5, 18)],
-    [tube(0.036, 0.042, 0.26, WALNUT, 0, -0.05, 0.3, 18)]).children);
-  return parts;
+  const { receiver, stock, butt } = SHAPES.evans, front = -0.095, barrel = 0.69 + front + 0.01, mag = [-0.684, -0.2];
+  const body = built('frame', [
+    tube(0.0165, 0.0178, barrel, BLUED, 0, 0.04, -0.69 + barrel / 2, 24), rod(0.0085, 0.004, DARK, 0, 0.04, -0.6885, 12),     // round barrel and bore
+    tube(0.0138, 0.0138, mag[1] - mag[0], BRASS, 0, 0.006, (mag[0] + mag[1]) / 2, 20), rod(0.0105, 0.004, BRASS_DARK, 0, 0.006, -0.6855, 16),   // brass magazine
+    plate(rounded(-0.61, -0.011, -0.594, 0.06, 0.005), 0.04, BLUED, 0.003),                                                      // band round barrel and magazine
+    plate(rounded(-0.366, -0.015, -0.33, 0.052, 0.008), 0.05, BRASS, 0.004),                                                     // fore-end cap
+    plate([[-0.682, 0.056], [-0.656, 0.056], [-0.652, 0.078], [-0.676, 0.068]], 0.005, BRASS, 0.001),                            // front sight
+    plate([[-0.2, 0.057], [-0.16, 0.057], [-0.158, 0.077], [-0.166, 0.077], [-0.172, 0.065]], 0.016, DARK, 0.001),              // rear sight
+    plate(deeper(receiver, 0.03, 1.4), 0.068, BRASS, 0.008),
+    pin(0.0055, 0.071, BRASS_DARK, 0, 0.028, -0.068), pin(0.0045, 0.071, BRASS_DARK, 0, 0.0, 0.07), pin(0.0045, 0.071, BRASS_DARK, 0, 0.034, 0.05),
+    box(0.004, 0.018, 0.045, BRASS_DARK, 0.034, 0.012, 0.0), box(0.026, 0.004, 0.07, DARK, 0, 0.06, -0.03),                    // loading gate, ejection port
+    plate([[0.065, 0.048], [0.081, 0.048], [0.09, 0.062], [0.103, 0.066], [0.1, 0.074], [0.08, 0.068]], 0.012, GUNMETAL, 0.002), // hammer
+    trigger(0.084, -0.022),
+    plate(deeper(butt, -0.03, 1.15), 0.062, BRASS, 0.002),                                                                       // butt plate
+  ], [
+    tube(0.03, 0.031, 0.236, WALNUT, 0, 0.012, -0.212, 22),                                                                      // fore-end round barrel and magazine
+    plate(deeper(stock, -0.03, 1.15), 0.062, WALNUT, 0.018),
+  ]);
+  const lever = built('lever', [plate(rounded(0, -0.066, 0.18, -0.002, 0.024), 0.016, BLUED, 0.004, rounded(0.013, -0.053, 0.167, -0.015, 0.015)), box(0.014, 0.012, 0.05, BLUED, 0, -0.004, -0.02)]);
+  lever.position.set(0, -0.026, 0.03);
+  return [body, lever, fist('hand-right', [0, -0.08, 0.17], [0.17, -0.3, 0.52], sleeve), cradle('hand-left', [0, 0.006, -0.25], [-0.27, -0.3, 0.16], sleeve)];
 }
 // Long and heavy, with a brass scope along the top.
 function buffalo(sleeve) {
   const parts = rifle(sleeve), [body] = parts;
-  body.add(...built('heavy', [faceted(tube(0.023, 0.025, 0.74, GUNMETAL, 0, 0.04, -0.5, 8)), rod(0.011, 0.004, DARK, 0, 0.04, -0.872, 12),
+  body.add(...built('heavy', [faceted(tube(0.023, 0.025, 0.81, GUNMETAL, 0, 0.04, -0.465, 8)), rod(0.011, 0.004, DARK, 0, 0.04, -0.872, 12),
     tube(0.019, 0.016, 0.42, BRASS, 0, 0.108, -0.13, 18), rod(0.023, 0.03, BRASS_DARK, 0, 0.108, -0.33, 18), rod(0.021, 0.03, BRASS_DARK, 0, 0.108, 0.07, 18),
     box(0.012, 0.036, 0.016, DARK, 0, 0.078, -0.24), box(0.012, 0.036, 0.016, DARK, 0, 0.078, -0.02)]).children);
   return parts;
@@ -350,5 +444,5 @@ export function makeViewModels(sleeveColor) {
     const g = new THREE.Group(); g.name = id; g.visible = false; g.add(...build(sleeve));
     root.add(g); models[id] = g;
   }
-  return { root, models, muzzle: MUZZLE, setSleeve: color => sleeve.color.set(color) };
+  return { root, models, muzzle: MUZZLE, setSleeve: color => sleeve.color.set(color), setFinish, tick: tickFinish };
 }

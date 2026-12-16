@@ -269,3 +269,15 @@ Round 2. Used for: the horizon of Nugget Creek. Ends up 2048×512, at most 250 K
 A very wide panoramic landscape illustration of rolling green and brown hills with scattered pine trees and one far mountain range. The far mountains are pale blue-violet and bare, with a clean, sharp ridge line against the sky and NO green on them; only the near hills are green, and the only green behind the land is the sky, in several hazy layers (the farther ones paler and bluer-violet: atmospheric perspective), in a very wide picture (16:9 or wider) with the horizon about halfway up and everything inside the middle third of the height, because the top and bottom are cropped away. The sky above the land is one flat, solid, pure green (#00FF00): no clouds, no sun, no gradient. The haze between the layers is violet-grey or sand-coloured, never green. Below the land the picture ends in plain pale sand-coloured haze (#E8C89A). The left and right edges must match so that the picture can wrap around a cylinder. No buildings. Hand-painted, stylised look for a low-poly western video game: soft painterly shading with a gentle brush texture, a slightly desaturated warm desert palette, not photorealistic. No text, no logos, no people.
 ```
 
+## Finishes for the guns in your hands
+
+A grid of small material samples on one sheet. The tool cuts the cells apart, makes each repeat, and keeps only its pattern, which the game lays over the colours of the guns.
+
+### gun-finishes.png
+
+Round 4. Used for: the guns in your hands: wood grain, bluing, case-hardening, engraving, brass, bone. Ends up 384×384, at most 30 KB. Status: done (Gemini).
+
+```
+Create an image (an actual generated picture, not a description). A flat 3 by 3 grid of nine square material swatches for gun finishes, separated by thin pure green (#00FF00) lines, each swatch filling its square edge to edge, seen straight on, flat even lighting, no shadows, no objects, no highlights. The swatches, in reading order: (1) dark walnut gun-stock wood with fine straight grain; (2) pale hickory wood with warm grain; (3) blued steel, dark blue-black with subtle wear and a few tiny scratches; (4) case-hardened steel with swirling blue, purple and straw-yellow colours; (5) engraved nickel-plated steel with fine scroll engraving; (6) aged brass with small dents and dull patina; (7) white bone grip material with faint cracks and tiny pores; (8) rawhide-wrapped leather with visible stitching; (9) worn dark cast iron with a little rust. Hand-painted, slightly stylised look for a low-poly western video game: soft painterly shading with a gentle brush texture, true proportions of the real guns but a little chunky and simplified, clean readable silhouettes, slightly desaturated warm palette, not photorealistic. No text, no labels, no numbers, no logos, no people, no hands.
+```
+

@@ -56,6 +56,11 @@ export const art = {
   detail: (name, metres, { strength = 0.9, level = 0.9 } = {}) =>
     texture(`detail:${name}:${strength}:${level}:${metres}`, `detail:${name}:${strength}:${level}`, name, img => normalised(img, strength, level), t => { t.colorSpace = THREE.NoColorSpace; }, metres),
   matcap: name => texture(`matcap:${name}`, `matcap:${name}`, name, img => img),
+  // A picture of cells that the shader picks from itself (the gun finishes, see viewmodel.js), its pattern kept as
+  // made (no colour space). No smaller copies: they would mix neighbouring cells at the edges.
+  atlas: name => texture(`atlas:${name}`, `atlas:${name}`, name, img => img, t => { t.colorSpace = THREE.NoColorSpace; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; t.anisotropy = 1; }),
+  // Whether a texture has its picture yet (until then it holds a 2 px stand-in).
+  ready: t => (t.image?.naturalWidth ?? t.image?.width ?? 0) > 2,
   // A strip of distant land with a cut-out sky, wrapped round the horizon.
   backdrop: name => texture(`backdrop:${name}`, `backdrop:${name}`, name, img => img, t => { t.wrapS = THREE.RepeatWrapping; }),
   pending: () => [...cache.values()].filter(t => t.image instanceof HTMLCanvasElement && t.image.width === 2).length,

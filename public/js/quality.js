@@ -2,18 +2,20 @@
 // and the frame-rate limit.
 export const LEVELS = ['low', 'medium', 'high'];
 
-// ratio: drawn pixels per CSS pixel. fancy: shadows and wood grain. post: the glow filter may be used.
+// ratio: drawn pixels per CSS pixel. fancy: shadows. art: the painted pictures on the town, the sand and the guns (a phone keeps them at medium:
+// they cost a texture lookup, no more draw calls). post: the glow filter may be used.
 export function preset(level, { touch = false, dpr = 1 } = {}) {
-  if (level === 'high') return { ratio: Math.min(dpr, 2), fancy: true, post: true };
-  if (level === 'medium') return { ratio: touch ? Math.min(dpr, 1.5) : Math.min(dpr, 1.5) * 0.8, fancy: !touch, post: false };
-  return { ratio: touch ? Math.min(dpr, 1) : Math.min(dpr, 1) * 0.65, fancy: false, post: false };
+  if (level === 'high') return { ratio: Math.min(dpr, 2), fancy: true, art: true, post: true };
+  if (level === 'medium') return { ratio: touch ? Math.min(dpr, 1.5) : Math.min(dpr, 1.5) * 0.8, fancy: !touch, art: true, post: false };
+  return { ratio: touch ? Math.min(dpr, 1) : Math.min(dpr, 1) * 0.65, fancy: false, art: false, post: false };
 }
 
 const LOADING = 5000, SETTLE = 2000, WINDOW = 4000, STALL = 500, SLOW = 1000 / 45;
 
 // Fed every drawn frame. Returns the lower level when the middle frame of a few seconds was too slow. It never steps
-// back up: going back and forth would be worse than staying.
-export function createAutoQuality(start) {
+// back up: going back and forth would be worse than staying. It also never goes below `floor` (medium): low strips the painted
+// look and the shadows, and that is the player's call to make in the settings, not something to happen to them mid-match.
+export function createAutoQuality(start, floor = 'medium') {
   let at = LEVELS.indexOf(start), cap = 0, from = null, times = [];
   return {
     level: () => LEVELS[at],
@@ -26,7 +28,7 @@ export function createAutoQuality(start) {
       if (now - from < WINDOW) return null;
       const middle = times.sort((a, b) => a - b)[times.length >> 1];
       times = []; from = now;
-      if (at === 0 || middle <= (cap ? 1000 / cap * 1.35 : SLOW)) return null;
+      if (at <= LEVELS.indexOf(floor) || middle <= (cap ? 1000 / cap * 1.35 : SLOW)) return null;
       from = now + SETTLE;
       return LEVELS[--at];
     },

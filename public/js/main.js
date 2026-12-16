@@ -61,7 +61,8 @@ const buyMenu = createBuyMenu($('buymenu'), {
     else if (!open && S.relock) { S.relock = false; input.lock(); }
   },
 });
-// Graphics: the setting picks a preset; 'auto' starts as high as the device usually manages and steps down if it stutters.
+// Graphics: the setting picks a preset; 'auto' starts as high as the device usually manages and steps down if it stutters, but never to low
+// (that is only for a player who picks it).
 let qualityFromUrl = new URLSearchParams(location.search).get('quality'), savedQuality = null;    // ?quality=high: for measuring and testing
 const newAuto = () => createAutoQuality(TOUCH ? 'medium' : 'high');
 let auto = newAuto(), chosenQuality = null, fpsCap = 0;
@@ -72,7 +73,7 @@ function applyGraphics(v) {
   if (chosen !== chosenQuality) { chosenQuality = chosen; auto = newAuto(); }
   if (v.fpsCap !== fpsCap) { fpsCap = v.fpsCap; auto.setCap(fpsCap); }
   const p = preset(chosen === 'auto' ? auto.level() : chosen, { touch: TOUCH, dpr: window.devicePixelRatio || 1 });
-  renderer.setResolution(p.ratio); renderer.setFancy(p.fancy); renderer.setPost(p.post && v.post);
+  renderer.setResolution(p.ratio); renderer.setFancy(p.fancy); renderer.setPainted(p.art); renderer.setPost(p.post && v.post);
 }
 let hudFromUrl = new URLSearchParams(location.search).get('hud');
 const settings = createSettings($('settings'), {

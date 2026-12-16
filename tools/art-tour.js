@@ -39,7 +39,7 @@ page.on('console', m => { if (m.type() === 'error') problems.push(m.text()); });
 page.on('pageerror', e => problems.push(e.message));
 try {
   await fetch(`${url}/api/admin/config`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ map: MAP }) });
-  await page.goto(`${url}/?debug=1&quality=${QUALITY}`);
+  await page.goto(`${url}/?debug=1&quality=${QUALITY}${process.argv.includes("--touch") ? "&touch=1" : ""}`);
   await page.fill('#name', 'Tourist'); await page.click('#join-btn');
   await fetch(`${url}/api/admin/start`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
   const state = () => page.evaluate(() => window.__shoot.state());

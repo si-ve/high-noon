@@ -39,6 +39,8 @@ export function createBot(url, name) {
           const [wx, wz] = route[0] ?? [goal.x, goal.z];
           input.yaw = yawToward(me.x, me.z, wx, wz);
           input.keys.f = true;
+          const rails = mapById(m.map).train, zside = v => Math.sign(v - (rails?.z ?? 0));
+          if (rails && m.signal?.lamp === 'red' && Math.abs(me.z - rails.z) > rails.halfWidth + 0.5 && (zside(me.z) !== zside(wz) || Math.abs(wz - rails.z) < rails.halfWidth + 0.5)) input.keys.f = false;      // a train is due: wait on this side of the rails
           if (m.time > checkAt) {                            // stuck on cover: hop and sidestep
             if (lastPos && Math.hypot(me.x - lastPos.x, me.z - lastPos.z) < 0.5) { strafeUntil = m.time + 0.8; side = -side; }
             lastPos = { x: me.x, z: me.z }; checkAt = m.time + 0.7;

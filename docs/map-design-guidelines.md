@@ -35,7 +35,7 @@ The rules come from competitive-shooter level design (Counter-Strike above all) 
 13. **Vary them by area**: close rooms (up to 10 m), mid-range yards (12 to 20 m), and a few long lines (32 to 52 m) that reward rifles. Long lines are rare: under 1% of all lines of sight from all standing places. Along the rails (up to 56 m) it is allowed, because they are deadly at train time.
 14. **Break every long line** with something at about two thirds of its length, so that the lane is two fights and not a shooting gallery.
 15. **Give every landmark at least two sightlines** from different places, so it can be taken from more than one side.
-16. **No blind T-junctions.** Round corners where a line should stay open (an angled wall or a cut corner); a hard corner only where a surprise is wanted.
+16. **No blind T-junctions.** Round corners where a line should stay open (an angled wall or a cut corner); a hard corner only where a surprise is wanted. **No funnels on the shortest way**: look at the path the nav search really takes to each site (`npm run map:sites`), and make every opening on it at least 8 m wide, or give it a way round. Equal walking distances (rule 6) do not show a 5 m hole that every attacker must pass in sight of a guard.
 17. **No spawn can see the enemy spawn**, and **a spawn exit may not look down the long lane**.
 
 ### 5. Cover

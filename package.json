@@ -20,6 +20,7 @@
     "balance": "node tools/balance.js",
     "map:report": "node tools/map-report.js",
     "map:balance": "node tools/map-balance.js",
+    "map:sites": "node tools/site-report.js",
     "art": "node tools/ingest-art.js",
     "art:docs": "node tools/art-prompts.js",
     "art:tour": "node tools/art-tour.js"

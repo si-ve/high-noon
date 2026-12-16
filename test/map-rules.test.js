@@ -103,3 +103,11 @@ for (const map of ruled.filter(m => m.train?.timetable)) {
     });
   }
 }
+
+// Review part 3: the Outlaws' shortest way to the Bank runs through the Crossing and in at the hall's east side. At 5 m that arch was a funnel
+// (the carrier reached the ring alive in 35% of the rounds it was sent to the Bank, against 79% at the Depot); at 8 m it is no longer one.
+test('gulch: the Bank hall opens on the Crossing over at least 8 m, with nothing above knee height in the way', () => {
+  const map = ruled.find(m => m.id === 'gulch'), wallX = -12.5, walls = map.boxes.filter(b => b.min[0] <= wallX && b.max[0] >= wallX && b.max[1] > 1.2 && b.min[1] < 2);
+  let open = 0; for (let z = -5.875; z < 6; z += 0.25) if (!walls.some(b => z >= b.min[2] && z <= b.max[2])) open += 0.25;
+  assert.ok(open >= 8, `${open} m of the east side is open`);
+});

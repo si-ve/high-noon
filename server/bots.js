@@ -48,7 +48,7 @@ function spot(game, p) {
 }
 // The site the Outlaws go for this round: picked once per round, for everybody, from the game's own random numbers.
 const plans = new WeakMap();
-function plannedSite(game) {
+export function plannedSite(game) {
   const sites = sitesOf(game.map), round = game.rounds.round, plan = plans.get(game);
   if (plan?.round === round && plan.map === game.map.id) return sites[plan.i];
   const i = Math.min(sites.length - 1, Math.floor(game.brainRandom() * sites.length));

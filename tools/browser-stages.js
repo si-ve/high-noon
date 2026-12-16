@@ -347,6 +347,7 @@ export function stages(ctx) {
       const hazards = async () => (await st(A)).render.hazards;
       const shot = async name => { await sleep(500); await A.screenshot({ path: `${OUT}/${name}.png` }); };
       await admin('stop', {}); await sleep(500);
+      game.train.next = game.time + 600; game.train.warned = false;                                          // the warm-up has a train too: it must not run over the thrower standing on the rails
       put(me(), -20, 0, -1.5708); put(bob(), -15, -1.2, 1.5708); await look(0);
 
       await key('KeyB'); check((await st(A)).buyMenuOpen, 'the store opens'); await shot('shop');

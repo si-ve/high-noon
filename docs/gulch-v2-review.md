@@ -120,7 +120,7 @@ So (the same numbers, from the other side's chair):
 5. **Cut the opposing rotation:** while the train is at the Crossing (2.9 to 7.8 s), the north and south halves of the 52 m of rails cannot cross, only the ends can: whoever is on the wrong side when the head passes is cut off for up to 5 s. Rotation along your own half is never cut, crossing is.
 6. **Run over:** anybody on the rails (|z| < 1.4) when the head arrives dies. A dash in front of the head needs it 4.6 m away. Bots stay off the rails from the whistle to the tail.
 
-## Fairness (`npm run map:balance -- gulch 300 <bots a side>`, default seed 12345)
+## Fairness (`npm run map:balance -- gulch 300 <bots a side>`, default seed 12345; the Bank figures are from before part 3, which fixes them)
 
 | | Outlaws | Lawmen | Plants A / B | Median round | Median plant |
 |---|---|---|---|---|---|
@@ -137,6 +137,67 @@ Tried and dropped (all over six seeds, 3 and 4 a side): first train at 7 s: Outl
 
 ## Open
 
-- **The Bank still gets only 28% of the plants** (38 of 138 at 4 a side), carriers die in the west lane and in the hall's north wing, the east side is easy. The lanes mirror in x, the guards now rotate, the door width is not it. The next suspects are the hall interior (the vault, the counter and the single door make the north wing a funnel) and the bots' approach to a ring whose plant spot lies inside a box (the Depot's pump house at (19, -3.3)). It does not break the 45 to 55% win rate; it makes the Bank a site people avoid.
+- **The Bank got only 28% of the plants.** Found and fixed in part 3.
 - Bots wait at the rail edge when a train is due; they do not hide behind it, time a plant to it or use it to cut a rotation. People will.
 - The numbers are tuned against bots. Ten rounds with people (rule 4 of the checklist) will tell if 4.9 s is right.
+
+---
+
+# Part 3: why the Bank was avoided, and the fix
+
+Asked by the user: find the real cause (data, not guesses), try their idea of a Bank on the far side of the train with an overlook, and make both sites playable. `npm run map:sites -- gulch 300 4 [seed]` prints everything below (new tool, `tools/site-report.js`).
+
+## Step 1: the cause
+
+300 bot rounds, 4 a side, seed 12345, the map as it was after part 2:
+
+| Per site, per round the Outlaws plan for it | Bank | Depot |
+|---|---|---|
+| Rounds planned (the choice is a fair coin: 144 / 156, odd and even rounds 74 / 76 and 70 / 80) | 144 | 156 |
+| Carrier reaches the ring alive | **50 (35%)**, at 7.9 s | **123 (79%)**, at 8.2 s |
+| Carrier starts a plant | 48 (33%) | 119 (76%) |
+| The dynamite goes down in it | 38 (26%) | 100 (64%) |
+| Carrier killed on the way / before the ring | 126 / **116** | 93 / 68 |
+| Where he dies (4 m cells, x then z) | x -12 to -8, z -4 to 0 (29), x -4 to 0, z -12 to -8 (20), x -8 to -4, z -8 to -4 (17) | x 12 to 16, z -4 to 0 (28), x 12 to 16, z -8 to -4 (17), x 8 to 12, z -8 to -4 (10) |
+| Who kills him, from where | Lawmen at x -4 to 0, z **8 to 16** (27 + 22): the south mid lane, 15 to 20 m away | no cluster (11, 8, 8) |
+| With | rifle 79, Evans 36, Buffalo 15 | rifle 75, Evans 19, Buffalo 8 |
+| Plant spot used | (-19, -3): 31 of 38 | (16, -2): 83 of 100 |
+| Outlaws won rounds that went there | 40% | 49% |
+
+- **Not the choice:** it is 50/50, the plan is a coin from the game's random numbers.
+- **Not the travel time:** the carrier is in the ring at 7.9 s against 8.2 s; the walk from the spawn centres is 35.5 m against 34.2 m (6.4 s against 6.2 s) for both teams.
+- **Not the guards:** four Lawmen on three posts gave the Bank two guards, rotating the extra guard changed the plants from 34 / 97 to 38 / 100 (Bank / Depot). Posts: one man at the Bank, one at the Depot, one in the Crossing (the Crossing man wanders z -3 to 15, so he stands in the south mid lane).
+- **Not the Gatlings:** bots never man one (`server/bots.js` has no Gatling code), so they cannot explain bot deaths. For people each Gatling sees 69 to 74 of 659 walkable cells and 6 to 10 ring cells; they dominate the Crossing, not a site.
+- **Not the plant spots:** all are reachable, none is inside a box or in a Gatling line; both sites use one or two spots.
+- **The cause is the route.** The nav search (`tools/map-analysis.js`) sends three of the four Outlaw spawn rows through the **mid lane, the Crossing and the hall's east arch** (waypoints (-7, -6), (-10, -5), (-11, -2), (-18, -2): 35.2, 39.1 and 41.9 m), and only the westmost row through the lane and the north door (35.7 m). The intended attacker entrance, the north door, is a 2 m gap, 9 m behind a wagon; the arch is the contested opening. The arch was **5 m wide** (z -2.5 to 2.5, the hall's east wall had a gap only on the rails). Every carrier queues in the Crossing and then in a 5 m hole, in sight of the Crossing guard 15 to 20 m away in the south mid lane: 116 of 126 carrier deaths happen before the ring, most of them at the Crossing's west end and the foot of the mid lane. The Depot has no wall on that side, the carriers spread out and the same guard needs 68 deaths to stop them.
+
+Rule 6 (equal walks) held all along and hid this: it measures the path from the spawn centre to the ring, not the width of the places the path squeezes through.
+
+## Step 2: the variants (six seeds of 300 rounds, 3 and 4 a side)
+
+| Variant | Outlaws, 3 a side | Outlaws, 4 a side | Bank share of plants | Plants under a train | Defuses under a train |
+|---|---|---|---|---|---|
+| Part 2 (arch 5 m) | 48.2% | 45.8% | 33% / 29% | 41% / 43% | 11 of 270 / 10 of 291 |
+| **A: east wall open except 1.5 m piers (11 m)** | 49.3% | 50.0% | 45% / 43% | 41% / 49% | 24 of 309 / 10 of 339 |
+| **C: arch 8 m (piers 3 m), chosen** | 47.2% | 51.0% | **45% / 42%** | 42% / 49% | 24 of 319 / 18 of 361 |
+| B: the Bank's ring moved to the far side of the rails, plant spot there, 9 s defuse at the Bank | 48.3% | 47.3% | 33% / 27% | 30% / 35% | 22 of 278 / 20 of 268 |
+| B2: B and C together | 41.3% | 48.7% | 25% / 23% | 33% / 35% | 25 of 280 / 21 of 272 |
+| L: the west lane's wagon and crate removed so the way to the north door is straight | n/a | n/a | not run | | rejected: no shorter route from the spawn centre (still 35.5 m) and a 59 m line of sight (the rule allows 52) |
+
+(Each cell: 3 a side / 4 a side where two numbers are given. Seeds 1 to 6; the chosen map's single seeds: 3 a side 42, 45, 46, 48, 50, 52; 4 a side 47, 48, 52, 52, 52, 55.)
+
+**Chosen: C, the Bank's arch on the Crossing is 8 m wide** (`e: [[-4, 0]]` in `shared/map.js`; the hall's east wall keeps 3 m of wall each side of it). On the default seed, 300 rounds: Outlaws **47%** (4 a side) and **48%** (3 a side); plants Bank 72 / Depot 94 (4 a side), 75 / 91 (3 a side), so **the Bank gets 43% and 45%**; the carrier reaches the Bank ring alive in 64% of its plans (35% before; the Depot 71%); the Bank's plants happen under a train in 44 of 72. `npm test`, the map rules (openings 3 and 3, longest line 49.8 m, equal walks 34.6 and 34.2 m) and the browser check pass. Why C and not A: the numbers are the same (45 and 43 against 45 and 42), C keeps a hall with walls and a doorway you can stand next to (rule 7: the Bank is the indoor site), A is a roof on four posts. The lamps in the Bank moved from the east wall to the vault's east face because the wall they hung on is gone.
+
+**Why not B, the user's idea.** Two findings:
+
+1. *Geometry.* To see a head over a 3 m train from a platform 6 m from the rails into a spot 3 m beyond them, the eye must be about 8.2 m up (a platform of about 6.6 m, higher than every roof on the map except the signal tower, which is 8 m). Nothing lower, a balcony or a Gatling roof included, sees over the train: it blocks the line at its far edge. The Bank hall has a roof at 3.5 m, so an overlook cannot see into it either: the idea needs an unroofed Bank and a 6.6 m tower, which is a new map, not a move.
+2. *Bots.* Moving the ring to the far side did nothing for the share of plants (33 / 27%, the same as the arch problem it was meant to replace) and a 9 s defuse at the Bank as the Outlaws' reason to come (a plant there is worth more) did not raise the Bank's share either (the win rate stayed 48.3 / 47.3%). Combined with the wide arch the Bank is worse, 25 / 23% (B2). Bots ignore height (they have no roof, tower or Gatling logic), so the overlook itself is not measured at all: only the routes, and the routes say the far side is further, not harder to see. B2 also leaves the Bank with two openings (rule 4 needs three). If the user still wants the Bank as the defenders' tower, it needs people to try it; the cheapest first step is a 6.6 m tower with crate steps at the hall's south-east corner on top of this map, behind a flag.
+
+**What this does for the train.** Unchanged: 4.9 s, the same timetable. With the Bank reachable, plants under a train are 42 / 49% and the retake table of part 2 now applies to both sites in practice (before, almost every plant was at the Depot).
+
+## Rules and tests
+
+- Guidelines: rule 16 now says an opening on the shortest way to a site must not be a funnel; rule 6 is not enough on its own.
+- `test/map-rules.test.js`: the Bank's Crossing side is open over at least 8 m.
+- New tool: `npm run map:sites`; `plannedSite` is exported from `server/bots.js` for it.
+- The smoke bot clients (`tools/bot-client.js`) now wait on their side of the rails while the lamp is red; with a train 10 s into the round they were run over and the smoke match flaked. The arsenal browser stage parks the warm-up train for the same reason (a thrower stands on the rails at x -20).

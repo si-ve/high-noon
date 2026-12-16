@@ -78,13 +78,16 @@ export function createGunAnim() {
         const f = clamp(reload.t / reload.time), tilt = hold(f, 0, 0.12, 0.9, 1), hand = pose.leftHand;
         hand.visible = true;
         if (kind === 'shotgun') {
-          pose.barrels = -0.75 * hold(f, 0.04, 0.18, 0.78, 0.9);
+          // The hand lets go of the fore-end first (down off it, then out to the left), so the barrels fall open
+          // without swinging through it; it fetches two shells to the side of the open breech, and comes back
+          // under the fore-end only once the gun has snapped shut.
+          pose.barrels = -0.75 * hold(f, 0.12, 0.24, 0.78, 0.9);
           pose.rot[0] += tilt * 0.3; pose.rot[2] += tilt * 0.25; pose.pos[0] -= tilt * 0.08;
-          if (f >= 0.22 && !reload.dumped) { reload.dumped = true; pose.eject = 2; }
+          if (f >= 0.26 && !reload.dumped) { reload.dumped = true; pose.eject = 2; }
           pose.shells = f >= 0.58 && f < 0.86;
-          hand.push = hump(f, 0.42, 0.7);
-          const away = 1 - hold(f, 0.08, 0.3, 0.8, 0.96);
-          hand.offset = [-0.04 * (1 - away) - 0.02 * hand.push, -0.16 * (hump(f, 0.14, 0.5)) + 0.07 * hand.push, 0.2 * hand.push];
+          hand.push = hump(f, 0.46, 0.76);
+          const down = hold(f, 0, 0.06, 0.95, 1), out = hold(f, 0.05, 0.12, 0.9, 0.95), belt = hump(f, 0.24, 0.48);
+          hand.offset = [-0.15 * out, -0.1 * down - 0.12 * belt + 0.16 * hand.push, 0.12 * hand.push];
         } else {
           // One trip per round: down to the belt and back up into the gun.
           const beat = clamp((f - 0.12) / 0.78) * reload.rounds, step = beat % 1, loading = f > 0.12 && f < 0.9;
@@ -92,7 +95,9 @@ export function createGunAnim() {
           const drop = loading ? 1 - hand.push : 1;
           if (kind === 'rifle' || kind === 'bow') {
             pose.rot[2] -= tilt * 0.5; pose.rot[0] += tilt * 0.15; pose.pos[0] -= tilt * 0.06;
-            hand.offset = [0.02 * hand.push - 0.04 * drop, 0.02 - 0.16 * drop, 0.24 * tilt - 0.06 * hand.push];
+            // the hand on the fore-end leaves it and comes back smoothly, down off it before it moves sideways
+            const off = loading ? drop : tilt;
+            hand.offset = [-0.04 * off * off, -0.05 * hand.push - 0.16 * off, 0.24 * tilt - 0.11 * hand.push];   // back along under the fore-end, up to the receiver
           } else {
             pose.rot[1] += tilt * 0.5; pose.rot[2] -= tilt * 0.45; pose.rot[0] += tilt * 0.2; pose.pos[0] -= tilt * 0.08;
             pose.cylinder += Math.floor(beat) * Math.PI / 3;

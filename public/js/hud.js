@@ -128,7 +128,7 @@ export function createHud({ say = text => text } = {}) {
       n.textContent = `${Math.round(hitSum)}`; n.classList.toggle('head', headshot);
       n.classList.remove('on'); void n.offsetWidth; n.classList.add('on');
     },
-    calm(seconds) { const c = $('calm'); c.hidden = !(seconds > 0); if (seconds > 0) c.textContent = `🚬 Steady hand ${Math.ceil(seconds)}s`; },
+    habit(text) { const c = $('calm'); c.hidden = !text; if (text && c.textContent !== text) c.textContent = text; },      // the cigarette, the habit, the fire
     setSpectating(text) { set('spectating', text); },
     // Built again only when something shown has changed (it is asked for every frame while the key is held). The other
     // team's money is not shown: the shop plans of the enemy are theirs.

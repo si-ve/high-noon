@@ -20,7 +20,7 @@ import { createLookPicker } from './lookpicker.js';
 import { createCalls, SHOUTS } from './calls.js';
 import { createTips } from './tips.js';
 import { chooseSpectateTarget, nextTarget } from './spectate.js';
-import { musicFor, nextSlot, throwPreview, timeOfDay } from './logic.js';
+import { habitNote, musicFor, nextSlot, smokeLabel, swayOf, throwPreview, timeOfDay } from './logic.js';
 import { createRecoil } from './recoil.js';
 import { aimFriction, assistLevel, isTouchMode, needsHomeScreen, touchText } from './touch.js';
 import { createTouchControls } from './touch-controls.js';
@@ -100,7 +100,7 @@ const BUY_ERRORS = {
   'not-buy-time': 'Buying is only possible during buy time and warm-up', 'not-alive': 'You are dead', 'unknown-item': 'Unknown item', 'in-duel': 'Not during a duel',
 };
 const nameOf = id => S.roster.find(p => p.id === id)?.name ?? '?';
-const weaponName = id => ({ bomb: 'Dynamite bundle', keg: 'Powder keg', gatling: 'Gatling gun', train: 'Train', horse: 'Horse' }[id] ?? WEAPONS[id]?.name ?? id);
+const weaponName = id => ({ bomb: 'Dynamite bundle', keg: 'Powder keg', gatling: 'Gatling gun', train: 'Train', horse: 'Horse', cigarette: 'Cigarette 🚬', fire: 'Fire 🔥', flame: 'Fire breath 🔥' }[id] ?? WEAPONS[id]?.name ?? id);
 const dist = p => Math.hypot(p[0] - S.cam[0], p[1] - S.cam[1], p[2] - S.cam[2]);
 const heard = p => locate(S.camYaw, S.cam, p);      // which side a sound comes from
 // The sound of something a player does: at their place, or right here if it is you.
@@ -375,7 +375,7 @@ function frame(now) {
     const b = predictor.body, p = S.prevPos ?? b, f = between, look = input.look();
     const seat = me.riding ? HORSE_SEAT : 0; S.seat = (S.seat ?? 0) + (seat - (S.seat ?? 0)) * Math.min(1, dt * 10);        // swing up into the saddle
     S.cam = [p.x + (b.x - p.x) * f, p.y + (b.y - p.y) * f + EYE_HEIGHT + S.seat, p.z + (b.z - p.z) * f];
-    renderer.setSway(Math.min(1, me.tipsy / 2));
+    renderer.setSway(swayOf(me));                                    // whiskey, or a smoker's shaking hands
     renderer.setCamera(S.cam[0], S.cam[1], S.cam[2], look.yaw, look.pitch); S.camYaw = look.yaw;
     renderer.setViewModel(me.gatling ? null : me.drinking ? 'bottle' : me.current);
     const w = WEAPONS[me.current], turn = dt > 0 ? Math.atan2(Math.sin(look.yaw - S.lastLook.yaw), Math.cos(look.yaw - S.lastLook.yaw)) / dt : 0;
@@ -401,7 +401,7 @@ function frame(now) {
   }
   renderer.setHorses(S.snap?.horses, id => (id === S.id ? (me?.alive ? { x: S.cam[0], y: S.cam[1] - EYE_HEIGHT - (S.seat ?? 0), z: S.cam[2], yaw: input.look().yaw, onGround: predictor.body.onGround, duck: Math.max(aiming() ? 1 : 0, Math.min(1, (-input.look().pitch - 0.08) / 0.4)) } : null) : others.get(id) ?? null), dt);
   if (me) {
-    hud.calm(me.alive ? me.calm : 0);
+    hud.habit(habitNote(me));
     if (S.wasRiding && !me.riding && me.alive && S.phase !== 'freeze' && performance.now() - (S.usedAt ?? 0) > 700) hud.center('Too low for a rider – you got off', 2.5);
     S.wasRiding = me.riding; if (input.using()) S.usedAt = performance.now();
     const bomb = S.snap.bomb;
@@ -418,7 +418,7 @@ function frame(now) {
     });
     hud.fade(dt);
     controls?.update({
-      alive: me.alive, use: here.use, current: me.current, lasso: me.lasso, whiskey: me.whiskey, lobby: S.phase === 'lobby',
+      alive: me.alive, use: here.use, current: me.current, lasso: me.lasso, whiskey: me.whiskey, lobby: S.phase === 'lobby', smoke: smokeLabel(me), bottle: me.bottle > 0,
       shop: me.alive && (S.phase === 'lobby' || S.phase === 'freeze'), canFly: canFly(), aiming: input.aimKey(), scores: S.tabDown,
     });
     tips.update(dt, { lasso: me.lasso, phase: S.phase, alive: me.alive, team: me.team, current: me.current, hp: me.hp, whiskey: me.whiskey, carrier: !!bomb.mine, planted: bomb.state === 'planted', deadCam: S.snap.deadCam });
@@ -452,7 +452,7 @@ if (new URLSearchParams(location.search).has('debug') && ['localhost', '127.0.0.
       predicted: { x: predictor.body.x, y: predictor.body.y, z: predictor.body.z },
       render: renderer.stats(), quality: chosenQuality === 'auto' ? auto.level() : chosenQuality,
       hud: Object.fromEntries([['health', 'hp'], ['money', 'money'], ['ammo', 'ammo'], ['timer', 'timer'], ['score', 'score'], ['center', 'center'], ['spectating', 'spectating'],
-        ['chat', 'chat'], ['tip', 'tip'], ['streak', 'streak'], ['combo', 'combo'], ['whiskey', 'whiskey'], ['poster', 'poster'], ['badge', 'team-badge'], ['round', 'round'], ['objective', 'objective'], ['prompt', 'prompt'], ['death', 'deathinfo']].map(([k, id]) => [k, $(id).textContent])),
+        ['chat', 'chat'], ['tip', 'tip'], ['streak', 'streak'], ['combo', 'combo'], ['habit', 'calm'], ['whiskey', 'whiskey'], ['poster', 'poster'], ['badge', 'team-badge'], ['round', 'round'], ['objective', 'objective'], ['prompt', 'prompt'], ['death', 'deathinfo']].map(([k, id]) => [k, $(id).textContent])),
       said: audio.said, buyMenuOpen: buyMenu.isOpen(), killFeed: hud.killFeedLines(), endScreenOpen: endScreen.isOpen(), settingsOpen: settings.isOpen(), guideOpen: calls.guideOpen(), shoutsOpen: calls.menuOpen(), music: music.state(),
     }),
     join: name => join(name), dropConnection: () => S.conn?.close(), setOverride: o => input.setOverride(o), key: code => input.press(code), feed: events => events.forEach(handleEvent),

@@ -98,7 +98,10 @@ export function createTouchControls(root, { input, slots, onTap, friction }) {
       show('fan', v.alive && v.current === 'revolver');
       show('use', v.alive && v.use);
       if (v.use && buttons.use.textContent !== v.use) buttons.use.textContent = v.use;
-      show('lasso', v.alive && v.lasso); show('whiskey', v.alive && v.whiskey);
+      const face = (act, text) => { if (text && buttons[act].textContent !== text) buttons[act].textContent = text; };
+      face('smoke', v.smoke); face('whiskey', v.bottle ? '🔥' : '🥃');                // the price of the next cigarette; while smoking a burning bottle
+      show('whiskey', v.alive && (v.whiskey || v.bottle));
+      show('lasso', v.alive && v.lasso);
       show('duel', v.alive && v.lobby); show('shop', v.alive && v.shop); show('fly', v.canFly);
       buttons.aim.classList.toggle('on', !!v.aiming);
       if (!v.scores) scoresShown = false;

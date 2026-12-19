@@ -1,4 +1,4 @@
-import { TEAM_NAMES } from '../../shared/constants.js';
+import { HABIT_NAMES, HABIT_PRICE, HABIT_SHAKE, TEAM_NAMES, habitLevel } from '../../shared/constants.js';
 // Small pure helpers for the client (unit-tested in Node).
 import { WEAPONS } from '../../shared/weapons.js';
 import { predictThrow, trapSpot } from '../../shared/throwing.js';
@@ -79,4 +79,28 @@ export function ammoStyle(id) {
   if (id === 'revolver' || id === 'walker') return 'revolver';
   const w = WEAPONS[id];
   return w.pellets > 1 ? 'shotgun' : w.mag >= 10 ? 'rifle many' : 'rifle';
+}
+
+// ---- Burning Habit (server/cigarette.js, server/habit.js) ----
+// The line under the crosshair: what the cigarette is doing, or what the habit costs. '' for nothing to say.
+export function habitNote(me) {
+  if (!me?.alive) return '';
+  if (me.burning) return '🔥 You are on fire! Water or a Smoke Pot';
+  if (me.bottle > 0) return `🔥 Burning bottle ${Math.ceil(me.bottle)}s: throw it!`;
+  if (me.lighting) return '🚬 Lighting up…';
+  const level = habitLevel(me.habit ?? 0);
+  if (me.smoke > 0) return `🚬 ${Math.ceil(me.smoke)}s${me.deadCalm ? ' · DEAD CALM' : ''}`;
+  if (me.calm > 0) return `🚬 Steady hand ${Math.ceil(me.calm)}s`;
+  if (level > 0) return `${HABIT_NAMES[level]}: shaky hands · next smoke −${HABIT_PRICE[level]} health`;
+  return '';
+}
+// What the 🚬 button says: the price of the next one, once there is one.
+export function smokeLabel(me) {
+  const cost = HABIT_PRICE[habitLevel(me?.habit ?? 0)];
+  return me?.smoke > 0 ? '🚬↗' : cost > 0 ? `🚬−${cost}` : '🚬';
+}
+// How much the view sways: whiskey, or the shaking hand of a smoker without a cigarette.
+export function swayOf(me) {
+  const shake = me?.smoke > 0 ? 1 : HABIT_SHAKE[habitLevel(me?.habit ?? 0)];
+  return Math.min(1, Math.max((me?.tipsy ?? 0) / 2, (shake - 1) / 0.7 * 0.6));
 }

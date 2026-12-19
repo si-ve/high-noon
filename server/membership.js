@@ -3,6 +3,7 @@
 import { MAX_HP, TEAMS } from '../shared/constants.js';
 import { yawToward } from '../shared/physics.js';
 import { resetRound } from './combos.js';
+import { resetCigarette } from './cigarette.js';
 import { BOT_NAMES, newBrain } from './bots.js';
 import { resetDrink } from './whiskey.js';
 import { dropIfCarrier } from './bomb.js';
@@ -93,8 +94,8 @@ export function spawn(game, p, spot) {
     const list = game.map.spawns[p.team];
     const mates = [...game.players.values()].filter(q => q.team === p.team);
     const s = spot ?? list[mates.indexOf(p) % list.length];
-    Object.assign(p, { nextPingAt: 0, nextShoutAt: 0, nextSmokeAt: 0, calmUntil: 0, nextCalmAt: 0, trampledUntil: 0, trappedUntil: 0, aimedSince: null, blocked: 0, riding: false, x: s[0], y: s[1], z: s[2], vx: 0, vy: 0, vz: 0, onGround: true, alive: true, hp: MAX_HP, pitch: 0, nextFireAt: 0, reloadUntil: 0, using: false, sneaking: false, fanning: false, roped: null, history: [] });
-    resetDrink(p); resetRound(p);
+    Object.assign(p, { nextPingAt: 0, nextShoutAt: 0, calmUntil: 0, trampledUntil: 0, trappedUntil: 0, aimedSince: null, blocked: 0, riding: false, x: s[0], y: s[1], z: s[2], vx: 0, vy: 0, vz: 0, onGround: true, alive: true, hp: MAX_HP, pitch: 0, nextFireAt: 0, reloadUntil: 0, using: false, sneaking: false, fanning: false, roped: null, history: [] });
+    resetDrink(p); resetRound(p); resetCigarette(p);           // (the habit stays: server/habit.js)
     p.yaw = yawToward(s[0], s[2], 0, 0);
     p.inputQueue.length = 0;
 }

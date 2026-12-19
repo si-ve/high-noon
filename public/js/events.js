@@ -4,7 +4,7 @@ import { SHOUTS } from './calls.js';
 import { deathRecap, hitAngle, roundText, streakText, surfaceNormal } from './logic.js';
 import { announce, materialAt, nearMiss } from './soundscape.js';
 import { siteNames } from '../../shared/sites.js';
-import { COMBO_LINES } from '../../shared/combos.js';
+import { COMBO_LINES, COUGH_LINE } from '../../shared/combos.js';
 import { yawToward } from '../../shared/physics.js';
 import { HORSE_SMOKE_LINE, SMOKE_LINE } from '../../shared/constants.js';
 import { WEAPONS } from '../../shared/weapons.js';
@@ -27,7 +27,11 @@ export function createEventHandler(ctx) {
         break;
       case 'combo': hud.combo(COMBO_LINES[e.combo]); break;
       case 'puff': renderer.smoke(e.id, false); break;             // the other side's cigarette: smoke, but not a word
-      case 'cough': renderer.cough(e.id, COMBO_LINES.smokersCough); soundAt(e.id, audio.cough); break;
+      case 'cough': renderer.cough(e.id, COUGH_LINE); soundAt(e.id, audio.cough); break;
+      case 'lighting': if (e.id !== S.id) renderer.say(e.id, '🚬'); break;
+      case 'molotov': if (e.id === S.id) hud.center('A burning bottle! Throw it before it bursts', 2); soundAt(e.id, audio.flame); break;
+      case 'fizzle': renderer.hiss(e.pos, 0.6); audio.hiss(dist(e.pos), heard(e.pos)); break;
+      case 'steam': renderer.hiss(e.pos, 1); audio.hiss(dist(e.pos), heard(e.pos)); break;
       case 'flame': renderer.flame(e.id, e.id === S.id); soundAt(e.id, audio.flame); break;
       case 'hiss': renderer.hiss(e.pos, 3); audio.hiss(dist(e.pos), heard(e.pos)); break;
       case 'reveal': renderer.reveal(e.id, e.seconds); break;

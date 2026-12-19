@@ -77,10 +77,11 @@ test('each tip shows once, when it is useful', () => {
 test('a cigarette: the smoker says the line to their team, one at a time, and never when dead', () => {
   const { game, a, b } = liveGame();
   game.drainEvents();
-  game.smoke(a.id); game.smoke(a.id);
+  game.smoke(a.id); game.smoke(a.id);                    // (the second press while lighting up does nothing)
+  advance(game, 0.9);
   assert.deepEqual(events(game, 'smoke'), [{ type: 'smoke', only: a.team, id: a.id }]);
-  advance(game, 5.1); game.drainEvents();
-  game.smoke(a.id); assert.equal(events(game, 'smoke').length, 1);
+  advance(game, 10.1); game.drainEvents();
+  game.smoke(a.id); advance(game, 0.9); assert.equal(events(game, 'smoke').length, 1);
   game.applyDamage(a, b, 999, false, 'revolver'); game.drainEvents();
   game.smoke(b.id); assert.equal(events(game, 'smoke').length, 0);
   assert.deepEqual(parseClientMessage(JSON.stringify({ t: 'smoke', n: 3 })), { t: 'smoke' });

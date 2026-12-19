@@ -440,12 +440,13 @@ export function stages(ctx) {
     ['combos', async () => {
       await freshRound();
       const a = await st(A), b = await st(B), p = ctx.game.players.get(a.id);
-      const light = () => { p.nextSmokeAt = 0; ctx.game.smoke(a.id); };
-      light();
+      Object.assign(p, { lightUntil: 0, smokeUntil: 0, habitN: 0 }); ctx.game.smoke(a.id);
+      await until(async () => (await st(A)).hud.habit.includes('Lighting'), 2000, 'lighting up shows');
+      await until(async () => /🚬 \d+s/.test((await st(A)).hud.habit), 3000, 'the cigarette burns');
       if (a.team !== b.team) await until(async () => (await st(B)).render.smokers >= 1, 2000, 'the enemy sees the puffs');
-      light(); light();
-      await until(async () => (await st(A)).hud.combo.includes('KOFF'), 3000, 'cough pop-up');
-      check(!(await st(B)).hud.combo.includes('KOFF'), 'B must not see the pop-up of A');
+      await A.evaluate(() => window.__shoot.feed([{ type: 'combo', combo: 'gotALight' }]));
+      await until(async () => (await st(A)).hud.combo.includes('company'), 3000, 'combo pop-up');
+      check(!(await st(B)).hud.combo.includes('company'), 'B must not see the pop-up of A');
       await sleep(400);
       await A.screenshot({ path: `${OUT}/combo-A.png` });
       await A.evaluate(id => window.__shoot.feed([{ type: 'flash', seconds: 2 }, { type: 'reveal', id, seconds: 3 }, { type: 'flame', id }, { type: 'hiss', pos: [0, 0, 0] }, { type: 'cough', id }]), b.id);

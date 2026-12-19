@@ -54,9 +54,7 @@ export const HORSE_REACH = 2.2;
 export const WADE_FACTOR = 0.55;        // wading through the creek: this much of the usual speed, and a poor jump
 export const HORSE_TRAMPLE = 40;        // damage for an enemy ridden down at a gallop
 export const RIDE_SPREAD = 0.012;       // a saddle is no shooting rest, and worse at a gallop
-export const CALM_TIME = 6;             // a cigarette steadies the hand for this long ...
-export const CALM_EVERY = 20;           // ... but only this often
-export const CALM_SPREAD = 0.6;
+export const CALM_SPREAD = 0.6;         // the steady hand of a Last Smoke (server/combos.js)
 export const BOT_SKILLS = Object.freeze({ easy: { react: 1.7, miss: 1.9 }, normal: { react: 1, miss: 1 }, hard: { react: 0.55, miss: 0.5 } });
 export const SILENT_USE_TICKS = 10;
 export const STARVED_TICKS = 3;                  // ticks without any input before the server lets a player fall or slide on its own
@@ -99,6 +97,18 @@ export const PING_INTERVAL = 1.5;
 export const PING_RANGE = 90;
 export const SHOUT_INTERVAL = 2;
 export const SHOUT_COUNT = 4;
-export const SMOKE_INTERVAL = 5;      // seconds between two cigarettes
 export const SMOKE_LINE = 'Erstma eene rooochen';
 export const HORSE_SMOKE_LINE = 'Gaul muss auch erstma eene roochen';   // Z next to a horse: the horse has one instead
+
+// Burning Habit (server/habit.js, cigarette.js, blaze.js): the cigarette is a wind-up, a habit and a fire.
+export const LIGHT_TIME = 0.8;         // lighting up, the gun lowered
+export const SMOKE_TIME = 10;          // a cigarette burns this long
+export const KNOCK_AT = 20;            // a hit this hard knocks it out of the mouth
+export const HABIT_NAMES = ['Casual', 'Smoker', 'Hooked', 'Chain smoker'];
+export const HABIT_PRICE = [0, 5, 10, 15];          // health, paid when lighting up
+export const HABIT_STEADY = [0.7, 0.6, 0.5, 0.4];   // spread while smoking
+export const HABIT_SHAKE = [1, 1.2, 1.4, 1.7];      // spread without a cigarette (withdrawal)
+export const CALM_AFTER = [3, 3, 3, 1.5];           // seconds of burning before the Dead Calm shot is ready
+export const CALM_BONUS = [0, 0.1, 0.2, 0.3];       // the Dead Calm shot's extra damage
+// The level of a habit of n cigarettes: 0-2 Casual, 3-4 Smoker, 5-6 Hooked, 7+ Chain smoker.
+export const habitLevel = n => (n < 3 ? 0 : n < 5 ? 1 : n < 7 ? 2 : 3);

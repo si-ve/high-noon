@@ -4,18 +4,20 @@ import { floorUnder, trapSpot } from '../shared/throwing.js';
 import { rayWorld } from '../shared/raycast.js';
 import { WEAPONS } from '../shared/weapons.js';
 import { inDuel } from './duel.js';
+import { ignite, setAlight } from './blaze.js';
 
 const WARMUP_LIFE = 20;          // seconds a trap stays in the warm-up; in a match until the next round
 
 export function clearHazards(game) { game.clouds.length = 0; game.traps.length = 0; }
 
 export function openCloud(game, thrown, weapon) {
+  if (weapon.effect === 'fire') { ignite(game, [thrown.x, thrown.y, thrown.z], game.players.get(thrown.owner) ?? { id: thrown.owner, team: thrown.team }, weapon.radius, weapon); return; }     // on wood it spreads (server/blaze.js)
   const y = floorUnder(thrown.x, thrown.y, thrown.z, game.boxes);
   const cloud = { id: thrown.id, kind: weapon.effect, x: thrown.x, y, z: thrown.z, r: weapon.radius, until: game.time + weapon.duration, nextBurnAt: game.time, owner: thrown.owner, team: thrown.team };
   game.clouds.push(cloud);
   game.events.push({ type: 'cloud', kind: cloud.kind, pos: [cloud.x, cloud.y, cloud.z] });
 }
-// Fire takes friend and foe alike, but not through a wall. Only enemies count for whoever threw it.
+// Fire takes friend and foe alike, but not through a wall, and sets them alight. Only enemies count for whoever started it.
 function burn(game, cloud) {
   const fire = WEAPONS.firebottle, from = [cloud.x, cloud.y + 0.5, cloud.z];
   const owner = game.players.get(cloud.owner) ?? null;
@@ -24,6 +26,7 @@ function burn(game, cloud) {
     const to = [p.x - from[0], p.y + 0.9 - from[1], p.z - from[2]], far = Math.hypot(...to);
     if (far > 0.01 && rayWorld(from, to.map(v => v / far), game.boxes, far) < far - 0.01) continue;
     game.applyDamage(owner && owner.team !== p.team ? owner : null, p, fire.damage, false, 'firebottle', from);
+    setAlight(game, p, owner);
   }
 }
 export function placeTrap(game, p, weapon) {
@@ -62,5 +65,5 @@ export function smoked(game, a, b) {
     return Math.hypot(a[0] + d[0] * t - m[0], a[1] + d[1] * t - m[1], a[2] + d[2] * t - m[2]) < c.r * 0.85;
   });
 }
-export const cloudsView = game => game.clouds.map(({ id, kind, x, y, z, r }) => ({ id, kind, x, y, z, r }));
+export const cloudsView = game => game.clouds.map(({ id, kind, x, y, z, r }) => ({ id, kind, x, y, z, r: Math.round(r * 10) / 10 }));      // a fire on wood grows
 export const trapsView = game => game.traps.map(({ id, x, y, z, team }) => ({ id, x, y, z, team }));

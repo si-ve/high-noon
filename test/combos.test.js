@@ -9,8 +9,10 @@ import { createPredictor } from '../public/js/prediction.js';
 import { movePlayer } from '../shared/physics.js';
 import { TICK_DT } from '../shared/constants.js';
 import { WEAPONS } from '../shared/weapons.js';
+import { lightNow } from '../server/cigarette.js';
 
-const light = (game, p) => { p.nextSmokeAt = 0; game.smoke(p.id); };
+// Lights at once, for free: lighting up takes 0.8 s and a habit costs health, both tested in burning-habit.test.js.
+const light = (game, p) => { Object.assign(p, { lightUntil: 0, smokeUntil: 0, habitN: 0 }); game.smoke(p.id); if (p.lightUntil > 0) lightNow(game, p); };
 const popups = (game, p) => game.events.filter(e => e.type === 'combo' && e.onlyId === p.id).map(e => e.combo);
 
 // liveGame on a map of its own (kegs, water, horses).
@@ -31,15 +33,6 @@ test('last one standing: flash and a long steady hand, once a match', () => {
   assert.ok(game.events.some(e => e.type === 'flash' && e.onlyId === a.id && e.seconds === 2));
   game.events.length = 0; light(game, a);
   assert.deepEqual(popups(game, a), []);
-});
-
-test('third cigarette of a round coughs for everyone', () => {
-  const { game, a } = liveGame();
-  light(game, a); light(game, a); assert.deepEqual(popups(game, a), []);
-  light(game, a);
-  assert.deepEqual(popups(game, a), ['smokersCough']);
-  const cough = game.events.find(e => e.type === 'cough');
-  assert.equal(cough.id, a.id); assert.equal(cough.only, undefined);
 });
 
 test('enemies get puffs, not the line', () => {
@@ -68,26 +61,11 @@ test('nothing in the warm-up or during buy time', () => {
 
 test('used combos: kept over a rejoin, gone with the next match', () => {
   const game = newGame(); const a = game.addPlayer('A', 't').player; game.addPlayer('B');
-  game.startMatch(); a.used.add('soggy'); game.removePlayer(a.id);
+  game.startMatch(); a.used.add('gotALight'); game.removePlayer(a.id);
   const again = game.addPlayer('A', 't').player;
-  assert.equal(again.used.has('soggy'), true);
+  assert.equal(again.used.has('gotALight'), true);
   game.stopMatch(); game.startMatch();
-  assert.equal(again.used.has('soggy'), false);
-});
-
-test('wet tobacco: no steady hand, and the next one fizzles', () => {
-  const boxes = Object.assign([...TEST_MAP.boxes], { water: [[-3, 3, -3, 3]] });
-  const { game, a } = onMap({ boxes });
-  light(game, a);
-  assert.deepEqual(popups(game, a), ['soggy']);
-  assert.equal(a.calmUntil, 0);
-  place(a, 8, 8); game.events.length = 0; light(game, a);
-  assert.deepEqual(popups(game, a), ['soggy']);
-  assert.equal(game.events.some(e => e.type === 'smoke'), false);
-  assert.equal(a.calmUntil, 0);
-  game.events.length = 0; light(game, a);
-  assert.equal(game.events.some(e => e.type === 'smoke'), true);
-  assert.ok(a.calmUntil > game.time);
+  assert.equal(again.used.has('gotALight'), false);
 });
 
 // ---- two and three smokers ----
@@ -166,39 +144,10 @@ test('a dead or departed teammate is no match to count', () => {
 });
 
 // ---- lasso, whiskey, bounty, showdown ----
-test('a cigarette burns through the lasso', () => {
-  const { game, a, b } = liveGame(); a.roped = { by: b.id, until: game.time + 1 };
-  light(game, a);
-  assert.equal(a.roped, null); assert.deepEqual(popups(game, a), ['ropeBurn']);
-});
-
 test('a swallowed whiskey leaves booze on the breath', () => {
   const { game, a } = liveGame(); Object.assign(a, { whiskey: 1, hp: 50, drinkUntil: game.time });
   finishDrink(game, a);
   assert.ok(a.boozeUntil > game.time);
-});
-
-test('firewater: the flame hits the enemy in front, not behind, and never kills', () => {
-  const { game, a, b, d } = liveGame(); a.boozeUntil = game.time + 4; place(b, 0, -2); place(d, 0, 2);
-  light(game, a);
-  assert.deepEqual([a.hp, b.hp, d.hp], [100, 70, 100]);
-  assert.deepEqual(popups(game, b), ['firewater']);
-  assert.ok(game.events.some(e => e.type === 'flame' && e.id === a.id));
-  const weak = liveGame(); weak.a.boozeUntil = weak.game.time + 4; place(weak.b, 0, -2); weak.b.hp = 10;
-  light(weak.game, weak.a);
-  assert.deepEqual([weak.b.hp, weak.b.alive], [1, true]);
-});
-
-test('firewater does not go through walls', () => {
-  const { game, a, b } = liveGame(); a.boozeUntil = game.time + 4; place(a, 0, 3, Math.PI); place(b, 0, 5.6);
-  light(game, a);
-  assert.equal(b.hp, 100);
-});
-
-test('firewater: sometimes it singes the smoker', () => {
-  const { game, a } = liveGame(); game.rng = () => 0.9; a.boozeUntil = game.time + 4;
-  light(game, a);
-  assert.equal(a.hp, 85);
 });
 
 test('playing it cool: 800 for the hunter', () => {
@@ -257,25 +206,13 @@ test('looking at it, or smoking too early, does not help', () => {
   const looking = liveGame(); place(looking.a, 0, -3, Math.PI); planted(looking.game, 1);
   light(looking.game, looking.a); advance(looking.game, 1.1);
   assert.ok(looking.a.hp < 100); assert.equal(looking.a.used.has('coolGuys'), false);
-  const early = liveGame(); place(early.a, 0, -3, 0); planted(early.game, 6.5);
-  light(early.game, early.a); advance(early.game, 6.6);
+  const early = liveGame(); place(early.a, 0, -3, 0); planted(early.game, 10.5);
+  light(early.game, early.a); advance(early.game, 10.6);
   assert.ok(early.a.hp < 100);
 });
 
 const KEG = { min: [0.7, 0, -0.3], max: [1.3, 0.9, 0.3], color: '#884422', kind: 'keg' };
 const withKeg = () => onMap({ boxes: [...TEST_MAP.boxes, KEG] });
-
-test('lighting up by a keg sets it off after 3 s', () => {
-  const { game, a, c } = withKeg(); place(c, 1, 1.5);
-  light(game, a);
-  assert.deepEqual(popups(game, a), ['noSmoking']);
-  assert.ok(game.events.some(e => e.type === 'hiss'));
-  light(game, c);                                                          // already hissing: not used up
-  assert.equal(c.used.has('noSmoking'), false);
-  advance(game, 2.9); assert.equal(game.blownKegs.has(0), false);
-  advance(game, 0.2); assert.equal(game.blownKegs.has(0), true);
-  assert.ok(a.hp < 100);
-});
 
 test('a hissing keg does not survive into the next round', () => {
   const { game, a, b, d } = withKeg(); light(game, a);
@@ -301,7 +238,7 @@ const atFeet = (stick, p) => Object.assign(stick, { x: p.x, y: 0.5, z: p.z });
 test('short fuse: earlier, wider, and it can hurt you', () => {
   const { game, a } = liveGame(); holdStick(a);
   light(game, a);
-  assert.deepEqual(popups(game, a), ['shortFuse']);
+  assert.deepEqual(popups(game, a), []);                                  // a rule now, not a combo
   game.tryFire(a);
   const [id, stick] = thrown(game);
   assert.ok(Math.abs(stick.explodeAt - game.time - 1.2) < 1e-6);
@@ -351,7 +288,7 @@ test('a cigarette for a horse does nothing else', () => {
   const { game, a, c } = withHorse(); c.alive = false;
   light(game, a);
   assert.deepEqual(popups(game, a), []);
-  assert.deepEqual([a.litUntil, a.smokes], [0, 0]);
+  assert.deepEqual([a.smokeUntil, a.habitN], [0, 0]);
 });
 
 test('the browser predicts the faster horse', () => {

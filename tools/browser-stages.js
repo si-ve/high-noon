@@ -1,5 +1,6 @@
 // Stages appended after "join". Each is [name, async fn]; ctx comes from browser-check.js.
 import { lanUrls } from '../server/index.js';
+import { windOf } from '../server/blaze.js';
 import { WEAPONS } from '../shared/weapons.js';
 export function stages(ctx) {
   const { A, B, until, st, sleep, check, OUT, admin } = ctx;
@@ -295,6 +296,7 @@ export function stages(ctx) {
       await until(async () => (await look())?.roster >= 2, 20000, 'screen has the roster');
       await until(async () => (await look()).render.remotePlayers >= 2, 20000, 'screen draws the players');
       check((await look()).render.nameTags >= 2, 'the big screen names everyone');
+      { const wind = Math.round(windOf(ctx.game) * 100) / 100; await until(async () => (await look()).render.wind === wind, 3000, `the big screen's smoke drifts with the round's wind (${wind})`); }
       const [a, b] = await Promise.all([st(A), st(B)]);
       ctx.game.applyDamage(ctx.game.players.get(a.id), ctx.game.players.get(b.id), 999, true, 'revolver');
       await until(async () => (await look()).feed >= 1, 3000, 'kill on the big screen');

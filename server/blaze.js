@@ -122,7 +122,7 @@ export function tickBlaze(game) {
     const by = game.players.get(q.burnBy) ?? null;
     if (now >= q.nextBurnAt) {
       q.nextBurnAt = now + BURN_EVERY;
-      game.applyDamage(by && by.team !== q.team ? by : null, q, BURN_DAMAGE, false, 'fire', [q.x, q.y, q.z]);
+      if (fireOk(game)) game.applyDamage(by && by.team !== q.team ? by : null, q, BURN_DAMAGE, false, 'fire', [q.x, q.y, q.z]);
       if (!q.alive) continue;
     }
     if (now >= (b.dripAt.get(q.id) ?? 0) && woodNear(game, [q.x, q.y, q.z]) && !fireAt(game, [q.x, q.y, q.z], -0.5)) {

@@ -2,6 +2,7 @@
 import { BOT_SKILLS, DEFUSE_RANGE, EYE_HEIGHT, HABIT_PRICE, HORSE_SEAT, LASSO_RANGE, LIGHT_TIME, SMOKE_TIME, habitLevel } from '../shared/constants.js';
 import { yawToward } from '../shared/physics.js';
 import { rayWorld } from '../shared/raycast.js';
+import { predictThrow } from '../shared/throwing.js';
 import { LONG_GUNS, WEAPONS } from '../shared/weapons.js';
 import { plantSpot, sitesOf } from '../shared/sites.js';
 import { navFor } from './navmap.js';
@@ -230,13 +231,24 @@ function setTrap(game, p, cmd) {
 // The patch of fire this spot is in, if any.
 const fireAt = (game, x, z) => game.clouds.find(c => c.kind === 'fire' && Math.hypot(x - c.x, z - c.z) < c.r + 0.3);
 
+// A heading for a burning bottle that must go now: the first of a few (where it looks, then round about) whose fire lands
+// clear of the bot and everybody else; with none clear, the one that lands farthest from anybody.
+function clearThrow(game, p, yaw, pitch) {
+  const w = WEAPONS.firebottle, eye = game.eye(p), people = [...game.players.values()].filter(q => q.alive);
+  let best = yaw, room = -1;
+  for (const turn of [0, Math.PI, Math.PI / 2, -Math.PI / 2, Math.PI / 4, -Math.PI / 4, 3 * Math.PI / 4, -3 * Math.PI / 4]) {
+    const { end } = predictThrow(eye, yaw + turn, pitch, w, game.boxes);
+    const gap = Math.min(...people.map(q => Math.hypot(q.x - end[0], q.z - end[2])));
+    if (gap > w.radius + 0.5) return yaw + turn;
+    if (gap > room) { room = gap; best = yaw + turn; }
+  }
+  return best;
+}
 export function thinkBot(game, p, dt) {
   if (inDuel(game, p)) return botDuelInput(game, p);
   const cmd = think(game, p, dt);
-  if (p.alive && p.molotovUntil > 0 && p.molotovUntil - game.time < 1) {    // before it bursts in the hand: away with it, not into somebody close
-    const close = [...game.players.values()].find(q => q !== p && q.alive && flat(p, q) < BOTTLE_MIN && Math.abs(turnTo(cmd.yaw, yawToward(p.x, p.z, q.x, q.z))) < Math.PI / 3);
-    if (close) cmd.yaw = yawToward(close.x, close.z, p.x, p.z);
-    cmd.fire = true; cmd.pitch = Math.max(cmd.pitch, 0.3);
+  if (p.alive && p.molotovUntil > 0 && p.molotovUntil - game.time < 1) {    // before it bursts in the hand: away with it, where it hurts nobody
+    cmd.pitch = Math.max(cmd.pitch, 0.3); cmd.yaw = clearThrow(game, p, cmd.yaw, cmd.pitch); cmd.fire = true;
   }
   if (smoking(game, p) && !p.molotovUntil && !(smokerOf(p) === 'heavy' && p.brain.target !== null)) cmd.drink = false;
   return cmd;

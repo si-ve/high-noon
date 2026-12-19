@@ -351,16 +351,29 @@ test('a heavy smoker below its 60 drinks before anything else', () => {
   watch(game, 3);
   assert.equal(heavy.whiskey, 0, 'it drank');
 });
-test('a bot never throws its burning bottle into somebody 2 m ahead', () => {
-  const { game, human, bots: [heavy] } = withBots('heavy');
-  place(heavy, 0, 0); place(human, 0, -2); heavy.yaw = Math.atan2(-2, 0);
-  lightNow(game, heavy); heavy.whiskey = 1; assert.equal(drinkPressed(game, heavy), true);
-  let toward = null;          // how the bottle left the hand: its speed along the line to the man in front
-  watch(game, 3, () => {
-    place(human, 0, -2);
-    const d = [...game.dynamites.values()].find(o => o.kind === 'firebottle');
-    if (d && toward === null) { const dx = human.x - heavy.x, dz = human.z - heavy.z; toward = (d.vx * dx + d.vz * dz) / Math.hypot(dx, dz); }
-  });
-  assert.notEqual(toward, null, 'it threw the bottle'); assert.ok(toward < 0, `thrown away from him, not at him (${toward})`);
-  assert.ok(!(heavy.burnUntil > 0), 'and it did not burst in its hand');
+for (const walled of [false, true]) test(`a bot with a man 2 m ahead${walled ? ' and a wall right behind' : ''} gets its burning bottle away from both of them`, () => {
+  const wall = { min: [-6, 0, 0.6], max: [6, 3, 1.2], color: '#777777', kind: 'rock' };
+  const game = new Game({ config: { ...FAST, roundTime: 200, bombTime: 100 }, map: { ...TEST_MAP, boxes: [...TEST_MAP.boxes, ...hut, ...(walled ? [wall] : [])] }, rng: () => 0.5 });
+  const human = game.addPlayer('Hidden', 'outlaws').player, heavy = game.addBot('lawmen').player; heavy.brain.smoker = 'heavy';
+  game.startMatch(); advance(game, 0.2);
+  for (const yaw of [0, Math.atan2(-2, 0), 1]) {                 // whichever way it was turned when the bottle was lit
+    Object.assign(heavy, { yaw, burnUntil: 0 }); Object.assign(human, { burnUntil: 0 }); game.clouds.length = 0;
+    place(heavy, 0, 0); place(human, 0, -2);
+    lightNow(game, heavy); heavy.whiskey = 1; assert.equal(drinkPressed(game, heavy), true);
+    const near = q => fires(game).some(c => Math.hypot(c.x - q.x, c.z - q.z) <= c.r);
+    let hurt = null;
+    watch(game, 4, () => { place(human, 0, -2); if (heavy.molotovUntil > 0) place(heavy, 0, 0); hurt ??= near(heavy) || heavy.burnUntil > 0 ? 'the bot' : near(human) || human.burnUntil > 0 ? 'the man' : null; });
+    assert.equal(heavy.molotovUntil, 0, `yaw ${yaw}: the bottle has left the hand`);
+    assert.equal(hurt, null, `yaw ${yaw}: ${hurt} in the fire`);
+    heavy.smokeUntil = 0;
+  }
+});
+test('fire does not hurt in a showdown countdown either: not the man alight, not the man in a patch', () => {
+  const { game, a, b } = onDeck();
+  setAlight(game, a, null);
+  game.clouds.push({ id: 901, kind: 'fire', x: b.x, y: 0, z: b.z, r: 2, until: game.time + 30, nextBurnAt: game.time, owner: null, team: null });
+  armShowdownNow(game, a, b); const hp = [a.hp, b.hp];
+  advance(game, 1.5);
+  assert.ok(game.showdown.active && game.time < game.showdown.until, 'still counting down');
+  assert.deepEqual([a.hp, b.hp], hp);
 });

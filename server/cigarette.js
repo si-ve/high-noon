@@ -79,7 +79,10 @@ export function tickCigarettes(game) {
   }
 }
 // Somebody was hurt and lives (Game.applyDamage).
-export function hit(game, p, damage, attacker) {
+// Burning hurts every second; that neither drops a cigarette being lit nor knocks one out.
+export const TICKS = new Set(['fire', 'firebottle']);
+export function hit(game, p, damage, attacker, weaponId) {
+  if (TICKS.has(weaponId)) return;
   if (lighting(p)) { p.lightUntil = 0; return; }                // it drops before it is lit: no price, no habit
   if (!attacker || attacker === p || damage < KNOCK_AT) return;
   if (p.molotovUntil > 0) burstBottle(game, p, attacker);

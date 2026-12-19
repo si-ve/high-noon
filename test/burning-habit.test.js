@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { FAST, TEST_MAP, advance, liveGame, place } from './helpers.js';
 import { Game } from '../server/game.js';
-import { breath, drinkPressed, lightNow, throwPressed } from '../server/cigarette.js';
+import { breath, drinkPressed, lightNow, press, throwPressed } from '../server/cigarette.js';
 import { calmReady, price, restHabit, shake, steady, takeCalmShot } from '../server/habit.js';
 import { CAP, ember, ignite, setAlight } from '../server/blaze.js';
 import { HABIT_NAMES, habitLevel } from '../shared/constants.js';
@@ -324,4 +324,14 @@ test('a burning bottle held when the guns stop is corked again, not burst in the
 test('a keg next to somebody lighting up in buy time does not fuse', () => {
   const { game, a } = onDeck([KEG]); game.rounds.phase = 'freeze'; place(a, 6, 0);
   lit(game, a); assert.equal(game.kegFuses.length, 0, "no keg fuse"); assert.ok(!game.drainEvents().some(e => e.type === "hiss"));
+});
+
+test('a burn tick does not cancel lighting up; a real hit does', () => {
+  const { game, a, b } = onDeck();
+  press(game, a); assert.ok(a.lightUntil > 0, 'lighting');
+  game.applyDamage(null, a, 4, false, 'fire', [a.x, a.y, a.z]);
+  game.applyDamage(b, a, 4, false, 'firebottle', [a.x, a.y, a.z]);
+  assert.ok(a.lightUntil > 0, 'still lighting after burn ticks');
+  game.applyDamage(b, a, 30, false, 'revolver');
+  assert.equal(a.lightUntil, 0, 'a gunshot drops it');
 });

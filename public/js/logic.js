@@ -99,6 +99,13 @@ export function smokeLabel(me) {
   const cost = HABIT_PRICE[habitLevel(me?.habit ?? 0)];
   return me?.smoke > 0 ? '🚬↗' : cost > 0 ? `🚬−${cost}` : '🚬';
 }
+// How far smoke has drifted with the round's wind (radians, downwind along [cos, 0, sin] as fire jumps) after the share `f`
+// of its life, `strength` metres at the end: [dx, dz].
+export const windDrift = (angle, f, strength) => [Math.cos(angle) * strength * f, Math.sin(angle) * strength * f];
+// How bright the ember of your own cigarette is: 1 while it burns, a flicker between 2.2 and 3 once the Dead Calm shot is ready.
+export const emberGlow = (flare, t) => (flare ? 2.6 + 0.4 * Math.sin(t * 18) : 1);
+// One voice per gunfighter: Christoph a little lower or higher by player number (playback rate), the same every time.
+export const voicePitch = id => [1, 0.94, 1.06][((id % 3) + 3) % 3];
 // How much the view sways: whiskey, or the shaking hand of a smoker without a cigarette.
 export function swayOf(me) {
   const shake = me?.smoke > 0 ? 1 : HABIT_SHAKE[habitLevel(me?.habit ?? 0)];

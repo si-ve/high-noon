@@ -355,7 +355,7 @@ export class Game {
     if (target.brain && attacker) target.brain.attacker = attacker.id;       // a bot turns on whoever hit it
     if (attacker && attacker !== target) { target.lastHitBy = attacker.id; target.lastHitAt = this.time; }      // (who gets a deadly cigarette's kill)
     this.events.push({ type: 'hit', attacker: attacker?.id ?? null, target: target.id, damage, headshot, from });
-    if (target.hp > 0) { cigaretteHit(this, target, damage, attacker); return; }
+    if (target.hp > 0) { cigaretteHit(this, target, damage, attacker, weaponId); return; }
     died(this, target);                                                      // a cigarette or a burning bottle falls where they fall
     dropIfCarrier(this, target); dropGun(this, target);
     duelDeath(this, target);

@@ -61,7 +61,7 @@ test('reconnect: tries again with growing pauses, comes back once, and stops for
   });
   await Promise.all([r.start(), r.start()]);          // a second call while trying does nothing
   assert.deepEqual(log, ['lost', 'back 7']);
-  assert.deepEqual(waits, [500, 1000, 2000, 4000], 'the pauses grow and are capped');
+  assert.deepEqual(waits, [300, 600, 1200, 1500], 'the pauses are short, grow and are capped');
   assert.equal(r.tries, null);
   const kicked = createReconnect({ connect: async () => { throw Object.assign(new Error('The host sent you away'), { reason: 'kicked' }); }, onLost() {}, onBack() { log.push('wrong'); }, onGiveUp: t => log.push(t), finalText: 'final', wait: async () => {} });
   await kicked.start();
@@ -69,4 +69,117 @@ test('reconnect: tries again with growing pauses, comes back once, and stops for
   const hopeless = createReconnect({ connect: async () => { throw new Error('down'); }, onLost() {}, onBack() {}, onGiveUp: t => log.push(t), finalText: 'final', maxTries: 3, wait: async () => {} });
   await hopeless.start();
   assert.equal(log.at(-1), 'final'); assert.equal(hopeless.tries, Infinity);
+});
+
+test('reconnect: after giving up, retry() starts again, but never after a kick', async () => {
+  const { createReconnect } = await import('../public/js/reconnect.js');
+  let up = false; const log = [];
+  const r = createReconnect({ connect: async () => { if (!up) throw new Error('down'); return { id: 9 }; }, onLost: () => log.push('lost'), onBack: c => log.push('back ' + c.id), onGiveUp: t => log.push(t), finalText: 'final', maxTries: 2, wait: async () => {} });
+  await r.start();
+  assert.equal(r.tries, Infinity);
+  up = true;
+  assert.equal(await r.retry(), true);
+  assert.deepEqual(log, ['lost', 'final', 'lost', 'back 9']); assert.equal(r.tries, null);
+  assert.equal(await r.retry(), false, 'nothing to retry while connected');
+  const kicked = createReconnect({ connect: async () => { throw Object.assign(new Error('sent away'), { reason: 'kicked' }); }, onLost() {}, onBack() {}, onGiveUp() {}, finalText: 'final', wait: async () => {} });
+  await kicked.start();
+  assert.equal(await kicked.retry(), false);
+  const sentAway = createReconnect({ connect: async () => ({}), onLost() {}, onBack() {}, onGiveUp() {}, finalText: 'final', wait: async () => {} });
+  sentAway.giveUp('The host sent you away', { final: true });
+  assert.equal(await sentAway.retry(), false);
+});
+
+test('reconnect: a nudge ends the pause at once, so a phone that just woke up does not sit out the wait', async () => {
+  const { createReconnect } = await import('../public/js/reconnect.js');
+  const log = [];
+  const r = createReconnect({ connect: async () => ({ id: 5 }), onLost: () => log.push('lost'), onBack: c => log.push('back ' + c.id), onGiveUp: t => log.push(t), finalText: 'final', wait: () => new Promise(() => {}) });
+  const run = r.start();
+  assert.equal(await r.nudge(), true);
+  await run;
+  assert.deepEqual(log, ['lost', 'back 5']);
+  assert.equal(await r.nudge(), false, 'nothing to nudge while connected');
+});
+
+test('reconnect: a nudge stops a try that hangs and starts the next one, without counting it', async () => {
+  const { createReconnect } = await import('../public/js/reconnect.js');
+  let t = 0, calls = 0; const log = [];
+  const r = createReconnect({
+    connect: ({ signal }) => (++calls === 1
+      ? new Promise((_, reject) => signal.addEventListener('abort', () => reject(Object.assign(new Error('stopped'), { reason: 'aborted' }))))
+      : Promise.resolve({ id: 6 })),
+    onLost() {}, onBack: c => log.push('back ' + c.id), onGiveUp: x => log.push(x), finalText: 'final', maxTries: 1, now: () => t, wait: async () => {},
+  });
+  const run = r.start();
+  await new Promise(r => setImmediate(r));
+  t = 5000;                                              // the try has been hanging for 5 s
+  await r.nudge();
+  await run;
+  assert.equal(calls, 2); assert.deepEqual(log, ['back 6'], 'the stopped try used up none of the one try allowed');
+});
+
+test('reconnect: wake-up events arrive together, and only the first may stop a try that has just begun', async () => {
+  const { createReconnect } = await import('../public/js/reconnect.js');
+  let signal0 = null, release;
+  const r = createReconnect({ connect: ({ signal }) => { signal0 = signal; return new Promise(res => { release = res; }); }, onLost() {}, onBack() {}, onGiveUp() {}, finalText: 'final', now: () => 100, wait: async () => {} });
+  const run = r.start();
+  await new Promise(r => setImmediate(r));
+  await r.nudge(); await r.nudge(); await r.nudge();
+  assert.equal(signal0.aborted, false, 'a try that began a moment ago is left to finish');
+  release({ id: 1 }); await run;
+});
+
+test('reconnect: a nudge after giving up tries again', async () => {
+  const { createReconnect } = await import('../public/js/reconnect.js');
+  let up = false; const log = [];
+  const r = createReconnect({ connect: async () => { if (!up) throw new Error('down'); return { id: 3 }; }, onLost() {}, onBack: c => log.push('back ' + c.id), onGiveUp: t => log.push(t), finalText: 'final', maxTries: 2, wait: async () => {} });
+  await r.start(); up = true;
+  assert.equal(await r.nudge(), true);
+  assert.deepEqual(log, ['final', 'back 3']);
+});
+
+test('reconnect: a page that was too busy to run its own timer is not judged dead', async () => {
+  const { stalled } = await import('../public/js/reconnect.js');
+  assert.equal(stalled({ now: 10000, lastMessageAt: 0, graceUntil: 0, hidden: false, lastCheckAt: 9000 }), true, 'the check ran on time: judged');
+  assert.equal(stalled({ now: 10000, lastMessageAt: 0, graceUntil: 0, hidden: false, lastCheckAt: 6000 }), false, 'the check itself was 4 s late: the messages are still queued');
+});
+
+test('reconnect: a connection that went silent counts as dead, but not while hidden or just back', async () => {
+  const { stalled, STALL_MS } = await import('../public/js/reconnect.js');
+  assert.equal(stalled({ now: 10000, lastMessageAt: 10000 - STALL_MS - 1, graceUntil: 0, hidden: false }), true);
+  assert.equal(stalled({ now: 10000, lastMessageAt: 10000 - STALL_MS + 500, graceUntil: 0, hidden: false }), false);
+  assert.equal(stalled({ now: 10000, lastMessageAt: 0, graceUntil: 0, hidden: true }), false, 'a hidden tab is not judged');
+  assert.equal(stalled({ now: 10000, lastMessageAt: 0, graceUntil: 10500, hidden: false }), false, 'a tab that just came back gets a moment');
+});
+
+test('the smoker\'s sayings: all of them before any comes again, never twice in a row, and only ones that can play', async () => {
+  const { createBag } = await import('../public/js/audio.js');
+  const names = ['a', 'b', 'c', 'd'], bag = createBag(names);
+  const got = Array.from({ length: 40 }, () => bag.next());
+  for (let i = 0; i < 40; i += 4) assert.deepEqual([...got.slice(i, i + 4)].sort(), names, 'each round has every one once: ' + got.slice(i, i + 4));
+  for (let i = 1; i < 40; i++) assert.notEqual(got[i], got[i - 1], 'twice in a row at ' + i);
+  const loading = createBag(names);
+  assert.equal(loading.next(n => n === 'c'), 'c'); assert.equal(loading.next(() => false), null);
+});
+
+test('smoke drifts downwind, the way fire jumps (server/blaze.js spotFor moves along [cos w, 0, sin w])', async () => {
+  const { windDrift } = await import('../public/js/logic.js');
+  for (const w of [0, Math.PI / 2, 2.4, -1]) {
+    const [dx, dz] = windDrift(w, 1, 1);
+    assert.ok(Math.abs(dx - Math.cos(w)) < 1e-9 && Math.abs(dz - Math.sin(w)) < 1e-9, `wind ${w}`);
+  }
+  assert.deepEqual(windDrift(1.3, 0, 2), [0, 0], 'a puff just born has not moved');
+  const [x, z] = windDrift(0.4, 0.5, 2); assert.ok(Math.abs(Math.hypot(x, z) - 1) < 1e-9, 'half-way with strength 2 is 1 m');
+});
+
+test('the ember of your own cigarette: steady while it burns, flaring when the Dead Calm shot is ready', async () => {
+  const { emberGlow } = await import('../public/js/logic.js');
+  assert.equal(emberGlow(false, 3), 1);
+  for (const t of [0, 0.1, 0.37, 0.7, 2]) { const g = emberGlow(true, t); assert.ok(g >= 2.2 && g <= 3, `t ${t}: ${g}`); }
+  assert.notEqual(emberGlow(true, 0), emberGlow(true, 0.05), 'it flickers');
+});
+
+test('each smoker keeps his own pitch of Christoph, so you can tell who lit up', async () => {
+  const { voicePitch } = await import('../public/js/logic.js');
+  assert.equal(voicePitch(7), voicePitch(7));
+  assert.deepEqual([3, 4, 5].map(voicePitch), [1, 0.94, 1.06]);
 });

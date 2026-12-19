@@ -1,4 +1,6 @@
 import { test, after } from 'node:test'; import assert from 'node:assert/strict';
+import { DYING, DYING_SAYINGS, SAYINGS, SIGHS } from '../public/js/audio.js';
+import fs from 'node:fs';
 import WebSocket from 'ws';
 import { startServer, lanUrls } from '../server/index.js';
 import http from 'node:http';
@@ -89,6 +91,10 @@ test('static: the painted art is served as images and cannot be escaped from', a
 test('static: music is served as audio', async () => {
   const r = await fetch(base + '/music/cowboys.mp3'); assert.equal(r.status, 200); assert.equal(r.headers.get('content-type'), 'audio/mpeg');
   assert.equal((await fetch(base + '/music/..%2f..%2fpackage.json')).status, 404);
+  const lines = f => fs.readFileSync(new URL(`../tools/${f}`, import.meta.url), 'utf8').split('\n').filter(l => l.trim() && !l.startsWith('#'));
+  assert.equal(lines('smoke-sayings.txt').length, SAYINGS, 'every saying in tools/smoke-sayings.txt is played, and no more');
+  assert.equal(lines('smoke-sayings-dying.txt').length, DYING_SAYINGS, 'every one in tools/smoke-sayings-dying.txt too');
+  for (const name of ['smoke-line', 'smoke-horse', ...SIGHS, ...DYING]) { const c = await fetch(base + `/sounds/${name}.mp3`); assert.equal(c.status, 200, name); assert.equal(c.headers.get('content-type'), 'audio/mpeg'); }   // the smoker's voice
 });
 test('snapshots travel compressed and in the short wire format', async () => {
   const c = await client(); c.ws.send(JSON.stringify({ t: 'join', name: 'Wire' })); await waitFor(() => c.of('snap').length > 3, { what: 'a few snapshots' });

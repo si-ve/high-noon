@@ -6,6 +6,7 @@
 // Patches are the fire clouds of server/hazards.js (kind 'fire'); each remembers who started it, and so does every patch that
 // spreads from it. At most 24 burn at once. Nothing catches in buy time.
 import { PHASE_RULES } from '../shared/constants.js';
+import { holdFire } from './showdown.js';
 import { burns } from '../shared/materials.js';
 import { inWater } from '../shared/physics.js';
 import { rayWorld } from '../shared/raycast.js';
@@ -39,13 +40,15 @@ export function resetBlaze(game) {
   b.turnAt = game.rng() < WIND_TURN_ODDS ? game.time + 20 + game.rng() * 70 : Infinity;
 }
 export const windOf = game => blaze(game).wind;
+// Fire starts, spreads, bursts and hurts only while guns may fire: not in buy time, not in a showdown's countdown.
+export const fireOk = game => PHASE_RULES[game.phase].fire && !holdFire(game);
 // How much likelier a jump in direction `angle` is: 2 downwind, 1 across, 0 upwind.
 export const windFactor = (game, angle) => Math.max(0, 1 + Math.cos(angle - blaze(game).wind));
 
 // Fire at `pos` (any height: it settles on the floor). A spot on wood that has not burnt yet gets a patch that grows and
 // spreads; elsewhere only a bottle burns (as before: its own radius and time). Returns the patch, or null.
 export function ignite(game, pos, by, radius = SMALL, bottle = null) {
-  if (!PHASE_RULES[game.phase].fire || fires(game).length >= CAP) return null;
+  if (!fireOk(game) || fires(game).length >= CAP) return null;
   const at = [pos[0], floorUnder(pos[0], pos[1] + 0.3, pos[2], game.boxes), pos[2]];
   if (wet(game, at) || smothered(game, at)) return null;
   const b = blaze(game), key = cell(at[0], at[2]), onWood = woodNear(game, at) && !b.charred.has(key);
@@ -86,9 +89,9 @@ const putOut = (game, q) => { q.burnUntil = 0; game.events.push({ type: 'steam',
 export function ember(game, pos, by) {
   const at = [pos[0], floorUnder(pos[0], pos[1] + 0.3, pos[2], game.boxes), pos[2]];
   const i = kegBoxes(game.map).findIndex((k, n) => !game.blownKegs.has(n) && flatTo(k, at[0], at[2]) <= 1 && Math.abs(k.min[1] - at[1]) < 1.5);
-  if (i >= 0 && PHASE_RULES[game.phase].fire) { fuseKeg(game, i, by); return; }
+  if (i >= 0 && fireOk(game)) { fuseKeg(game, i, by); return; }
   const tipsy = [...game.players.values()].find(q => q.alive && q.tipsyUntil > game.time && Math.hypot(q.x - at[0], q.z - at[2]) <= 1 && Math.abs(q.y - at[1]) < 1.5);
-  if (tipsy && PHASE_RULES[game.phase].fire) { setAlight(game, tipsy, by); return; }
+  if (tipsy && fireOk(game)) { setAlight(game, tipsy, by); return; }
   if (!ignite(game, at, by)) game.events.push({ type: 'fizzle', pos: at });
 }
 
@@ -102,7 +105,7 @@ export function tickBlaze(game) {
   const kegs = kegBoxes(game.map);
   for (const c of fires(game)) {
     if (c.wood && c.r < c.grow) c.r = Math.min(c.grow, c.r0 + (c.grow - c.r0) * (now - c.born) / GROW_TIME);
-    kegs.forEach((k, i) => { if (flatTo(k, c.x, c.z) <= c.r + 0.5 && Math.abs(k.min[1] - c.y) < 2 && PHASE_RULES[game.phase].fire) fuseKeg(game, i, game.players.get(c.owner) ?? null); });
+    kegs.forEach((k, i) => { if (flatTo(k, c.x, c.z) <= c.r + 0.5 && Math.abs(k.min[1] - c.y) < 2 && fireOk(game)) fuseKeg(game, i, game.players.get(c.owner) ?? null); });
   }
   for (const c of fires(game)) {
     if (!c.wood || now < c.nextSpread) continue;
@@ -119,7 +122,7 @@ export function tickBlaze(game) {
     const by = game.players.get(q.burnBy) ?? null;
     if (now >= q.nextBurnAt) {
       q.nextBurnAt = now + BURN_EVERY;
-      game.applyDamage(by && by.team !== q.team ? by : null, q, BURN_DAMAGE, false, 'fire', [q.x, q.y, q.z]);
+      if (fireOk(game)) game.applyDamage(by && by.team !== q.team ? by : null, q, BURN_DAMAGE, false, 'fire', [q.x, q.y, q.z]);
       if (!q.alive) continue;
     }
     if (now >= (b.dripAt.get(q.id) ?? 0) && woodNear(game, [q.x, q.y, q.z]) && !fireAt(game, [q.x, q.y, q.z], -0.5)) {

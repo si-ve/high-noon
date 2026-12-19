@@ -1,4 +1,5 @@
-// Sound effects are synthesized with WebAudio – no effect files. Every method is a safe no-op if audio is unavailable.
+// Sound effects are synthesized with WebAudio – no effect files, except the smoker's voice (sounds/smoke-*.mp3): a browser's own
+// voice is not allowed to speak on a phone unless a tap started it, so the line is recorded. Every method is a safe no-op if audio is unavailable.
 // A gunshot is layered: crack (sharp attack) + driven noise body + low thump + canyon echoes.
 export const SHOTS = {
   revolver: { gain: 0.9, crack: 4200, body: { dur: 0.2, f0: 2600, f1: 380 }, thump: { f0: 190, f1: 48, dur: 0.2 }, echo: 0.22 },
@@ -12,6 +13,29 @@ export const SHOTS = {
   evans: { gain: 0.75, crack: 4800, body: { dur: 0.15, f0: 3100, f1: 400 }, thump: { f0: 175, f1: 55, dur: 0.13 }, echo: 0.16 },
   buffalo: { gain: 1.5, crack: 3800, body: { dur: 0.6, f0: 2600, f1: 120 }, thump: { f0: 105, f1: 24, dur: 0.6 }, echo: 0.55 },
 };
+// What the smoker says after the first long drag: the lines of tools/smoke-sayings.txt, recorded by tools/smoke-voice.py.
+// Lighting up below 25 health he talks about dying instead: tools/smoke-sayings-dying.txt.
+export const SAYINGS = 55, DYING_SAYINGS = 10;
+export const SIGHS = Array.from({ length: SAYINGS }, (_, i) => `smoke-ahh-${i + 1}`);
+export const DYING = Array.from({ length: DYING_SAYINGS }, (_, i) => `smoke-dying-${i + 1}`);
+
+// Hands out names in a shuffled order, all of them before any comes again, and never the same one twice in a row.
+// next(usable) skips names that cannot be played yet; null when none can.
+export function createBag(names, rng = Math.random) {
+  let bag = [], last = null;
+  return {
+    next(usable = () => true) {
+      if (!bag.length) {
+        bag = names.filter(n => n !== last);
+        for (let i = bag.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [bag[i], bag[j]] = [bag[j], bag[i]]; }
+        if (last !== null) bag.push(last);
+      }
+      const i = bag.findIndex(usable); if (i < 0) return null;
+      last = bag.splice(i, 1)[0];
+      return last;
+    },
+  };
+}
 const attenuate = d => 1 / (1 + Math.max(0, d) / 15);
 // A little saloon rag: bass note, chord, bass note, chord, with a melody on top.
 const RAG = [[131, 659], [330, 392, 523], [98, 587], [294, 392, 494], [131, 523], [330, 392, 440], [98, 392], [294, 349, 494],
@@ -20,6 +44,41 @@ const RAG = [[131, 659], [330, 392, 523], [98, 587], [294, 392, 494], [131, 523]
 export function createAudio() {
   let ambient = { piano: null, horses: [] }, town = false, ctx = null, master = null, noise = null, drive = null, volume = 0.8, wind = null, beat = 0, beatIn = 0, gustIn = 0, neighIn = 10;
   let muffle = null, comp = null, heartIn = 0, announcer = true, said = '';
+  const clips = {};                                       // name -> AudioBuffer, once loaded
+  const sayings = createBag(SIGHS), dying = createBag(DYING);
+  function loadClips() {
+    for (const name of ['smoke-line', 'smoke-horse', ...SIGHS, ...DYING]) {
+      if (clips[name] !== undefined) continue;
+      clips[name] = null;
+      fetch(`sounds/${name}.mp3`).then(r => r.arrayBuffer()).then(b => ctx.decodeAudioData(b)).then(buf => { clips[name] = buf; }).catch(() => { clips[name] = undefined; });
+    }
+  }
+  // A recorded clip, `delay` seconds from now; how long it lasts, or 0 when it is not loaded (yet).
+  function clip(name, { delay = 0, gain = 1, out = master, rate = 1 } = {}) {
+    const buf = clips[name]; if (!buf) return 0;
+    const src = ctx.createBufferSource(); src.buffer = buf; src.playbackRate.value = rate;     // rate: a voice a little higher or lower
+    const g = ctx.createGain(); g.gain.value = gain; src.connect(g); g.connect(out); src.start(ctx.currentTime + delay);
+    return buf.duration / rate;
+  }
+  // A breath: noise that swells and fades through a sweeping filter. In through the cigarette is brighter, out is duller.
+  function breath({ dur, f0, f1, gain, delay = 0, attack = 0.35, q = 0.9, out = master }) {
+    const t = ctx.currentTime + delay, src = ctx.createBufferSource(); src.buffer = noise; src.loop = true;
+    const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = q;
+    f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + dur);
+    const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(gain, t + dur * attack); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    src.connect(f); f.connect(g); g.connect(out); src.start(t, Math.random(), dur + 0.05);
+  }
+  // A drag on the cigarette: the ember crackles while the smoke goes in, then it comes out slow.
+  function drag({ delay = 0, v = 1, out = master, deep = false }) {
+    const inDur = deep ? 1.3 : 0.8, outDur = deep ? 2 : 1.3;
+    breath({ dur: inDur, f0: 900, f1: 1700, gain: 0.32 * v, delay, attack: 0.6, out });
+    for (let i = 0; i < (deep ? 9 : 5); i++)
+      burst({ dur: 0.012 + Math.random() * 0.02, type: 'highpass', f0: 3500 + Math.random() * 2500, gain: (0.15 + Math.random() * 0.2) * v, delay: delay + 0.1 + Math.random() * (inDur - 0.2), out });
+    const exhale = delay + inDur + (deep ? 0.45 : 0.25);
+    breath({ dur: outDur, f0: 1300, f1: 260, gain: 0.4 * v, delay: exhale, attack: 0.15, q: 0.6, out });
+    return exhale;
+  }
 
   function unlock() {
     try {
@@ -35,6 +94,7 @@ export function createAudio() {
         const curve = new Float32Array(1024); for (let i = 0; i < 1024; i++) { const x = i / 512 - 1; curve[i] = Math.tanh(x * 3.2); }
         drive.curve = curve; drive.connect(master);
       }
+      loadClips();
       if (ctx.state !== 'running') ctx.resume();     // an iPhone also says 'interrupted'
     } catch { ctx = null; }
   }
@@ -148,16 +208,34 @@ export function createAudio() {
         speech.cancel(); speech.speak(u);
       } catch { /* no voice on this machine */ }
     },
-    // Lighting up: the match, then the smoker's line in the browser's German voice.
-    smoke(text) {
+    // Pressing Z: the match is struck and catches.
+    match: safe((distance = 0, place) => {
+      const v = attenuate(distance), out = from(place);
+      burst({ dur: 0.06, type: 'bandpass', f0: 3200, q: 2, gain: 0.5 * v, out });
+      burst({ dur: 0.35, f0: 1800, f1: 500, gain: 0.18 * v, delay: 0.07, out });
+    }),
+    // It is lit: the smoker's line, a deep drag, and the long satisfied breath out. `horse`: the horse has this one; `low`: the
+    // smoker is nearly dead, and says something about that; `pitch`: his own voice (voicePitch), the line and the saying alike.
+    smoke(text, { horse = false, low = false, distance = 0, place, pitch = 1 } = {}) {
       said = text;
-      safe(() => { burst({ dur: 0.06, type: 'bandpass', f0: 3200, q: 2, gain: 0.5 }); burst({ dur: 0.35, f0: 1800, f1: 500, gain: 0.18, delay: 0.07 }); })();
-      try {
-        const speech = window.speechSynthesis; if (!speech || volume <= 0) return;
+      if (ready()) try {
+        const v = attenuate(distance), out = from(place);
+        const spoken = clip(horse ? 'smoke-horse' : 'smoke-line', { gain: 1.3 * v, out, rate: pitch });
+        if (spoken) {
+          const exhale = drag({ delay: spoken + 0.05, v, out, deep: true });
+          const said = horse ? null : (low ? dying : sayings).next(n => clips[n]);
+          if (said) clip(said, { delay: exhale + 0.1, gain: 1.1 * v, out, rate: pitch });
+          return;
+        }
+      } catch { /* never let audio break the game */ }
+      try {                                                   // the clip has not loaded: the browser's voice, where it may speak
+        const speech = window.speechSynthesis; if (!speech || volume <= 0 || distance > 0) return;
         const u = new SpeechSynthesisUtterance(text); u.lang = 'de-DE'; u.rate = 0.85; u.pitch = 0.5; u.volume = Math.min(1, volume);
         speech.cancel(); speech.speak(u);
       } catch { /* no voice on this machine */ }
     },
+    // Another drag while it burns, quieter.
+    drag: safe((distance = 0, place) => { drag({ v: 0.6 * attenuate(distance), out: from(place) }); }),
     setAnnouncer(on) { announcer = on; },
     get said() { return said; },
     hit: safe(headshot => {

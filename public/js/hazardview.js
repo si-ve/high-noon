@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { createBillboards } from './billboards.js';
 import { TEAM_LOOK } from './cowboy.js';
+import { windDrift } from './logic.js';
 
 const DOTS = 90, FADE_IN = 0.6, FADE_OUT = 1;
 const LANDING = '#a3281c', AIRBURST = '#d9972b';      // the helper's ring: wanted-poster red, or brass gold when the throw goes off in the air
@@ -48,7 +49,7 @@ export function createHazardView(scene) {
   // Flames are solid so that they show in bright daylight, with a glow laid over them.
   const smoke = createBillboards(SMOKE_PUFFS * 10), flames = createBillboards(FIRE_FLAMES * 16), glow = createBillboards(FIRE_FLAMES * 16, { additive: true });     // fire spreads on wood: up to 16 patches in full
   smoke.mesh.renderOrder = 6; flames.mesh.renderOrder = 7; glow.mesh.renderOrder = 8; scene.add(smoke.mesh, flames.mesh, glow.mesh);
-  let clock = 0;
+  let clock = 0, wind = 0;
 
   const dots = new THREE.InstancedMesh(new THREE.SphereGeometry(0.035, 8, 6), new THREE.MeshBasicMaterial({ color: LANDING, transparent: true, opacity: 0.95, depthWrite: false, toneMapped: false }), DOTS);
   dots.count = 0; dots.frustumCulled = false; scene.add(dots);
@@ -95,14 +96,18 @@ export function createHazardView(scene) {
       const s = c.gone === null ? Math.max(0.35, strength(c)) : strength(c), age = clock - c.born;
       if (c.kind === 'smoke') {
         const swell = Math.min(1, 0.55 + age * 0.9);
-        c.parts.forEach((p, i) => smoke.push(c.x + p.x * swell + Math.sin(clock * 0.5 + p.phase) * 0.25, c.y + p.y * swell + Math.sin(clock * 0.7 + p.phase * 2) * 0.12, c.z + p.z * swell + Math.cos(clock * 0.4 + p.phase) * 0.25,
-          (1.1 + p.size * 0.7) * swell, SMOKE_COLORS[i % 3], 0.95 * s));
+        c.parts.forEach((p, i) => {
+          const [wx, wz] = windDrift(wind, p.y / 2.85, 0.9);       // the top of the cloud leans downwind
+          smoke.push(c.x + p.x * swell + wx + Math.sin(clock * 0.5 + p.phase) * 0.25, c.y + p.y * swell + Math.sin(clock * 0.7 + p.phase * 2) * 0.12, c.z + p.z * swell + wz + Math.cos(clock * 0.4 + p.phase) * 0.25,
+            (1.1 + p.size * 0.7) * swell, SMOKE_COLORS[i % 3], 0.95 * s);
+        });
       } else {
         const k = c.r / c.r0; if (c.scorch) c.scorch.scale.set(k, 1, k);
         c.parts.forEach((p, i) => {
           const rise = (p.y + clock * (p.soot ? 0.35 : 1.1)) % 1;
-          if (p.soot) { smoke.push(c.x + p.x * k, c.y + 1.4 + rise * 2.2, c.z + p.z * k, 0.35 + rise * 0.6, SOOT, 0.4 * (1 - rise) * s); return; }
-          const x = c.x + p.x * k + Math.sin(clock * 7 + p.phase) * 0.08, y = c.y + 0.25 + rise * (0.8 + p.size * 0.7), z = c.z + p.z * k, size = (0.75 - rise * 0.45) * (0.8 + p.size * 0.5);
+          if (p.soot) { const [wx, wz] = windDrift(wind, rise, 1.6); smoke.push(c.x + p.x * k + wx, c.y + 1.4 + rise * 2.2, c.z + p.z * k + wz, 0.35 + rise * 0.6, SOOT, 0.4 * (1 - rise) * s); return; }
+          const [wx, wz] = windDrift(wind, rise, 0.35);             // flames lean a little, the soot above them a lot
+          const x = c.x + p.x * k + wx + Math.sin(clock * 7 + p.phase) * 0.08, y = c.y + 0.25 + rise * (0.8 + p.size * 0.7), z = c.z + p.z * k + wz, size = (0.75 - rise * 0.45) * (0.8 + p.size * 0.5);
           flames.push(x, y, z, size, FLAME_COLORS[i % 4], (1 - rise * 0.6) * s);
           glow.push(x, y - 0.1, z, size * 0.6, FLAME_COLORS[3], 0.6 * (1 - rise) * s);
         });
@@ -139,5 +144,6 @@ export function createHazardView(scene) {
   }
   function clear() { syncThrown([]); syncTraps([]); for (const [id, c] of clouds) remove(id, c); for (const cloud of [smoke, flames, glow]) { cloud.begin(); cloud.end(); } }
   const stats = () => ({ thrown: thrown.size, traps: traps.size, smoke: smoke.count, flames: flames.count, dots: dots.count, ring: ring.visible ? ring.scale.x : 0 });
-  return { syncThrown, syncTraps, syncClouds, update, smokeAt, setPreview, clear, stats };
+  const setWind = angle => { wind = angle; };
+  return { syncThrown, syncTraps, syncClouds, update, smokeAt, setPreview, setWind, clear, stats };
 }

@@ -78,3 +78,12 @@ test('a running 16-player snapshot stays under 1.2 KB', () => {
   for (let i = 0; i < 30; i++) { step(); largest = Math.max(largest, Buffer.byteLength(JSON.stringify(encode({ ...game.snapshotFor(id), ev: [] })))); }
   assert.ok(largest <= 1200, `${largest} bytes`);
 });
+
+test('a smoker and a burning man arrive as such: the cigarette in the mouth and the flames are seen by everybody', () => {
+  const { game, players: [a, b] } = fullGame();
+  a.smokeUntil = game.time + 5; b.burnUntil = game.time + 5;
+  const out = createDecoder()(createEncoder()(game.publicSnapshot(a.id)));
+  const pa = out.players.find(p => p.id === a.id), pb = out.players.find(p => p.id === b.id);
+  assert.equal(pa.smoking, true); assert.equal(pb.burning, true);
+  assert.ok(!pb.smoking && !pa.burning);
+});

@@ -335,3 +335,32 @@ test('a burn tick does not cancel lighting up; a real hit does', () => {
   game.applyDamage(b, a, 30, false, 'revolver');
   assert.equal(a.lightUntil, 0, 'a gunshot drops it');
 });
+
+test('a heavy smoker keeps 60 health: no cigarette whose price would take it below', () => {
+  const { game, bots: [heavy] } = withBots('heavy');
+  Object.assign(heavy, { habitN: 6, hp: 65 }); let lit65 = false;
+  watch(game, 3, () => { lit65 ||= heavy.lightUntil > 0 || heavy.smokeUntil > game.time; });
+  assert.equal(lit65, false, 'at 65 a 10-health cigarette would leave 55');
+  heavy.hp = 80; let lit80 = false;
+  watch(game, 3, () => { lit80 ||= heavy.lightUntil > 0 || heavy.smokeUntil > game.time; });
+  assert.equal(lit80, true, 'at 80 it lights up');
+});
+test('a heavy smoker below its 60 drinks before anything else', () => {
+  const { game, bots: [heavy] } = withBots('heavy');
+  Object.assign(heavy, { habitN: 6, hp: 58, whiskey: 1 });
+  watch(game, 3);
+  assert.equal(heavy.whiskey, 0, 'it drank');
+});
+test('a bot never throws its burning bottle into somebody 2 m ahead', () => {
+  const { game, human, bots: [heavy] } = withBots('heavy');
+  place(heavy, 0, 0); place(human, 0, -2); heavy.yaw = Math.atan2(-2, 0);
+  lightNow(game, heavy); heavy.whiskey = 1; assert.equal(drinkPressed(game, heavy), true);
+  let toward = null;          // how the bottle left the hand: its speed along the line to the man in front
+  watch(game, 3, () => {
+    place(human, 0, -2);
+    const d = [...game.dynamites.values()].find(o => o.kind === 'firebottle');
+    if (d && toward === null) { const dx = human.x - heavy.x, dz = human.z - heavy.z; toward = (d.vx * dx + d.vz * dz) / Math.hypot(dx, dz); }
+  });
+  assert.notEqual(toward, null, 'it threw the bottle'); assert.ok(toward < 0, `thrown away from him, not at him (${toward})`);
+  assert.ok(!(heavy.burnUntil > 0), 'and it did not burst in its hand');
+});

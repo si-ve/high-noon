@@ -24,7 +24,7 @@ const seat = p => (p.riding ? HORSE_SEAT : 0);
 const lobPitch = d => 0.12 + d * 0.012;                                    // how much higher to throw to land at distance d
 
 // ---- how a bot smokes ----
-// Every other bot by name is a heavy smoker: lights the next one soon after the last, in buy time too, whenever it is not fighting and can pay the price with 10 health to spare, and
+// Every other bot by name is a heavy smoker: lights the next one soon after the last, in buy time too, whenever it is not fighting and keeps 60 health after the price (below that it drinks first), and
 // with whiskey on it fights with burning bottles. The others are defensive: only the free cigarettes, and a Smoke Pot for fire
 // close by or when badly hurt. No bot takes a drink while smoking (that would be a burning bottle).
 export function smokerOf(p) {
@@ -33,10 +33,12 @@ export function smokerOf(p) {
 }
 const smoking = (game, p) => p.smokeUntil > game.time;
 const HEAVY_PAUSE = [0.5, 1], DEFENSIVE_PAUSE = [6, 6], BOTTLE_RANGE = [6, 14], POT_FIRE = 7, POT_HURT = 40;
+// A heavy smoker stays in the fight: never below 60 health for a cigarette. A burning bottle goes at somebody 4-16 m off, never closer.
+export const HEAVY_FLOOR = 60, BOTTLE_MIN = 4, BOTTLE_MAX = 16;
 function lightUp(game, p) {
   const brain = p.brain, heavy = smokerOf(p) === 'heavy', cost = HABIT_PRICE[habitLevel(p.habitN ?? 0)];
   if (!(game.phase === 'live' || (heavy && game.phase === 'freeze')) || p.lightUntil > 0 || smoking(game, p) || p.drinkUntil > 0 || p.molotovUntil > 0 || game.time < (brain.smokeAt ?? 0)) return;
-  if (heavy ? p.hp <= cost + 10 : cost > 0) return;
+  if (heavy ? p.hp - cost < HEAVY_FLOOR : cost > 0) return;
   const [least, more] = heavy ? HEAVY_PAUSE : DEFENSIVE_PAUSE;
   brain.smokeAt = game.time + LIGHT_TIME + SMOKE_TIME + least + game.brainRandom() * more;
   game.smoke(p.id);
@@ -149,7 +151,7 @@ function aim(game, p, cmd, enemy, dt, busy) {
   cmd.pitch = Math.atan2(enemy.y + seat(enemy) + 1.15 - (p.y + seat(p) + EYE_HEIGHT), d) + brain.errPitch;
   if (WEAPONS[p.current]?.scope && WEAPONS[p.current].settle) cmd.aim = true;            // useless from the hip
   const w = WEAPONS[p.current], ready = game.time >= brain.reactAt && Math.abs(turn) < 0.12 && game.time >= brain.shotAt;
-  if (p.molotovUntil > 0) { if (ready) { cmd.pitch += lobPitch(d); cmd.fire = true; brain.shotAt = game.time + 1.2; } return; }     // away with the burning bottle
+  if (p.molotovUntil > 0) { if (ready && d >= BOTTLE_MIN && d <= BOTTLE_MAX) { cmd.pitch += lobPitch(d); cmd.fire = true; brain.shotAt = game.time + 1.2; } return; }     // away with the burning bottle
   if (smokerOf(p) === 'heavy' && smoking(game, p) && p.whiskey > 0 && !p.drinkUntil && d >= BOTTLE_RANGE[0] && d <= BOTTLE_RANGE[1]) { cmd.drink = true; return; }
   if (ready && p.lasso > 0 && d <= LASSO_RANGE * 0.85 && !enemy.roped) { game.lasso(p.id); brain.shotAt = game.time + 0.4; return; }       // rope them in, then shoot
   const lob = LOBBED.find(id => p.weapons[id] && (id !== 'smokepot' || busy));         // smoke only to get on with a job
@@ -231,7 +233,11 @@ const fireAt = (game, x, z) => game.clouds.find(c => c.kind === 'fire' && Math.h
 export function thinkBot(game, p, dt) {
   if (inDuel(game, p)) return botDuelInput(game, p);
   const cmd = think(game, p, dt);
-  if (p.alive && p.molotovUntil > 0 && p.molotovUntil - game.time < 1) { cmd.fire = true; cmd.pitch = Math.max(cmd.pitch, 0.3); }   // before it bursts in the hand
+  if (p.alive && p.molotovUntil > 0 && p.molotovUntil - game.time < 1) {    // before it bursts in the hand: away with it, not into somebody close
+    const close = [...game.players.values()].find(q => q !== p && q.alive && flat(p, q) < BOTTLE_MIN && Math.abs(turnTo(cmd.yaw, yawToward(p.x, p.z, q.x, q.z))) < Math.PI / 3);
+    if (close) cmd.yaw = yawToward(close.x, close.z, p.x, p.z);
+    cmd.fire = true; cmd.pitch = Math.max(cmd.pitch, 0.3);
+  }
   if (smoking(game, p) && !p.molotovUntil && !(smokerOf(p) === 'heavy' && p.brain.target !== null)) cmd.drink = false;
   return cmd;
 }
@@ -289,7 +295,7 @@ function think(game, p, dt) {
   setTrap(game, p, cmd);                                   // only reached while not fighting
   const gun = p.weapons[p.current];
   if (gun && gun.reserve > 0 && gun.mag < (WEAPONS[p.current].mag ?? 0) / 2 && !goal.hold) cmd.reload = true;
-  if (p.whiskey > 0 && p.hp <= 50 && !goal.hold && !enemy && !smoking(game, p)) cmd.drink = true;
+  if (p.whiskey > 0 && p.hp <= (smokerOf(p) === 'heavy' ? HEAVY_FLOOR : 50) && !goal.hold && !enemy && !smoking(game, p)) cmd.drink = true;
   if ((!enemy || smokerOf(p) === 'heavy') && !goal.hold && !cmd.fire) lightUp(game, p);       // a quiet moment (a heavy smoker: any moment out of a fight)
   return cmd;
 }

@@ -396,6 +396,7 @@ function frame(now) {
     renderer.setViewState({
       reloading: me.reloading, reloadTime: w?.reloadTime, rounds: w?.mag ? w.mag - (me.weapons[me.current]?.mag ?? 0) : 0,
       moving: b.onGround ? Math.min(1, Math.hypot(b.vx, b.vz) / WALK_SPEED) : 0, yawRate: turn, pitchRate: dt > 0 ? (look.pitch - S.lastLook.pitch) / dt : 0, aiming: sights,
+      cigarette: { lit: me.smoke > 0, flare: !!me.deadCalm },
     });
     S.lastLook = look;
     renderer.setPreview(throwPreview(me, S.cam, look, b, walls), [Math.cos(look.yaw), 0, -Math.sin(look.yaw)]);

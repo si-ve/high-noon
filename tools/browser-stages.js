@@ -451,6 +451,9 @@ export function stages(ctx) {
       Object.assign(p, { lightUntil: 0, smokeUntil: 0, habitN: 0 }); ctx.game.smoke(a.id);
       await until(async () => (await st(A)).hud.habit.includes('Lighting'), 2000, 'lighting up shows');
       await until(async () => /🚬 \d+s/.test((await st(A)).hud.habit), 3000, 'the cigarette burns');
+      await until(async () => (await st(A)).render.viewCigarette === 'lit', 2000, 'your own cigarette at the bottom of the view');
+      await until(async () => (await st(A)).render.viewCigarette === 'flare', 5000, 'its ember flares once the Dead Calm shot is ready');
+      await A.screenshot({ path: `${OUT}/cigarette-view-A.png` });
       if (a.team !== b.team) await until(async () => (await st(B)).render.smokers >= 1, 2000, 'the enemy sees the puffs');
       await A.evaluate(() => window.__shoot.feed([{ type: 'combo', combo: 'gotALight' }]));
       await until(async () => (await st(A)).hud.combo.includes('company'), 3000, 'combo pop-up');

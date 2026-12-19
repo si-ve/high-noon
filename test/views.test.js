@@ -106,3 +106,13 @@ test('the smoker\'s sayings: all of them before any comes again, never twice in 
   const loading = createBag(names);
   assert.equal(loading.next(n => n === 'c'), 'c'); assert.equal(loading.next(() => false), null);
 });
+
+test('smoke drifts downwind, the way fire jumps (server/blaze.js spotFor moves along [cos w, 0, sin w])', async () => {
+  const { windDrift } = await import('../public/js/logic.js');
+  for (const w of [0, Math.PI / 2, 2.4, -1]) {
+    const [dx, dz] = windDrift(w, 1, 1);
+    assert.ok(Math.abs(dx - Math.cos(w)) < 1e-9 && Math.abs(dz - Math.sin(w)) < 1e-9, `wind ${w}`);
+  }
+  assert.deepEqual(windDrift(1.3, 0, 2), [0, 0], 'a puff just born has not moved');
+  const [x, z] = windDrift(0.4, 0.5, 2); assert.ok(Math.abs(Math.hypot(x, z) - 1) < 1e-9, 'half-way with strength 2 is 1 m');
+});

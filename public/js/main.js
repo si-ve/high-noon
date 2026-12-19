@@ -153,7 +153,7 @@ function onSnap(snap) {
   interp.push(snap.time * 1000, snap.players, performance.now());
   useMap(snap.map);
   renderer.syncDynamites(snap.dyn); renderer.syncClouds(snap.clouds); renderer.syncTraps(snap.traps); renderer.syncDrops(snap.drops); renderer.setTrain(snap.train); renderer.setSignal(snap.signal);
-  renderer.setKegs(snap.kegs); walls = standingBoxes(level.boxes, snap.kegs);
+  renderer.setKegs(snap.kegs); renderer.setWind(snap.wind); walls = standingBoxes(level.boxes, snap.kegs);
   $('game').classList.toggle('showdown', !!snap.showdown);
   const corr = predictor.reconcile(snap.me, snap.ack, { boxes: walls, canMove: canMove() });
   // Keep the camera interpolation continuous: shift the previous position by the correction; only snap on teleports (respawn, big error).

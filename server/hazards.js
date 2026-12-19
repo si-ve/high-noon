@@ -4,7 +4,7 @@ import { floorUnder, trapSpot } from '../shared/throwing.js';
 import { rayWorld } from '../shared/raycast.js';
 import { WEAPONS } from '../shared/weapons.js';
 import { inDuel } from './duel.js';
-import { ignite, setAlight } from './blaze.js';
+import { fireOk, ignite, setAlight } from './blaze.js';
 
 const WARMUP_LIFE = 20;          // seconds a trap stays in the warm-up; in a match until the next round
 
@@ -51,7 +51,7 @@ function spring(game) {
 export function tickHazards(game) {
   game.clouds = game.clouds.filter(c => game.time < c.until);
   for (const c of game.clouds) {
-    if (c.kind !== 'fire' || !PHASE_RULES[game.phase].fire) continue;
+    if (c.kind !== 'fire' || !fireOk(game)) continue;                          // no burning in buy time or a showdown's countdown
     if (game.time >= c.nextBurnAt) { c.nextBurnAt = game.time + WEAPONS.firebottle.every; burn(game, c); }
   }
   spring(game);

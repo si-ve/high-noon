@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { createGunAnim } from './gunanim.js';
 import { createBillboards, puff as softPuff } from './billboards.js';
+import { emberGlow } from './logic.js';
 
 const GUNS = new Set(['revolver', 'rifle', 'shotgun', 'walker', 'colts', 'sawedoff', 'carbine', 'evans', 'buffalo']);     // a flame and smoke; a bow has neither
 const BUCKSHOT = new Set(['shotgun', 'sawedoff']);
@@ -29,6 +30,17 @@ export function createViewLayer(models, flashMap) {
   flame.visible = false; scene.add(flame);
 
   const smoke = createBillboards(16); scene.add(smoke.mesh);
+
+  // Your own cigarette, in the corner of the mouth at the bottom of the view. Its ember flares while the Dead Calm shot is ready.
+  const cigarette = new THREE.Group();
+  const stick = (color, length, at) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.0042, 0.0042, length, 10), new THREE.MeshLambertMaterial({ color })); m.rotation.x = Math.PI / 2; m.position.z = at; cigarette.add(m); return m; };
+  stick('#c98a4b', 0.016, 0.018); stick('#f2ede2', 0.034, -0.007);
+  const ember = new THREE.Mesh(new THREE.CylinderGeometry(0.0043, 0.0043, 0.006, 10), new THREE.MeshBasicMaterial({ color: '#ff5a14' }));
+  ember.rotation.x = Math.PI / 2; ember.position.z = -0.027; cigarette.add(ember);
+  const emberHalo = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 8), new THREE.MeshBasicMaterial({ color: '#ff6a1a', blending: THREE.AdditiveBlending, transparent: true, depthWrite: false }));
+  emberHalo.position.z = -0.029; cigarette.add(emberHalo);
+  cigarette.position.set(0.05, -0.125, -0.26); cigarette.rotation.set(0.12, -0.5, 0); cigarette.visible = false; scene.add(cigarette);
+  let cigaretteLook = 'off';
   const casingGeo = new THREE.CylinderGeometry(1, 1, 1, 8);
   const casingMats = new Map([BRASS, SHELL].map(c => [c, new THREE.MeshLambertMaterial({ color: c.color })]));
   const local = (model, point) => { models.root.updateMatrixWorld(true); return model.localToWorld(new THREE.Vector3(...point)); };
@@ -52,6 +64,7 @@ export function createViewLayer(models, flashMap) {
 
   return {
     get weapon() { return id; },
+    get cigarette() { return cigaretteLook; },
     setWeapon(next) {
       if (next === id) return;
       id = next; side = 1; kicks = [0, 0];     // the first shot flips it to the right gun
@@ -102,6 +115,14 @@ export function createViewLayer(models, flashMap) {
       smoke.end();
       models.root.visible = !!id;
       models.tick?.();
+      const cig = state.cigarette;                                   // hidden behind the sights, and with no hands (dead, on a Gatling)
+      cigaretteLook = !id || !cig?.lit || state.aiming ? 'off' : cig.flare ? 'flare' : 'lit';
+      cigarette.visible = cigaretteLook !== 'off';
+      if (cigarette.visible) {
+        const g = emberGlow(cigaretteLook === 'flare', clock);
+        ember.material.color.setRGB(1, 0.25 + 0.12 * g, 0.06 * g);
+        emberHalo.scale.setScalar(0.0045 + 0.0022 * g); emberHalo.material.opacity = 0.12 * g;
+      }
       if (!id) return;
       const pose = anim.update(dt, { ...state, weapon: id });
       models.root.position.set(...pose.pos); models.root.rotation.set(...pose.rot);

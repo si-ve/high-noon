@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { FAST, TEST_MAP, advance, liveGame, place } from './helpers.js';
 import { Game } from '../server/game.js';
-import { breath, drinkPressed, lightNow, throwPressed } from '../server/cigarette.js';
+import { breath, drinkPressed, lightNow, press, throwPressed } from '../server/cigarette.js';
 import { calmReady, price, restHabit, shake, steady, takeCalmShot } from '../server/habit.js';
 import { CAP, ember, ignite, setAlight } from '../server/blaze.js';
 import { HABIT_NAMES, habitLevel } from '../shared/constants.js';
@@ -294,4 +294,86 @@ test('the HUD line and the 🚬 button tell the habit', () => {
   assert.equal(swayOf(me({ habit: 0 })), 0);
   assert.ok(swayOf(me({ habit: 7 })) > swayOf(me({ habit: 3 })));
   assert.equal(swayOf(me({ habit: 7, smoke: 3 })), 0);
+});
+
+// ---- fire only while guns may fire ----
+const armShowdownNow = (game, ...ps) => Object.assign(game.showdown, { active: true, until: game.time + 3, ids: ps.map(p => p.id) });
+function noFireChecks(game, a, b, label) {
+  place(b, 0, 1.5); a.yaw = Math.atan2(b.z - a.z, b.x - a.x); b.burnUntil = 0;
+  Object.assign(a, { tipsyUntil: game.time + 5, hp: 100, burnUntil: 0 }); const hpB = b.hp;
+  game.drainEvents(); lit(game, a);
+  assert.ok(!game.drainEvents().some(e => e.type === 'flame'), `${label}: no fire breath`);
+  assert.equal(b.hp, hpB, `${label}: nobody hurt`); assert.ok(!(b.burnUntil > game.time) && !(a.burnUntil > game.time), `${label}: nobody alight`);
+  a.whiskey = 1; assert.equal(drinkPressed(game, a), false, `${label}: whiskey is just whiskey`); assert.equal(a.whiskey, 1);
+}
+test('no fire in buy time: no breath, nobody hurt or alight, no burning bottle', () => {
+  const { game, a, b } = onDeck(); game.rounds.phase = 'freeze';
+  noFireChecks(game, a, b, 'buy time');
+});
+test('no fire in a showdown countdown either', () => {
+  const { game, a, b } = onDeck(); armShowdownNow(game, a, b);
+  noFireChecks(game, a, b, 'countdown');
+});
+test('a burning bottle held when the guns stop is corked again, not burst in the hand', () => {
+  const { game, a } = onDeck();
+  a.whiskey = 1; lit(game, a); assert.equal(drinkPressed(game, a), true); assert.ok(a.molotovUntil > 0);
+  armShowdownNow(game, a); advance(game, 0.1);
+  assert.equal(a.molotovUntil, 0, 'no bottle in hand'); assert.equal(a.whiskey, 1, 'the whiskey is back');
+  assert.ok(!(a.burnUntil > game.time), 'not alight'); assert.equal(fires(game).length, 0);
+});
+test('a keg next to somebody lighting up in buy time does not fuse', () => {
+  const { game, a } = onDeck([KEG]); game.rounds.phase = 'freeze'; place(a, 6, 0);
+  lit(game, a); assert.equal(game.kegFuses.length, 0, "no keg fuse"); assert.ok(!game.drainEvents().some(e => e.type === "hiss"));
+});
+
+test('a burn tick does not cancel lighting up; a real hit does', () => {
+  const { game, a, b } = onDeck();
+  press(game, a); assert.ok(a.lightUntil > 0, 'lighting');
+  game.applyDamage(null, a, 4, false, 'fire', [a.x, a.y, a.z]);
+  game.applyDamage(b, a, 4, false, 'firebottle', [a.x, a.y, a.z]);
+  assert.ok(a.lightUntil > 0, 'still lighting after burn ticks');
+  game.applyDamage(b, a, 30, false, 'revolver');
+  assert.equal(a.lightUntil, 0, 'a gunshot drops it');
+});
+
+test('a heavy smoker keeps 60 health: no cigarette whose price would take it below', () => {
+  const { game, bots: [heavy] } = withBots('heavy');
+  Object.assign(heavy, { habitN: 6, hp: 65 }); let lit65 = false;
+  watch(game, 3, () => { lit65 ||= heavy.lightUntil > 0 || heavy.smokeUntil > game.time; });
+  assert.equal(lit65, false, 'at 65 a 10-health cigarette would leave 55');
+  heavy.hp = 80; let lit80 = false;
+  watch(game, 3, () => { lit80 ||= heavy.lightUntil > 0 || heavy.smokeUntil > game.time; });
+  assert.equal(lit80, true, 'at 80 it lights up');
+});
+test('a heavy smoker below its 60 drinks before anything else', () => {
+  const { game, bots: [heavy] } = withBots('heavy');
+  Object.assign(heavy, { habitN: 6, hp: 58, whiskey: 1 });
+  watch(game, 3);
+  assert.equal(heavy.whiskey, 0, 'it drank');
+});
+for (const walled of [false, true]) test(`a bot with a man 2 m ahead${walled ? ' and a wall right behind' : ''} gets its burning bottle away from both of them`, () => {
+  const wall = { min: [-6, 0, 0.6], max: [6, 3, 1.2], color: '#777777', kind: 'rock' };
+  const game = new Game({ config: { ...FAST, roundTime: 200, bombTime: 100 }, map: { ...TEST_MAP, boxes: [...TEST_MAP.boxes, ...hut, ...(walled ? [wall] : [])] }, rng: () => 0.5 });
+  const human = game.addPlayer('Hidden', 'outlaws').player, heavy = game.addBot('lawmen').player; heavy.brain.smoker = 'heavy';
+  game.startMatch(); advance(game, 0.2);
+  for (const yaw of [0, Math.atan2(-2, 0), 1]) {                 // whichever way it was turned when the bottle was lit
+    Object.assign(heavy, { yaw, burnUntil: 0 }); Object.assign(human, { burnUntil: 0 }); game.clouds.length = 0;
+    place(heavy, 0, 0); place(human, 0, -2);
+    lightNow(game, heavy); heavy.whiskey = 1; assert.equal(drinkPressed(game, heavy), true);
+    const near = q => fires(game).some(c => Math.hypot(c.x - q.x, c.z - q.z) <= c.r);
+    let hurt = null;
+    watch(game, 4, () => { place(human, 0, -2); if (heavy.molotovUntil > 0) place(heavy, 0, 0); hurt ??= near(heavy) || heavy.burnUntil > 0 ? 'the bot' : near(human) || human.burnUntil > 0 ? 'the man' : null; });
+    assert.equal(heavy.molotovUntil, 0, `yaw ${yaw}: the bottle has left the hand`);
+    assert.equal(hurt, null, `yaw ${yaw}: ${hurt} in the fire`);
+    heavy.smokeUntil = 0;
+  }
+});
+test('fire does not hurt in a showdown countdown either: not the man alight, not the man in a patch', () => {
+  const { game, a, b } = onDeck();
+  setAlight(game, a, null);
+  game.clouds.push({ id: 901, kind: 'fire', x: b.x, y: 0, z: b.z, r: 2, until: game.time + 30, nextBurnAt: game.time, owner: null, team: null });
+  armShowdownNow(game, a, b); const hp = [a.hp, b.hp];
+  advance(game, 1.5);
+  assert.ok(game.showdown.active && game.time < game.showdown.until, 'still counting down');
+  assert.deepEqual([a.hp, b.hp], hp);
 });

@@ -200,6 +200,19 @@ export function makeHat(team, hat = 0) {
   return baked(`hat-${team}-${hat}`, () => hatParts(hat, look.hat));
 }
 
+// The cigarette in the right corner of the mouth, under the moustache, a little down and outward. Made the first time he
+// lights up (a cowboy who never smokes carries none), then shown only while he smokes.
+export const CIGARETTE_MOUTH = [0.064, 1.527, -0.226];          // its glowing tip, in his own space: where the smoke rises from
+const cigaretteParts = () => [
+  ...bone([0.03, 1.538, -0.128], [0.036, 1.536, -0.148], 0.0085, 0.0085, '#c98a3c', 6),
+  ...bone([0.036, 1.536, -0.148], [0.062, 1.528, -0.222], 0.008, 0.008, '#f2efe6', 6),
+  ball(0.0095, '#ff5a1e', 0.063, 1.527, -0.224, 1, 1, 1, 6, 4),
+];
+export function mouthCigarette(model) {
+  const d = model.userData;
+  if (!d.cigarette) { d.cigarette = baked('cigarette', cigaretteParts); d.cigarette.name = 'cigarette'; d.upper.add(d.cigarette); }
+  return d.cigarette;
+}
 export function makeCowboy(team, hat = 0, scarf = 0, weapon = 'revolver') {
   const look = TEAM_LOOK[team] ?? TEAM_LOOK.outlaws, group = new THREE.Group(), upper = new THREE.Group();
   const body = baked(`body-${team}-${scarf}`, () => bodyParts(team, look, SCARF_COLORS[scarf])); body.name = 'body';

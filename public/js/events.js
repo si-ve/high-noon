@@ -1,7 +1,7 @@
 // What a server event does on this device: the sounds, the lines of text and the effects. `ctx` is what main.js holds
 // (the pieces of the page, `S` the game state, and `level` / `walls` of the map in play, which change with the map).
 import { SHOUTS } from './calls.js';
-import { deathRecap, hitAngle, roundText, streakText, surfaceNormal } from './logic.js';
+import { deathRecap, hitAngle, roundText, streakText, surfaceNormal, voicePitch } from './logic.js';
 import { announce, materialAt, nearMiss } from './soundscape.js';
 import { siteNames } from '../../shared/sites.js';
 import { COMBO_LINES, COUGH_LINE } from '../../shared/combos.js';
@@ -23,10 +23,10 @@ export function createEventHandler(ctx) {
       }
       case 'smoke':
         if (e.horse !== undefined) { calls.line('Gaul', `🚬 ${HORSE_SMOKE_LINE}`); renderer.horseSmoke(e.horse, HORSE_SMOKE_LINE); soundAt(e.id, (distance, place) => { audio.match(distance, place); audio.smoke(HORSE_SMOKE_LINE, { horse: true, distance, place }); }); break; }
-        calls.line(e.id === S.id ? 'You' : nameOf(e.id), `🚬 ${SMOKE_LINE}`); renderer.say(e.id, SMOKE_LINE); renderer.smoke(e.id, e.id === S.id); soundAt(e.id, (distance, place) => audio.smoke(SMOKE_LINE, { low: e.low, distance, place }));
+        calls.line(e.id === S.id ? 'You' : nameOf(e.id), `🚬 ${SMOKE_LINE}`); renderer.say(e.id, SMOKE_LINE); renderer.smoke(e.id, e.id === S.id); soundAt(e.id, (distance, place) => audio.smoke(SMOKE_LINE, { low: e.low, distance, place, pitch: voicePitch(e.id) }));
         break;
       case 'combo': hud.combo(COMBO_LINES[e.combo]); break;
-      case 'puff': renderer.smoke(e.id, false); break;             // the other side's cigarette: smoke, but not a word
+      case 'puff': break;                                          // the other side's cigarette: the snapshot shows it in his mouth, smoking
       case 'cough': renderer.cough(e.id, COUGH_LINE); soundAt(e.id, audio.cough); break;
       case 'lighting': if (e.id !== S.id) renderer.say(e.id, '🚬'); soundAt(e.id, audio.match); break;
       case 'molotov': if (e.id === S.id) hud.center('A burning bottle! Throw it before it bursts', 2); soundAt(e.id, audio.flame); break;

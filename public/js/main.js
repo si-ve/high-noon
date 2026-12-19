@@ -153,7 +153,7 @@ function onSnap(snap) {
   interp.push(snap.time * 1000, snap.players, performance.now());
   useMap(snap.map);
   renderer.syncDynamites(snap.dyn); renderer.syncClouds(snap.clouds); renderer.syncTraps(snap.traps); renderer.syncDrops(snap.drops); renderer.setTrain(snap.train); renderer.setSignal(snap.signal);
-  renderer.setKegs(snap.kegs); walls = standingBoxes(level.boxes, snap.kegs);
+  renderer.setKegs(snap.kegs); renderer.setWind(snap.wind); walls = standingBoxes(level.boxes, snap.kegs);
   $('game').classList.toggle('showdown', !!snap.showdown);
   const corr = predictor.reconcile(snap.me, snap.ack, { boxes: walls, canMove: canMove() });
   // Keep the camera interpolation continuous: shift the previous position by the correction; only snap on teleports (respawn, big error).
@@ -398,6 +398,7 @@ function frame(now) {
     renderer.setViewState({
       reloading: me.reloading, reloadTime: w?.reloadTime, rounds: w?.mag ? w.mag - (me.weapons[me.current]?.mag ?? 0) : 0,
       moving: b.onGround ? Math.min(1, Math.hypot(b.vx, b.vz) / WALK_SPEED) : 0, yawRate: turn, pitchRate: dt > 0 ? (look.pitch - S.lastLook.pitch) / dt : 0, aiming: sights,
+      cigarette: { lit: me.smoke > 0, flare: !!me.deadCalm },
     });
     S.lastLook = look;
     renderer.setPreview(throwPreview(me, S.cam, look, b, walls), [Math.cos(look.yaw), 0, -Math.sin(look.yaw)]);

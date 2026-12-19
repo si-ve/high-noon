@@ -160,3 +160,26 @@ test('the smoker\'s sayings: all of them before any comes again, never twice in 
   const loading = createBag(names);
   assert.equal(loading.next(n => n === 'c'), 'c'); assert.equal(loading.next(() => false), null);
 });
+
+test('smoke drifts downwind, the way fire jumps (server/blaze.js spotFor moves along [cos w, 0, sin w])', async () => {
+  const { windDrift } = await import('../public/js/logic.js');
+  for (const w of [0, Math.PI / 2, 2.4, -1]) {
+    const [dx, dz] = windDrift(w, 1, 1);
+    assert.ok(Math.abs(dx - Math.cos(w)) < 1e-9 && Math.abs(dz - Math.sin(w)) < 1e-9, `wind ${w}`);
+  }
+  assert.deepEqual(windDrift(1.3, 0, 2), [0, 0], 'a puff just born has not moved');
+  const [x, z] = windDrift(0.4, 0.5, 2); assert.ok(Math.abs(Math.hypot(x, z) - 1) < 1e-9, 'half-way with strength 2 is 1 m');
+});
+
+test('the ember of your own cigarette: steady while it burns, flaring when the Dead Calm shot is ready', async () => {
+  const { emberGlow } = await import('../public/js/logic.js');
+  assert.equal(emberGlow(false, 3), 1);
+  for (const t of [0, 0.1, 0.37, 0.7, 2]) { const g = emberGlow(true, t); assert.ok(g >= 2.2 && g <= 3, `t ${t}: ${g}`); }
+  assert.notEqual(emberGlow(true, 0), emberGlow(true, 0.05), 'it flickers');
+});
+
+test('each smoker keeps his own pitch of Christoph, so you can tell who lit up', async () => {
+  const { voicePitch } = await import('../public/js/logic.js');
+  assert.equal(voicePitch(7), voicePitch(7));
+  assert.deepEqual([3, 4, 5].map(voicePitch), [1, 0.94, 1.06]);
+});

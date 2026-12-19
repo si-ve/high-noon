@@ -54,11 +54,11 @@ export function createAudio() {
     }
   }
   // A recorded clip, `delay` seconds from now; how long it lasts, or 0 when it is not loaded (yet).
-  function clip(name, { delay = 0, gain = 1, out = master } = {}) {
+  function clip(name, { delay = 0, gain = 1, out = master, rate = 1 } = {}) {
     const buf = clips[name]; if (!buf) return 0;
-    const src = ctx.createBufferSource(); src.buffer = buf;
+    const src = ctx.createBufferSource(); src.buffer = buf; src.playbackRate.value = rate;     // rate: a voice a little higher or lower
     const g = ctx.createGain(); g.gain.value = gain; src.connect(g); g.connect(out); src.start(ctx.currentTime + delay);
-    return buf.duration;
+    return buf.duration / rate;
   }
   // A breath: noise that swells and fades through a sweeping filter. In through the cigarette is brighter, out is duller.
   function breath({ dur, f0, f1, gain, delay = 0, attack = 0.35, q = 0.9, out = master }) {
@@ -215,16 +215,16 @@ export function createAudio() {
       burst({ dur: 0.35, f0: 1800, f1: 500, gain: 0.18 * v, delay: 0.07, out });
     }),
     // It is lit: the smoker's line, a deep drag, and the long satisfied breath out. `horse`: the horse has this one; `low`: the
-    // smoker is nearly dead, and says something about that.
-    smoke(text, { horse = false, low = false, distance = 0, place } = {}) {
+    // smoker is nearly dead, and says something about that; `pitch`: his own voice (voicePitch), the line and the saying alike.
+    smoke(text, { horse = false, low = false, distance = 0, place, pitch = 1 } = {}) {
       said = text;
       if (ready()) try {
         const v = attenuate(distance), out = from(place);
-        const spoken = clip(horse ? 'smoke-horse' : 'smoke-line', { gain: 1.3 * v, out });
+        const spoken = clip(horse ? 'smoke-horse' : 'smoke-line', { gain: 1.3 * v, out, rate: pitch });
         if (spoken) {
           const exhale = drag({ delay: spoken + 0.05, v, out, deep: true });
           const said = horse ? null : (low ? dying : sayings).next(n => clips[n]);
-          if (said) clip(said, { delay: exhale + 0.1, gain: 1.1 * v, out });
+          if (said) clip(said, { delay: exhale + 0.1, gain: 1.1 * v, out, rate: pitch });
           return;
         }
       } catch { /* never let audio break the game */ }

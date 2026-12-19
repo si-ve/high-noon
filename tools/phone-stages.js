@@ -1,6 +1,8 @@
 // A phone in the match: an emulated 844×390 touch screen, driven by real (multi-)touch events.
 export function stages(ctx) {
   const { until, st, sleep, check, OUT, admin } = ctx;
+  // A tap puts the game back into full screen (see main.js), and a full-screen window cannot be resized: leave it first.
+  const resize = async (page, size) => { await page.evaluate(() => document.fullscreenElement && document.exitFullscreen()); await page.setViewportSize(size); };
   let P, cdp;
   const fingers = new Map();
   const touch = () => cdp.send('Input.dispatchTouchEvent', { type: fingers.size ? (fingers.fresh ? 'touchStart' : 'touchMove') : 'touchEnd', touchPoints: [...fingers].map(([id, p]) => ({ id, ...p })) });
@@ -109,7 +111,7 @@ export function stages(ctx) {
       await until(async () => (await st(P)).phase === 'lobby' && (await me()).alive, 5000, 'back in the warm-up');
       await P.evaluate(() => document.fullscreenElement && document.exitFullscreen()); await sleep(400);     // joining went full screen
       const cdpSize = async (width, height, notch, home) => {
-        await P.setViewportSize({ width, height });
+        await resize(P, { width, height });
         await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 0, left: notch, right: notch, bottom: home } });
         await sleep(500);
       };
@@ -190,12 +192,12 @@ export function stages(ctx) {
     }, { needs: ['phone-join'] }],
     ['phone-screens', async () => {
       await P.evaluate(() => document.fullscreenElement && document.exitFullscreen()); await sleep(400);     // joining went full screen
-      await P.setViewportSize({ width: 667, height: 375 }); await sleep(600);
+      await resize(P, { width: 667, height: 375 }); await sleep(600);
       check((await layout()).length === 0, 'small phone layout: ' + (await layout()).join(', '));
       await P.screenshot({ path: `${OUT}/phone-small.png` });
-      await P.setViewportSize({ width: 390, height: 844 }); await sleep(600);
+      await resize(P, { width: 390, height: 844 }); await sleep(600);
       check(!!(await box('#rotate')), 'held upright it asks to be turned');
-      await P.setViewportSize({ width: 844, height: 390 }); await sleep(600);
+      await resize(P, { width: 844, height: 390 }); await sleep(600);
       check(!(await box('#rotate')), 'and is quiet again');
       await P.context().close();
       await admin('stop', {});

@@ -22,13 +22,13 @@ export function createEventHandler(ctx) {
         break;
       }
       case 'smoke':
-        if (e.horse !== undefined) { calls.line('Gaul', `🚬 ${HORSE_SMOKE_LINE}`); renderer.horseSmoke(e.horse, HORSE_SMOKE_LINE); audio.smoke(HORSE_SMOKE_LINE); break; }
-        calls.line(e.id === S.id ? 'You' : nameOf(e.id), `🚬 ${SMOKE_LINE}`); renderer.say(e.id, SMOKE_LINE); renderer.smoke(e.id, e.id === S.id); audio.smoke(SMOKE_LINE);
+        if (e.horse !== undefined) { calls.line('Gaul', `🚬 ${HORSE_SMOKE_LINE}`); renderer.horseSmoke(e.horse, HORSE_SMOKE_LINE); soundAt(e.id, (distance, place) => { audio.match(distance, place); audio.smoke(HORSE_SMOKE_LINE, { horse: true, distance, place }); }); break; }
+        calls.line(e.id === S.id ? 'You' : nameOf(e.id), `🚬 ${SMOKE_LINE}`); renderer.say(e.id, SMOKE_LINE); renderer.smoke(e.id, e.id === S.id); soundAt(e.id, (distance, place) => audio.smoke(SMOKE_LINE, { low: e.low, distance, place }));
         break;
       case 'combo': hud.combo(COMBO_LINES[e.combo]); break;
       case 'puff': renderer.smoke(e.id, false); break;             // the other side's cigarette: smoke, but not a word
       case 'cough': renderer.cough(e.id, COUGH_LINE); soundAt(e.id, audio.cough); break;
-      case 'lighting': if (e.id !== S.id) renderer.say(e.id, '🚬'); break;
+      case 'lighting': if (e.id !== S.id) renderer.say(e.id, '🚬'); soundAt(e.id, audio.match); break;
       case 'molotov': if (e.id === S.id) hud.center('A burning bottle! Throw it before it bursts', 2); soundAt(e.id, audio.flame); break;
       case 'fizzle': renderer.hiss(e.pos, 0.6); audio.hiss(dist(e.pos), heard(e.pos)); break;
       case 'steam': renderer.hiss(e.pos, 1); audio.hiss(dist(e.pos), heard(e.pos)); break;

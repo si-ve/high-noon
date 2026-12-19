@@ -97,10 +97,11 @@ export const PING_INTERVAL = 1.5;
 export const PING_RANGE = 90;
 export const SHOUT_INTERVAL = 2;
 export const SHOUT_COUNT = 4;
-export const SMOKE_LINE = 'Erstma eene rooochen';
-export const HORSE_SMOKE_LINE = 'Gaul muss auch erstma eene roochen';   // Z next to a horse: the horse has one instead
+export const SMOKE_LINE = 'Erstma ene roochen';
+export const HORSE_SMOKE_LINE = 'Gaul muss auch erstma ene roochen';   // Z next to a horse: the horse has one instead
 
 // Burning Habit (server/habit.js, cigarette.js, blaze.js): the cigarette is a wind-up, a habit and a fire.
+export const DYING_HP = 25;          // lighting up below this, the smoker talks about dying
 export const LIGHT_TIME = 0.8;         // lighting up, the gun lowered
 export const SMOKE_TIME = 10;          // a cigarette burns this long
 export const KNOCK_AT = 20;            // a hit this hard knocks it out of the mouth

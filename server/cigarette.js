@@ -2,7 +2,7 @@
 // the next shot is a Dead Calm shot (server/habit.js). Z again flicks the butt. A hit of 20 or more knocks it out of the
 // mouth, still burning. While it is lit, whiskey is a burning bottle (3 s, then it bursts in the hand); smoking while tipsy
 // is fire breath. Lighting up also burns through a lasso, fuses a keg close by and shortens the fuse of the dynamite in hand.
-import { HORSE_REACH, KNOCK_AT, LIGHT_TIME, SMOKE_TIME } from '../shared/constants.js';
+import { DYING_HP, HORSE_REACH, KNOCK_AT, LIGHT_TIME, SMOKE_TIME } from '../shared/constants.js';
 import { inWater, yawToward } from '../shared/physics.js';
 import { rayWorld } from '../shared/raycast.js';
 import { launch } from '../shared/throwing.js';
@@ -40,7 +40,7 @@ export function lightNow(game, p) {
   p.lightUntil = 0;
   if (!pay(game, p)) return;
   p.smokeUntil = game.time + SMOKE_TIME; p.litAt = game.time;
-  game.events.push({ type: 'smoke', only: p.team, id: p.id });
+  game.events.push({ type: 'smoke', only: p.team, id: p.id, ...(p.hp < DYING_HP && { low: true }) });     // near death: he says so
   puff(game, p);
   lit(game, p, ember);
   rules(game, p);

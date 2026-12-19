@@ -124,6 +124,8 @@ export function attachNet(webServers, game, { heartbeatMs = 5000 } = {}) {
       game.kickPlayer(id); ws.close(4000, 'kicked'); return true;
     },
     connected: () => wss.clients.size > 0,
+    // For the browser check: what a dead Wi-Fi looks like to a phone. Nothing more arrives, yet the socket never closes.
+    mute(id) { const ws = byId.get(id); if (ws) ws.send = () => {}; return !!ws; },
     close() { clearInterval(heartbeat); for (const ws of wss.clients) ws.terminate(); wss.close(); },
   };
 }

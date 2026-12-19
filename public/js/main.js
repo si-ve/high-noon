@@ -2,7 +2,7 @@ import { standingBoxes } from '../../shared/standing.js';
 import { connect } from './net.js';
 import { installDebug } from './debug.js';
 import { createEventHandler } from './events.js';
-import { createReconnect } from './reconnect.js';
+import { createReconnect, stalled } from './reconnect.js';
 import { createRenderer } from './renderer.js';
 import { LEVELS, createAutoQuality, createPacer, preset } from './quality.js';
 import { createStepper } from './stepper.js';
@@ -183,7 +183,7 @@ async function join(name) {
   joining = true;
   audio.unlock(); music.unlock();
   // A phone plays full screen and sideways, where the browser allows it (an iPhone does not).
-  if (TOUCH) document.documentElement.requestFullscreen?.()?.then(() => screen.orientation?.lock?.('landscape')).catch(() => {});
+  if (TOUCH) fullScreen();
   $('join-error').textContent = '';
   try { S.conn = await connect(name, lookPicker.value(), { touch: TOUCH }); }
   catch (err) { $('join-error').textContent = err.message; throw err; }
@@ -197,6 +197,8 @@ async function join(name) {
   hud.setBaseMessage(WARMUP_TEXT); updateTeamButton(); updateMusic();
 }
 
+function fullScreen() { document.documentElement.requestFullscreen?.()?.then(() => screen.orientation?.lock?.('landscape')).catch(() => {}); }
+
 // Everything a connection tells us. Used for the first one and for each one after a drop.
 function listen(c) {
   c.on('snap', onSnap);
@@ -206,7 +208,7 @@ function listen(c) {
     else hud.center(m.reason === 'unbalanced' ? 'Teams would be unbalanced' : 'Cannot switch teams now', 2);
   });
   c.on('buyResult', m => { if (!m.ok) hud.center(BUY_ERRORS[m.reason] ?? 'Cannot buy that', 2); });
-  c.on('close', ev => { S.connected = false; $('netwarn').hidden = false; if (ev.code === 4000) giveUp('The host sent you away from this match.'); else reconnect(); });
+  c.on('close', ev => { S.connected = false; $('netwarn').hidden = false; if (ev.code === 4000) giveUp('The host sent you away from this match.', { final: true }); else reconnect(); });
 }
 const reconnector = createReconnect({
   connect: () => connect(S.typedName ?? S.name, lookPicker.value(), { touch: TOUCH }),
@@ -216,6 +218,16 @@ const reconnector = createReconnect({
   finalText: TOUCH ? 'Connection lost – tap to rejoin' : 'Connection lost – press F5 to rejoin',
 });
 const { giveUp, start: reconnect } = reconnector;
+// A phone that slept, or Wi-Fi that changed, can leave a dead socket the browser still calls open: drop it once it has gone
+// silent, and try again right away when the page comes back or the network returns, instead of waiting for a reload.
+let graceUntil = 0;
+setInterval(() => {
+  if (S.connected && S.conn && stalled({ now: performance.now(), lastMessageAt: S.conn.lastMessageAt, graceUntil, hidden: document.hidden })) S.conn.drop();
+}, 1000);
+const comeBack = () => { graceUntil = performance.now() + 1500; reconnector.retry(); };
+document.addEventListener('visibilitychange', () => { if (!document.hidden) comeBack(); });
+addEventListener('online', comeBack);
+addEventListener('pageshow', ev => { if (ev.persisted) comeBack(); });
 
 input.onKey((code, isDown) => {
   if (!S.connected) return false;
@@ -283,13 +295,15 @@ function frictionNow() {
 const controls = TOUCH ? createTouchControls($('touch'), { input, slots: $('weapons'), onTap: spectateNext, friction }) : null;
 if (TOUCH) {
   document.addEventListener('visibilitychange', () => { if (document.hidden) controls.release(); });
-  // A locked phone drops the connection; the server knows this browser again after a reload.
-  $('netwarn').addEventListener('click', () => { if (reconnector.tries === Infinity) location.reload(); });
+  // A locked phone drops the connection: a tap tries again (the server knows this browser), a reload if that is all that is left.
+  $('netwarn').addEventListener('click', async () => { if (reconnector.tries === Infinity && !(await reconnector.retry())) location.reload(); });
 }
 // Browsers only allow sound after a first click or key press: start the menu music then.
 for (const type of ['pointerdown', 'keydown']) addEventListener(type, () => { audio.unlock(); music.unlock(); updateMusic(); }, { once: true });
 // A phone call or a locked screen stops all sound on a phone; the next tap brings it back.
-if (TOUCH) addEventListener('pointerup', () => audio.unlock());
+// A reload, a reconnect or a trip to another app leaves full screen, and a phone only lets a tap ask for it again: so every tap
+// in the game does, when it is needed.
+if (TOUCH) addEventListener('pointerup', () => { audio.unlock(); if (S.conn && !document.fullscreenElement) fullScreen(); });
 
 // ---- main loop: fixed 30 Hz input/prediction steps, render every animation frame ----
 let last = performance.now(), seq = 0;
@@ -408,6 +422,8 @@ function frame(now) {
     const here = prompts({ me, bomb, snap: S.snap, body: predictor.body, level, phase: S.phase, nameOf });
     playAmbientSounds(dt, me, others, bomb);
     audio.heartbeat(dt, lowHealth(me.hp, me.alive));
+    // While your cigarette burns you keep drawing on it; the first drag comes after the long one that lit it.
+    if (me.alive && me.smoke > 0) { if ((S.dragIn -= dt) <= 0) { S.dragIn = 3.2 + Math.random(); audio.drag(0); } } else S.dragIn = 6.5;
     const body = predictor.body;
     hud.update({
       spread: moveSpread(Math.hypot(body.vx, body.vz), body.onGround),

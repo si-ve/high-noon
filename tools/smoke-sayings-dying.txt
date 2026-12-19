@@ -1,0 +1,12 @@
+# What the smoker says when he lights up below 25 health (public/sounds/smoke-dying-N.mp3, N = line number below).
+# Record them again with: python tools/smoke-voice.py [voice] [deepen] [only, like d1,d4]
+Wenn schon sterben, dann mit Kippe.
+Der Sarg kann warten. Die Kippe nicht.
+Das ist meine Henkersmahlzeit.
+Einmal noch inhalieren. Dann ist Feierabend.
+Grüß mir den Opa da oben.
+Der Sensenmann raucht mit.
+Auf die Lunge kommt's jetzt auch nicht mehr an.
+Letzter Wunsch: noch 'ne Kippe.
+Ich seh schon das Licht. Oder ist das die Glut?
+Lieber an der Kippe sterben als an der Kugel.

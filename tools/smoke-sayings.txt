@@ -1,0 +1,57 @@
+# What the smoker says after the first long drag (public/sounds/smoke-ahh-N.mp3, N = line number below).
+# Record them again with: python tools/smoke-voice.py [voice] [deepen] [only, like 1,31]
+Ahh, ist das herrlich.
+Das tut gut.
+Ah, das hat gefehlt.
+Soo, jetzt geht's wieder.
+Ohne die geht gar nix.
+Mmmh… die schmeckt.
+Nur noch die eine. Ehrlich.
+Die erste ist immer die beste.
+Raucherpause, Chef.
+Lunge, stell dich nicht so an.
+Wer nicht raucht, macht keine Pause.
+Rauchen ist ungesund. Arbeiten aber auch.
+Mein Opa hat geraucht, bis er neunzig war.
+Ich hör morgen auf. Wie jeden Tag.
+Ohne Kippe kein Kaffee. Ohne Kaffee kein Feierabend.
+Die Lunge braucht auch mal was zu tun.
+Frische Luft wird völlig überbewertet.
+Chef guckt. Schnell noch ein Zug.
+Das ist keine Pause, das ist Wartung.
+Wieder zwei Euro verbrannt. Lohnt sich.
+Die Baustelle läuft nicht weg.
+Nikotin ist auch nur ein Vitamin.
+Mein Arzt raucht selber.
+Husten ist nur Training.
+Nichtraucher haben weniger Freunde.
+Is ja gleich Feierabend.
+Kippe aus, Hammer an.
+Bisschen Teer hat noch keinem geschadet.
+Die schmeckt nach Feierabend.
+Der Körper ist ein Tempel. Mit Raucherbereich.
+Na dann: Mahlzeit!
+Ich rauch nur in Gesellschaft. Und allein.
+Sterben tun wir alle. Ich halt mit Geschmack.
+Schon die dritte heute. Is ja erst neun.
+Die Lunge ist sowieso schon schwarz. Jetzt ist auch egal.
+Mmh, lecker Lungenbrötchen.
+Ab in die Lunge damit.
+Noch'n Sargnagel.
+Teer muss rein.
+Kippe rein, Stress raus.
+Gönn dir.
+Frühstück.
+Läuft bei mir.
+Schmeckt nach mehr.
+Ein Zug für die Seele.
+Kippe geht immer.
+Herrlich, der Qualm.
+Zug um Zug.
+Eine Pause muss sein.
+Na, du Schöne.
+Eine geht noch.
+Kurz durchatmen.
+Qualm ist auch nur Luft.
+Die Kippe versteht mich.
+Feuer und Flamme.

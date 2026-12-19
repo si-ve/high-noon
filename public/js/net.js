@@ -8,22 +8,30 @@ function token() {       // lets the server recognise this browser after a dropp
   } catch { return undefined; }
 }
 
+const JOIN_WAIT_MS = 8000;
+
 export function connect(name, look, { touch = false } = {}) {
   return new Promise((resolve, reject) => {
     const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}`);
     const handlers = new Map(), decode = createDecoder();
-    let welcomed = false;
+    let welcomed = false, closed = false;
+    const fireClose = code => { if (closed) return; closed = true; for (const fn of handlers.get('close') ?? []) fn({ t: 'close', code }); };
     const conn = {
-      id: null, team: null, name: null, roundsToWin: 8,
+      id: null, team: null, name: null, roundsToWin: 8, lastMessageAt: performance.now(),
       send: obj => { if (ws.readyState === 1) ws.send(JSON.stringify(obj)); },
       on: (type, fn) => { if (!handlers.has(type)) handlers.set(type, []); handlers.get(type).push(fn); },
       close: () => ws.close(),
+      // Give up on a connection that went silent: the browser may never notice it died, so tell our own listeners now.
+      drop: () => { ws.onmessage = ws.onclose = ws.onerror = null; try { ws.close(); } catch {} fireClose(4001); },
     };
+    // On a bad network the answer may never come: stop waiting, so a reconnect can try again.
+    const giveUpAfter = setTimeout(() => { if (welcomed) return; ws.onmessage = ws.onclose = ws.onerror = null; try { ws.close(); } catch {} reject(new Error('The server did not answer.')); }, JOIN_WAIT_MS);
     ws.onopen = () => ws.send(JSON.stringify({ t: 'join', name, token: token(), look, ...(touch && { touch }) }));
     ws.onmessage = ev => {
+      conn.lastMessageAt = performance.now();
       let m; try { m = JSON.parse(ev.data); } catch { return; }
       if (!welcomed) {
-        if (m.t === 'welcome') { welcomed = true; Object.assign(conn, { id: m.id, team: m.team, name: m.name, roundsToWin: m.roundsToWin }); resolve(conn); }
+        if (m.t === 'welcome') { welcomed = true; clearTimeout(giveUpAfter); Object.assign(conn, { id: m.id, team: m.team, name: m.name, roundsToWin: m.roundsToWin }); resolve(conn); }
         else if (m.t === 'reject') reject(Object.assign(new Error(m.reason === 'server-full' ? 'The server is full (16 players).' : m.reason === 'kicked' ? 'The host sent you away from this match.' : 'Could not join: ' + m.reason), { reason: m.reason }));
         return;
       }
@@ -31,6 +39,6 @@ export function connect(name, look, { touch = false } = {}) {
       for (const fn of handlers.get(m.t) ?? []) fn(full);
     };
     ws.onerror = () => { if (!welcomed) reject(new Error('Could not reach the server.')); };
-    ws.onclose = ev => { if (!welcomed) reject(new Error('Connection closed.')); else for (const fn of handlers.get('close') ?? []) fn({ t: 'close', code: ev.code }); };
+    ws.onclose = ev => { if (!welcomed) reject(new Error('Connection closed.')); else fireClose(ev.code); };
   });
 }

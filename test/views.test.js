@@ -70,3 +70,39 @@ test('reconnect: tries again with growing pauses, comes back once, and stops for
   await hopeless.start();
   assert.equal(log.at(-1), 'final'); assert.equal(hopeless.tries, Infinity);
 });
+
+test('reconnect: after giving up, retry() starts again, but never after a kick', async () => {
+  const { createReconnect } = await import('../public/js/reconnect.js');
+  let up = false; const log = [];
+  const r = createReconnect({ connect: async () => { if (!up) throw new Error('down'); return { id: 9 }; }, onLost: () => log.push('lost'), onBack: c => log.push('back ' + c.id), onGiveUp: t => log.push(t), finalText: 'final', maxTries: 2, wait: async () => {} });
+  await r.start();
+  assert.equal(r.tries, Infinity);
+  up = true;
+  assert.equal(await r.retry(), true);
+  assert.deepEqual(log, ['lost', 'final', 'lost', 'back 9']); assert.equal(r.tries, null);
+  assert.equal(await r.retry(), false, 'nothing to retry while connected');
+  const kicked = createReconnect({ connect: async () => { throw Object.assign(new Error('sent away'), { reason: 'kicked' }); }, onLost() {}, onBack() {}, onGiveUp() {}, finalText: 'final', wait: async () => {} });
+  await kicked.start();
+  assert.equal(await kicked.retry(), false);
+  const sentAway = createReconnect({ connect: async () => ({}), onLost() {}, onBack() {}, onGiveUp() {}, finalText: 'final', wait: async () => {} });
+  sentAway.giveUp('The host sent you away', { final: true });
+  assert.equal(await sentAway.retry(), false);
+});
+
+test('reconnect: a connection that went silent counts as dead, but not while hidden or just back', async () => {
+  const { stalled, STALL_MS } = await import('../public/js/reconnect.js');
+  assert.equal(stalled({ now: 10000, lastMessageAt: 10000 - STALL_MS - 1, graceUntil: 0, hidden: false }), true);
+  assert.equal(stalled({ now: 10000, lastMessageAt: 10000 - STALL_MS + 500, graceUntil: 0, hidden: false }), false);
+  assert.equal(stalled({ now: 10000, lastMessageAt: 0, graceUntil: 0, hidden: true }), false, 'a hidden tab is not judged');
+  assert.equal(stalled({ now: 10000, lastMessageAt: 0, graceUntil: 10500, hidden: false }), false, 'a tab that just came back gets a moment');
+});
+
+test('the smoker\'s sayings: all of them before any comes again, never twice in a row, and only ones that can play', async () => {
+  const { createBag } = await import('../public/js/audio.js');
+  const names = ['a', 'b', 'c', 'd'], bag = createBag(names);
+  const got = Array.from({ length: 40 }, () => bag.next());
+  for (let i = 0; i < 40; i += 4) assert.deepEqual([...got.slice(i, i + 4)].sort(), names, 'each round has every one once: ' + got.slice(i, i + 4));
+  for (let i = 1; i < 40; i++) assert.notEqual(got[i], got[i - 1], 'twice in a row at ' + i);
+  const loading = createBag(names);
+  assert.equal(loading.next(n => n === 'c'), 'c'); assert.equal(loading.next(() => false), null);
+});

@@ -28,6 +28,14 @@ export function stages(ctx) {
       check(after.team === before.team, `the same team after coming back: ${before.team} -> ${after.team}`);
       check(game.players.size === 2, 'no ghost left behind: ' + game.players.size + ' players');
     }],
+    ['silent-drop', async () => {
+      const before = await st(A), game = ctx.game;
+      check(ctx.net.mute(before.id), 'the server should know the player');
+      await until(async () => (await st(A)).connected && (await st(A)).id !== before.id, 15000, 'back on the server after the connection went silent');
+      const after = await st(A);
+      check(after.team === before.team, `the same team after a silent drop: ${before.team} -> ${after.team}`);
+      check(game.players.size === 2, 'no ghost left behind after a silent drop: ' + game.players.size + ' players');
+    }],
     ['host-move', async () => {
       const a = await st(A), b = await st(B), button = () => A.evaluate(() => document.getElementById('team-switch').textContent);
       const name = t => t === 'outlaws' ? 'Outlaws' : 'Lawmen';

@@ -28,6 +28,7 @@ export function createHttpHandler({ game, net, board, rootDir, getPort = () => 0
     ['/js/', path.join(rootDir, 'public', 'js')],
     ['/css/', path.join(rootDir, 'public', 'css')],
     ['/music/', path.join(rootDir, 'public', 'music')],
+    ['/sounds/', path.join(rootDir, 'public', 'sounds')],
     ['/art/', path.join(rootDir, 'public', 'art')],
   ];
   const pub = path.join(rootDir, 'public');

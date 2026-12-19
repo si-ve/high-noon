@@ -23,6 +23,15 @@ function onDeck(extra = []) {
 const fires = game => game.clouds.filter(c => c.kind === 'fire');
 const lit = (game, p) => { p.lightUntil = 0; p.smokeUntil = 0; game.smoke(p.id); lightNow(game, p); };
 
+test('a smoker near death says so: the smoke event is marked low under 25 health, after the price', () => {
+  const { game, a } = onDeck();
+  const smokeEvent = () => game.drainEvents().find(e => e.type === 'smoke');
+  a.hp = 100; game.drainEvents(); lit(game, a); assert.ok(!smokeEvent().low, 'healthy: the usual sayings');
+  Object.assign(a, { hp: 24, smokeUntil: 0 }); lit(game, a); assert.equal(smokeEvent().low, true, 'below 25: one about dying');
+  Object.assign(a, { hp: 30, smokeUntil: 0, habitN: 6 }); lit(game, a);
+  assert.equal(a.hp, 20, 'the price took 10'); assert.equal(smokeEvent().low, true, 'the price counts: 30 before, 20 after');
+});
+
 // ---- the habit ----
 test('the first cigarettes are free, then 5, 10 and 15 health', () => {
   assert.deepEqual([0, 2, 3, 4, 5, 6, 7, 12].map(n => price({ habitN: n })), [0, 0, 5, 5, 10, 10, 15, 15]);

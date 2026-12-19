@@ -26,7 +26,7 @@ export function createEventHandler(ctx) {
         calls.line(e.id === S.id ? 'You' : nameOf(e.id), `🚬 ${SMOKE_LINE}`); renderer.say(e.id, SMOKE_LINE); renderer.smoke(e.id, e.id === S.id); soundAt(e.id, (distance, place) => audio.smoke(SMOKE_LINE, { low: e.low, distance, place }));
         break;
       case 'combo': hud.combo(COMBO_LINES[e.combo]); break;
-      case 'puff': renderer.smoke(e.id, false); break;             // the other side's cigarette: smoke, but not a word
+      case 'puff': break;                                          // the other side's cigarette: the snapshot shows it in his mouth, smoking
       case 'cough': renderer.cough(e.id, COUGH_LINE); soundAt(e.id, audio.cough); break;
       case 'lighting': if (e.id !== S.id) renderer.say(e.id, '🚬'); soundAt(e.id, audio.match); break;
       case 'molotov': if (e.id === S.id) hud.center('A burning bottle! Throw it before it bursts', 2); soundAt(e.id, audio.flame); break;

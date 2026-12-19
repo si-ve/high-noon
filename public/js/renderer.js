@@ -3,7 +3,7 @@ import { buildDecor } from './decor.js';
 import { bakeParts, bakeStatic, lampsOf, lightWalls, part, shadeBases } from './merge.js';
 import { art } from './art.js';
 import { surfaceOf } from './surfaces.js';
-import { droppedGun, freeCowboy, makeCowboy, makeHat, prepareCowboys, setHeld, TEAM_LOOK, walk } from './cowboy.js';
+import { CIGARETTE_MOUTH, droppedGun, freeCowboy, makeCowboy, makeHat, prepareCowboys, setHeld, TEAM_LOOK, walk } from './cowboy.js';
 import { buildGround } from './ground.js';
 import { createAmbience } from './ambience.js';
 import { buildMineDecor } from './decor-mine.js';
@@ -201,13 +201,14 @@ export function createRenderer(canvas) {
     addEffect(spark, seconds, o => { o.scale.setScalar(0.08 + Math.random() * 0.16); o.position.set(top[0] + (Math.random() - 0.5) * 0.15, top[1] + Math.random() * 0.15, top[2] + (Math.random() - 0.5) * 0.15); o.material.opacity = 0.6 + Math.random() * 0.4; });
   }
 
-  // Cigarette smoke: a few seconds of small grey puffs from the smoker's mouth (your own drift up in front of you).
+  // Cigarette smoke: your own drifts up in front of you for a few seconds after lighting up; everybody else smokes from the
+  // cigarette in the corner of the mouth for as long as it burns (syncPlayers).
   const smokers = new Map();
   let wind = 0;                                   // the round's wind (snapshot): smoke drifts with it, so it can be read
   const setWind = angle => { wind = angle ?? 0; hazards.setWind(wind); };
   // Where a puff is after the share `f` of its life: up, a little jitter, and downwind.
   const driftPuff = (o, from, jitter, f, rise, blow) => { const [wx, wz] = windDrift(wind, f, blow); o.position.set(from[0] + jitter * f + wx, from[1] + f * rise, from[2] + jitter * f + wz); };
-  function smoke(id, own) { if (own || players.has(id)) smokers.set(id, { own, until: clock + 4, next: clock }); }
+  function smoke(id, own) { if (own) smokers.set(id, { own, until: clock + 4, next: clock }); }
   function puffSmokers() {
     for (const [id, s] of smokers) {
       const model = players.get(id);
@@ -392,6 +393,13 @@ export function createRenderer(canvas) {
       }
       m.visible = p.alive && id !== watchedId;   // never draw the player whose eyes we are looking through
       m.position.set(p.x, p.y + (p.riding ? HORSE_SEAT : 0), p.z); m.rotation.y = p.yaw;
+      const cig = m.userData.cigarette; cig.visible = !!p.smoking && m.visible;
+      if (cig.visible && clock >= (m.userData.nextPuff ?? 0)) {                  // it smokes by itself while it burns
+        m.userData.nextPuff = clock + (fancy ? 0.5 : 0.8); m.updateMatrixWorld(true);
+        const at = m.userData.upper.localToWorld(new THREE.Vector3(...CIGARETTE_MOUTH)), from = [at.x, at.y, at.z], drift = (Math.random() - 0.5) * 0.3, puff = sphere(from, '#e2ddd2', 0.5);
+        puff.scale.setScalar(0.04);
+        addEffect(puff, 1.6, (o, f) => { driftPuff(o, from, drift, f, 0.75, 0.9); o.scale.setScalar(0.04 + f * 0.2); o.material.opacity = 0.55 * (1 - f); });
+      }
     }
     for (const [id, m] of players) if (!seen.has(id)) { scene.remove(m); dispose(m); players.delete(id); }
     let n = 0;
@@ -619,7 +627,7 @@ export function createRenderer(canvas) {
     pixelRatio: renderer.getPixelRatio(), shadows: sun.castShadow,
     remotePlayers: [...players.values()].filter(m => m.visible).length, effects: effects.length,
     nameTags: [...players.values()].filter(m => m.visible && m.userData.tag).length, bombVisible: bomb.visible, fov: camera.fov, stars: [...players.values()].filter(m => m.visible && m.userData.star).length, blownKegs: kegs.filter(k => k.geometry === kegBlown).length,
-    map: mapId, drops: drops.size, train: !!trainModel?.visible, gatlings: guns.length, drawCalls: renderer.info.render.calls, triangles: renderer.info.render.triangles, holding: view.weapon, viewCigarette: view.cigarette, ...signs.counts(), smokers: smokers.size, decals: decals.count, corpses: corpses.length, hour: ambience?.hour, pointLights: countPointLights(),
+    map: mapId, drops: drops.size, train: !!trainModel?.visible, gatlings: guns.length, drawCalls: renderer.info.render.calls, triangles: renderer.info.render.triangles, holding: view.weapon, viewCigarette: view.cigarette, ...signs.counts(), smokers: smokers.size, cigarettes: [...players.values()].filter(m => m.visible && m.userData.cigarette?.visible).length, decals: decals.count, corpses: corpses.length, hour: ambience?.hour, pointLights: countPointLights(),
   });
   return { smoke, reveal, cough, flame, hiss, buildMap, setPainted, setTrain, setSignal, setHorses, horseSmoke, noteReload, setPost: film.set, setResolution, horses: () => horses, setGatlings, setWind, gatlingShot, lasso, syncPlayers, syncDynamites: hazards.syncThrown, syncClouds: hazards.syncClouds, syncTraps: hazards.syncTraps, setPreview: hazards.setPreview, smokeAt: hazards.smokeAt, syncDrops, setBomb, setCamera, setViewModel, setViewState, setSleeve, setFancy, setZoom, setSway, setFov, setCalm, setKegs, setTimeOfDay, bulletHole, noteHeadshot, clearRound, ping, say, shake, tracer, muzzleFlash, flashAt, explosion, bigExplosion, render, resize, stats };
 }

@@ -454,7 +454,23 @@ export function stages(ctx) {
       await until(async () => (await st(A)).render.viewCigarette === 'lit', 2000, 'your own cigarette at the bottom of the view');
       await until(async () => (await st(A)).render.viewCigarette === 'flare', 5000, 'its ember flares once the Dead Calm shot is ready');
       await A.screenshot({ path: `${OUT}/cigarette-view-A.png` });
-      if (a.team !== b.team) await until(async () => (await st(B)).render.smokers >= 1, 2000, 'the enemy sees the puffs');
+      await until(async () => (await st(B)).render.cigarettes === 1, 2000, 'the other player sees the cigarette in his mouth');
+      { // ten smokers at once stay light: about three puffs each in the air (Review Focus 5)
+        const bots = Array.from({ length: 8 }, () => ctx.game.addBot().player);
+        const pb = ctx.game.players.get(b.id); ctx.game.setPaused(true);          // nobody shoots while we count
+        bots.forEach((q, i) => Object.assign(q, { alive: true, hp: 100, x: pb.x + 1 + (i % 4), y: pb.y, z: pb.z + 1 + Math.floor(i / 4) }));
+        for (const q of [...bots, pb]) Object.assign(q, { smokeUntil: ctx.game.time + 6 });
+        const pa = ctx.game.players.get(a.id);                                    // look at them, a few metres off
+        Object.assign(pa, { x: pb.x + 2.5, z: pb.z - 2.2 });
+        await A.evaluate(yaw => window.__shoot.input({ yaw, pitch: 0.05 }), Math.atan2(-(pb.x + 2 - pa.x), -(pb.z + 1.5 - pa.z)));
+        await sleep(2500);
+        const r = (await st(A)).render; await A.screenshot({ path: `${OUT}/smokers-A.png` });
+        console.log(`  ten smokers: ${r.cigarettes} cigarettes seen, ${r.effects} effects`);
+        check(r.cigarettes >= 8, `cigarettes seen with ten smokers: ${r.cigarettes}`); check(r.effects <= 45, `puffs and effects with ten smokers: ${r.effects}`);
+        for (const q of bots) ctx.game.removeBot(q.id);
+        ctx.game.setPaused(false);
+        ctx.game.players.get(b.id).smokeUntil = 0;
+      }
       await A.evaluate(() => window.__shoot.feed([{ type: 'combo', combo: 'gotALight' }]));
       await until(async () => (await st(A)).hud.combo.includes('company'), 3000, 'combo pop-up');
       check(!(await st(B)).hud.combo.includes('company'), 'B must not see the pop-up of A');
@@ -467,6 +483,8 @@ export function stages(ctx) {
       await A.screenshot({ path: `${OUT}/combo-effects-A.png` });
       await until(async () => (await st(A)).render.reveals === 0, 5000, 'the marker goes away');
       await until(async () => (await st(A)).hud.combo === '', 6000, 'the pop-up goes away');
+      Object.assign(p, { smokeUntil: 0 });
+      await until(async () => (await st(B)).render.cigarettes === 0, 2000, 'the cigarette is gone once it is out');
     }],
   ];
 }

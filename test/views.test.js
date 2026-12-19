@@ -123,3 +123,9 @@ test('the ember of your own cigarette: steady while it burns, flaring when the D
   for (const t of [0, 0.1, 0.37, 0.7, 2]) { const g = emberGlow(true, t); assert.ok(g >= 2.2 && g <= 3, `t ${t}: ${g}`); }
   assert.notEqual(emberGlow(true, 0), emberGlow(true, 0.05), 'it flickers');
 });
+
+test('each smoker keeps his own pitch of Christoph, so you can tell who lit up', async () => {
+  const { voicePitch } = await import('../public/js/logic.js');
+  assert.equal(voicePitch(7), voicePitch(7));
+  assert.deepEqual([3, 4, 5].map(voicePitch), [1, 0.94, 1.06]);
+});

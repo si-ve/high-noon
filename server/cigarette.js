@@ -7,7 +7,7 @@ import { inWater, yawToward } from '../shared/physics.js';
 import { rayWorld } from '../shared/raycast.js';
 import { launch } from '../shared/throwing.js';
 import { WEAPONS } from '../shared/weapons.js';
-import { ember, fuseKeg, ignite, setAlight } from './blaze.js';
+import { ember, fireOk, fuseKeg, ignite, setAlight } from './blaze.js';
 import { feedHorse, lightUp, puff } from './combos.js';
 import { lit, out, pay } from './habit.js';
 import { kegBoxes } from './kegs.js';
@@ -44,12 +44,13 @@ export function lightNow(game, p) {
   puff(game, p);
   lit(game, p, ember);
   rules(game, p);
-  if (p.tipsyUntil > game.time) breath(game, p);
+  if (p.tipsyUntil > game.time && fireOk(game)) breath(game, p);
   lightUp(game, p);
 }
 // What a flame does wherever it is lit, every time.
 function rules(game, p) {
   if (p.roped) p.roped = null;                                  // the rope burns through
+  if (!fireOk(game)) return;                                    // buy time, a showdown's countdown: nothing catches
   if (p.current === 'dynamite') p.shortFuse = true;
   kegBoxes(game.map).forEach((k, i) => {
     const c = [(k.min[0] + k.max[0]) / 2, k.min[1], (k.min[2] + k.max[2]) / 2];
@@ -73,6 +74,7 @@ export function tickCigarettes(game) {
   for (const p of game.players.values()) {
     if (lighting(p) && (!p.alive || game.time >= p.lightUntil)) { if (p.alive) lightNow(game, p); else p.lightUntil = 0; }
     if (p.smokeUntil > 0 && game.time >= p.smokeUntil) putOut(game, p);
+    if (p.molotovUntil > 0 && !fireOk(game)) { p.molotovUntil = 0; p.whiskey = (p.whiskey ?? 0) + 1; }     // the guns stop: corked again
     if (p.molotovUntil > 0 && game.time >= p.molotovUntil) burstBottle(game, p, p);
   }
 }
@@ -93,7 +95,7 @@ export function died(game, p) {
 // ---- whiskey and fire ----
 // The drink key while smoking: a burning bottle instead of a drink. True when the press is taken.
 export function drinkPressed(game, p) {
-  if (!(p.smokeUntil > game.time)) return false;
+  if (!(p.smokeUntil > game.time) || !fireOk(game)) return false;
   if (p.molotovUntil > 0 || !(p.whiskey > 0) || p.roped || p.drinkUntil > 0) return true;
   p.whiskey--; p.molotovUntil = game.time + MOLOTOV_TIME; p.fanning = false; p.reloadUntil = 0;
   game.events.push({ type: 'molotov', id: p.id });

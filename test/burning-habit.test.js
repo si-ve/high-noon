@@ -295,3 +295,33 @@ test('the HUD line and the 🚬 button tell the habit', () => {
   assert.ok(swayOf(me({ habit: 7 })) > swayOf(me({ habit: 3 })));
   assert.equal(swayOf(me({ habit: 7, smoke: 3 })), 0);
 });
+
+// ---- fire only while guns may fire ----
+const armShowdownNow = (game, ...ps) => Object.assign(game.showdown, { active: true, until: game.time + 3, ids: ps.map(p => p.id) });
+function noFireChecks(game, a, b, label) {
+  place(b, 0, 1.5); a.yaw = Math.atan2(b.z - a.z, b.x - a.x); b.burnUntil = 0;
+  Object.assign(a, { tipsyUntil: game.time + 5, hp: 100, burnUntil: 0 }); const hpB = b.hp;
+  game.drainEvents(); lit(game, a);
+  assert.ok(!game.drainEvents().some(e => e.type === 'flame'), `${label}: no fire breath`);
+  assert.equal(b.hp, hpB, `${label}: nobody hurt`); assert.ok(!(b.burnUntil > game.time) && !(a.burnUntil > game.time), `${label}: nobody alight`);
+  a.whiskey = 1; assert.equal(drinkPressed(game, a), false, `${label}: whiskey is just whiskey`); assert.equal(a.whiskey, 1);
+}
+test('no fire in buy time: no breath, nobody hurt or alight, no burning bottle', () => {
+  const { game, a, b } = onDeck(); game.rounds.phase = 'freeze';
+  noFireChecks(game, a, b, 'buy time');
+});
+test('no fire in a showdown countdown either', () => {
+  const { game, a, b } = onDeck(); armShowdownNow(game, a, b);
+  noFireChecks(game, a, b, 'countdown');
+});
+test('a burning bottle held when the guns stop is corked again, not burst in the hand', () => {
+  const { game, a } = onDeck();
+  a.whiskey = 1; lit(game, a); assert.equal(drinkPressed(game, a), true); assert.ok(a.molotovUntil > 0);
+  armShowdownNow(game, a); advance(game, 0.1);
+  assert.equal(a.molotovUntil, 0, 'no bottle in hand'); assert.equal(a.whiskey, 1, 'the whiskey is back');
+  assert.ok(!(a.burnUntil > game.time), 'not alight'); assert.equal(fires(game).length, 0);
+});
+test('a keg next to somebody lighting up in buy time does not fuse', () => {
+  const { game, a } = onDeck([KEG]); game.rounds.phase = 'freeze'; place(a, 6, 0);
+  lit(game, a); assert.equal(game.kegFuses.length, 0, "no keg fuse"); assert.ok(!game.drainEvents().some(e => e.type === "hiss"));
+});

@@ -3,7 +3,7 @@ import { buildDecor } from './decor.js';
 import { bakeParts, bakeStatic, lampsOf, lightWalls, part, shadeBases } from './merge.js';
 import { art } from './art.js';
 import { surfaceOf } from './surfaces.js';
-import { CIGARETTE_MOUTH, droppedGun, freeCowboy, makeCowboy, makeHat, prepareCowboys, setHeld, TEAM_LOOK, walk } from './cowboy.js';
+import { CIGARETTE_MOUTH, droppedGun, freeCowboy, mouthCigarette, makeCowboy, makeHat, prepareCowboys, setHeld, TEAM_LOOK, walk } from './cowboy.js';
 import { buildGround } from './ground.js';
 import { createAmbience } from './ambience.js';
 import { buildMineDecor } from './decor-mine.js';
@@ -393,8 +393,8 @@ export function createRenderer(canvas) {
       }
       m.visible = p.alive && id !== watchedId;   // never draw the player whose eyes we are looking through
       m.position.set(p.x, p.y + (p.riding ? HORSE_SEAT : 0), p.z); m.rotation.y = p.yaw;
-      const cig = m.userData.cigarette; cig.visible = !!p.smoking && m.visible;
-      if (cig.visible && clock >= (m.userData.nextPuff ?? 0)) {                  // it smokes by itself while it burns
+      if (p.smoking || m.userData.cigarette) mouthCigarette(m).visible = !!p.smoking && m.visible;
+      if (m.userData.cigarette?.visible && clock >= (m.userData.nextPuff ?? 0)) {                  // it smokes by itself while it burns
         m.userData.nextPuff = clock + (fancy ? 0.5 : 0.8); m.updateMatrixWorld(true);
         const at = m.userData.upper.localToWorld(new THREE.Vector3(...CIGARETTE_MOUTH)), from = [at.x, at.y, at.z], drift = (Math.random() - 0.5) * 0.3, puff = sphere(from, '#e2ddd2', 0.5);
         puff.scale.setScalar(0.04);

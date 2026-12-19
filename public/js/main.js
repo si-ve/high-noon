@@ -2,7 +2,7 @@ import { standingBoxes } from '../../shared/standing.js';
 import { connect } from './net.js';
 import { installDebug } from './debug.js';
 import { createEventHandler } from './events.js';
-import { createReconnect, stalled } from './reconnect.js';
+import { createReconnect, stalled, RECONNECT_TRY_MS } from './reconnect.js';
 import { createRenderer } from './renderer.js';
 import { LEVELS, createAutoQuality, createPacer, preset } from './quality.js';
 import { createStepper } from './stepper.js';
@@ -211,7 +211,7 @@ function listen(c) {
   c.on('close', ev => { S.connected = false; $('netwarn').hidden = false; if (ev.code === 4000) giveUp('The host sent you away from this match.', { final: true }); else reconnect(); });
 }
 const reconnector = createReconnect({
-  connect: () => connect(S.typedName ?? S.name, lookPicker.value(), { touch: TOUCH }),
+  connect: ({ signal }) => connect(S.typedName ?? S.name, lookPicker.value(), { touch: TOUCH, signal, timeoutMs: RECONNECT_TRY_MS }),
   onLost: () => { $('netwarn').textContent = 'Connection lost – trying to get back…'; },
   onBack: c => { S.conn = c; Object.assign(S, { id: c.id, team: c.team, name: c.name, connected: true, lastSnapAt: performance.now(), snap: null }); listen(c); $('netwarn').hidden = true; },
   onGiveUp: text => { $('netwarn').hidden = false; $('netwarn').textContent = text; },
@@ -220,13 +220,15 @@ const reconnector = createReconnect({
 const { giveUp, start: reconnect } = reconnector;
 // A phone that slept, or Wi-Fi that changed, can leave a dead socket the browser still calls open: drop it once it has gone
 // silent, and try again right away when the page comes back or the network returns, instead of waiting for a reload.
-let graceUntil = 0;
+let graceUntil = 0, lastCheckAt = performance.now();
 setInterval(() => {
-  if (S.connected && S.conn && stalled({ now: performance.now(), lastMessageAt: S.conn.lastMessageAt, graceUntil, hidden: document.hidden })) S.conn.drop();
+  const now = performance.now(), before = lastCheckAt; lastCheckAt = now;
+  if (S.connected && S.conn && stalled({ now, lastMessageAt: S.conn.lastMessageAt, graceUntil, hidden: document.hidden, lastCheckAt: before })) S.conn.drop();
 }, 1000);
-const comeBack = () => { graceUntil = performance.now() + 1500; reconnector.retry(); };
+const comeBack = () => { graceUntil = performance.now() + 1500; reconnector.nudge(); };
 document.addEventListener('visibilitychange', () => { if (!document.hidden) comeBack(); });
 addEventListener('online', comeBack);
+addEventListener('focus', comeBack);
 addEventListener('pageshow', ev => { if (ev.persisted) comeBack(); });
 
 input.onKey((code, isDown) => {
@@ -296,7 +298,7 @@ const controls = TOUCH ? createTouchControls($('touch'), { input, slots: $('weap
 if (TOUCH) {
   document.addEventListener('visibilitychange', () => { if (document.hidden) controls.release(); });
   // A locked phone drops the connection: a tap tries again (the server knows this browser), a reload if that is all that is left.
-  $('netwarn').addEventListener('click', async () => { if (reconnector.tries === Infinity && !(await reconnector.retry())) location.reload(); });
+  $('netwarn').addEventListener('click', async () => { if (reconnector.tries === Infinity && !(await reconnector.retry())) location.reload(); else reconnector.nudge(); });
 }
 // Browsers only allow sound after a first click or key press: start the menu music then.
 for (const type of ['pointerdown', 'keydown']) addEventListener(type, () => { audio.unlock(); music.unlock(); updateMusic(); }, { once: true });

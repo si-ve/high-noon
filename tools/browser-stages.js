@@ -36,6 +36,26 @@ export function stages(ctx) {
       check(after.team === before.team, `the same team after a silent drop: ${before.team} -> ${after.team}`);
       check(game.players.size === 2, 'no ghost left behind after a silent drop: ' + game.players.size + ' players');
     }],
+    ['hung-reconnect', async () => {
+      // A phone whose Wi-Fi is half asleep: new connections are neither accepted nor refused, they just hang. When the network
+      // is back (the browser says `online`), the phone must not sit out a pause or a try that was started in the dead time.
+      const before = await st(A), game = ctx.game;
+      await A.evaluate(() => {
+        const Real = window.WebSocket; window.__RealWS = Real; window.__blackhole = true;
+        window.WebSocket = function (...args) { return window.__blackhole ? { readyState: 0, send() {}, close() {} } : new Real(...args); };
+      });
+      await A.evaluate(() => window.__shoot.dropConnection());
+      await A.waitForTimeout(6000);
+      check(!(await st(A)).connected, 'must still be offline while every try hangs');
+      const t0 = Date.now();
+      await A.evaluate(() => { window.__blackhole = false; dispatchEvent(new Event('online')); });
+      await until(async () => (await st(A)).connected && (await st(A)).id !== before.id, 8000, 'back on the server after the network returned');
+      const took = Date.now() - t0;
+      await A.evaluate(() => { window.WebSocket = window.__RealWS; });
+      check(took < 2500, `back within 2.5 s of the network returning, took ${took} ms`);
+      check((await st(A)).team === before.team, 'the same team after the hang');
+      check(game.players.size === 2, 'no ghost left behind after the hang: ' + game.players.size + ' players');
+    }],
     ['host-move', async () => {
       const a = await st(A), b = await st(B), button = () => A.evaluate(() => document.getElementById('team-switch').textContent);
       const name = t => t === 'outlaws' ? 'Outlaws' : 'Lawmen';

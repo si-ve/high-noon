@@ -76,7 +76,7 @@ test('Z next to a horse gives the cigarette to the horse; away from it the cowbo
   const game = stable(), p = rider(game);
   game.events.length = 0; game.smoke(p.id);
   assert.deepEqual(game.events.filter(e => e.type === 'smoke'), [{ type: 'smoke', only: p.team, id: p.id, horse: 0 }]);
-  advance(game, 6); place(p, 10, 10); game.events.length = 0; game.smoke(p.id);
+  advance(game, 6); place(p, 10, 10); game.events.length = 0; game.smoke(p.id); advance(game, 0.9);
   assert.deepEqual(game.events.filter(e => e.type === 'smoke'), [{ type: 'smoke', only: p.team, id: p.id }]);
 });
 test('bots fetch a horse for a long way, ride it, and still get the dynamite planted on foot', () => {
@@ -117,13 +117,13 @@ test('a standing horse stops a Gatling round too', () => {
   game.horses[0].x = 0; a.nextFireAt = 0; game.fireGatling(a, { rounds: 10 });
   assert.ok(b.hp < 100, 'nothing in the way now');
 });
-test('riding makes the shot looser, a cigarette makes it steadier (once in a while)', () => {
+test('a cigarette is lit in 0.8 s and burns 10 s', () => {
   const { game, a } = liveStable();
   place(a, 20, 20);
   game.smoke(a.id);
-  assert.ok(game.snapshotFor(a.id).me.calm > 5);
-  advance(game, 7); assert.equal(game.snapshotFor(a.id).me.calm, 0);
-  game.smoke(a.id); assert.equal(game.snapshotFor(a.id).me.calm, 0, 'not again so soon');
+  assert.equal(game.snapshotFor(a.id).me.lighting, true);
+  advance(game, 0.9); assert.ok(game.snapshotFor(a.id).me.smoke > 9);
+  advance(game, 10); assert.equal(game.snapshotFor(a.id).me.smoke, 0);
 });
 test('galloping into an enemy hurts them, once', () => {
   const { game, a, b } = liveStable();

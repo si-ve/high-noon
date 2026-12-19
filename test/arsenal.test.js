@@ -142,7 +142,7 @@ test('fire burns whoever stands in it, and stops burning', () => {
   send(game, a, { pitch: -0.2, fire: true }); advance(game, 1.5);
   assert.equal(game.publicSnapshot(a).clouds[0]?.kind, 'fire');
   const hp = b.hp; advance(game, 1);
-  assert.ok(hp - b.hp >= 15 && hp - b.hp <= 25, `${hp - b.hp} a second`);
+  assert.ok(hp - b.hp >= 25 && hp - b.hp <= 40, `${hp - b.hp} a second (the patch, and alight)`);
   assert.equal(d.hp, 100, 'out of reach');
   advance(game, 6);
   assert.equal(b.alive, false, 'who stays in it dies');

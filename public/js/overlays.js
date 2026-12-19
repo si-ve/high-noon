@@ -65,7 +65,7 @@ export function createSettings(root, { onChange, onResume, touch = false }) {
   }
   for (const [key, label, options] of [
     ...(touch ? [['assist', 'Aim assist', [['off', 'Off'], ['mid', 'Mid (slows the view on an enemy)'], ['high', 'High (slows it a lot, and catches a wider zone)']]]] : []),
-    ['quality', 'Graphics', [['auto', 'Auto (lowers itself if it stutters)'], ['high', 'High'], ['medium', 'Medium'], ['low', 'Low']]],
+    ['quality', 'Graphics', [['auto', 'Auto (eases off to medium if it stutters)'], ['high', 'High'], ['medium', 'Medium'], ['low', 'Low']]],
     ['fpsCap', 'Frame rate limit', [[0, 'none'], [60, '60'], [30, '30 (saves battery)']]],
     ['hud', touch ? 'HUD style' : 'HUD style (F8)', [['western', 'western'], ['minimal', 'minimal']]],
   ]) {

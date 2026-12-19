@@ -46,7 +46,7 @@ const free = group => group.traverse(o => { if (o.isMesh) { o.geometry.dispose()
 export function createHazardView(scene) {
   const thrown = new Map(), traps = new Map(), clouds = new Map();
   // Flames are solid so that they show in bright daylight, with a glow laid over them.
-  const smoke = createBillboards(SMOKE_PUFFS * 10), flames = createBillboards(FIRE_FLAMES * 8), glow = createBillboards(FIRE_FLAMES * 8, { additive: true });
+  const smoke = createBillboards(SMOKE_PUFFS * 10), flames = createBillboards(FIRE_FLAMES * 16), glow = createBillboards(FIRE_FLAMES * 16, { additive: true });     // fire spreads on wood: up to 16 patches in full
   smoke.mesh.renderOrder = 6; flames.mesh.renderOrder = 7; glow.mesh.renderOrder = 8; scene.add(smoke.mesh, flames.mesh, glow.mesh);
   let clock = 0;
 
@@ -79,8 +79,8 @@ export function createHazardView(scene) {
       if (!clouds.has(c.id)) {
         const scorch = c.kind === 'fire' ? new THREE.Mesh(new THREE.CircleGeometry(c.r, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#1c0d05', transparent: true, opacity: 0.45, depthWrite: false })) : null;
         if (scorch) { scorch.position.set(c.x, c.y + 0.02, c.z); scene.add(scorch); }
-        clouds.set(c.id, { ...c, parts: puffs(c), born: clock, gone: null, scorch });
-      } else clouds.get(c.id).gone = null;
+        clouds.set(c.id, { ...c, r0: c.r, parts: puffs(c), born: clock, gone: null, scorch });
+      } else Object.assign(clouds.get(c.id), { gone: null, r: c.r });      // a patch on wood grows from 1.5 m to 3 m
     }
     for (const [id, c] of clouds) if (!seen.has(id)) c.gone ??= clock;
   }
@@ -98,10 +98,11 @@ export function createHazardView(scene) {
         c.parts.forEach((p, i) => smoke.push(c.x + p.x * swell + Math.sin(clock * 0.5 + p.phase) * 0.25, c.y + p.y * swell + Math.sin(clock * 0.7 + p.phase * 2) * 0.12, c.z + p.z * swell + Math.cos(clock * 0.4 + p.phase) * 0.25,
           (1.1 + p.size * 0.7) * swell, SMOKE_COLORS[i % 3], 0.95 * s));
       } else {
+        const k = c.r / c.r0; if (c.scorch) c.scorch.scale.set(k, 1, k);
         c.parts.forEach((p, i) => {
           const rise = (p.y + clock * (p.soot ? 0.35 : 1.1)) % 1;
-          if (p.soot) { smoke.push(c.x + p.x, c.y + 1.4 + rise * 2.2, c.z + p.z, 0.35 + rise * 0.6, SOOT, 0.4 * (1 - rise) * s); return; }
-          const x = c.x + p.x + Math.sin(clock * 7 + p.phase) * 0.08, y = c.y + 0.25 + rise * (0.8 + p.size * 0.7), z = c.z + p.z, size = (0.75 - rise * 0.45) * (0.8 + p.size * 0.5);
+          if (p.soot) { smoke.push(c.x + p.x * k, c.y + 1.4 + rise * 2.2, c.z + p.z * k, 0.35 + rise * 0.6, SOOT, 0.4 * (1 - rise) * s); return; }
+          const x = c.x + p.x * k + Math.sin(clock * 7 + p.phase) * 0.08, y = c.y + 0.25 + rise * (0.8 + p.size * 0.7), z = c.z + p.z * k, size = (0.75 - rise * 0.45) * (0.8 + p.size * 0.5);
           flames.push(x, y, z, size, FLAME_COLORS[i % 4], (1 - rise * 0.6) * s);
           glow.push(x, y - 0.1, z, size * 0.6, FLAME_COLORS[3], 0.6 * (1 - rise) * s);
         });

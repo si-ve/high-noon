@@ -160,7 +160,7 @@ export function createRenderer(canvas) {
   scene.add(smokeCloud.mesh, glowCloud.mesh);
   const GLOW = { morning: 0.3, noon: 0.22, sunset: 0.6, dusk: 0.9 };
   const grain = grainTexture(), rock = rockTexture(), textured = [];       // [material, its texture]
-  let fancy = true, world = null, mapId = null, hour = null;                // world: everything that belongs to the current map
+  let fancy = true, painted = true, world = null, mapId = null, hour = null;                // world: everything that belongs to the current map
 
   const flashMap = flashTexture(), starMap = starTexture(), kegWhole = kegGeometry(false), kegBlown = kegGeometry(true), kegs = [];
   let sway = 0;
@@ -310,7 +310,7 @@ export function createRenderer(canvas) {
     world = new THREE.Group(); scene.add(world); mapId = map.id;
     kegs.length = 0; textured.length = 0; glows.length = 0; ambience = null; solid = map.boxes.filter(b => b.kind !== 'keg'); repaintShadows();
     buildFrontier(map);
-    world.add(buildGround(map)); world.getObjectByName('sand-detail').visible = fancy;     // the grain layer is for the pretty settings
+    world.add(buildGround(map)); world.getObjectByName('sand-detail').visible = painted;     // the grain layer is part of the painted look
     const groups = new Map(), outline = [];                                    // one baked mesh per surface: [group, its texture]
     const groupOf = b => {
       const surface = surfaceOf(b), key = surface ? `${surface.tile}:${surface.metres}` : b.kind === 'rock' || (b.kind === 'wall' && map.id === 'mine') ? 'rock' : 'grain';
@@ -335,7 +335,7 @@ export function createRenderer(canvas) {
       for (const m of group.children) {
         lightWalls(m.geometry, map.interiors);
         m.castShadow = m.receiveShadow = true;
-        if (m.material.vertexColors) { m.material.map = fancy ? texture : null; textured.push([m.material, texture]); }
+        if (m.material.vertexColors) { m.material.map = painted ? texture : null; textured.push([m.material, texture]); }
       }
     }
     const lines = new THREE.BufferGeometry(); lines.setAttribute('position', new THREE.Float32BufferAttribute(outline, 3));
@@ -470,9 +470,14 @@ export function createRenderer(canvas) {
   // Drawn pixels per CSS pixel.
   function setResolution(ratio) { if (ratio !== renderer.getPixelRatio()) { renderer.setPixelRatio(ratio); resize(); } }
   function setFancy(on) {
-    view.setFinish(on);                // before the check below: the guns start plain, so the low setting never fetches their picture
     if (on === fancy) return;
     fancy = on; sun.castShadow = on; repaintShadows();
+  }
+  // The painted pictures: on the boxes, the sand and the guns. Off only at the lowest setting.
+  function setPainted(on) {
+    view.setFinish(on);                // before the check below: the guns start plain, so the low setting never fetches their picture
+    if (on === painted) return;
+    painted = on;
     const grain = world?.getObjectByName('sand-detail'); if (grain) grain.visible = on;
     for (const [m, texture] of textured) { const map = on ? texture : null; if (m.map !== map) { m.map = map; m.needsUpdate = true; } }
   }
@@ -611,5 +616,5 @@ export function createRenderer(canvas) {
     nameTags: [...players.values()].filter(m => m.visible && m.userData.tag).length, bombVisible: bomb.visible, fov: camera.fov, stars: [...players.values()].filter(m => m.visible && m.userData.star).length, blownKegs: kegs.filter(k => k.geometry === kegBlown).length,
     map: mapId, drops: drops.size, train: !!trainModel?.visible, gatlings: guns.length, drawCalls: renderer.info.render.calls, triangles: renderer.info.render.triangles, holding: view.weapon, ...signs.counts(), smokers: smokers.size, decals: decals.count, corpses: corpses.length, hour: ambience?.hour, pointLights: countPointLights(),
   });
-  return { smoke, reveal, cough, flame, hiss, buildMap, setTrain, setSignal, setHorses, horseSmoke, noteReload, setPost: film.set, setResolution, horses: () => horses, setGatlings, gatlingShot, lasso, syncPlayers, syncDynamites: hazards.syncThrown, syncClouds: hazards.syncClouds, syncTraps: hazards.syncTraps, setPreview: hazards.setPreview, smokeAt: hazards.smokeAt, syncDrops, setBomb, setCamera, setViewModel, setViewState, setSleeve, setFancy, setZoom, setSway, setFov, setCalm, setKegs, setTimeOfDay, bulletHole, noteHeadshot, clearRound, ping, say, shake, tracer, muzzleFlash, flashAt, explosion, bigExplosion, render, resize, stats };
+  return { smoke, reveal, cough, flame, hiss, buildMap, setPainted, setTrain, setSignal, setHorses, horseSmoke, noteReload, setPost: film.set, setResolution, horses: () => horses, setGatlings, gatlingShot, lasso, syncPlayers, syncDynamites: hazards.syncThrown, syncClouds: hazards.syncClouds, syncTraps: hazards.syncTraps, setPreview: hazards.setPreview, smokeAt: hazards.smokeAt, syncDrops, setBomb, setCamera, setViewModel, setViewState, setSleeve, setFancy, setZoom, setSway, setFov, setCalm, setKegs, setTimeOfDay, bulletHole, noteHeadshot, clearRound, ping, say, shake, tracer, muzzleFlash, flashAt, explosion, bigExplosion, render, resize, stats };
 }

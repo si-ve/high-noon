@@ -7,8 +7,11 @@ import { recordPositions, rewound } from './lagcomp.js';
 import { blastKegs, shootKegs } from './kegs.js';
 import { armShowdown, createShowdown, holdFire, resetShowdown, rewardShowdown, tickShowdown } from './showdown.js';
 import { noteKill, resetWanted } from './wanted.js';
-import { ping, shout, smoke } from './teamwork.js';
-import { armCombos, atPeace, payBounties, resetCombos, takeShortFuse, tickCombos } from './combos.js';
+import { ping, shout } from './teamwork.js';
+import { armCombos, atPeace, payBounties, resetCombos, tickCombos } from './combos.js';
+import { BUTT, died, drinkPressed, hit as cigaretteHit, press as smoke, takeShortFuse, throwPressed, tickCigarettes } from './cigarette.js';
+import { calmReady, resetHabit, restHabit, shake, smoking, steady, takeCalmShot, tickHabit } from './habit.js';
+import { ember, resetBlaze, tickBlaze } from './blaze.js';
 import { computeAwards } from './awards.js';
 import { newBrain, thinkBot } from './bots.js';
 import { finishDrink, startDrink } from './whiskey.js';
@@ -45,7 +48,7 @@ export class Game {
     this.players = new Map(); this.dynamites = new Map(); this.bomb = createBomb();
     this.showdown = createShowdown(); this.clouds = []; this.traps = []; this.blownKegs = new Set(); this.drops = new Map(); this.nextDropId = 1; this.duel = null; this.challenges = new Map();
     this.train = createTrain(); this.gatlings = createGatlings(map); this.horses = createHorses(map);
-    resetCombos(this);
+    resetCombos(this); resetBlaze(this);
     this.departed = new Map(); this.kicked = new Set(); this.paused = false;
     this.events = []; this.rosterDirty = false; this.sharedSnapshot = null;
     this.onMatchEnd = null;                       // (everyone who played, winning team)
@@ -96,7 +99,7 @@ export class Game {
   useMap(map) {
     if (map === this.map) return;
     this.map = map;
-    this.dynamites.clear(); this.drops.clear(); clearHazards(this); this.blownKegs.clear(); resetDuel(this); resetBomb(this); resetCombos(this);
+    this.dynamites.clear(); this.drops.clear(); clearHazards(this); this.blownKegs.clear(); resetDuel(this); resetBomb(this); resetCombos(this); resetBlaze(this);
     this.train = createTrain(); this.train.next += this.time; this.gatlings = createGatlings(map); this.horses = createHorses(map);
     for (const p of this.players.values()) { if (p.brain) p.brain = newBrain(); p.roped = null; resetLoadout(p); this.spawn(p); }
     this.rosterDirty = true;
@@ -135,7 +138,7 @@ export class Game {
   lasso(id) { const p = this.players.get(id); if (p) throwLasso(this, p); }
   challenge(id) { const p = this.players.get(id); if (p) challenge(this, p); }
   shout(id, n) { shout(this, id, n); }
-  smoke(id) { smoke(this, id); }
+  smoke(id) { const p = this.players.get(id); if (p) smoke(this, p); }
   drainEvents() { const e = this.events; this.events = []; return e; }
   roster() { this.rosterDirty = false; return rosterOf(this); }
   rosterList() { return rosterOf(this); }                // without marking the roster as sent
@@ -154,7 +157,7 @@ export class Game {
       if (e.type === 'matchStart' || (e.type === 'phase' && e.phase === 'lobby')) { this.departed.clear(); this.kicked.clear(); this.paused = false; this.emptyFor = null; }
       if (e.type === 'matchStart') {
         resetDuel(this);
-        for (const p of this.players.values()) { if (p.brain) p.brain.boughtRound = null; p.money = START_MONEY; p.kills = 0; p.deaths = 0; p.plants = 0; p.defuses = 0; p.headshots = 0; p.kegKills = 0; p.keepLoadout = false; p.used.clear(); resetLoadout(p); resetWanted(p); }
+        for (const p of this.players.values()) { if (p.brain) p.brain.boughtRound = null; p.money = START_MONEY; p.kills = 0; p.deaths = 0; p.plants = 0; p.defuses = 0; p.headshots = 0; p.kegKills = 0; p.keepLoadout = false; p.used.clear(); resetLoadout(p); resetWanted(p); resetHabit(p); }
         this.rosterDirty = true;
       } else if (e.type === 'sidesSwapped') {
         resetDuel(this);
@@ -174,7 +177,7 @@ export class Game {
       } else if (e.type === 'phase' && e.phase === 'lobby') {
         this.dynamites.clear(); this.drops.clear(); clearHazards(this); this.gatlings = createGatlings(this.map); this.horses = createHorses(this.map);
         for (const p of this.players.values()) { resetLoadout(p); resetWanted(p); this.spawn(p); }
-        resetBomb(this); resetShowdown(this); this.blownKegs.clear(); resetCombos(this);
+        resetBomb(this); resetShowdown(this); this.blownKegs.clear(); resetCombos(this); resetBlaze(this);
         this.rosterDirty = true;
       } else if (e.type === 'phase' && e.phase === 'freeze') {
         this.dynamites.clear(); this.drops.clear(); clearHazards(this); this.gatlings = createGatlings(this.map); this.horses = createHorses(this.map);
@@ -184,7 +187,7 @@ export class Game {
           refillAmmo(p);
           this.spawn(p);
         }
-        assignBomb(this); resetShowdown(this); this.blownKegs.clear(); resetCombos(this);
+        assignBomb(this); resetShowdown(this); this.blownKegs.clear(); resetCombos(this); resetBlaze(this); restHabit(this);     // buy time counts as a rest
         this.rosterDirty = true;
       }
       this.events.push(e);
@@ -228,13 +231,16 @@ export class Game {
     for (const p of this.players.values()) { finishReload(p, this.time); finishDrink(this, p); }
     for (const [id, d] of this.dynamites) {
       stepDynamite(d, dt, this.boxes);
-      const w = WEAPONS[d.kind];
+      const w = WEAPONS[d.kind] ?? BUTT;                   // (a flicked cigarette: server/cigarette.js)
       if (this.time >= d.explodeAt || (w.onImpact && d.stuck)) this.burst(id, d, w);
     }
     tickRopes(this);
     tickDuel(this);
     tickDrops(this);
     tickHazards(this);
+    tickCigarettes(this);
+    tickHabit(this);
+    tickBlaze(this);
     tickGatlings(this);
     tickHorses(this);
     tickTrain(this, dt);
@@ -274,7 +280,7 @@ export class Game {
       return;
     }
     if (cmd.slot > 0 && switchToSlot(p, cmd.slot)) p.drinkUntil = 0;     // switching puts the bottle away
-    if (cmd.drink && rules.move) startDrink(this, p);
+    if (cmd.drink && rules.move && !drinkPressed(this, p)) startDrink(this, p);     // while smoking: a burning bottle instead
     p.using = cmd.use === true && !p.riding; p.sneaking = cmd.keys.walk === true && !p.riding; p.aiming = cmd.aim === true;
     p.aimedSince = p.aiming ? p.aimedSince ?? this.time : null;               // how long the sights have been up
     const before = p.riding ? { x: p.x, y: p.y, z: p.z, vx: p.vx, vy: p.vy, vz: p.vz, onGround: p.onGround } : null;
@@ -306,11 +312,16 @@ export class Game {
   }
   tryFire(p, { extraSpread = 0, interval } = {}) {
     let w = WEAPONS[p.current];
-    if (!w || this.time < p.nextFireAt || p.reloadUntil > 0 || p.drinkUntil > 0 || holdFire(this)) return;
+    if (p.lightUntil > 0 || holdFire(this)) return;                                       // lighting up: the gun is lowered
+    if (this.time >= p.nextFireAt && throwPressed(this, p)) return;                      // a burning bottle in hand: away with it
+    if (!w || this.time < p.nextFireAt || p.reloadUntil > 0 || p.drinkUntil > 0) return;
     const settled = !w.settle || this.time - (p.aimedSince ?? this.time) >= w.settle - 1e-9;
     if (p.aiming && settled && w.spread) w = { ...w, spread: w.spread * (w.aimSpread ?? 0.5) };                     // down the sights
-    const calm = this.time < (p.calmUntil ?? 0) ? CALM_SPREAD : 1, speed = Math.hypot(p.vx, p.vz);          // a cigarette steadies the hand
-    if (calm < 1 && w.spread) w = { ...w, spread: w.spread * calm };
+    // Burning Habit (server/habit.js): the Dead Calm shot goes exactly where you aim (shotguns: half the spread); a lit
+    // cigarette steadies the hand by the habit, a Last Smoke by its own; without one a habit shakes it.
+    const deadCalm = w.kind === 'hitscan' && !extraSpread && calmReady(this, p);
+    const calm = deadCalm ? (w.pellets > 1 ? 0.5 : 0) : smoking(this, p) ? steady(p) : this.time < (p.calmUntil ?? 0) ? CALM_SPREAD : shake(this, p), speed = Math.hypot(p.vx, p.vz);
+    if (calm !== 1 && w.spread) w = { ...w, spread: w.spread * calm };
     const loose = (extraSpread + moveSpread(speed, p.onGround) + (p.riding && !w.saddle ? RIDE_SPREAD * (speed > 3.5 ? 2.5 : 1) : 0)) * calm;
     const args = { origin: this.eye(p), yaw: p.yaw, pitch: p.pitch, weapon: w, shooter: p, players: duelTargets(this, p, rewound(this, p.viewTime)), boxes: w.kind === 'hitscan' ? [...solidBoxes(this), ...horseBoxes(this, p)] : solidBoxes(this), rng: this.rng, extraSpread: loose };
     if (w.kind === 'throw' || w.kind === 'trap') {
@@ -328,9 +339,10 @@ export class Game {
       if (!consumeAmmo(p)) { if (startReload(p, this.time)) this.events.push({ type: 'reload', id: p.id }); return; }
     }
     p.nextFireAt = this.time + (interval ?? w.interval);
+    const k = deadCalm ? takeCalmShot(this, p) : 1;
     const r = w.kind === 'melee' ? fireMelee(args) : fireHitscan(args);
-    this.events.push({ type: 'shot', id: p.id, weapon: w.id, from: args.origin, ends: r.ends });
-    for (const h of r.hits) this.applyDamage(p, this.players.get(h.targetId), h.damage, h.headshot, w.id);
+    this.events.push({ type: 'shot', id: p.id, weapon: w.id, from: args.origin, ends: r.ends, ...(deadCalm && { calm: true }) });
+    for (const h of r.hits) this.applyDamage(p, this.players.get(h.targetId), Math.round(h.damage * k), h.headshot, w.id);
     if (w.kind === 'hitscan') shootKegs(this, p, r.ends);
     if (w.autoReload && p.weapons[w.id]?.mag === 0 && startReload(p, this.time)) this.events.push({ type: 'reload', id: p.id });
   }
@@ -341,8 +353,10 @@ export class Game {
     if (attacker && atPeace(this, attacker, target)) return;                      // they smoked the peace pipe
     target.hp -= damage;
     if (target.brain && attacker) target.brain.attacker = attacker.id;       // a bot turns on whoever hit it
+    if (attacker && attacker !== target) { target.lastHitBy = attacker.id; target.lastHitAt = this.time; }      // (who gets a deadly cigarette's kill)
     this.events.push({ type: 'hit', attacker: attacker?.id ?? null, target: target.id, damage, headshot, from });
-    if (target.hp > 0) return;
+    if (target.hp > 0) { cigaretteHit(this, target, damage, attacker); return; }
+    died(this, target);                                                      // a cigarette or a burning bottle falls where they fall
     dropIfCarrier(this, target); dropGun(this, target);
     duelDeath(this, target);
     target.hp = 0; target.alive = false; target.deaths++;
@@ -361,7 +375,8 @@ export class Game {
   // The end of a thrown thing: a blast, or a cloud that stays.
   burst(id, d, w) {
     this.dynamites.delete(id);
-    if (w.effect === 'blast') this.explode(d);
+    if (w.effect === 'ember') ember(this, [d.x, d.y, d.z], this.players.get(d.owner) ?? { id: d.owner, team: d.team });
+    else if (w.effect === 'blast') this.explode(d);
     else openCloud(this, d, w);
   }
   explode(d) {

@@ -20,7 +20,8 @@ const FEATURES = [
   ['🚂 Train', 'A 44 m train along the rails, rock to rock. The lamp goes red 7 s ahead, the whistle gives you 4 s and says which way it runs. It stops bullets, shuts the rails for 5 s and runs over whoever is on them.'],
   ['🎯 Aiming', 'Hold C (or right mouse, except on the revolver) for the sights. Guns kick: pull down.'],
   ['🪵 Planks', 'Fences and hitching rails only halve a bullet.'],
-  ['🚬 Cigarette', `Z lights one, free of charge: “${SMOKE_LINE}”. Your team hears it.`],
+  ['🚬 Cigarette', `Z lights one: “${SMOKE_LINE}”. After 3 s one dead-on shot. Two are free, then it costs health and the habit shakes your hands. Z again flicks it: wood catches fire.`],
+  ['🔥 Fire', 'Smoking, the whiskey key lights a burning bottle: throw it in 3 s. Fire spreads on wood with the wind; water and a Smoke Pot put it out.'],
   ['✋ Loose guns', 'A dead player’s long gun stays. Walk over it, or press E to swap.'],
 ];
 const KEYS = [['WASD / Space', 'walk, jump'], ['Shift', 'sneak (silent, accurate)'], ['1–4 / wheel', 'weapons'], ['R', 'reload'], ['B', 'shop'], ['C', 'aim'], ['E', 'plant, defuse, swap, Gatling'], ['X / G', 'lasso / duel'], ['T / middle click', 'mark a spot'], ['Z', 'smoke a cigarette'], ['V', 'shout'], ['F', 'fly around when dead'], ['Tab', 'scores'], ['O', 'settings']];
@@ -34,7 +35,8 @@ const TOUCH_TEXT = {
   '⚔ Duel': 'Warm-up only. Look at someone and tap ⚔; they tap it back. Wait for DRAW!',
   '🔫 Gatling': 'On the two north roofs, up the crate steps. MAN takes it; 40 rounds, then it cools.',
   '🎯 Aiming': '🎯 brings up the sights, again to lower them. Guns kick: pull down.',
-  '🚬 Cigarette': `🚬 lights one, free of charge: “${SMOKE_LINE}”. Your team hears it.`,
+  '🚬 Cigarette': `🚬 lights one: “${SMOKE_LINE}”. After 3 s one dead-on shot. Two are free, then the button shows the price in health. 🚬 again flicks it.`,
+  '🔥 Fire': '🥃 while smoking lights a burning bottle: throw it in 3 s. Fire spreads on wood with the wind; water and a Smoke Pot put it out.',
   '✋ Loose guns': 'A dead player’s long gun stays. Walk over it, or tap TAKE to swap.',
 };
 const TOUCH_KEYS = [['Left thumb', 'walk; a light push sneaks, far up keeps running'], ['Swipe', 'look around'], ['🔥', 'shoot; drag it to follow a target'], ['🎯', 'sights'], ['⤒ / 🤫', 'jump / sneak'], ['↻', 'reload'],

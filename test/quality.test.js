@@ -8,14 +8,15 @@ test('the presets get cheaper from high to low', () => {
     assert.ok(low.ratio <= medium.ratio && medium.ratio <= high.ratio, `${touch} ${dpr}: ${low.ratio} ${medium.ratio} ${high.ratio}`);
     assert.ok(low.ratio < high.ratio || dpr === 1 && touch, 'low draws fewer pixels than high');
     assert.ok(!low.fancy && high.fancy && high.post && !medium.post && !low.post);
+    assert.ok(high.art && medium.art && !low.art, 'the painted look goes only at the lowest setting, on a phone too');
     assert.ok(high.ratio <= 2 && low.ratio >= 0.6);
   }
 });
 
-test('a computer keeps shadows at medium; a phone starts without them, as before', () => {
+test('a computer keeps shadows at medium; a phone starts without them but keeps the painted look', () => {
   assert.equal(preset('medium', { touch: false, dpr: 1 }).fancy, true);
-  assert.deepEqual(preset('medium', { touch: true, dpr: 3 }), { ratio: 1.5, fancy: false, post: false });
-  assert.deepEqual(preset('high', { touch: false, dpr: 1 }), { ratio: 1, fancy: true, post: true });
+  assert.deepEqual(preset('medium', { touch: true, dpr: 3 }), { ratio: 1.5, fancy: false, art: true, post: false });
+  assert.deepEqual(preset('high', { touch: false, dpr: 1 }), { ratio: 1, fancy: true, art: true, post: true });
 });
 
 // Feeds `ms`-long frames for `seconds`; returns the levels it stepped to.
@@ -28,11 +29,17 @@ function run(auto, ms, seconds, from = 0) {
 test('smooth frames change nothing', () => {
   assert.deepEqual(run(createAutoQuality('high'), 16.7, 60), []);
 });
-test('slow frames step down one level at a time, and stop at low', () => {
+test('slow frames step down from high to medium and then stop: auto never picks low by itself', () => {
   const auto = createAutoQuality('high');
   assert.deepEqual(run(auto, 40, 12), ['medium']);
+  assert.deepEqual(run(auto, 40, 120, 12000), [], 'however slow it stays');
+  assert.equal(auto.level(), 'medium');
+  assert.deepEqual(run(createAutoQuality('medium'), 40, 60), [], 'a phone starts at medium and stays there');
+});
+test('a floor of low can still be asked for', () => {
+  const auto = createAutoQuality('high', 'low');
+  assert.deepEqual(run(auto, 40, 12), ['medium']);
   assert.deepEqual(run(auto, 40, 60, 12000), ['low']);
-  assert.equal(auto.level(), 'low');
 });
 test('the first seconds are loading and do not count; a short hiccup does not either', () => {
   assert.deepEqual(run(createAutoQuality('high'), 80, 4.5), []);

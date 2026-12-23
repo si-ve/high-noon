@@ -37,7 +37,7 @@ const packingFor = (req, file) => {
 };
 const MAX_ERRORS_A_MINUTE = 30;
 
-export function createHttpHandler({ game, net, board, rootDir, getPort = () => 0, secure = false, record = () => {}, version = '' }) {
+export function createHttpHandler({ game, net, board, host = null, rootDir, getPort = () => 0, secure = false, record = () => {}, version = '' }) {
   const packed = new Map();                       // file + packing -> { tag, data: Promise<Buffer> }: each file is packed once, until it changes
   const withVersion = data => Buffer.from(data.toString('utf8').replace('%VERSION%', version));
   async function pack(file, packing, tag, change) {
@@ -101,7 +101,7 @@ export function createHttpHandler({ game, net, board, rootDir, getPort = () => 0
       const r = game.rounds;
       return send(res, 200, {
         phase: r.phase, round: r.round, score: r.score, roundsToWin: game.cfg.roundsToWin, urls: lanUrls(getPort(), undefined, secure),
-        config: { map: game.map.id, roundsToWin: game.cfg.roundsToWin, roundTime: game.cfg.roundTime, freezeTime: game.cfg.freezeTime, bombTime: game.cfg.bombTime, deadCam: game.cfg.deadCam, botSkill: game.cfg.botSkill }, paused: game.paused,
+        config: { map: game.map.id, roundsToWin: game.cfg.roundsToWin, roundTime: game.cfg.roundTime, freezeTime: game.cfg.freezeTime, bombTime: game.cfg.bombTime, deadCam: game.cfg.deadCam, botSkill: game.cfg.botSkill }, host: host?.settings ?? null, paused: game.paused,
         players: [...game.players.values()].map(p => ({ id: p.id, name: p.name, team: p.team, kills: p.kills, deaths: p.deaths, money: p.money, alive: p.alive, bot: !!p.bot, touch: !!p.touch, away: p.away !== null, ping: net.pingOf?.(p.id) ?? null })),
       });
     }
@@ -112,7 +112,8 @@ export function createHttpHandler({ game, net, board, rootDir, getPort = () => 0
     if (route === 'start') return send(res, 200, game.startMatch());
     if (route === 'stop') { game.stopMatch(); return send(res, 200, { ok: true }); }
     if (route === 'kick') return send(res, 200, { ok: net.kick(body.id) });
-    if (route === 'config') return send(res, 200, game.setConfig(body));
+    if (route === 'config') return send(res, 200, (host?.config ?? (c => game.setConfig(c)))(body));
+    if (route === 'host' && host) return send(res, 200, host.set(body));
     if (route === 'team') return send(res, 200, game.moveToTeam(body.id, body.team));
     if (route === 'shuffle') return send(res, 200, game.shuffleTeams());
     if (route === 'pause') return send(res, 200, game.setPaused(body.on));

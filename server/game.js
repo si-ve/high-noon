@@ -30,7 +30,7 @@ import { clearHazards, openCloud, placeTrap, tickHazards } from './hazards.js';
 import { splitPhones } from './lobby.js';
 import { consumeAmmo, finishReload, refillAmmo, resetLoadout, startReload, switchToSlot } from './player.js';
 import { standingBoxes } from '../shared/standing.js';
-import { addBot, addPlayer, dropPlayer, kickPlayer, moveToTeam, removeBot, removePlayer, shuffleTeams, spawn, switchTeam, teamCounts, tickAway } from './membership.js';
+import { addBot, addPlayer, dropPlayer, evenOutBots, kickPlayer, moveToTeam, removeBot, removePlayer, shuffleTeams, spawn, switchTeam, teamCounts, tickAway } from './membership.js';
 
 import { publicSnapshot, rosterOf, snapshotFor, spectatorSnapshot, worldSnapshot } from './views.js';
 
@@ -184,6 +184,7 @@ export class Game {
         this.rosterDirty = true;
       } else if (e.type === 'phase' && e.phase === 'freeze') {
         this.dynamites.clear(); this.drops.clear(); clearHazards(this); this.gatlings = createGatlings(this.map); this.horses = createHorses(this.map);
+        evenOutBots(this);
         for (const p of this.players.values()) {
           if (!p.alive && !p.keepLoadout) resetLoadout(p);
           p.keepLoadout = false;

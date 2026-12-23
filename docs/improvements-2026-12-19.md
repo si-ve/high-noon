@@ -5,6 +5,10 @@ review, and what the Godot fork already has. Bugs are confirmed in the code; eve
 
 **Effort:** S = an hour or two, M = about a day, L = several days.
 
+**Done (2026-12-23, branch `feature/top-20`):** 1, 2, 3, 4, 7, 16, 21, 23, 24, 46, 63, 64, 65, 66, 68, 69, 79, 98, 100.
+**82 is researched, not settled:** no Microsoft terms were found that cover publishing audio made with Edge's read-aloud
+service. The texts below describe the state before this work.
+
 ## Start here: the ten that matter most for a game night
 
 | # | What | Why first |

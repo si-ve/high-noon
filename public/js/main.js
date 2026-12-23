@@ -22,7 +22,7 @@ import { createLookPicker } from './lookpicker.js';
 import { createCalls, SHOUTS } from './calls.js';
 import { createTips } from './tips.js';
 import { chooseSpectateTarget, nextTarget } from './spectate.js';
-import { connectionNote, habitNote, musicFor, nextSlot, smokeLabel, swayOf, throwPreview, timeOfDay } from './logic.js';
+import { connectionNote, habitNote, mayChangeSides, musicFor, nextSlot, smokeLabel, swayOf, throwPreview, timeOfDay } from './logic.js';
 import { createRecoil } from './recoil.js';
 import { aimFriction, assistLevel, isTouchMode, needsHomeScreen, touchText } from './touch.js';
 import { createTouchControls } from './touch-controls.js';
@@ -128,10 +128,10 @@ const updateMusic = () => music.play(musicFor(S.connected ? S.phase : 'menu', S.
 function updateTeamButton() {
   renderer.setSleeve(S.team);
   const b = $('team-switch'), other = S.team === 'outlaws' ? 'Lawmen' : 'Outlaws';
-  b.hidden = S.phase !== 'lobby'; b.textContent = `Switch to ${other}${TOUCH ? '' : ' (M)'}`;
+  b.hidden = !mayChangeSides(S.roster, S.id, S.phase); b.textContent = `Switch to ${other}${TOUCH ? '' : ' (M)'}`;
 }
 function requestTeamSwitch() {
-  if (S.phase !== 'lobby' || !S.conn) return;
+  if (!mayChangeSides(S.roster, S.id, S.phase) || !S.conn) return;
   S.conn.send({ t: 'team', team: S.team === 'outlaws' ? 'lawmen' : 'outlaws' });
 }
 const dueling = () => !!S.snap?.duel && (S.snap.duel.a === S.id || S.snap.duel.b === S.id);
@@ -219,7 +219,7 @@ function fullScreen() { document.documentElement.requestFullscreen?.()?.then(() 
 // Everything a connection tells us. Used for the first one and for each one after a drop.
 function listen(c) {
   c.on('snap', onSnap);
-  c.on('roster', m => { S.roster = m.players; });
+  c.on('roster', m => { S.roster = m.players; updateTeamButton(); });
   c.on('pings', m => { S.rtt = m.ms; });
   c.on('teamResult', m => {
     if (m.ok) { S.team = m.team; updateTeamButton(); }

@@ -118,6 +118,20 @@ export function stages(ctx) {
       check(Math.hypot(after.predicted.x - before.me.x, after.predicted.z - before.me.z) < 0.5, 'where he stood');
       check(game.players.size === 2, 'no ghost left behind: ' + game.players.size + ' players');
     }, { needs: ['move'] }],
+    ['change-sides', async () => {
+      // Two against none is not even: between rounds the button offers the other side, and money and guns come along.
+      const game = ctx.game, a = game.players.get((await st(A)).id), bots = [game.addBot(a.team).player, game.addBot(a.team).player], shown = () => A.evaluate(() => !document.getElementById('team-switch').hidden);
+      for (const q of bots) { q.bot = false; q.brain = null; }              // people who do nothing
+      check(!await shown(), 'no button in a running round');
+      await admin('stop', {}); game.cfg.freezeTime = 20; for (const q of [a, ...bots]) game.moveToTeam(q.id, a.team);
+      check((await admin('start', {})).ok, 'start'); await until(async () => (await st(A)).phase === 'freeze' && await shown(), 5000, 'the button in buy time');
+      const from = a.team; await A.screenshot({ path: `${OUT}/change-sides-A.png` });
+      check(await A.evaluate(() => { const b = document.getElementById('team-switch'), r = b.getBoundingClientRect(); return !document.getElementById('buymenu').hidden && document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) === b; }), 'with the shop open, a click on the button must reach it'); await A.evaluate(() => window.__shoot.key('KeyM'));
+      await until(async () => (await st(A)).team !== from && a.team !== from && !await shown(), 4000, 'on the other side, and the button gone');
+      for (const q of bots) game.removePlayer(q.id);
+      game.cfg.freezeTime = 3; await admin('stop', {}); game.moveToTeam(a.id, from); check((await admin('start', {})).ok, 'a match for the next stages');
+      await until(async () => (await st(A)).phase === 'live' && (await st(B)).phase === 'live', 12000, 'live again');
+    }, { needs: ['live-drop'] }],
     ['feed', async () => {
       const a = await st(A), b = await st(B);
       await A.evaluate(([k, v]) => window.__shoot.feed([{ type: 'kill', killer: k, victim: v, weapon: 'revolver', headshot: true }]), [a.id, b.id]);
@@ -366,7 +380,12 @@ export function stages(ctx) {
       const H = await A.context().newPage(); await H.goto(`${ctx.url}/admin`);
       await until(async () => (await H.locator('#join-qr canvas').count()) === 1, 5000, 'a QR code to join on the admin page');
       check(/to join: http:\/\/\S+:\d+$/.test(await H.textContent('#join-qr figcaption')), 'the address behind the code is written under it');
-      await H.screenshot({ path: `${OUT}/admin.png` });
+      // The evening by itself: what is set here is what the server uses, and the page shows it back.
+      await H.fill('#autoStart', '9'); await H.press('#autoStart', 'Enter'); await H.selectOption('#rotation', 'order'); await H.uncheck('[data-map=gulch2]'); await H.fill('[data-rounds=creek]', '4'); await H.press('[data-rounds=creek]', 'Enter');
+      const host = async () => (await admin('state')).host;
+      await until(async () => { const h = await host(); return h.autoStart === 9 && h.rotation === 'order' && h.rounds.creek === 4 && h.playlist.join() === 'gulch,mine,creek'; }, 4000, 'the settings to arrive');
+      await until(async () => /3\. Nugget Creek/.test(await H.textContent('#playlist')), 3000, 'the list in its order'); await H.screenshot({ path: `${OUT}/admin.png`, fullPage: true });
+      check((await admin('host', { autoStart: 0, rotation: 'off', rounds: {} })).ok, 'and off again');
       await H.close();
     }],
     ['hosting', async () => {

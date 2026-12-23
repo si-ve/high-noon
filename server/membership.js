@@ -7,8 +7,8 @@ import { resetCigarette } from './cigarette.js';
 import { QUIT_EVERY } from './habit.js';
 import { BOT_NAMES, newBrain } from './bots.js';
 import { resetDrink } from './whiskey.js';
-import { dropIfCarrier } from './bomb.js';
-import { canSwitch, isFull, pickTeam, sanitizeName, uniqueName } from './lobby.js';
+import { assignBomb, dropIfCarrier } from './bomb.js';
+import { canEven, canSwitch, isFull, pickTeam, sanitizeName, uniqueName } from './lobby.js';
 import { endDuelFor } from './duel.js';
 import { createPlayer, resetLoadout } from './player.js';
 import { stopMatch as roundsStop } from './rounds.js';
@@ -39,7 +39,7 @@ export function addPlayer(game, name, token, look, { touch = false } = {}) {
     if (isFull(game.players.size) && !game.removeBot()) return { ok: false, reason: 'server-full' };   // people before bots
     const taken = [...game.players.values()].map(p => p.name);
     const before = game.phase === 'lobby' ? null : game.departed.get(token);
-    const p = createPlayer(game.nextPlayerId++, uniqueName(before?.name ?? sanitizeName(name), taken), before?.team ?? pickTeam(game.teamCounts(), game.teamCounts(p => p.touch), touch));
+    const p = createPlayer(game.nextPlayerId++, uniqueName(before?.name ?? sanitizeName(name), taken), before?.team ?? pickTeam(game.teamCounts(), game.teamCounts(p => p.touch), touch, game.teamCounts(p => !p.bot)));
     resetLoadout(p);
     p.token = token;
     p.hat = look?.hat ?? p.id % 3; p.scarf = look?.scarf ?? p.id % 5;
@@ -68,6 +68,7 @@ export function addBot(game, team) {
     if (!r.ok) return r;
     game.emptyFor = waiting;                // a bot does not count as somebody coming back
     r.player.name = name; r.player.bot = true; r.player.brain = newBrain();
+    r.player.placed = TEAMS.includes(team);                  // the host wants it on this side
     if (TEAMS.includes(team) && team !== r.player.team) { r.player.team = team; if (r.player.alive) game.spawn(r.player); }
     return r;
 }
@@ -130,7 +131,7 @@ export function moveToTeam(game, id, team) {
     if (!p) return { ok: false, reason: 'unknown-player' };
     if (!TEAMS.includes(team)) return { ok: false, reason: 'invalid' };
     if (game.phase !== 'lobby') return { ok: false, reason: 'not-in-lobby' };
-    endDuelFor(game, p); p.team = team; p.chose = true; game.spawn(p); game.rosterDirty = true;
+    endDuelFor(game, p); p.team = team; p.chose = true; p.placed = true; game.spawn(p); game.rosterDirty = true;
     return { ok: true };
 }
 
@@ -140,18 +141,19 @@ export function shuffleTeams(game) {
     const all = [...game.players.values()];
     // Dealt one by one: first the phones, then the other people, then the bots, so that each kind ends up split.
     const list = [...mix(all.filter(p => p.touch)), ...mix(all.filter(p => !p.touch && !p.bot)), ...mix(all.filter(p => p.bot))];
-    list.forEach((p, i) => { endDuelFor(game, p); p.team = TEAMS[i % 2]; p.chose = false; });
+    list.forEach((p, i) => { endDuelFor(game, p); p.team = TEAMS[i % 2]; p.chose = false; p.placed = false; });
     for (const p of list) game.spawn(p);
     game.rosterDirty = true;
     return { ok: true };
 }
 
+// In the warm-up, and in buy time to the smaller side (nobody should have to play out a match of two against four).
 export function switchTeam(game, id, team) {
-    const p = game.players.get(id);
+    const p = game.players.get(id), between = game.phase === 'freeze';
     if (!p) return { ok: false, reason: 'unknown-player' };
-    if (game.phase !== 'lobby') return { ok: false, reason: 'not-in-lobby' };
+    if (game.phase !== 'lobby' && !between) return { ok: false, reason: 'not-now' };
     let swap = null;                        // a bot makes room by changing sides the other way
-    if (!canSwitch(game.teamCounts(), p.team, team)) {
+    if (!(between ? canEven : canSwitch)(game.teamCounts(), p.team, team)) {
       swap = p.team !== team && [...game.players.values()].find(q => q.bot && q.team === team);
       if (!swap) return { ok: false, reason: 'unbalanced' };
       swap.team = p.team;
@@ -159,5 +161,16 @@ export function switchTeam(game, id, team) {
     endDuelFor(game, p); if (swap) endDuelFor(game, swap);
     p.chose = true;                         // the start of the match leaves them where they are
     p.team = team; game.spawn(p); if (swap) game.spawn(swap); game.rosterDirty = true;
+    if (between && game.players.get(game.bomb.carrier)?.team !== 'outlaws') assignBomb(game);      // the dynamite does not change sides
     return { ok: true };
+}
+
+// Before a round: as long as one side has two more, one of its bots goes over. People stay where they are, and so do bots the host has put on a side.
+export function evenOutBots(game) {
+    for (;;) {
+      const c = game.teamCounts(), from = c.outlaws > c.lawmen ? 'outlaws' : 'lawmen', to = from === 'outlaws' ? 'lawmen' : 'outlaws';
+      const bot = canEven(c, from, to) && [...game.players.values()].findLast(p => p.bot && !p.placed && p.team === from);
+      if (!bot) return;
+      bot.team = to; game.rosterDirty = true;
+    }
 }

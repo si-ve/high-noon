@@ -1,8 +1,8 @@
 // The painted pictures in public/art/ (see art/CONTRIBUTING.md) as three.js textures.
 // Every texture exists at once and fills with its picture when that arrives, so the town can be built before the files are in.
 import * as THREE from 'three';
+import { asset } from './asset.js';
 
-const BASE = 'art/';
 const cache = new Map();
 const placeholder = () => { const c = document.createElement('canvas'); c.width = c.height = 2; return c; };
 
@@ -10,7 +10,7 @@ function fetchImage(name, then) {
   if (typeof Image === 'undefined') return;      // the unit tests build the town without a browser
   const img = new Image();
   img.onload = () => then(img);
-  img.src = `${BASE}${name}.webp`;           // a picture that is missing simply leaves its texture empty
+  img.src = asset(`art/${name}.webp`);           // a picture that is missing simply leaves its texture empty
 }
 // One picture, one family of textures: each use (a repeat size) is its own texture object but they all share the one
 // picture, so the graphics card holds it once. A texture fixes its size when first drawn, so when the picture arrives

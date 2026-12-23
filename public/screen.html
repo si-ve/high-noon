@@ -3,9 +3,10 @@
 <head>
 <meta charset="utf-8">
 <title>High Noon – Big screen</title>
-<link rel="stylesheet" href="/css/style.css">
-<link rel="stylesheet" href="/css/screen.css">
-<script type="importmap">{"imports":{"three":"/vendor/three/three.module.js"}}</script>
+<link rel="stylesheet" href="/v/%VERSION%/public/css/style.css">
+<link rel="stylesheet" href="/v/%VERSION%/public/css/screen.css">
+<script type="importmap">{"imports":{"three":"/v/%VERSION%/vendor/three/three.module.js"}}</script>
+%PRELOAD%
 </head>
 <body>
 <canvas id="game"></canvas>
@@ -21,6 +22,6 @@
     <div id="sc-board" class="sc-panel" hidden></div>
   </div>
 </div>
-<script type="module" src="/js/screen.js"></script>
+<script type="module" src="/v/%VERSION%/public/js/screen.js"></script>
 </body>
 </html>

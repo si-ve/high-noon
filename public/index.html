@@ -12,9 +12,27 @@
 <link rel="icon" href="/icon.svg">
 <meta name="version" content="%VERSION%">
 <title>High Noon</title>
-<link rel="stylesheet" href="/css/style.css">
-<link rel="stylesheet" href="/css/touch.css">
-<script type="importmap">{"imports":{"three":"/vendor/three/three.module.js"}}</script>
+<link rel="stylesheet" href="/v/%VERSION%/public/css/style.css">
+<link rel="stylesheet" href="/v/%VERSION%/public/css/touch.css">
+<script type="importmap">{"imports":{"three":"/v/%VERSION%/vendor/three/three.module.js"}}</script>
+<script>
+// Until the game is here the button says how far it is. (Not a module: it has to run before them.)
+(function () {
+  var done = 0, all = 0;
+  function say(text, part) { var b = document.getElementById('join-btn'); if (b && b.disabled) { b.textContent = text; b.style.setProperty('--loaded', part + '%'); } }
+  document.addEventListener('load', function (e) {
+    var l = e.target; if (l.rel !== 'modulepreload') return;
+    if (!all) document.querySelectorAll('link[rel=modulepreload]').forEach(function (m) { all += Number(m.dataset.size); });
+    done += Number(l.dataset.size); var part = Math.min(99, Math.round(done / all * 100)); say('Loading… ' + part + ' %', part);
+  }, true);
+  window.addEventListener('error', function (e) {
+    if (!e.target || (e.target.id !== 'main' && e.target.rel !== 'modulepreload')) return;
+    var b = document.getElementById('join-btn'); if (!b || !b.disabled) return;
+    say('Could not load the game – try again', 0); b.disabled = false; b.onclick = function () { location.reload(); };
+  }, true);
+})();
+</script>
+%PRELOAD%
 </head>
 <body>
 <canvas id="game"></canvas>
@@ -28,7 +46,7 @@
     <p class="sub">Outlaws vs Lawmen</p>
     <input id="name" maxlength="16" placeholder="Your name" autocomplete="off" autofocus>
     <div id="look"></div>
-    <button id="join-btn">Ride in</button>
+    <button id="join-btn" disabled>Loading…</button>
     <div id="homescreen" hidden>&#128242; For the full screen: tap <b>Share</b>, then <b>Add to Home Screen</b>, and play from there.</div>
     <div id="join-error"></div>
     <div id="howto">
@@ -89,6 +107,6 @@
   <div id="help">E use &middot; B buy &middot; C aim &middot; T mark &middot; Z smoke &middot; V shout &middot; H guide &middot; O settings</div>
 </div>
 
-<script type="module" src="/js/main.js"></script>
+<script type="module" id="main" src="/v/%VERSION%/public/js/main.js"></script>
 </body>
 </html>

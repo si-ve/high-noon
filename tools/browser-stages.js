@@ -57,6 +57,22 @@ export function stages(ctx) {
       check((await st(A)).team === before.team, 'the same team after the hang');
       check(game.players.size === 2, 'no ghost left behind after the hang: ' + game.players.size + ' players');
     }],
+    ['loading', async () => {
+      // A slow line: the button counts up and cannot be pressed too early. The second visit takes the files from the browser.
+      const context = await A.context().browser().newContext(), page = await context.newPage(), cdp = await context.newCDPSession(page), seen = new Set();
+      await cdp.send('Network.enable'); await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: 5, downloadThroughput: 400 * 1024, uploadThroughput: 400 * 1024 });
+      const button = () => page.evaluate(() => { const b = document.getElementById('join-btn'); return b && { text: b.textContent, off: b.disabled }; }).catch(() => null);
+      const going = page.goto(`${ctx.url}/?debug=1&quality=low`, { waitUntil: 'commit' }); let b = null;
+      await until(async () => { b = await button(); if (b?.off) seen.add(b.text); return b && !b.off; }, 20000, 'the button to be ready');
+      await going; check([...seen].some(t => /^Loading… [1-9]\d? %$/.test(t)), 'the button should count: ' + [...seen].join(', ')); check(b.text === 'Ride in', b.text);
+      await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 }); await page.reload(); await until(async () => (await button())?.off === false, 20000, 'ready again');
+      const fetched = await page.evaluate(() => performance.getEntriesByType('resource').filter(r => /\.(js|css)$/.test(r.name) && r.transferSize > 0).map(r => r.name)), three = await page.evaluate(() => performance.getEntriesByType('resource').filter(r => /three\.core/.test(r.name)).length);
+      check(fetched.length === 0, `fetched again: ${fetched.slice(0, 3)}`); check(three === 1, `three.js loaded ${three} times`);
+      await context.close();
+      // The host stops the server: the page says so.
+      const said = await A.evaluate(() => new Promise(resolve => { const bar = document.getElementById('netwarn'), all = [], o = new MutationObserver(() => { all.push(bar.textContent); if (/try 1/.test(bar.textContent)) { o.disconnect(); resolve(all); } }); o.observe(bar, { childList: true, characterData: true, subtree: true }); window.__shoot.dropConnection(); setTimeout(() => resolve(all), 5000); }));
+      check(said.includes('Reconnecting… (try 1)'), 'the bar counts the tries: ' + said.join(' | ')); await until(async () => (await st(A)).connected, 8000, 'back');
+    }],
     ['old-page', async () => {
       // A page from before an update: it joins, sees that the server has newer files, loads itself again once, and says why.
       const context = await A.context().browser().newContext(), page = await context.newPage(); let loads = 0; page.on('framenavigated', () => loads++);
@@ -381,7 +397,7 @@ export function stages(ctx) {
       await until(async () => (await H.locator('#join-qr canvas').count()) === 1, 5000, 'a QR code to join on the admin page');
       check(/to join: http:\/\/\S+:\d+$/.test(await H.textContent('#join-qr figcaption')), 'the address behind the code is written under it');
       // The evening by itself: what is set here is what the server uses, and the page shows it back.
-      await H.fill('#autoStart', '9'); await H.press('#autoStart', 'Enter'); await H.selectOption('#rotation', 'order'); await H.uncheck('[data-map=gulch2]'); await H.fill('[data-rounds=creek]', '4'); await H.press('[data-rounds=creek]', 'Enter');
+      await H.fill('#autoStart', '9'); await H.press('#autoStart', 'Enter'); await H.selectOption('#rotation', 'order'); await H.click('[data-map=gulch2]'); await H.fill('[data-rounds=creek]', '4'); await H.press('[data-rounds=creek]', 'Enter');
       const host = async () => (await admin('state')).host;
       await until(async () => { const h = await host(); return h.autoStart === 9 && h.rotation === 'order' && h.rounds.creek === 4 && h.playlist.join() === 'gulch,mine,creek'; }, 4000, 'the settings to arrive');
       await until(async () => /3\. Nugget Creek/.test(await H.textContent('#playlist')), 3000, 'the list in its order'); await H.screenshot({ path: `${OUT}/admin.png`, fullPage: true });

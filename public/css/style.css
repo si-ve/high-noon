@@ -11,6 +11,7 @@ canvas#game { position: fixed; inset: 0; width: 100%; height: 100%; display: blo
 .card input { width: 100%; font: inherit; font-size: 20px; padding: 8px 10px; border: 3px solid var(--dark); background: #fff8e8; color: var(--dark); text-align: center; }
 .card button { margin-top: 14px; width: 100%; font: inherit; font-size: 22px; padding: 10px; background: var(--red); color: var(--paper); border: 3px solid var(--dark); cursor: pointer; letter-spacing: 2px; }
 .card button:hover { background: #a82525; }
+.card button:disabled { background: linear-gradient(90deg, var(--red) var(--loaded, 0%), #5a3a2a var(--loaded, 0%)); cursor: wait; }
 #join-error { color: var(--red); margin-top: 10px; min-height: 1.2em; }
 #join .credits a { color: inherit; }
 #homescreen { margin-top: 8px; font-size: 14px; line-height: 1.3; }

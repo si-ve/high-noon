@@ -22,7 +22,7 @@ import { createLookPicker } from './lookpicker.js';
 import { createCalls, SHOUTS } from './calls.js';
 import { createTips } from './tips.js';
 import { chooseSpectateTarget, nextTarget } from './spectate.js';
-import { connectionNote, habitNote, mayChangeSides, musicFor, nextSlot, smokeLabel, swayOf, throwPreview, timeOfDay } from './logic.js';
+import { awayText, connectionNote, habitNote, mayChangeSides, musicFor, nextSlot, reconnectText, smokeLabel, swayOf, throwPreview, timeOfDay } from './logic.js';
 import { createRecoil } from './recoil.js';
 import { aimFriction, assistLevel, isTouchMode, needsHomeScreen, touchText } from './touch.js';
 import { createTouchControls } from './touch-controls.js';
@@ -226,12 +226,14 @@ function listen(c) {
     else hud.center(m.reason === 'unbalanced' ? 'Teams would be unbalanced' : 'Cannot switch teams now', 2);
   });
   c.on('buyResult', m => { if (!m.ok) hud.center(BUY_ERRORS[m.reason] ?? 'Cannot buy that', 2); });
-  c.on('close', ev => { S.connected = false; $('netwarn').hidden = false; if (ev.code === 4000) giveUp('The host sent you away from this match.', { final: true }); else reconnect(); });
+  c.on('bye', () => { S.stopping = true; });                     // the host is restarting the server
+  c.on('close', ev => { S.connected = false; S.awaySince = c.lastMessageAt; $('netwarn').hidden = false; if (ev.code === 4000) giveUp('The host sent you away from this match.', { final: true }); else reconnect(); });
 }
 const reconnector = createReconnect({
   connect: ({ signal }) => connect(S.typedName ?? S.name, lookPicker.value(), { touch: TOUCH, signal, timeoutMs: RECONNECT_TRY_MS }),
-  onLost: () => { $('netwarn').classList.remove('slow'); $('netwarn').textContent = 'Connection lost – trying to get back…'; },
-  onBack: c => { if (reloadIfOld(c)) return; S.conn = c; Object.assign(S, { id: c.id, team: c.team, name: c.name, connected: true, lastSnapAt: performance.now(), snap: null }); listen(c); $('netwarn').hidden = true; wake?.keep(); },
+  onLost: () => { $('netwarn').classList.remove('slow'); $('netwarn').textContent = reconnectText(0, S); },
+  onTry: n => { $('netwarn').textContent = reconnectText(n, S); },
+  onBack: c => { if (reloadIfOld(c)) return; S.conn = c; Object.assign(S, { id: c.id, team: c.team, name: c.name, connected: true, lastSnapAt: performance.now(), snap: null }); listen(c); $('netwarn').hidden = true; wake?.keep(); S.stopping = false; const away = awayText((performance.now() - S.awaySince) / 1000); if (away) hud.center(away, 3); },
   onGiveUp: text => { wake?.release(); $('netwarn').classList.remove('slow'); $('netwarn').hidden = false; $('netwarn').textContent = text; },
   finalText: TOUCH ? 'Connection lost – tap to rejoin' : 'Connection lost – press F5 to rejoin',
 });
@@ -476,6 +478,8 @@ $('team-switch').addEventListener('click', requestTeamSwitch);
 // A clicked button must not keep the focus, or Space (jump) would press it again.
 $('hud').addEventListener('mousedown', e => { if (e.target.closest('button')) e.preventDefault(); });
 addEventListener('beforeunload', e => { if (S.connected) { e.preventDefault(); e.returnValue = ''; } });   // Ctrl+W / reload mid-match asks first
+// Everything is here: the button that counted the loading (index.html) is ready.
+Object.assign($('join-btn'), { disabled: false, textContent: 'Ride in' });
 $('join-btn').addEventListener('click', () => join($('name').value).catch(() => {}));
 $('name').addEventListener('keydown', e => { if (e.key === 'Enter') $('join-btn').click(); });
 try { $('name').value = localStorage.getItem('highnoon-name') ?? ''; } catch {}

@@ -3,6 +3,7 @@ import path from 'node:path';
 import { promisify } from 'node:util';
 import zlib from 'node:zlib';
 import { lanUrls } from './index.js';
+import { moduleList } from './version.js';
 
 export const isLoopback = addr => addr === '127.0.0.1' || addr === '::1' || addr === '::ffff:127.0.0.1';
 // A request that came through a tunnel or proxy on this machine looks local but is not: those add forwarding headers.
@@ -37,9 +38,13 @@ const packingFor = (req, file) => {
 };
 const MAX_ERRORS_A_MINUTE = 30;
 
-export function createHttpHandler({ game, net, board, host = null, rootDir, getPort = () => 0, secure = false, record = () => {}, version = '' }) {
+export function createHttpHandler({ game, net, board, host = null, rootDir, getPort = () => 0, secure = false, record = () => {}, version = () => '' }) {
   const packed = new Map();                       // file + packing -> { tag, data: Promise<Buffer> }: each file is packed once, until it changes
-  const withVersion = data => Buffer.from(data.toString('utf8').replace('%VERSION%', version));
+  // A page gets the version into its addresses, and a list of the modules its script needs. `current`: the version last handed
+  // out; only files asked for under that one are true to their address, and may be kept.
+  let current = null;
+  const addressOf = (v, url) => `/v/${v}${/^\/(shared|vendor)\//.test(url) ? '' : '/public'}${url}`;
+  const fillIn = (entry, v) => data => Buffer.from(data.toString('utf8').replace('%PRELOAD%', () => moduleList(rootDir, entry).map(m => `<link rel="modulepreload" href="${addressOf(v, m.url)}" data-size="${m.size}">`).join('\n')).replaceAll('%VERSION%', v));
   async function pack(file, packing, tag, change) {
     const key = `${packing}:${file}`, have = packed.get(key);
     if (have?.tag === tag) return have.data;
@@ -64,11 +69,11 @@ export function createHttpHandler({ game, net, board, host = null, rootDir, getP
   };
   // Files are streamed, not read whole. A browser that asks again with the tag it was given gets a bare 304, and a range
   // request (Safari asks for every sound and video that way) gets just that piece.
-  const sendFile = (req, res, file, change = null) => {
+  const sendFile = (req, res, file, { change = null, tag = '', keep = false } = {}) => {
     fs.stat(file, (err, st) => {
       if (err || !st.isFile()) return send(res, 404, 'Not found', 'text/plain');
-      const packing = packingFor(req, file), etag = `"${st.size.toString(16)}-${Math.floor(st.mtimeMs).toString(16)}${change ? '-' + version : ''}${packing ? '-' + packing : ''}"`;
-      const headers = { 'content-type': TYPES[path.extname(file)] ?? 'application/octet-stream', 'cache-control': 'no-cache', etag, 'last-modified': st.mtime.toUTCString(), 'accept-ranges': 'bytes', ...(PACKED.has(path.extname(file)) && { vary: 'accept-encoding' }) };
+      const packing = packingFor(req, file), etag = `"${st.size.toString(16)}-${Math.floor(st.mtimeMs).toString(16)}${tag}${packing ? '-' + packing : ''}"`;
+      const headers = { 'content-type': TYPES[path.extname(file)] ?? 'application/octet-stream', 'cache-control': keep ? 'public, max-age=31536000, immutable' : 'no-cache', etag, 'last-modified': st.mtime.toUTCString(), 'accept-ranges': 'bytes', ...(PACKED.has(path.extname(file)) && { vary: 'accept-encoding' }) };
       if (req.headers['if-none-match'] === etag) { res.writeHead(304, headers); return void res.end(); }
       if (packing || change) return void pack(file, packing, etag, change).then(data => {
         res.writeHead(200, { ...headers, ...(packing && { 'content-encoding': packing }), 'content-length': data.length }); res.end(req.method === 'HEAD' ? undefined : data);
@@ -89,6 +94,7 @@ export function createHttpHandler({ game, net, board, host = null, rootDir, getP
       stream.pipe(res);
     });
   };
+  const sendPage = (req, res, name, entry) => { current = version(); sendFile(req, res, path.join(pub, name), { change: fillIn(entry, current), tag: '-' + current }); };
   const readBody = req => new Promise(resolve => {
     let n = 0; const chunks = [];
     req.on('data', c => { n += c.length; if (n > 4096) { req.destroy(); resolve(null); } else chunks.push(c); });
@@ -143,19 +149,20 @@ export function createHttpHandler({ game, net, board, host = null, rootDir, getP
       if (isAdmin && !isLocal(req)) return send(res, 403, 'Admin is only available on the server machine', 'text/plain');
       const refusal = isAdmin && adminRefusal(req, pathname.startsWith('/api/admin/'));
       if (refusal) return send(res, refusal[0], refusal[1], 'text/plain');
-      if (pathname === '/') return sendFile(req, res, path.join(pub, 'index.html'), withVersion);
+      if (pathname === '/') return sendPage(req, res, 'index.html', '/js/main.js');
       if (pathname === '/api/client-error' && req.method === 'POST') return void clientError(req, res).catch(() => send(res, 500, 'error', 'text/plain'));
       if (pathname === '/admin') return sendFile(req, res, path.join(pub, 'admin.html'));
-      if (pathname === '/screen') return sendFile(req, res, path.join(pub, 'screen.html'));
-      if (pathname === '/check') return sendFile(req, res, path.join(pub, 'check.html'));
+      if (pathname === '/screen') return sendPage(req, res, 'screen.html', '/js/screen.js');
+      if (pathname === '/check') return sendPage(req, res, 'check.html', '/js/check.js');
       if (pathname === '/awake.webm' || pathname === '/icon.png' || pathname === '/icon.svg') return sendFile(req, res, path.join(pub, pathname.slice(1)));
       if (pathname === '/api/ping') { res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }); return void res.end('{"ok":true}'); }      // for /check to time
       if (pathname.startsWith('/api/admin/')) return void admin(req, res, pathname.slice('/api/admin/'.length)).catch(() => send(res, 500, 'error', 'text/plain'));
+      const [, asked, rest] = /^\/v\/([0-9a-f]+)(?:\/public)?(\/.*)$/.exec(pathname) ?? [null, null, pathname];      // /v/<version>/public/js/main.js
       for (const [prefix, dir] of mounts) {
-        if (!pathname.startsWith(prefix)) continue;
-        const file = path.resolve(dir, '.' + path.sep + pathname.slice(prefix.length));
+        if (!rest.startsWith(prefix)) continue;
+        const file = path.resolve(dir, '.' + path.sep + rest.slice(prefix.length));
         if (!file.startsWith(dir + path.sep)) return send(res, 404, 'Not found', 'text/plain');
-        return sendFile(req, res, file);
+        return sendFile(req, res, file, { keep: asked !== null && asked === current });
       }
       return send(res, 404, 'Not found', 'text/plain');
     } catch (err) { console.error('http error', err); try { send(res, 500, 'error', 'text/plain'); } catch {} }

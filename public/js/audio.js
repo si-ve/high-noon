@@ -1,6 +1,7 @@
 // Sound effects are synthesized with WebAudio – no effect files, except the smoker's voice (sounds/smoke-*.mp3): a browser's own
 // voice is not allowed to speak on a phone unless a tap started it, so the line is recorded. Every method is a safe no-op if audio is unavailable.
 // A gunshot is layered: crack (sharp attack) + driven noise body + low thump + canyon echoes.
+import { asset } from './asset.js';
 export const SHOTS = {
   revolver: { gain: 0.9, crack: 4200, body: { dur: 0.2, f0: 2600, f1: 380 }, thump: { f0: 190, f1: 48, dur: 0.2 }, echo: 0.22 },
   rifle: { gain: 1.0, crack: 5200, body: { dur: 0.32, f0: 3600, f1: 260 }, thump: { f0: 150, f1: 38, dur: 0.3 }, echo: 0.35 },
@@ -54,7 +55,7 @@ export function createAudio() {
     for (const name of ['smoke-line', 'smoke-horse', ...sayings.peek(3), ...dying.peek(2)]) {
       if (clips[name] !== undefined) continue;
       clips[name] = null;
-      fetch(`sounds/${name}.mp3`).then(r => r.arrayBuffer()).then(b => ctx.decodeAudioData(b)).then(buf => { clips[name] = buf; }).catch(() => { clips[name] = undefined; });
+      fetch(asset(`sounds/${name}.mp3`)).then(r => r.arrayBuffer()).then(b => ctx.decodeAudioData(b)).then(buf => { clips[name] = buf; }).catch(() => { clips[name] = undefined; });
     }
   }
   // A recorded clip, `delay` seconds from now; how long it lasts, or 0 when it is not loaded (yet).

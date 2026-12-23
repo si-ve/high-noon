@@ -111,10 +111,16 @@ export function swayOf(me) {
   const shake = me?.smoke > 0 ? 1 : HABIT_SHAKE[habitLevel(me?.habit ?? 0)];
   return Math.min(1, Math.max((me?.tipsy ?? 0) / 2, (shake - 1) / 0.7 * 0.6));
 }
+// While the page tries to get back, and once it is back.
+export function reconnectText(tries, { stopping = false } = {}) {
+  if (stopping) return `The server is restarting – back in a moment${tries ? ` (try ${tries})` : ''}`;
+  return tries ? `Reconnecting… (try ${tries})` : 'Connection lost – trying to get back…';
+}
+export const awayText = seconds => (seconds < 2 ? '' : `You were away ${seconds < 100 ? `${Math.round(seconds)} s` : `${Math.round(seconds / 60)} min`}`);
 // What the bar in the middle of the screen says about the connection, or null when all is well.
 export const SLOW_PING_MS = 250, LOST_AFTER_MS = 4000;
 export function connectionNote({ silentMs, ping }) {
-  if (silentMs >= LOST_AFTER_MS) return { slow: false, text: 'Connection lost – trying to get back…' };
+  if (silentMs >= LOST_AFTER_MS) return { slow: false, text: reconnectText(0) };
   return ping >= SLOW_PING_MS ? { slow: true, text: `Slow connection: ${ping} ms` } : null;
 }
 // Would the server let you change sides now? In the warm-up it answers itself; in buy time only to a side with two fewer, or against a bot.

@@ -49,14 +49,16 @@ export function createEncoder() {
   };
 }
 
+// What did not change is the same object as in the snapshot before (a copy of it all, 30 times a second, made phones stutter), so
+// a snapshot is only to be read.
 export function createDecoder() {
   const top = {}, mine = {};
   return message => {
     if (message?.t !== 'snap') return message;
     const { t, P, me, ev = [], ...changed } = message;
     Object.assign(top, changed); Object.assign(mine, me);
-    const snap = { t, ...structuredClone(top), players: P.map(player), ev };
-    if (Object.keys(mine).length) snap.me = structuredClone(mine);
+    const snap = { t, ...top, players: P.map(player), ev };
+    if (Object.keys(mine).length) snap.me = { ...mine };
     return snap;
   };
 }

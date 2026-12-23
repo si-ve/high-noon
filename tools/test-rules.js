@@ -27,7 +27,7 @@ export const IGNORED = [/\.md$/, /^docs\//];
 const PHONE = ['phone-join', 'phone-play', 'phone-ride', 'phone-screens'];
 export const STAGE_ROWS = [
   [/^public\/(admin\.html|js\/admin\.js)$/, ['admin-page']],
-  [/^public\/(screen\.html|js\/screen\.js|css\/screen\.css)$|^server\/leaderboard\.js$/, ['big-screen']],
+  [/^public\/(screen\.html|js\/screen\.js|css\/screen\.css)$|^server\/leaderboard\.js$/, ['big-screen', 'map-vote']],
   [/^public\/(check\.html|css\/check\.css|js\/check\.js|js\/check-logic\.js)$/, ['check-page']],
   [/^public\/(js\/touch-controls\.js|css\/touch\.css)$/, PHONE],
   [/^public\/js\/touch\.js$/, [...PHONE, 'check-page']],       // the device check page imports it

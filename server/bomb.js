@@ -60,7 +60,7 @@ export function tickBomb(game, dt) {
   const b = game.bomb, phase = game.phase;
   if (b.state === 'dropped') {
     for (const p of game.players.values()) {
-      if (p.alive && p.team === 'outlaws' && flat(p, b) <= PICKUP_RANGE && Math.abs(p.y - b.y) < 1.5) { b.state = 'carried'; b.carrier = p.id; break; }
+      if (p.alive && p.away === null && p.team === 'outlaws' && flat(p, b) <= PICKUP_RANGE && Math.abs(p.y - b.y) < 1.5) { b.state = 'carried'; b.carrier = p.id; break; }
     }
   }
   if (b.state === 'carried' && phase === 'live') {

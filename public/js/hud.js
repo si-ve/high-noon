@@ -134,7 +134,7 @@ export function createHud({ say = text => text } = {}) {
     // team's money is not shown: the shop plans of the enemy are theirs.
     showScoreboard(visible, roster, score, myTeam) {
       const el = $('scoreboard'); el.hidden = !visible; if (!visible) { shownBoard = ''; return; }
-      const rows = roster.map(p => [p.team, p.alive, p.touch, p.name, p.kills, p.deaths, p.team === myTeam ? p.money : null]);
+      const rows = roster.map(p => [p.team, p.alive, p.away, p.touch, p.name, p.kills, p.deaths, p.team === myTeam ? p.money : null]);
       const signature = JSON.stringify([score, rows]);
       if (signature === shownBoard) return;
       shownBoard = signature; el.replaceChildren();
@@ -145,7 +145,7 @@ export function createHud({ say = text => text } = {}) {
         t.innerHTML = '<tr><th>Name</th><th>Kills</th><th>Deaths</th><th>Money</th></tr>';
         for (const p of roster.filter(r => r.team === team).sort((a, b) => b.kills - a.kills)) {
           const tr = document.createElement('tr'); if (!p.alive) tr.className = 'dead';
-          for (const v of [(p.alive ? '' : '☠ ') + (p.touch ? '📱 ' : '') + p.name, p.kills, p.deaths, p.team === myTeam ? '$' + p.money : '–']) { const td = document.createElement('td'); td.textContent = v; tr.append(td); }
+          for (const v of [(p.alive ? '' : '☠ ') + (p.touch ? '📱 ' : '') + p.name + (p.away ? ' (reconnecting…)' : ''), p.kills, p.deaths, p.team === myTeam ? '$' + p.money : '–']) { const td = document.createElement('td'); td.textContent = v; tr.append(td); }
           t.append(tr);
         }
         sec.append(t); el.append(sec);

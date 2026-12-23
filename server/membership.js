@@ -1,9 +1,10 @@
 // Who is in the game: joining, bots, leaving, kicking, and putting somebody on their spawn point. Game keeps a thin method
 // of each name, which calls these with itself.
-import { MAX_HP, TEAMS } from '../shared/constants.js';
+import { AWAY_GRACE, CARRIER_IDLE, MAX_HP, TEAMS } from '../shared/constants.js';
 import { yawToward } from '../shared/physics.js';
 import { resetRound } from './combos.js';
 import { resetCigarette } from './cigarette.js';
+import { QUIT_EVERY } from './habit.js';
 import { BOT_NAMES, newBrain } from './bots.js';
 import { resetDrink } from './whiskey.js';
 import { dropIfCarrier } from './bomb.js';
@@ -29,6 +30,12 @@ export function kickPlayer(game, id) {
 
 export function addPlayer(game, name, token, look, { touch = false } = {}) {
     if (token && game.kicked.has(token)) return { ok: false, reason: 'kicked' };
+    const waiting = token && [...game.players.values()].find(p => p.token === token && p.away !== null);
+    if (waiting) {                          // back within the grace: the same cowboy, where he stood
+      Object.assign(waiting, { away: null, idle: 0, lastSeq: 0, touch }); waiting.inputQueue.length = 0;
+      game.emptyFor = null; game.rosterDirty = true;
+      return { ok: true, player: waiting };
+    }
     if (isFull(game.players.size) && !game.removeBot()) return { ok: false, reason: 'server-full' };   // people before bots
     const taken = [...game.players.values()].map(p => p.name);
     const before = game.phase === 'lobby' ? null : game.departed.get(token);
@@ -40,6 +47,7 @@ export function addPlayer(game, name, token, look, { touch = false } = {}) {
       game.departed.delete(token);
       const { name: _, team: __, weapons, current, ...kept } = before;
       Object.assign(p, kept);
+      if (p.habitN > 0 && !Number.isFinite(p.quitAt)) p.quitAt = game.time + QUIT_EVERY;      // the cigarette he left with is long out
       if (weapons) Object.assign(p, { weapons, current, keepLoadout: game.phase !== 'freeze' });
     }
     p.touch = touch;                        // as it joined game time, not as before
@@ -73,19 +81,36 @@ export function removeBot(game, id) {
     return true;
 }
 
+// The connection is gone, which on a phone is mostly a matter of seconds. In a round the cowboy stays where he stands, for
+// anybody to shoot, until his player comes back or AWAY_GRACE is over (tickAway). The dynamite does not wait for him.
+export function dropPlayer(game, id) {
+    const p = game.players.get(id);
+    if (!p) return;
+    if (game.phase === 'lobby' || !p.alive || !p.token) return game.removePlayer(id);
+    dropIfCarrier(game, p);
+    Object.assign(p, { away: 0, using: false, fanning: false, fireHeld: false, idle: CARRIER_IDLE }); p.inputQueue.length = 0;
+    game.rosterDirty = true;
+    if (nobodyHere(game)) game.emptyFor = 0;
+}
+export function tickAway(game, dt) {
+    for (const p of [...game.players.values()]) if (p.away !== null && (p.away += dt) >= AWAY_GRACE) game.removePlayer(p.id);
+}
+// Bots do not play on alone, and nobody is playing who is away.
+const nobodyHere = game => [...game.players.values()].every(p => p.bot || p.away !== null);
+
 export function removePlayer(game, id) {
     const leaving = game.players.get(id);
     if (!leaving) return;
     dropIfCarrier(game, leaving);
     if (leaving.token && game.phase !== 'lobby') {
-      const { name, team, money, kills, deaths, plants, defuses, headshots, kegKills, whiskey, lasso, used, weapons, current, alive } = leaving;
-      game.departed.set(leaving.token, { name, team, money, kills, deaths, plants, defuses, headshots, kegKills, used, ...(alive && { weapons, current, whiskey, lasso }) });
+      const { name, team, money, kills, deaths, plants, defuses, headshots, kegKills, whiskey, lasso, used, weapons, current, alive, habitN, quitAt, wanted, streak, bountyBonus } = leaving;
+      game.departed.set(leaving.token, { name, team, money, kills, deaths, plants, defuses, headshots, kegKills, used, habitN, quitAt, wanted, streak, bountyBonus, ...(alive && { weapons, current, whiskey, lasso }) });
     }
     game.players.delete(id);
     game.rosterDirty = true;
-    const nobody = game.players.size === 0 || (!leaving.bot && [...game.players.values()].every(p => p.bot));     // bots do not play on alone
+    const nobody = game.players.size === 0 || (!leaving.bot && nobodyHere(game));
     if (nobody && game.phase !== 'lobby') {
-      if (game.departed.size) game.emptyFor = 0;      // a Wi-Fi hiccup: keep the score and money for a while
+      if (game.departed.size || [...game.players.values()].some(p => p.away !== null)) game.emptyFor ??= 0;      // a Wi-Fi hiccup: keep the score and money for a while
       else game.applyRoundEvents(roundsStop(game.rounds));
     }
 }

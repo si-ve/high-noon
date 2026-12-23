@@ -61,5 +61,5 @@ export function tickHabit(game) {
 }
 // Buy time counts as a rest.
 export function restHabit(game) {
-  for (const p of game.players.values()) { p.habitN = Math.max(0, (p.habitN ?? 0) - ROUND_REST); p.quitAt = Infinity; }
+  for (const p of [...game.players.values(), ...game.departed.values()]) { p.habitN = Math.max(0, (p.habitN ?? 0) - ROUND_REST); p.quitAt = Infinity; }
 }

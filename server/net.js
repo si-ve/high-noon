@@ -6,6 +6,7 @@ import { isLocal } from './http.js';
 const JOIN_TIMEOUT_MS = 10000;
 const MAX_BUFFERED = 256 * 1024;
 const TAKEOVER_WAIT_MS = 1000;
+const MISSED_PINGS = 2;
 
 // What of this tick's events one connection gets: team calls (`only`) go to that team alone, pop-ups (`onlyId`) to one player.
 // A connection that is backed up gets no snapshot this tick, but the one-off events (a kill, a round won) must not be
@@ -38,16 +39,17 @@ export function attachNet(webServers, game, { heartbeatMs = 5000 } = {}) {
   const byId = new Map();                   // player id -> ws
   const sendJson = (ws, obj) => { if (ws.readyState === 1) ws.send(JSON.stringify(obj)); };
 
-  // Drop connections that stop answering (laptop asleep, Wi-Fi gone), so no ghost players stay in the game.
+  // Drop connections that stop answering (laptop asleep, Wi-Fi gone), so no ghost players stay in the game. One lost ping is
+  // ordinary Wi-Fi; two in a row are not.
   const heartbeat = setInterval(() => {
     for (const ws of wss.clients) {
-      if (ws.isAlive === false) { ws.terminate(); continue; }
-      ws.isAlive = false; try { ws.ping(); } catch {}
+      if (ws.missed >= MISSED_PINGS) { ws.terminate(); continue; }
+      ws.missed++; try { ws.ping(); } catch {}
     }
   }, heartbeatMs);
 
   wss.on('connection', (ws, req) => {
-    ws.isAlive = true; ws.on('pong', () => { ws.isAlive = true; });
+    ws.missed = 0; ws.on('pong', () => { ws.missed = 0; });
     const s = { id: null, token: null, joining: false, watching: false, encode: createEncoder(), timer: setTimeout(() => { if (s.id === null && !s.watching) ws.close(); }, JOIN_TIMEOUT_MS) };
     sessions.set(ws, s);
     const admit = m => {
@@ -62,11 +64,11 @@ export function attachNet(webServers, game, { heartbeatMs = 5000 } = {}) {
       const alive = await answers(other);
       s.joining = false;
       if (ws.readyState !== 1) return;
-      if (!alive && held.id !== null) { byId.delete(held.id); game.removePlayer(held.id); held.id = null; other.terminate(); }
+      if (!alive && held.id !== null) { byId.delete(held.id); game.dropPlayer(held.id); held.id = null; other.terminate(); }
       admit(m);
     };
     ws.on('message', data => {
-      ws.isAlive = true;
+      ws.missed = 0;
       try {
         const m = parseClientMessage(data);
         if (!m) return;
@@ -96,7 +98,7 @@ export function attachNet(webServers, game, { heartbeatMs = 5000 } = {}) {
     });
     ws.on('close', () => {
       clearTimeout(s.timer); sessions.delete(ws);
-      if (s.id !== null) { byId.delete(s.id); game.removePlayer(s.id); }
+      if (s.id !== null) { byId.delete(s.id); game.dropPlayer(s.id); }
     });
     ws.on('error', () => {});
   });
@@ -120,7 +122,7 @@ export function attachNet(webServers, game, { heartbeatMs = 5000 } = {}) {
     },
     kick(id) {
       const ws = byId.get(id);
-      if (!ws) return game.removeBot(id);
+      if (!ws) return game.players.get(id)?.bot ? game.removeBot(id) : game.kickPlayer(id);      // (a player who is away has no connection)
       game.kickPlayer(id); ws.close(4000, 'kicked'); return true;
     },
     connected: () => wss.clients.size > 0,

@@ -87,6 +87,21 @@ export function stages(ctx) {
       check(moved >= 3, 'A should have moved >= 3 m, moved ' + moved.toFixed(2));
       check(Math.abs(a.predicted.x - a.me.x) < 0.3 && Math.abs(a.predicted.z - a.me.z) < 0.3, `prediction drifted: predicted (${a.predicted.x.toFixed(2)},${a.predicted.z.toFixed(2)}) server (${a.me.x.toFixed(2)},${a.me.z.toFixed(2)})`);
     }, { needs: ['buy'] }],
+    ['live-drop', async () => {
+      // A dropped connection in the middle of a round: the same cowboy is still standing there, and the others are told.
+      const before = await st(A), game = ctx.game, hero = game.players.get(before.id); hero.hp = 70;
+      await B.evaluate(() => window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Tab', key: 'Tab', bubbles: true, cancelable: true })));
+      let told = false;
+      await A.evaluate(() => { window.__RealWS = window.WebSocket; window.WebSocket = function () { return { readyState: 0, send() {}, close() {} }; }; window.__shoot.dropConnection(); });
+      await until(async () => (told = await B.evaluate(() => /Alice \(reconnecting/.test(document.getElementById('scoreboard').textContent))), 4000, 'the scoreboard to say who is reconnecting');
+      await A.evaluate(() => { window.WebSocket = window.__RealWS; dispatchEvent(new Event('online')); });
+      await until(async () => { const s = await st(A); return s.connected && s.me; }, 8000, 'A back in the round');
+      await B.evaluate(() => window.dispatchEvent(new KeyboardEvent('keyup', { code: 'Tab', key: 'Tab', bubbles: true })));
+      const after = await st(A);
+      check(told && after.id === before.id && after.me.alive && after.me.hp === 70, `the same living cowboy: id ${before.id} -> ${after.id}, alive ${after.me.alive}, hp ${after.me.hp}`);
+      check(Math.hypot(after.predicted.x - before.me.x, after.predicted.z - before.me.z) < 0.5, 'where he stood');
+      check(game.players.size === 2, 'no ghost left behind: ' + game.players.size + ' players');
+    }, { needs: ['move'] }],
     ['feed', async () => {
       const a = await st(A), b = await st(B);
       await A.evaluate(([k, v]) => window.__shoot.feed([{ type: 'kill', killer: k, victim: v, weapon: 'revolver', headshot: true }]), [a.id, b.id]);

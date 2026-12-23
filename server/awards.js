@@ -16,3 +16,12 @@ export function computeAwards(players) {
   }
   return out;
 }
+// The man (or woman) of a round: who did the job that won it, else the most kills on the side that won, then the most damage. Null
+// when nobody did anything.
+export function roundMvp(players, team, reason) {
+  const side = players.filter(p => p.team === team), job = { defused: 'defused', explosion: 'planted' }[reason];
+  const hero = job && side.find(p => p.roundJob === job);
+  if (hero) return { id: hero.id, name: hero.name, why: `${job} the dynamite` };
+  const best = side.reduce((a, p) => (!a || p.roundKills > a.roundKills || (p.roundKills === a.roundKills && p.roundDamage > a.roundDamage) ? p : a), null);
+  return best?.roundKills > 0 ? { id: best.id, name: best.name, why: `${best.roundKills} kill${best.roundKills === 1 ? '' : 's'}` } : null;
+}

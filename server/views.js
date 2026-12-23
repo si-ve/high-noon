@@ -10,6 +10,7 @@ import { showdownView } from './showdown.js';
 import { trainSignal, trainView } from './train.js';
 import { windOf } from './blaze.js';
 import { calmReady } from './habit.js';
+import { mayMark } from './teamwork.js';
 
 export const rosterOf = game => [...game.players.values()].map(p => ({
   id: p.id, name: p.name, team: p.team, kills: p.kills, deaths: p.deaths, alive: p.alive, money: p.money, plants: p.plants, defuses: p.defuses,
@@ -29,14 +30,14 @@ export function worldSnapshot(game) {
       moving: p.alive && !p.sneaking && p.onGround && (p.vx !== 0 || p.vz !== 0),
     })),
     dyn: [...game.dynamites.values()].map(d => ({ id: d.id, x: d.x, y: d.y, z: d.z, ...(d.kind !== 'dynamite' && { kind: d.kind }) })),
-    clouds: cloudsView(game), traps: trapsView(game),
+    clouds: cloudsView(game),
     drops: dropsView(game), duel: duelView(game), train: trainView(game), signal: trainSignal(game), gatlings: gatlingView(game), horses: horsesView(game),
     showdown: showdownView(game), kegs: [...game.blownKegs], wind: Math.round(windOf(game) * 100) / 100,
   };
 }
 
-// What everyone may see; `viewer` decides what is known about the dynamite.
-export const publicSnapshot = (game, viewer) => ({ ...(game.sharedSnapshot ?? worldSnapshot(game)), bomb: bombView(game, viewer) });
+// What everyone may see; `viewer` decides what is known about the dynamite and the bear traps.
+export const publicSnapshot = (game, viewer) => ({ ...(game.sharedSnapshot ?? worldSnapshot(game)), traps: trapsView(game, viewer), bomb: bombView(game, viewer) });
 
 // The big screen sees what the defenders see: never the carrier, never where the bundle was dropped.
 export const spectatorSnapshot = game => publicSnapshot(game, { id: null, team: 'lawmen' });
@@ -52,6 +53,7 @@ export function snapshotFor(game, id) {
       weapons: JSON.parse(JSON.stringify(me.weapons)), reloading: me.reloadUntil > 0,
       whiskey: me.whiskey, lasso: me.lasso, roped: !!me.roped, trapped: game.time < me.trappedUntil, riding: !!me.riding, gallop: !!me.gallop, calm: Math.max(0, (me.calmUntil ?? 0) - game.time), gatling: gun && { rounds: gun.rounds, cooling: gun.rounds <= 0 }, drinking: me.drinkUntil > 0, tipsy: Math.max(0, me.tipsyUntil - game.time),
       habit: me.habitN, lighting: me.lightUntil > 0, smoke: Math.max(0, me.smokeUntil - game.time), deadCalm: calmReady(game, me), bottle: Math.max(0, me.molotovUntil - game.time), burning: me.burnUntil > game.time,      // Burning Habit
+      bought: game.phase === 'freeze' ? me.bought.map(b => b.id) : [], mark: mayMark(game, me),
       x: me.x, y: me.y, z: me.z, vx: me.vx, vy: me.vy, vz: me.vz, onGround: me.onGround,
     },
   };

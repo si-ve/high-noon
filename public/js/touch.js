@@ -57,6 +57,7 @@ const TEXTS = [
   [/\(B: free guns\)/, '(🛒 free guns)'],
   [/press G$/, 'tap ⚔'],
   [/click for next/, 'tap for next'],
+  [/\bT marks a spot/, '📍 marks a spot'],
   [/\bF to (fly|follow)/, '🕊 to $1'],
 ];
 export const touchText = text => TEXTS.reduce((out, [from, to]) => out.replace(from, to), text);

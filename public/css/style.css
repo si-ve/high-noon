@@ -344,3 +344,6 @@ body:not(.touch) #hud.shopping #team-switch { z-index: 6; }   /* in front of the
 
 /* Windows lie over the announcements, not under them. */
 #scoreboard, #buymenu, #endscreen, #settings { z-index: 6; }
+#subtitle { left: 50%; bottom: 148px; transform: translateX(-50%); width: max-content; max-width: min(640px, 70vw); text-align: center; background: #000a; color: #fff; padding: 3px 12px; border-radius: 3px; font-size: 16px; }
+#subtitle[hidden] { display: none; }
+#buymenu .item.fresh { opacity: 1; } #buymenu .item.fresh .price { font-weight: bold; }

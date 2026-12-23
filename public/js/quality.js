@@ -3,11 +3,12 @@
 export const LEVELS = ['low', 'medium', 'high'];
 
 // ratio: drawn pixels per CSS pixel. fancy: shadows. art: the painted pictures on the town, the sand and the guns (a phone keeps them at medium:
-// they cost a texture lookup, no more draw calls). post: the glow filter may be used.
+// they cost a texture lookup, no more draw calls). post: the glow filter may be used. fire: the share of a fire's flames that is drawn
+// (hazardview.js); they lie over each other many times, which is what a phone is slow at.
 export function preset(level, { touch = false, dpr = 1 } = {}) {
-  if (level === 'high') return { ratio: Math.min(dpr, 2), fancy: true, art: true, post: true };
-  if (level === 'medium') return { ratio: touch ? Math.min(dpr, 1.5) : Math.min(dpr, 1.5) * 0.8, fancy: !touch, art: true, post: false };
-  return { ratio: touch ? Math.min(dpr, 1) : Math.min(dpr, 1) * 0.65, fancy: false, art: false, post: false };
+  if (level === 'high') return { ratio: Math.min(dpr, 2), fancy: true, art: true, post: true, fire: 1 };
+  if (level === 'medium') return { ratio: touch ? Math.min(dpr, 1.5) : Math.min(dpr, 1.5) * 0.8, fancy: !touch, art: true, post: false, fire: 0.6 };
+  return { ratio: touch ? Math.min(dpr, 1) : Math.min(dpr, 1) * 0.65, fancy: false, art: false, post: false, fire: 0.35 };
 }
 
 const LOADING = 5000, SETTLE = 2000, WINDOW = 4000, STALL = 500, SLOW = 1000 / 45;

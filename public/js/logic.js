@@ -130,3 +130,24 @@ export function mayChangeSides(roster, id, phase) {
   const own = roster.filter(p => p.team === me.team).length, others = roster.filter(p => p.team !== me.team);
   return own - others.length >= 2 || others.some(p => p.bot);
 }
+// ---- hits, impacts, wind ----
+// How far the upper body of somebody who was just hit leans away from the shot: { x: back (+) or forward, z: left (+) or right }.
+const FLINCH_TIME = 0.28;
+export function flinchLean(yaw, at, from, damage, age) {
+  const dx = from ? at.x - from[0] : 0, dz = from ? at.z - from[2] : 0, len = Math.hypot(dx, dz);
+  if (len < 1e-6 || age < 0 || age >= FLINCH_TIME) return { x: 0, z: 0 };
+  const force = Math.min(0.42, 0.12 + damage * 0.005) * Math.sin(Math.PI * Math.sqrt(age / FLINCH_TIME)) / len;      // quick there, slower back
+  const ahead = -dx * Math.sin(yaw) - dz * Math.cos(yaw), right = dx * Math.cos(yaw) - dz * Math.sin(yaw);
+  return { x: -ahead * force, z: -right * force };
+}
+// What flies off when a bullet lands (materialAt in soundscape.js): solid bits, sparks that shine, puffs of dust.
+const IMPACTS = {
+  sand: { pieces: 0, puffs: 3, dust: '#d9bd8b', size: 0.42 },
+  wood: { pieces: 4, piece: '#c9a06a', puffs: 1, dust: '#94714a', size: 0.2 },
+  metal: { pieces: 6, piece: '#ffdc7d', sparks: true, puffs: 0 },
+  stone: { pieces: 4, piece: '#8b877f', puffs: 2, dust: '#bdb8ae', size: 0.28 },
+};
+export const impactLook = material => IMPACTS[material] ?? IMPACTS.wood;
+// The wind on the map, which has north at the top: an arrow through [x, y], pointing where fire and smoke go.
+export const vane = (wind, x, y, r) => ({ tip: [x + Math.cos(wind) * r, y + Math.sin(wind) * r], tail: [x - Math.cos(wind) * r, y - Math.sin(wind) * r] });
+export const subtitleOf = (who, german, english) => `${who}: “${german}” – ${english}`;

@@ -1,4 +1,5 @@
 import { sitesOf } from '../../shared/sites.js';
+import { vane } from './logic.js';
 // Top-down radar: walls, plant site, me, teammates and (if known) the dynamite. Enemies only for a moment, after a Last Smoke.
 const DOT = { outlaws: '#ff6b5a', lawmen: '#6aa8ff' };
 
@@ -26,7 +27,7 @@ export function createMinimap(canvas, map) {
   }
 
   return {
-    draw({ me, myYaw, myId, myTeam, others, bomb, kegs = [], rival = null, pings = [], train = null, horses = [], enemies = false }) {
+    draw({ me, myYaw, myId, myTeam, others, bomb, kegs = [], rival = null, pings = [], train = null, horses = [], enemies = false, wind = null }) {
       g.clearRect(0, 0, canvas.width, canvas.height); g.drawImage(base, 0, 0);
       if (train && map.train) { g.fillStyle = '#111111'; g.fillRect(px(train.x - map.train.length / 2), pz(map.train.z - map.train.halfWidth), map.train.length * scale, map.train.halfWidth * 2 * scale); }
       kegBoxes.forEach((k, i) => { g.fillStyle = kegs.includes(i) ? '#33221a' : '#d2452f'; g.fillRect(px(k.min[0]), pz(k.min[2]), 4, 4); });
@@ -44,6 +45,14 @@ export function createMinimap(canvas, map) {
       }
       const pulse = 4 + (performance.now() / 120) % 5;
       for (const { pos } of pings) { g.strokeStyle = '#ffe36b'; g.lineWidth = 2; g.beginPath(); g.arc(px(pos[0]), pz(pos[2]), pulse, 0, Math.PI * 2); g.stroke(); }
+      if (wind !== null) {                                                  // the vane: where fire and smoke go
+        const x = canvas.width - 15, y = 15, { tip, tail } = vane(wind, x, y, 9);
+        g.fillStyle = 'rgba(20,10,4,0.75)'; g.beginPath(); g.arc(x, y, 12.5, 0, Math.PI * 2); g.fill();
+        g.strokeStyle = g.fillStyle = '#ffb347'; g.lineWidth = 2; g.beginPath(); g.moveTo(...tail); g.lineTo(...tip); g.stroke();
+        g.beginPath(); g.moveTo(...tip);
+        for (const turn of [2.5, -2.5]) g.lineTo(tip[0] + Math.cos(wind + turn) * 7, tip[1] + Math.sin(wind + turn) * 7);
+        g.closePath(); g.fill();
+      }
       if (me?.alive) {
         g.save(); g.translate(px(me.x), pz(me.z)); g.rotate(-myYaw);
         g.fillStyle = bomb?.mine ? '#ffe36b' : '#ffffff'; g.beginPath(); g.moveTo(0, -7); g.lineTo(4.5, 5); g.lineTo(-4.5, 5); g.closePath(); g.fill(); g.restore();

@@ -12,18 +12,18 @@ import { armCombos, atPeace, payBounties, resetCombos, tickCombos } from './comb
 import { BUTT, died, drinkPressed, hit as cigaretteHit, press as smoke, takeShortFuse, throwPressed, tickCigarettes } from './cigarette.js';
 import { calmReady, resetHabit, restHabit, shake, smoking, steady, takeCalmShot, tickHabit } from './habit.js';
 import { ember, resetBlaze, tickBlaze } from './blaze.js';
-import { computeAwards } from './awards.js';
+import { computeAwards, roundMvp } from './awards.js';
 import { newBrain, thinkBot } from './bots.js';
 import { finishDrink, startDrink } from './whiskey.js';
 import { randomSpot } from './warmup.js';
-import { dropGun, tickDrops } from './drops.js';
+import { dropGun, giveGun, tickDrops } from './drops.js';
 import { createGatlings, gatlingOf, tickGatlings, toggleGatling } from './gatling.js';
 import { createHorses, ducksOff, horseBoxes, horseOf, tickHorses, toggleHorse } from './horses.js';
 import { createTrain, solidBoxes, tickTrain } from './train.js';
 import { throwLasso, tickRopes } from './lasso.js';
 import { challenge, duelDeath, duelTargets, falseStart, inDuel, resetDuel, tickDuel } from './duel.js';
 import { assignBomb, createBomb, dropIfCarrier, resetBomb, tickBomb } from './bomb.js';
-import { addMoney, roundPayout, tryBuy } from './economy.js';
+import { addMoney, roundPayout, tryBuy, tryUndo } from './economy.js';
 import { explosionDamage, fireHitscan, fireMelee, stepDynamite } from './combat.js';
 import { launch } from '../shared/throwing.js';
 import { clearHazards, openCloud, placeTrap, tickHazards } from './hazards.js';
@@ -136,8 +136,14 @@ export class Game {
     if (inDuel(this, p)) return { ok: false, reason: 'in-duel' };        // revolver and knife, nothing else
     return tryBuy(p, item, this.phase);
   }
+  undoBuy(id, item) {
+    const p = this.players.get(id);
+    if (!p) return { ok: false, reason: 'unknown-player' };
+    p.idle = 0; return tryUndo(p, item, this.phase);
+  }
+  giveGun(id) { const p = this.players.get(id); if (p) giveGun(this, p); }
   switchTeam(id, team) { return switchTeam(this, id, team); }
-  ping(id) { ping(this, id); }
+  ping(id, at) { ping(this, id, at); }
   lasso(id) { const p = this.players.get(id); if (p) throwLasso(this, p); }
   challenge(id) { const p = this.players.get(id); if (p) challenge(this, p); }
   shout(id, n) { shout(this, id, n); }
@@ -160,7 +166,7 @@ export class Game {
       if (e.type === 'matchStart' || (e.type === 'phase' && e.phase === 'lobby')) { this.departed.clear(); this.kicked.clear(); this.paused = false; this.emptyFor = null; }
       if (e.type === 'matchStart') {
         resetDuel(this);
-        for (const p of this.players.values()) { if (p.brain) p.brain.boughtRound = null; p.money = START_MONEY; p.kills = 0; p.deaths = 0; p.plants = 0; p.defuses = 0; p.headshots = 0; p.kegKills = 0; p.keepLoadout = false; p.used.clear(); resetLoadout(p); resetWanted(p); resetHabit(p); }
+        for (const p of this.players.values()) { if (p.brain) p.brain.boughtRound = null; p.money = START_MONEY; p.kills = 0; p.deaths = 0; p.plants = 0; p.defuses = 0; p.headshots = 0; p.kegKills = 0; p.markedRound = null; p.keepLoadout = false; p.used.clear(); resetLoadout(p); resetWanted(p); resetHabit(p); }
         this.rosterDirty = true;
       } else if (e.type === 'sidesSwapped') {
         resetDuel(this);
@@ -174,6 +180,7 @@ export class Game {
         e.awards = computeAwards([...this.players.values()]);
         try { this.onMatchEnd?.([...this.players.values()].filter(p => !p.bot).concat(gone), e.team); } catch (err) { console.error('match report failed', err); }
       } else if (e.type === 'roundWon') {
+        e.mvp = roundMvp([...this.players.values()], e.team, e.reason);
         rewardShowdown(this, e.team);
         payBounties(this);
         for (const p of this.players.values()) addMoney(p, roundPayout(p.team === e.team, this.rounds.lossStreak[p.team]));
@@ -189,7 +196,7 @@ export class Game {
         evenOutBots(this);
         for (const p of this.players.values()) {
           if (!p.alive && !p.keepLoadout) resetLoadout(p);
-          p.keepLoadout = false;
+          p.keepLoadout = false; p.bought = []; p.roundKills = 0; p.roundDamage = 0; p.roundJob = null;
           refillAmmo(p);
         }
         spawnAll(this);
@@ -359,6 +366,7 @@ export class Game {
     if (!target || !target.alive) return;
     if (this.duel && inDuel(this, target) !== (!!attacker && inDuel(this, attacker))) return;     // a duel is between two
     if (attacker && atPeace(this, attacker, target)) return;                      // they smoked the peace pipe
+    if (attacker && attacker.team !== target.team) attacker.roundDamage += Math.min(damage, target.hp);
     target.hp -= damage;
     if (target.brain && attacker) target.brain.attacker = attacker.id;       // a bot turns on whoever hit it
     if (attacker && attacker !== target) { target.lastHitBy = attacker.id; target.lastHitAt = this.time; }      // (who gets a deadly cigarette's kill)
@@ -372,6 +380,7 @@ export class Game {
     if (this.phase !== 'lobby') {
       noteKill(this, attacker, target);
       if (attacker && attacker.team !== target.team) {       // for the awards
+        attacker.roundKills++;
         if (headshot) attacker.headshots++;
         if (weaponId === 'keg') attacker.kegKills++;
       }

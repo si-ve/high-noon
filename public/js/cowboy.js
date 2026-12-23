@@ -236,7 +236,7 @@ export const builtShapes = () => cache.size;
 const ease = (from, to, k) => from + (to - from) * Math.min(1, k);
 // Call every frame: the stride fades in and out, and a standing man breathes.
 // riding: astride a horse. reloading: 0..1 through a reload, when the gun goes down to the belt and back.
-export function walk(model, moving, time, { riding = false, reloading = 0 } = {}) {
+export function walk(model, moving, time, { riding = false, reloading = 0, lean = null } = {}) {
   const d = model.userData, dt = Math.min(0.1, Math.max(0, time - (d.walkedAt ?? time - 0.016)));
   d.walkedAt = time;
   d.gait = ease(d.gait, moving ? 1 : 0, dt * 9);
@@ -249,8 +249,8 @@ export function walk(model, moving, time, { riding = false, reloading = 0 } = {}
   }
   const bounce = Math.abs(Math.sin(phase)) * 0.035 * stride - 0.015 * stride + Math.abs(Math.sin(time * 8.5)) * 0.07 * gallop;
   d.upper.position.y = bounce + Math.sin(time * 2 + d.offset) * 0.004 * (1 - d.gait);
-  d.upper.rotation.x = -0.06 * stride - 0.12 * gallop;                           // leans into the walk, or the gallop
-  d.upper.rotation.z = Math.sin(phase) * 0.015 * stride;
+  d.upper.rotation.x = -0.06 * stride - 0.12 * gallop + (lean?.x ?? 0);                           // leans into the walk, or the gallop
+  d.upper.rotation.z = Math.sin(phase) * 0.015 * stride + (lean?.z ?? 0);      // `lean`: thrown back by a hit
   const dip = reloading > 0 ? Math.sin(Math.min(1, reloading) * Math.PI) : 0;
   for (const name of ['arms', 'held']) {
     const o = model.getObjectByName(name);

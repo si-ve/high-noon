@@ -13,7 +13,7 @@ const FEATURES = [
   ['🧨 Dynamite', 'Outlaws plant it in the red ring (hold E). Lawmen defuse it (hold E).'],
   ['🎯 Throwing', 'With dynamite, smoke or fire in hand a dotted line shows where it lands.'],
   ['🌫 Smoke and fire', 'Nobody sees through smoke, computer players neither. Fire burns friend and foe.'],
-  ['🪤 Bear trap', 'Holds an enemy fast for a moment. Look where you step.'],
+  ['🪤 Bear trap', 'Holds an enemy fast for a moment. You only see one of theirs from 4 m away, from 8 m when you sneak.'],
   ['➰ Lasso', `$${ITEMS.lasso.price} in the shop. X throws it (${LASSO_RANGE} m): your enemy is dragged over and cannot shoot.`],
   ['⚔ Duel', 'Warm-up only. Look at someone and press G; they press G back. Wait for DRAW!'],
   ['🔫 Gatling', 'On the two north roofs, up the crate steps. E mans it; 40 rounds, then it cools.'],
@@ -21,10 +21,10 @@ const FEATURES = [
   ['🎯 Aiming', 'Hold C (or right mouse, except on the revolver) for the sights. Guns kick: pull down.'],
   ['🪵 Planks', 'Fences and hitching rails only halve a bullet.'],
   ['🚬 Cigarette', `Z lights one: “${SMOKE_LINE}”. After 3 s one dead-on shot. Two are free, then it costs health and the habit shakes your hands. Z again flicks it: wood catches fire.`],
-  ['🔥 Fire', 'Smoking, the whiskey key lights a burning bottle: throw it in 3 s. Fire spreads on wood with the wind; water and a Smoke Pot put it out.'],
-  ['✋ Loose guns', 'A dead player’s long gun stays. Walk over it, or press E to swap.'],
+  ['🔥 Fire', 'Smoking, the whiskey key lights a burning bottle: throw it in 3 s. Fire spreads on wood with the wind (the arrow on the map); water and a Smoke Pot put it out.'],
+  ['✋ Loose guns', 'A dead player’s long gun stays. Walk over it, or press E to swap. G gives yours to the comrade you look at, or throws it down.'],
 ];
-const KEYS = [['WASD / Space', 'walk, jump'], ['Shift', 'sneak (silent, accurate)'], ['1–4 / wheel', 'weapons'], ['R', 'reload'], ['B', 'shop'], ['C', 'aim'], ['E', 'plant, defuse, swap, Gatling'], ['X / G', 'lasso / duel'], ['T / middle click', 'mark a spot'], ['Z', 'smoke a cigarette'], ['V', 'shout'], ['F', 'fly around when dead'], ['Tab', 'scores'], ['O', 'settings']];
+const KEYS = [['WASD / Space', 'walk, jump'], ['Shift', 'sneak (silent, accurate)'], ['1–4 / wheel', 'weapons'], ['R', 'reload'], ['B', 'shop'], ['C', 'aim'], ['E', 'plant, defuse, swap, Gatling'], ['X / G', 'lasso / give your gun (warm-up: duel)'], ['T / middle click', 'mark a spot (dead: once a round)'], ['Z', 'smoke a cigarette'], ['V', 'shout'], ['F', 'fly around when dead'], ['Tab', 'scores'], ['O', 'settings']];
 
 // On a phone the same features are buttons, not keys.
 const TOUCH_TEXT = {
@@ -36,8 +36,8 @@ const TOUCH_TEXT = {
   '🔫 Gatling': 'On the two north roofs, up the crate steps. MAN takes it; 40 rounds, then it cools.',
   '🎯 Aiming': '🎯 brings up the sights, again to lower them. Guns kick: pull down.',
   '🚬 Cigarette': `🚬 lights one: “${SMOKE_LINE}”. After 3 s one dead-on shot. Two are free, then the button shows the price in health. 🚬 again flicks it.`,
-  '🔥 Fire': '🥃 while smoking lights a burning bottle: throw it in 3 s. Fire spreads on wood with the wind; water and a Smoke Pot put it out.',
-  '✋ Loose guns': 'A dead player’s long gun stays. Walk over it, or tap TAKE to swap.',
+  '🔥 Fire': '🥃 while smoking lights a burning bottle: throw it in 3 s. Fire spreads on wood with the wind (the arrow on the map); water and a Smoke Pot put it out.',
+  '✋ Loose guns': 'A dead player’s long gun stays. Walk over it, or tap TAKE to swap. 🤝 gives yours to the comrade you look at, or throws it down.',
 };
 const TOUCH_KEYS = [['Left thumb', 'walk; a light push sneaks, far up keeps running'], ['Swipe', 'look around'], ['🔥', 'shoot; drag it to follow a target'], ['🎯', 'sights'], ['⤒ / 🤫', 'jump / sneak'], ['↻', 'reload'],
   ['Bottom bar', 'weapons'], ['🛒', 'shop'], ['📍 / 📢', 'mark a spot / shout'], ['☰', 'scores'], ['⚙', 'settings'], ['🕊', 'fly around when dead']];

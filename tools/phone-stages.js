@@ -190,6 +190,14 @@ export function stages(ctx) {
       check(bad.length === 0, 'pop-up layout: ' + bad.join(', '));
       await P.screenshot({ path: `${OUT}/phone-combo.png` });
       await until(async () => (await st(P)).hud.combo === '', 6000, 'the pop-up goes away');
+      // A long gun to give away and a subtitle to read: both fit between the rest.
+      if ((await st(P)).phase === 'lobby') { await admin('start', {}); await until(async () => (await st(P)).phase === 'freeze', 5000, 'buy time'); await P.evaluate(() => window.__shoot.key('KeyB')); ctx.game.rounds.timeLeft = 0.01; }
+      await until(async () => (await st(P)).phase === 'live' && (await st(P)).me.alive, 15000, 'a round on the phone');
+      const me = ctx.game.players.get((await st(P)).id); me.weapons.rifle = { mag: 8, reserve: 32 }; me.hp = 100; me.smokeUntil = 0; me.lightUntil = 0; ctx.game.smoke(me.id);
+      await until(async () => !!(await box(button('give'))) && !!(await box('#subtitle')), 5000, 'the gift button and the subtitle on the phone');
+      const crowded = await layout(0, ', #subtitle, #crosshair, #prompt'); await P.screenshot({ path: `${OUT}/phone-gift.png` });
+      check(crowded.length === 0, 'gift and subtitle layout: ' + crowded.join(', '));
+      await tap(button('give')); await until(async () => !me.weapons.rifle, 3000, 'the tap gives the rifle away');
     }, { needs: ['phone-join'] }],
     ['phone-screens', async () => {
       await P.evaluate(() => document.fullscreenElement && document.exitFullscreen()); await sleep(400);     // joining went full screen

@@ -381,6 +381,7 @@ export function stages(ctx) {
       const [a, b] = await Promise.all([st(A), st(B)]);
       ctx.game.applyDamage(ctx.game.players.get(a.id), ctx.game.players.get(b.id), 999, true, 'revolver');
       await until(async () => (await look()).feed >= 1, 3000, 'kill on the big screen');
+      await until(async () => /Hand of the round.*Alice/.test((await look()).mvp), 3000, 'the hand of the round on the big screen');
       await sleep(500); await screen.screenshot({ path: `${OUT}/screen-live.png` });
       await admin('stop', {});
       await until(async () => (await look()).join, 3000, 'join address in the lobby');
@@ -534,6 +535,42 @@ export function stages(ctx) {
       check((await admin('config', { map: 'gulch' })).ok, 'back to town');
       await until(async () => (await st(A)).render.map === 'gulch', 8000, 'town again');
       await send(null);
+    }],
+    ['between-rounds', async () => {
+      // Undo in the shop, handing a gun over, hidden traps, the wind on the map, impacts, a flinch, subtitles and the hand of the round.
+      const game = ctx.game, a = (await st(A)).id, b = (await st(B)).id, pa = () => game.players.get(a), pb = () => game.players.get(b);
+      const key = code => A.evaluate(c => window.__shoot.key(c), code);
+      await admin('stop', {}); check((await admin('start', {})).ok, 'start');
+      await until(async () => (await st(A)).phase === 'freeze' && (await st(A)).buyMenuOpen, 5000, 'buy time');
+      game.rounds.timeLeft += 30; pa().money = 5000;
+      await until(async () => (await st(A)).hud.money === '$5000', 2000, 'the money');
+      await A.evaluate(() => document.querySelector('.buy-rifle').click());
+      await until(async () => A.evaluate(() => /undo/.test(document.querySelector('.buy-rifle')?.textContent)), 2000, 'the rifle offers undo');
+      await A.evaluate(() => document.querySelector('.buy-rifle').click()); await sleep(150);
+      check(pa().weapons.rifle, 'a double tap does not put it back'); await sleep(600); await A.screenshot({ path: `${OUT}/shop-undo.png` });
+      await A.evaluate(() => document.querySelector('.buy-rifle').click());
+      await until(async () => (await st(A)).hud.money === '$5000' && !pa().weapons.rifle, 2000, 'the rifle is back in the shop, the money too');
+      await sleep(100); await A.evaluate(() => document.querySelector('.buy-rifle').click());
+      await until(async () => pa().weapons.rifle, 2000, 'bought again'); await key('KeyB');
+      await key('KeyG'); await until(async () => (await st(A)).render.drops === 1 && !pa().weapons.rifle, 3000, 'the rifle on the ground');
+      await key('KeyG'); check(/no long gun/.test((await st(A)).hud.center), 'nothing left to give: ' + (await st(A)).hud.center);
+      game.rounds.timeLeft = 0.01; await until(async () => (await st(A)).phase === 'live', 4000, 'live');
+      // An enemy trap: nothing to see from afar, there when you are close.
+      Object.assign(pa(), { x: -20, y: 0, z: 0, yaw: -1.5708 }); Object.assign(pb(), { x: -13, y: 0, z: -1, yaw: 1.5708, hp: 100 });
+      await A.evaluate(() => window.__shoot.input({ yaw: -1.5708, pitch: -0.12 }));
+      const traps = async () => (await st(A)).render.hazards.traps;
+      const trap = { id: 999, owner: b, team: pb().team, x: -12, y: 0, z: 3, until: Infinity }; game.traps.push(trap); await sleep(400);
+      check(await traps() === 0, 'an enemy trap 8 m away is hidden: ' + await traps());
+      Object.assign(trap, { x: -17, z: 1.5 }); await until(async () => await traps() === 1, 2000, 'and seen from close by'); game.traps.length = 0;
+      // What a bullet throws up, and what it does to the one it hits.
+      await A.evaluate(id => window.__shoot.feed([{ type: 'hit', attacker: null, target: id, damage: 55, headshot: false, from: [-20, 1.6, 0] },
+        { type: 'shot', id, weapon: 'revolver', from: [-13, 1.6, -1], ends: [[-16, 0, 1], [-15, 0, 0.4]] }]), b);
+      await sleep(70); await A.screenshot({ path: `${OUT}/flinch-A.png` });
+      pa().smokeUntil = 0; pa().lightUntil = 0; game.smoke(a);
+      await until(async () => /Time for a smoke first/.test((await st(A)).hud.subtitle), 4000, 'the English subtitle of the line'); await A.screenshot({ path: `${OUT}/subtitle-A.png` });
+      await until(async () => { const t = (await st(A)).hud.subtitle; return t && !/Time for a smoke/.test(t); }, 9000, 'and of the saying after it');
+      game.applyDamage(pa(), pb(), 999, true, 'revolver');
+      await until(async () => (await st(A)).killFeed.some(l => l.startsWith('★ Alice')), 3000, 'the hand of the round in the feed'); await A.evaluate(() => window.__shoot.input(null));
     }],
     ['combos', async () => {
       await freshRound();

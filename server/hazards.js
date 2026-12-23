@@ -66,4 +66,11 @@ export function smoked(game, a, b) {
   });
 }
 export const cloudsView = game => game.clouds.map(({ id, kind, x, y, z, r }) => ({ id, kind, x, y, z, r: Math.round(r * 10) / 10 }));      // a fire on wood grows
-export const trapsView = game => game.traps.map(({ id, x, y, z, team }) => ({ id, x, y, z, team }));
+// An enemy's trap has to be looked for: it is only told to who is close by, a little sooner to who sneaks. The big screen, which
+// everybody in the room can read, shows none.
+export const TRAP_SEEN = 4, TRAP_SEEN_SNEAKING = 8;
+export function trapsView(game, viewer) {
+  const near = !viewer?.alive ? 0 : viewer.sneaking ? TRAP_SEEN_SNEAKING : TRAP_SEEN;
+  return game.traps.filter(t => viewer && viewer.id !== null && (t.team === viewer.team || (Math.hypot(t.x - viewer.x, t.z - viewer.z) <= near && Math.abs(t.y - viewer.y) < 3)))
+    .map(({ id, x, y, z, team }) => ({ id, x, y, z, team }));
+}

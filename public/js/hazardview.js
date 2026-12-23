@@ -50,6 +50,10 @@ export function createHazardView(scene) {
   const smoke = createBillboards(SMOKE_PUFFS * 10), flames = createBillboards(FIRE_FLAMES * 16 + BODY_FLAMES * BODIES), glow = createBillboards(FIRE_FLAMES * 16 + BODY_FLAMES * BODIES, { additive: true });     // fire spreads on wood: up to 16 patches in full
   smoke.mesh.renderOrder = 6; flames.mesh.renderOrder = 7; glow.mesh.renderOrder = 8; scene.add(smoke.mesh, flames.mesh, glow.mesh);
   let clock = 0, wind = 0, burning = [];
+  // The share of flames that is drawn. Fewer are drawn larger, so that a fire covers the same ground; smoke, which people hide
+  // in, is thinned out less, and at the lowest share the glow over the flames is left out.
+  let share = 1;
+  const setDetail = v => { share = v; };
 
   const dots = new THREE.InstancedMesh(new THREE.SphereGeometry(0.035, 8, 6), new THREE.MeshBasicMaterial({ color: LANDING, transparent: true, opacity: 0.95, depthWrite: false, toneMapped: false }), DOTS);
   dots.count = 0; dots.frustumCulled = false; scene.add(dots);
@@ -91,33 +95,37 @@ export function createHazardView(scene) {
   function update(time) {
     clock = time;
     smoke.begin(); flames.begin(); glow.begin();
+    const inFire = Math.ceil(FIRE_FLAMES * share), bigger = share ** -0.35, glowing = share >= 0.5, bodyFlames = Math.ceil(BODY_FLAMES * (0.4 + 0.6 * share));
+    const inSmoke = Math.ceil(SMOKE_PUFFS * (0.4 + 0.6 * share)), wider = (SMOKE_PUFFS / inSmoke) ** 0.5;
     for (const [id, c] of clouds) {
       if (c.gone !== null && clock - c.gone >= FADE_OUT) { remove(id, c); continue; }
       const s = c.gone === null ? Math.max(0.35, strength(c)) : strength(c), age = clock - c.born;
       if (c.kind === 'smoke') {
         const swell = Math.min(1, 0.55 + age * 0.9);
         c.parts.forEach((p, i) => {
+          if (i >= inSmoke) return;
           const [wx, wz] = windDrift(wind, p.y / 2.85, 0.9);       // the top of the cloud leans downwind
           smoke.push(c.x + p.x * swell + wx + Math.sin(clock * 0.5 + p.phase) * 0.25, c.y + p.y * swell + Math.sin(clock * 0.7 + p.phase * 2) * 0.12, c.z + p.z * swell + wz + Math.cos(clock * 0.4 + p.phase) * 0.25,
-            (1.1 + p.size * 0.7) * swell, SMOKE_COLORS[i % 3], 0.95 * s);
+            (1.1 + p.size * 0.7) * swell * wider, SMOKE_COLORS[i % 3], 0.95 * s);
         });
       } else {
         const k = c.r / c.r0; if (c.scorch) c.scorch.scale.set(k, 1, k);
         c.parts.forEach((p, i) => {
+          if (!p.soot && i >= inFire) return;
           const rise = (p.y + clock * (p.soot ? 0.35 : 1.1)) % 1;
           if (p.soot) { const [wx, wz] = windDrift(wind, rise, 1.6); smoke.push(c.x + p.x * k + wx, c.y + 1.4 + rise * 2.2, c.z + p.z * k + wz, 0.35 + rise * 0.6, SOOT, 0.4 * (1 - rise) * s); return; }
           const [wx, wz] = windDrift(wind, rise, 0.35);             // flames lean a little, the soot above them a lot
-          const x = c.x + p.x * k + wx + Math.sin(clock * 7 + p.phase) * 0.08, y = c.y + 0.25 + rise * (0.8 + p.size * 0.7), z = c.z + p.z * k + wz, size = (0.75 - rise * 0.45) * (0.8 + p.size * 0.5);
+          const x = c.x + p.x * k + wx + Math.sin(clock * 7 + p.phase) * 0.08, y = c.y + 0.25 + rise * (0.8 + p.size * 0.7), z = c.z + p.z * k + wz, size = (0.75 - rise * 0.45) * (0.8 + p.size * 0.5) * bigger;
           flames.push(x, y, z, size, FLAME_COLORS[i % 4], (1 - rise * 0.6) * s);
-          glow.push(x, y - 0.1, z, size * 0.6, FLAME_COLORS[3], 0.6 * (1 - rise) * s);
+          if (glowing) glow.push(x, y - 0.1, z, size * 0.6, FLAME_COLORS[3], 0.6 * (1 - rise) * s);
         });
       }
     }
     // People on fire (Burning Habit): flames licking up from the boots to over the hat, so that nobody runs past one unwarned.
-    for (const b of burning) for (let i = 0; i < BODY_FLAMES; i++) {
-      const turn = i * 2.4 + b.id, rise = (i / BODY_FLAMES + clock * 0.9) % 1, wide = 0.36 * (1 - rise * 0.5), [wx, wz] = windDrift(wind, rise, 0.3);
+    for (const b of burning) for (let i = 0; i < bodyFlames; i++) {
+      const turn = i * 2.4 + b.id, rise = (i / bodyFlames + clock * 0.9) % 1, wide = 0.36 * (1 - rise * 0.5), [wx, wz] = windDrift(wind, rise, 0.3);
       const x = b.x + Math.cos(turn) * wide + wx + Math.sin(clock * 9 + turn) * 0.05, y = b.y + 0.2 + rise * 1.8, z = b.z + Math.sin(turn) * wide + wz, size = 0.5 * (1 - rise * 0.55);
-      flames.push(x, y, z, size, FLAME_COLORS[i % 4], 1 - rise * 0.6); glow.push(x, y, z, size * 0.6, FLAME_COLORS[3], 0.45 * (1 - rise));
+      flames.push(x, y, z, size, FLAME_COLORS[i % 4], 1 - rise * 0.6); if (glowing) glow.push(x, y, z, size * 0.6, FLAME_COLORS[3], 0.45 * (1 - rise));
     }
     smoke.end(); flames.end(); glow.end();
   }
@@ -149,8 +157,8 @@ export function createHazardView(scene) {
     ringMaterial.color.set(preview.airburst ? AIRBURST : LANDING);
   }
   function clear() { burning = []; syncThrown([]); syncTraps([]); for (const [id, c] of clouds) remove(id, c); for (const cloud of [smoke, flames, glow]) { cloud.begin(); cloud.end(); } }
-  const stats = () => ({ thrown: thrown.size, traps: traps.size, smoke: smoke.count, flames: flames.count, burning: burning.length, dots: dots.count, ring: ring.visible ? ring.scale.x : 0 });
+  const stats = () => ({ thrown: thrown.size, traps: traps.size, smoke: smoke.count, flames: flames.count, glow: glow.count, burning: burning.length, dots: dots.count, ring: ring.visible ? ring.scale.x : 0 });
   const setWind = angle => { wind = angle; };
   const setBurning = list => { burning = list; };      // [{ id, x, y, z }], every frame
-  return { setBurning, syncThrown, syncTraps, syncClouds, update, smokeAt, setPreview, setWind, clear, stats };
+  return { setDetail, setBurning, syncThrown, syncTraps, syncClouds, update, smokeAt, setPreview, setWind, clear, stats };
 }

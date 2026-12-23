@@ -221,19 +221,22 @@ export function createAudio() {
     }),
     // It is lit: the smoker's line, a deep drag, and the long satisfied breath out. `horse`: the horse has this one; `low`: the
     // smoker is nearly dead, and says something about that; `pitch`: his own voice (voicePitch), the line and the saying alike.
-    smoke(text, { horse = false, low = false, distance = 0, place, pitch = 1 } = {}) {
+    // onSay(name, at, seconds) is told what is spoken and when, for the subtitles.
+    smoke(text, { horse = false, low = false, distance = 0, place, pitch = 1, onSay = () => {} } = {}) {
       said = text;
       if (ready()) try {
         const v = attenuate(distance), out = from(place);
         const spoken = clip(horse ? 'smoke-horse' : 'smoke-line', { gain: 1.3 * v, out, rate: pitch });
         if (spoken) {
+          onSay(horse ? 'smoke-horse' : 'smoke-line', 0, spoken);
           const exhale = drag({ delay: spoken + 0.05, v, out, deep: true });
           const said = horse ? null : (low ? dying : sayings).next(n => clips[n]);
-          if (said) { clip(said, { delay: exhale + 0.1, gain: 1.1 * v, out, rate: pitch }); delete clips[said]; }
+          if (said) { onSay(said, exhale + 0.1, clip(said, { delay: exhale + 0.1, gain: 1.1 * v, out, rate: pitch })); delete clips[said]; }
           loadClips();
           return;
         }
       } catch { /* never let audio break the game */ }
+      onSay(horse ? 'smoke-horse' : 'smoke-line', 0, 2);
       try {                                                   // the clip has not loaded: the browser's voice, where it may speak
         const speech = window.speechSynthesis; if (!speech || volume <= 0 || distance > 0) return;
         const u = new SpeechSynthesisUtterance(text); u.lang = 'de-DE'; u.rate = 0.85; u.pitch = 0.5; u.volume = Math.min(1, volume);

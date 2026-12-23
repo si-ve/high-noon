@@ -19,13 +19,14 @@ import { rayWorld } from '../../shared/raycast.js';
 import { createFilm } from './film.js';
 import { canvasTexture, createSigns, dispose } from './sprites.js';
 import { TRAIN_CHIMNEY, buildGatling, buildLamp, buildTrain } from './frontier.js';
-import { windDrift } from './logic.js';
+import { flinchLean, impactLook, windDrift } from './logic.js';
 
 const MAX_EFFECTS = 180;
 const box = (w, h, d, color) => new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshLambertMaterial({ color }));
 const UNIT_BOX = new THREE.BoxGeometry(1, 1, 1), LOOP = new THREE.TorusGeometry(0.45, 0.025, 6, 16);
 // Looks that never change from one effect to the next are shared, not made (and thrown away) for every shot.
-const TRACER_LOOK = new THREE.MeshBasicMaterial({ color: '#ffe9a8', transparent: true, opacity: 0.9 }), SPLINTER_LOOK = new THREE.MeshBasicMaterial({ color: '#c9a06a' });
+const TRACER_LOOK = new THREE.MeshBasicMaterial({ color: '#ffe9a8', transparent: true, opacity: 0.9 }), BIT_LOOKS = new Map();      // colour -> material of what flies off a wall
+const bitLook = color => { if (!BIT_LOOKS.has(color)) BIT_LOOKS.set(color, new THREE.MeshBasicMaterial({ color })); return BIT_LOOKS.get(color); };
 const DEBRIS_COUNT = 70, DEBRIS_COLORS = ['#2a1a0e', '#7a4a25', '#7a4a25'].map(c => new THREE.Color(c));
 
 // Dry dirt: soft patches of lighter and darker sand, grit and a few pebbles. One tile is 14 m and repeats without a seam.
@@ -377,7 +378,7 @@ export function createRenderer(canvas) {
       if (m.userData.wasAlive && !p.alive) fall(m, id);
       m.userData.wasAlive = p.alive;
       const reload = m.userData.reloadAt === undefined ? 0 : (clock - m.userData.reloadAt) / 1.4;
-      walk(m, p.moving, clock, { riding: !!p.riding, reloading: reload < 1 ? Math.max(0.001, reload) : 0 });
+      walk(m, p.moving, clock, { riding: !!p.riding, reloading: reload < 1 ? Math.max(0.001, reload) : 0, lean: m.userData.hit && flinchLean(p.yaw, p, m.userData.hit.from, m.userData.hit.damage, clock - m.userData.hit.at) });
       const label = allTags || p.team === myTeam ? nameOf(id) : '';
       if (m.userData.label !== label) {
         if (m.userData.tag) { m.remove(m.userData.tag); dispose(m.userData.tag); m.userData.tag = null; }
@@ -441,12 +442,21 @@ export function createRenderer(canvas) {
     }
   }
   const noteHeadshot = id => headshots.add(id);
-  function bulletHole(point, normal) {
+  // Somebody was hit: he is thrown back a little (syncPlayers).
+  const flinch = (id, from, damage) => { const m = players.get(id); if (m && from) m.userData.hit = { from, damage, at: clock }; };
+  // material: sand, wood, metal or stone (materialAt in soundscape.js).
+  function bulletHole(point, normal, material) {
     if (document.hidden) return;
+    const look = impactLook(material), fast = look.sparks ? 2.4 : 1;
     decals.add(point, normal);
-    for (let i = 0; i < 3; i++) {                                 // splinters
-      const m = new THREE.Mesh(UNIT_BOX, SPLINTER_LOOK); m.scale.set(0.02, 0.02, 0.07); m.position.set(...point);
-      const v = [0, 1, 2].map(k => normal[k] * 1.6 + (Math.random() - 0.5) * 1.8);
+    for (let i = 0; i < look.puffs; i++) {
+      const grow = look.size * (0.6 + i * 0.5), rise = (normal[1] > 0.5 ? 0.5 : 0.2) + Math.random() * 0.4, dust = sphere(point, look.dust, 0.75);
+      dust.scale.setScalar(0.05);
+      addEffect(dust, 0.4 + i * 0.3, (o, f) => { o.position.set(point[0] + normal[0] * f * 0.4, point[1] + rise * f, point[2] + normal[2] * f * 0.4); o.scale.setScalar(0.05 + Math.sqrt(f) * grow); o.material.opacity = 0.75 * (1 - f); });
+    }
+    for (let i = 0; i < look.pieces; i++) {                       // splinters, chips or sparks
+      const m = new THREE.Mesh(UNIT_BOX, bitLook(look.piece)); m.scale.set(...(look.sparks ? [0.012, 0.012, 0.09] : material === 'stone' ? [0.035, 0.03, 0.035] : [0.02, 0.02, 0.07])); m.position.set(...point);
+      const v = [0, 1, 2].map(k => (normal[k] * 1.6 + (Math.random() - 0.5) * 1.8) * fast);
       addEffect(m, 0.35, (o, f) => { const t = f * 0.35; o.position.set(point[0] + v[0] * t, point[1] + v[1] * t - 4 * t * t, point[2] + v[2] * t); o.rotation.set(t * 20, t * 14, 0); }, true);
     }
   }
@@ -515,11 +525,6 @@ export function createRenderer(canvas) {
     if (len < 0.01) return;
     const m = new THREE.Mesh(UNIT_BOX, TRACER_LOOK);
     m.position.copy(a).add(b).multiplyScalar(0.5); m.lookAt(b); m.scale.set(0.025, 0.025, len); addEffect(m, 0.09, undefined, true);
-    for (let i = 0; i < 2; i++) {                                 // dust where the bullet lands
-      const rise = 0.15 + Math.random() * 0.35, grow = 0.2 + i * 0.22, dust = sphere(to, i ? '#cdb48a' : '#e3cfa6', 0.75);
-      dust.scale.setScalar(0.05);
-      addEffect(dust, 0.4 + i * 0.35, (o, f) => { o.position.y = to[1] + rise * f; o.scale.setScalar(0.05 + Math.sqrt(f) * grow); o.material.opacity = 0.75 * (1 - f); });
-    }
   }
   // A rope from one player to another (or to where the throw ran out). The local player is where the camera is.
   function lasso(fromId, toId, end, localId) {
@@ -631,5 +636,5 @@ export function createRenderer(canvas) {
     nameTags: [...players.values()].filter(m => m.visible && m.userData.tag).length, bombVisible: bomb.visible, fov: camera.fov, stars: [...players.values()].filter(m => m.visible && m.userData.star).length, blownKegs: kegs.filter(k => k.geometry === kegBlown).length,
     map: mapId, drops: drops.size, train: !!trainModel?.visible, gatlings: guns.length, drawCalls: renderer.info.render.calls, triangles: renderer.info.render.triangles, holding: view.weapon, viewCigarette: view.cigarette, ...signs.counts(), wind, smokers: smokers.size, cigarettes: [...players.values()].filter(m => m.visible && m.userData.cigarette?.visible).length, decals: decals.count, corpses: corpses.length, hour: ambience?.hour, pointLights: countPointLights(),
   });
-  return { smoke, reveal, cough, flame, hiss, buildMap, setPainted, setTrain, setSignal, setHorses, horseSmoke, noteReload, setPost: film.set, setResolution, horses: () => horses, setGatlings, setWind, gatlingShot, lasso, syncPlayers, syncDynamites: hazards.syncThrown, syncClouds: hazards.syncClouds, syncTraps: hazards.syncTraps, setPreview: hazards.setPreview, smokeAt: hazards.smokeAt, syncDrops, setBomb, setCamera, setViewModel, setViewState, setSleeve, setFancy, setZoom, setSway, setFov, setCalm, setKegs, setTimeOfDay, bulletHole, noteHeadshot, clearRound, ping, say, shake, tracer, muzzleFlash, flashAt, explosion, bigExplosion, render, resize, stats };
+  return { flinch, setFireDetail: hazards.setDetail, smoke, reveal, cough, flame, hiss, buildMap, setPainted, setTrain, setSignal, setHorses, horseSmoke, noteReload, setPost: film.set, setResolution, horses: () => horses, setGatlings, setWind, gatlingShot, lasso, syncPlayers, syncDynamites: hazards.syncThrown, syncClouds: hazards.syncClouds, syncTraps: hazards.syncTraps, setPreview: hazards.setPreview, smokeAt: hazards.smokeAt, syncDrops, setBomb, setCamera, setViewModel, setViewState, setSleeve, setFancy, setZoom, setSway, setFov, setCalm, setKegs, setTimeOfDay, bulletHole, noteHeadshot, clearRound, ping, say, shake, tracer, muzzleFlash, flashAt, explosion, bigExplosion, render, resize, stats };
 }

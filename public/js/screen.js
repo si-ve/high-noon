@@ -5,6 +5,7 @@ import { createInterpolator } from './interpolation.js';
 import { qrCanvas } from './qr.js';
 import { awardText, roundText, surfaceNormal, timeOfDay } from './logic.js';
 import { orbit } from './spectate.js';
+import { materialAt } from './soundscape.js';
 import { mapById } from '../../shared/maps.js';
 import { TEAM_NAMES, TEAMS } from '../../shared/constants.js';
 import { createDecoder } from '../../shared/wire.js';
@@ -16,7 +17,7 @@ let level = mapById('gulch');
 renderer.buildMap(level);
 addEventListener('resize', () => renderer.resize());
 const interp = createInterpolator();
-let snap = null, roster = [], phase = null, awards = [], info = { urls: [], board: [] };
+let snap = null, roster = [], phase = null, awards = [], mvp = null, info = { urls: [], board: [] };
 const nameOf = id => roster.find(p => p.id === id)?.name ?? '?';
 
 let bannerTimer = 0;
@@ -31,8 +32,9 @@ function handle(e) {
   switch (e.type) {
     case 'trainWhistle': feed(`🚂 A train is coming from the ${e.dir > 0 ? 'west' : 'east'}!`); break;
     case 'shot': if (e.weapon === 'gatling') renderer.gatlingShot(e.id); if (e.weapon !== 'knife' && !WEAPONS[e.weapon]?.silent) for (const end of e.ends) {
-      renderer.tracer(e.from, end); const normal = surfaceNormal(end, level.boxes); if (normal) renderer.bulletHole(end, normal);
+      renderer.tracer(e.from, end); const normal = surfaceNormal(end, level.boxes); if (normal) renderer.bulletHole(end, normal, materialAt(end, level.boxes));
     } renderer.flashAt(e.from); break;
+    case 'hit': renderer.flinch(e.target, e.from, e.damage); break;
     case 'explode': case 'keg': renderer.explosion(e.pos); break;
     case 'bombExplode': renderer.bigExplosion(e.pos); break;
     case 'kill':
@@ -40,7 +42,7 @@ function handle(e) {
       feed(`${e.killer === null ? '💥' : nameOf(e.killer)} ▸ ${nameOf(e.victim)}${e.headshot ? ' ✶' : ''}`); break;
     case 'planted': banner(`The dynamite is planted${e.name ? ` at the ${e.name}` : ''}!`); break;
     case 'defused': banner('Dynamite defused!'); break;
-    case 'roundWon': banner(roundText(e.reason, e.team)); break;
+    case 'roundWon': banner(roundText(e.reason, e.team)); mvp = e.mvp ?? null; drawCards(); break;
     case 'matchWon': awards = e.awards ?? []; banner(`${TEAM_NAMES[e.team].toUpperCase()} WIN THE MATCH`, 10); refresh(); break;
     case 'showdown': banner(`SHOWDOWN: ${nameOf(e.ids[0])} vs ${nameOf(e.ids[1])}`); break;
     case 'draw': banner('DRAW!', 2); break;
@@ -65,6 +67,7 @@ function drawCards() {
   const lobby = phase === 'lobby', end = phase === 'matchEnd';
   panel('sc-join', lobby, () => [el('h2', 'Join the game'), ...(info.urls.length ? [joinCode(info.urls[0])] : []),        // a code for localhost would lead nowhere
     ...(info.urls.length ? info.urls : [location.origin]).map(u => el('div', u, 'url')), el('div', 'Play on a computer, or on a phone held sideways', 'hint'), el('div', `${roster.length} in town`)]);
+  panel('sc-mvp', phase === 'roundEnd' && !!mvp, () => [el('h2', '★ Hand of the round'), el('div', mvp.name, 'name'), el('div', mvp.why)]);
   panel('sc-awards', end && awards.length > 0, () => [el('h2', 'Awards'), ...awards.map(a => el('div', awardText(a)))]);
   panel('sc-board', (lobby || end) && info.board.length > 0, () => [el('h2', 'Hall of fame'),
     table(['', 'Name', 'Wins', 'Kills', 'Deaths'], info.board.map((e, i) => [i + 1, e.name, e.wins, e.kills, e.deaths]))]);
@@ -95,7 +98,7 @@ function onSnap(m) {
   renderer.syncDynamites(m.dyn); renderer.syncClouds(m.clouds); renderer.syncTraps(m.traps); renderer.setKegs(m.kegs); renderer.setWind(m.wind); renderer.syncDrops(m.drops); renderer.setTrain(m.train); renderer.setSignal(m.signal);
   if (phase !== m.phase) {
     phase = m.phase;
-    if (phase === 'freeze' || phase === 'lobby') { renderer.clearRound(); if (phase === 'freeze') awards = []; }
+    if (phase === 'freeze' || phase === 'lobby') { renderer.clearRound(); mvp = null; if (phase === 'freeze') awards = []; }
     if (phase === 'lobby') { clearTimeout(bannerTimer); $('sc-banner').textContent = ''; $('sc-feed').replaceChildren(); }     // nothing left over from the match
     renderer.setTimeOfDay(timeOfDay(phase === 'lobby' ? 0 : m.round));
     refresh(); drawCards();
@@ -130,5 +133,5 @@ function frame(now) {
 requestAnimationFrame(frame);
 
 if (new URLSearchParams(location.search).has('debug')) {
-  window.__screen = () => ({ phase, render: renderer.stats(), roster: roster.length, feed: $('sc-feed').children.length, join: !$('sc-join').hidden, board: $('sc-board').textContent, awards: $('sc-awards').textContent, score: $('sc-top').textContent });
+  window.__screen = () => ({ phase, render: renderer.stats(), roster: roster.length, feed: $('sc-feed').children.length, join: !$('sc-join').hidden, board: $('sc-board').textContent, awards: $('sc-awards').textContent, mvp: $('sc-mvp').hidden ? '' : $('sc-mvp').textContent, score: $('sc-top').textContent });
 }

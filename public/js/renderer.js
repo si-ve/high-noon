@@ -364,7 +364,7 @@ export function createRenderer(canvas) {
   });
   // nameOf(id) is used to label teammates; enemies never get a tag. The big screen labels everyone.
   function syncPlayers(list, localId, watchedId = null, { myTeam = null, allTags = false, nameOf = () => '' } = {}) {
-    const seen = new Set();
+    const seen = new Set(), ablaze = [];
     for (const [id, p] of list) {
       if (id === localId) continue;
       seen.add(id);
@@ -393,6 +393,7 @@ export function createRenderer(canvas) {
       }
       m.visible = p.alive && id !== watchedId;   // never draw the player whose eyes we are looking through
       m.position.set(p.x, p.y + (p.riding ? HORSE_SEAT : 0), p.z); m.rotation.y = p.yaw;
+      if (p.burning && m.visible) ablaze.push({ id, x: p.x, y: m.position.y, z: p.z });
       if (p.smoking || m.userData.cigarette) mouthCigarette(m).visible = !!p.smoking && m.visible;
       if (m.userData.cigarette?.visible && clock >= (m.userData.nextPuff ?? 0)) {                  // it smokes by itself while it burns
         m.userData.nextPuff = clock + (fancy ? 0.5 : 0.8); m.updateMatrixWorld(true);
@@ -401,6 +402,7 @@ export function createRenderer(canvas) {
         addEffect(puff, 1.6, (o, f) => { driftPuff(o, from, drift, f, 0.75, 0.9); o.scale.setScalar(0.04 + f * 0.2); o.material.opacity = 0.55 * (1 - f); });
       }
     }
+    hazards.setBurning(ablaze);
     for (const [id, m] of players) if (!seen.has(id)) { scene.remove(m); dispose(m); players.delete(id); }
     let n = 0;
     for (const m of players.values()) {

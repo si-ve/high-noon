@@ -7,7 +7,7 @@ import { windDrift } from './logic.js';
 
 const DOTS = 90, FADE_IN = 0.6, FADE_OUT = 1;
 const LANDING = '#a3281c', AIRBURST = '#d9972b';      // the helper's ring: wanted-poster red, or brass gold when the throw goes off in the air
-const SMOKE_PUFFS = 130, FIRE_FLAMES = 90, FIRE_SOOT = 8;
+const SMOKE_PUFFS = 130, FIRE_FLAMES = 90, FIRE_SOOT = 8, BODY_FLAMES = 34, BODIES = 16;
 const lambert = color => new THREE.MeshLambertMaterial({ color });
 // The same cloud looks the same on every screen: the puffs are placed by the cloud's number, not by chance.
 const seeded = seed => () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -47,9 +47,9 @@ const free = group => group.traverse(o => { if (o.isMesh) { o.geometry.dispose()
 export function createHazardView(scene) {
   const thrown = new Map(), traps = new Map(), clouds = new Map();
   // Flames are solid so that they show in bright daylight, with a glow laid over them.
-  const smoke = createBillboards(SMOKE_PUFFS * 10), flames = createBillboards(FIRE_FLAMES * 16), glow = createBillboards(FIRE_FLAMES * 16, { additive: true });     // fire spreads on wood: up to 16 patches in full
+  const smoke = createBillboards(SMOKE_PUFFS * 10), flames = createBillboards(FIRE_FLAMES * 16 + BODY_FLAMES * BODIES), glow = createBillboards(FIRE_FLAMES * 16 + BODY_FLAMES * BODIES, { additive: true });     // fire spreads on wood: up to 16 patches in full
   smoke.mesh.renderOrder = 6; flames.mesh.renderOrder = 7; glow.mesh.renderOrder = 8; scene.add(smoke.mesh, flames.mesh, glow.mesh);
-  let clock = 0, wind = 0;
+  let clock = 0, wind = 0, burning = [];
 
   const dots = new THREE.InstancedMesh(new THREE.SphereGeometry(0.035, 8, 6), new THREE.MeshBasicMaterial({ color: LANDING, transparent: true, opacity: 0.95, depthWrite: false, toneMapped: false }), DOTS);
   dots.count = 0; dots.frustumCulled = false; scene.add(dots);
@@ -113,6 +113,12 @@ export function createHazardView(scene) {
         });
       }
     }
+    // People on fire (Burning Habit): flames licking up from the boots to over the hat, so that nobody runs past one unwarned.
+    for (const b of burning) for (let i = 0; i < BODY_FLAMES; i++) {
+      const turn = i * 2.4 + b.id, rise = (i / BODY_FLAMES + clock * 0.9) % 1, wide = 0.36 * (1 - rise * 0.5), [wx, wz] = windDrift(wind, rise, 0.3);
+      const x = b.x + Math.cos(turn) * wide + wx + Math.sin(clock * 9 + turn) * 0.05, y = b.y + 0.2 + rise * 1.8, z = b.z + Math.sin(turn) * wide + wz, size = 0.5 * (1 - rise * 0.55);
+      flames.push(x, y, z, size, FLAME_COLORS[i % 4], 1 - rise * 0.6); glow.push(x, y, z, size * 0.6, FLAME_COLORS[3], 0.45 * (1 - rise));
+    }
     smoke.end(); flames.end(); glow.end();
   }
   // How much of the screen the smoke takes from an eye standing at `pos` (0 none … 1 all of it).
@@ -142,8 +148,9 @@ export function createHazardView(scene) {
     ring.position.set(...(preview.spot ?? preview.end)); ring.position.y += 0.05; ring.scale.setScalar(preview.radius);
     ringMaterial.color.set(preview.airburst ? AIRBURST : LANDING);
   }
-  function clear() { syncThrown([]); syncTraps([]); for (const [id, c] of clouds) remove(id, c); for (const cloud of [smoke, flames, glow]) { cloud.begin(); cloud.end(); } }
-  const stats = () => ({ thrown: thrown.size, traps: traps.size, smoke: smoke.count, flames: flames.count, dots: dots.count, ring: ring.visible ? ring.scale.x : 0 });
+  function clear() { burning = []; syncThrown([]); syncTraps([]); for (const [id, c] of clouds) remove(id, c); for (const cloud of [smoke, flames, glow]) { cloud.begin(); cloud.end(); } }
+  const stats = () => ({ thrown: thrown.size, traps: traps.size, smoke: smoke.count, flames: flames.count, burning: burning.length, dots: dots.count, ring: ring.visible ? ring.scale.x : 0 });
   const setWind = angle => { wind = angle; };
-  return { syncThrown, syncTraps, syncClouds, update, smokeAt, setPreview, setWind, clear, stats };
+  const setBurning = list => { burning = list; };      // [{ id, x, y, z }], every frame
+  return { setBurning, syncThrown, syncTraps, syncClouds, update, smokeAt, setPreview, setWind, clear, stats };
 }

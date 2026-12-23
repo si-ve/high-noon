@@ -4,6 +4,7 @@ import { createRenderer } from './renderer.js';
 import { createInterpolator } from './interpolation.js';
 import { qrCanvas } from './qr.js';
 import { awardText, roundText, surfaceNormal, timeOfDay } from './logic.js';
+import { orbit } from './spectate.js';
 import { mapById } from '../../shared/maps.js';
 import { TEAM_NAMES, TEAMS } from '../../shared/constants.js';
 import { createDecoder } from '../../shared/wire.js';
@@ -120,8 +121,7 @@ function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(0.1, (now - last) / 1000); last = now;
   angle += dt * 0.06;
-  const x = Math.cos(angle) * 27, z = Math.sin(angle) * 20, height = 17;
-  renderer.setCamera(x, height, z, Math.atan2(x, z), -Math.atan2(height - 1, Math.hypot(x, z)));
+  const o = orbit(level.size, angle); renderer.setCamera(o.x, o.y, o.z, o.yaw, o.pitch);
   renderer.syncPlayers(interp.sample(now), null, null, { allTags: true, nameOf });
   renderer.setBomb(snap?.bomb);
   const sampled = interp.sample(now); renderer.setGatlings(snap?.gatlings, id => sampled.get(id));

@@ -341,6 +341,8 @@ export function stages(ctx) {
       check(await screen.evaluate(() => !!document.getElementById('sc-qr')) === lanUrls(Number(new URL(ctx.url).port)).length > 0, 'a QR code whenever there is an address to join');
       check(/Hall of fame/.test((await look()).board), 'hall of fame after a finished match: ' + (await look()).board);
       await sleep(400); await screen.screenshot({ path: `${OUT}/screen-lobby.png` });
+      check((await admin('config', { map: 'creek' })).ok, 'the Creek'); await sleep(2500); await screen.screenshot({ path: `${OUT}/screen-creek.png` });
+      check((await admin('config', { map: 'gulch' })).ok, 'back to the Gulch');
       check(problems.length === 0, 'screen errors: ' + problems.join(' | '));
       await screen.context().close();
     }, { needs: ['match-end'] }],
@@ -507,6 +509,9 @@ export function stages(ctx) {
         for (const q of bots) ctx.game.removeBot(q.id);
         ctx.game.setPaused(false);
         ctx.game.players.get(b.id).smokeUntil = 0;
+        pb.burnUntil = ctx.game.time + 60; pb.hp = 1e6;      // somebody on fire can be seen from outside
+        await until(async () => (await st(A)).render.hazards.burning === 1, 3000, 'A to see Bob burning'); await sleep(200); await A.screenshot({ path: `${OUT}/burning-A.png` });
+        Object.assign(pb, { burnUntil: 0, hp: 100 });
       }
       await A.evaluate(() => window.__shoot.feed([{ type: 'combo', combo: 'gotALight' }]));
       await until(async () => (await st(A)).hud.combo.includes('company'), 3000, 'combo pop-up');

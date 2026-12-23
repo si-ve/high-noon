@@ -4,13 +4,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { MAPS } from '../shared/maps.js';
 import { MAX_PLAYERS, TEAMS } from '../shared/constants.js';
+import { closeVote, openVote } from './vote.js';
 
 export const AUTO_START_DELAY = 10;                    // seconds between "enough people" and the start
 const FILL_EVERY = 0.5;                                // one bot comes or goes at a time
 const whole = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
 const isMap = id => Object.hasOwn(MAPS, id);
 const VALID = {
-  rotation: v => ['off', 'order', 'random'].includes(v),
+  rotation: v => ['off', 'order', 'random', 'vote'].includes(v),
   playlist: v => Array.isArray(v) && v.length > 0 && v.every(isMap) && new Set(v).size === v.length,
   rounds: v => !!v && typeof v === 'object' && !Array.isArray(v) && Object.entries(v).every(([id, n]) => isMap(id) && whole(n, 1, 30)),      // map -> rounds to win, instead of the usual
   autoStart: v => whole(v, 0, MAX_PLAYERS),            // this many people; 0: the host starts
@@ -60,9 +61,10 @@ export function createHost(game, { file = null, rng = Math.random } = {}) {
   load(); loading = false;
 
   function nextMap() {
+    const chosen = closeVote(game, rng);
     if (settings.rotation === 'off') return;
     const list = settings.playlist, here = game.map.id, others = list.filter(id => id !== here);
-    const id = settings.rotation === 'order' ? list[(list.indexOf(here) + 1) % list.length] : others.length ? others[Math.floor(rng() * others.length)] : here;
+    const id = chosen ?? (settings.rotation === 'order' ? list[(list.indexOf(here) + 1) % list.length] : others.length ? others[Math.floor(rng() * others.length)] : here);
     game.setConfig({ map: id, roundsToWin: roundsOn(id) });
   }
   const people = () => [...game.players.values()].filter(p => !p.bot && p.away === null).length;
@@ -83,7 +85,11 @@ export function createHost(game, { file = null, rng = Math.random } = {}) {
   return {
     settings, set, config,
     tick(dt) {
-      if (game.phase !== last) { if (game.phase === 'lobby') nextMap(); last = game.phase; wait = null; }
+      if (game.phase !== last) {
+        if (game.phase === 'lobby') nextMap(); else game.vote = null;
+        if (game.phase === 'matchEnd' && settings.rotation === 'vote') openVote(game, settings.playlist.filter(id => id !== game.map.id), rng);
+        last = game.phase; wait = null;
+      }
       if (game.phase === 'lobby') countDown(dt);
       if ((game.phase === 'lobby' || game.phase === 'freeze') && !game.paused && (fillIn -= dt) <= 0) { fillIn = FILL_EVERY; fill(); }
     },

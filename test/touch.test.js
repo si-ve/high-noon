@@ -1,27 +1,25 @@
 import { test } from 'node:test'; import assert from 'node:assert/strict';
-import { aimFriction, assistLevel, isTouchMode, needsHomeScreen, runLocks, stickKeys, touchText } from '../public/js/touch.js';
+import { aimFriction, assistLevel, isTouchMode, needsHomeScreen, runLocks, stickPush, touchText } from '../public/js/touch.js';
 import { readFileSync } from 'node:fs';
 import { TIPS, TOUCH_TIPS } from '../public/js/tips.js';
 import { guideContent } from '../public/js/calls.js';
 
 const R = 60;
-const held = keys => Object.keys(keys).filter(k => keys[k]).sort().join(',');
 
 test('a finger as the main pointer switches the touch controls on; the address can overrule it', () => {
   assert.equal(isTouchMode('', true), true); assert.equal(isTouchMode('', false), false);
   assert.equal(isTouchMode('?touch=1', false), true); assert.equal(isTouchMode('?debug=1&touch=0', true), false);
 });
 
-test('the stick: nothing near its middle, a light push sneaks, a full push runs', () => {
-  assert.equal(held(stickKeys(0, 0, R)), ''); assert.equal(held(stickKeys(6, -6, R)), '', 'a resting thumb does not walk');
-  assert.equal(held(stickKeys(0, -0.4 * R, R)), 'f,walk');
-  assert.equal(held(stickKeys(0, -R, R)), 'f');
-  assert.equal(held(stickKeys(0, -5 * R, R)), 'f', 'past the rim it is still running');
+test('the stick: nothing near its middle, then as fast as it is pushed, up to a full run', () => {
+  assert.deepEqual(stickPush(0, 0, R), {}); assert.deepEqual(stickPush(6, -6, R), {}, 'a resting thumb does not walk');
+  assert.deepEqual(stickPush(0, -0.45 * R, R), { x: 0, y: 0.5 });
+  assert.deepEqual(stickPush(0, -R, R), { x: 0, y: 1 }); assert.deepEqual(stickPush(0, -5 * R, R), { x: 0, y: 1 }, 'past the rim it is still running');
 });
-test('the stick: eight directions, up on the screen is forward', () => {
-  const at = degrees => held(stickKeys(Math.sin(degrees * Math.PI / 180) * R, -Math.cos(degrees * Math.PI / 180) * R, R));
-  assert.deepEqual([0, 45, 90, 135, 180, 225, 270, 315].map(at), ['f', 'f,r', 'r', 'b,r', 'b', 'b,l', 'l', 'f,l']);
-  assert.equal(at(15), 'f', 'a little off still goes straight'); assert.equal(at(30), 'f,r'); assert.equal(at(-30), 'f,l');
+test('the stick: any direction, up on the screen is forward', () => {
+  const at = degrees => { const p = stickPush(Math.sin(degrees * Math.PI / 180) * R, -Math.cos(degrees * Math.PI / 180) * R, R); return [p.x, p.y]; };
+  assert.deepEqual([0, 90, 180, 270].map(at), [[0, 1], [1, 0], [0, -1], [-1, 0]]);
+  assert.deepEqual(at(20), [0.34, 0.94]); assert.deepEqual(at(5), [0, 1], 'nearly straight ahead is straight ahead');
 });
 test('dragging far up locks the run; up and aside does not', () => {
   assert.equal(runLocks(0, -2 * R, R), true); assert.equal(runLocks(0, -R, R), false);

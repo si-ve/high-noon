@@ -1,7 +1,8 @@
 // What a server event does on this device: the sounds, the lines of text and the effects. `ctx` is what main.js holds
 // (the pieces of the page, `S` the game state, and `level` / `walls` of the map in play, which change with the map).
 import { SHOUTS } from './calls.js';
-import { deathRecap, hitAngle, roundText, streakText, surfaceNormal, voicePitch } from './logic.js';
+import { deathRecap, hitAngle, roundText, streakText, subtitleOf, surfaceNormal, voicePitch } from './logic.js';
+import { LINE_ENGLISH, TEXTS } from './sayings.js';
 import { announce, materialAt, nearMiss } from './soundscape.js';
 import { siteNames } from '../../shared/sites.js';
 import { COMBO_LINES, COUGH_LINE } from '../../shared/combos.js';
@@ -11,19 +12,26 @@ import { WEAPONS } from '../../shared/weapons.js';
 
 export function createEventHandler(ctx) {
   const { renderer, input, predictor, hud, audio, endScreen, recoil, calls, S, nameOf, weaponName, dist, heard, soundAt, announcerView, updateMusic, aiming } = ctx;
+  // The smoker's words for the subtitles, when they are close enough to be heard.
+  const HEARD = 25;
+  const captions = (who, distance) => (name, at, seconds) => {
+    if (distance > HEARD) return;
+    const [german, english] = name === 'smoke-line' ? [SMOKE_LINE, LINE_ENGLISH.line] : name === 'smoke-horse' ? [HORSE_SMOKE_LINE, LINE_ENGLISH.horse] : TEXTS[name] ?? [];
+    if (german) setTimeout(() => ctx.subtitle(subtitleOf(who, german, english), Math.max(2, seconds + 0.6)), at * 1000);
+  };
   return function handleEvent(e) {
     const line = announce(e, announcerView()); if (line) audio.say(line);
     switch (e.type) {
       case 'matchStart': endScreen.hide(); break;
-      case 'ping': S.pings.set(e.id, { pos: e.pos, until: performance.now() + 5000 }); renderer.ping(e.id, e.pos); audio.ping(); break;
+      case 'ping': S.pings.set(e.id, { pos: e.pos, until: performance.now() + 5000 }); renderer.ping(e.id, e.pos); audio.ping(); if (e.dead) calls.line(e.id === S.id ? 'You' : nameOf(e.id), '☠ marks a spot from the grave'); break;
       case 'shout': {
         const text = SHOUTS[e.n - 1];
         calls.line(e.id === S.id ? 'You' : nameOf(e.id), text); renderer.say(e.id, text); audio.shout(e.n);
         break;
       }
       case 'smoke':
-        if (e.horse !== undefined) { calls.line('Gaul', `🚬 ${HORSE_SMOKE_LINE}`); renderer.horseSmoke(e.horse, HORSE_SMOKE_LINE); soundAt(e.id, (distance, place) => { audio.match(distance, place); audio.smoke(HORSE_SMOKE_LINE, { horse: true, distance, place }); }); break; }
-        calls.line(e.id === S.id ? 'You' : nameOf(e.id), `🚬 ${SMOKE_LINE}`); renderer.say(e.id, SMOKE_LINE); renderer.smoke(e.id, e.id === S.id); soundAt(e.id, (distance, place) => audio.smoke(SMOKE_LINE, { low: e.low, distance, place, pitch: voicePitch(e.id) }));
+        if (e.horse !== undefined) { calls.line('Gaul', `🚬 ${HORSE_SMOKE_LINE}`); renderer.horseSmoke(e.horse, HORSE_SMOKE_LINE); soundAt(e.id, (distance, place) => { audio.match(distance, place); audio.smoke(HORSE_SMOKE_LINE, { horse: true, distance, place, onSay: captions('Gaul', distance) }); }); break; }
+        calls.line(e.id === S.id ? 'You' : nameOf(e.id), `🚬 ${SMOKE_LINE}`); renderer.say(e.id, SMOKE_LINE); renderer.smoke(e.id, e.id === S.id); soundAt(e.id, (distance, place) => audio.smoke(SMOKE_LINE, { low: e.low, distance, place, pitch: voicePitch(e.id), onSay: captions(e.id === S.id ? 'You' : nameOf(e.id), distance) }));
         break;
       case 'combo': hud.combo(COMBO_LINES[e.combo]); break;
       case 'puff': break;                                          // the other side's cigarette: the snapshot shows it in his mouth, smoking
@@ -41,7 +49,7 @@ export function createEventHandler(ctx) {
         else if (e.phase === 'live') { hud.center('Draw!', 1.5); audio.roundStart(); }
         break;
       case 'roundWon':
-        hud.center(roundText(e.reason, e.team), 4);
+        hud.center(roundText(e.reason, e.team), 4); if (e.mvp) hud.addKill(`★ ${e.mvp.name}: ${e.mvp.why}`);
         audio.roundEnd(e.team === S.team); break;
       case 'matchWon':
         S.matchWinner = e.team; hud.center('', 0);
@@ -68,8 +76,8 @@ export function createEventHandler(ctx) {
         const unseen = !mine && !!WEAPONS[e.weapon]?.silent;     // an arrow from somebody else gives nothing away
         if (e.weapon !== 'knife' && !unseen) e.ends.forEach((end, i) => {
           renderer.tracer(from, end);
-          const normal = surfaceNormal(end, ctx.walls); if (normal) renderer.bulletHole(end, normal);
-          const material = i < 3 && materialAt(end, ctx.walls); if (material) audio.impact(material, dist(end), heard(end));   // a few pellets are enough to hear
+          const normal = surfaceNormal(end, ctx.walls); const material = materialAt(end, ctx.walls); if (normal) renderer.bulletHole(end, normal, material);
+          if (i < 3 && material) audio.impact(material, dist(end), heard(end));   // a few pellets are enough to hear
         });
         audio.shot(e.weapon, mine ? 0 : dist(e.from), mine ? undefined : heard(e.from));
         if (!mine && e.weapon !== 'knife' && !unseen && S.snap?.me.alive) {
@@ -87,7 +95,8 @@ export function createEventHandler(ctx) {
         break;
       case 'hit':
         if (e.attacker === S.id) { hud.hitMarker(e.damage, e.headshot); audio.hit(e.headshot); }
-        if (e.target === S.id) {
+        if (e.target !== S.id) renderer.flinch(e.target, e.from, e.damage);
+        else {
           const angle = e.from ? hitAngle(input.look().yaw, predictor.body, e.from) : null;
           hud.damaged(e.damage, angle); renderer.shake(0.35); audio.pain();
         }
@@ -119,6 +128,10 @@ export function createEventHandler(ctx) {
       case 'wanted': hud.poster(e.id === S.id ? 'YOU' : nameOf(e.id), e.amount); audio.whistle(); break;
       case 'bounty': hud.addKill(`★ ${nameOf(e.id)} collects the $${e.amount} bounty on ${nameOf(e.target)}`); if (e.id === S.id) audio.coins(); break;
       case 'drink': if (e.id === S.id) audio.gulp(); break;
+      case 'gift':
+        if (e.id === S.id) hud.center(`You gave ${nameOf(e.to)} your ${weaponName(e.weapon)}`, 2.5);
+        else if (e.to === S.id) hud.center(`${nameOf(e.id)} gives you a ${weaponName(e.weapon)}`, 2.5);
+        break;
       case 'pickup': if (e.id === S.id) audio.reload(); break;
       case 'trainWhistle': {
         const mouth = [-e.dir * (ctx.level.train.span?.[1] ?? 40), 2, ctx.level.train.z];       // where it comes out of the rock

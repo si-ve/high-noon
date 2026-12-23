@@ -19,7 +19,7 @@ export function createHud({ say = text => text } = {}) {
   setStyle(null);
   const cache = {};
   const set = (id, text) => { if (cache[id] !== text) { cache[id] = text; $(id).textContent = say(String(text)); } };
-  let posterTimer = 0, markTimer = 0, ammoKey = '';
+  let posterTimer = 0, markTimer = 0, subtitleTimer = 0, ammoKey = '';
   // The revolver's cylinder (or a row of cartridges) shows what is loaded.
   function cylinder(v) {
     const w = WEAPONS[v.current], st = v.weapons[v.current], show = v.alive && w?.kind === 'hitscan' && st;
@@ -106,6 +106,11 @@ export function createHud({ say = text => text } = {}) {
       d.textContent = text; box.append(d);
       while (box.children.length > 3) box.firstChild.remove();
       setTimeout(() => d.remove(), 3500);
+    },
+    // What somebody is saying, in two languages.
+    subtitle(text, seconds) {
+      const s = $('subtitle'); s.textContent = text; s.hidden = false;
+      clearTimeout(subtitleTimer); subtitleTimer = setTimeout(() => { s.hidden = true; s.textContent = ''; }, seconds * 1000);
     },
     setBaseMessage(text) { baseMsg = text; if (!centerTimer) showBase(); },
     center(text, seconds = 0) {

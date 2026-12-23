@@ -63,3 +63,15 @@ test('the game is told when the shop opens and closes, and it closes when the sh
   menu.update(16000, 'live', []); assert.equal(menu.isOpen(), false); assert.deepEqual(changes, [true, false]);
   menu.close(); assert.deepEqual(changes, [true, false], 'only real changes');
 });
+test('what was bought in this buy time can be put back, but not by the second half of a double tap', () => {
+  const root = element(), bought = [], undone = []; let now = 1000;
+  const menu = createBuyMenu(root, { onBuy: id => bought.push(id), onUndo: id => undone.push(id), clock: () => now });
+  menu.update(5000, 'freeze', ['knife', 'revolver'], []); menu.open();
+  card(root, 'Walker').click(); assert.deepEqual(bought, ['walker']);
+  menu.update(4300, 'freeze', ['knife', 'walker'], ['walker']);
+  assert.match(text(card(root, 'Walker')), /undo/); assert.match(text(card(root, 'Walker')), /\$700/);
+  now += 150; card(root, 'Walker').click(); assert.deepEqual(undone, [], 'a double tap');
+  now += 1000; card(root, 'Walker').click(); assert.deepEqual(undone, ['walker']); assert.deepEqual(bought, ['walker']);
+  menu.update(5000, 'freeze', ['knife', 'revolver'], []); menu.handleDigit(2); menu.handleDigit(3); assert.equal(bought.at(-1), 'walker', 'and buy it again');
+  menu.update(4300, 'freeze', ['knife', 'walker'], ['walker']); now += 1000; menu.handleDigit(2); menu.handleDigit(3); assert.equal(undone.length, 2, 'by key too');
+});

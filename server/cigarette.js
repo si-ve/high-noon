@@ -74,7 +74,7 @@ export function tickCigarettes(game) {
   for (const p of game.players.values()) {
     if (lighting(p) && (!p.alive || game.time >= p.lightUntil)) { if (p.alive) lightNow(game, p); else p.lightUntil = 0; }
     if (p.smokeUntil > 0 && game.time >= p.smokeUntil) putOut(game, p);
-    if (p.molotovUntil > 0 && !fireOk(game)) { p.molotovUntil = 0; p.whiskey = (p.whiskey ?? 0) + 1; }     // the guns stop: corked again
+    if (p.molotovUntil > 0 && !fireOk(game)) cork(p);                                                         // the guns stop
     if (p.molotovUntil > 0 && game.time >= p.molotovUntil) burstBottle(game, p, p);
   }
 }
@@ -113,7 +113,10 @@ export function throwPressed(game, p) {
   game.events.push({ type: 'throw', id: p.id });
   return true;
 }
+// Corked again, for later: nothing bursts while the guns are silent.
+export function cork(p) { if (p.molotovUntil > 0) { p.molotovUntil = 0; p.whiskey = (p.whiskey ?? 0) + 1; } }
 export function burstBottle(game, p, by) {
+  if (!fireOk(game)) return cork(p);
   p.molotovUntil = 0;
   ignite(game, [p.x, p.y, p.z], by, WEAPONS.firebottle.radius, WEAPONS.firebottle);
   setAlight(game, p, by);

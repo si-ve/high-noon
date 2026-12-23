@@ -16,7 +16,8 @@ export function createInput(canvas, { touch = false } = {}) {
   const locked = () => document.pointerLockElement === canvas;
   const lock = () => { if (!touch) canvas.requestPointerLock?.()?.catch?.(() => {}); };     // refused: the next click captures it
   // What the thumbs hold. `tapped` keeps a press that was over before the next input step.
-  const finger = { move: {}, held: new Set(), tapped: new Set(), sneak: false };
+  const finger = { move: {}, held: new Set(), tapped: new Set() };
+  let crouching = false;                              // on until the next press, a jump or a death
   let touchSens = 1;
   const on = name => finger.held.has(name) || finger.tapped.has(name);
   const letGo = () => { finger.move = {}; finger.held.clear(); finger.tapped.clear(); };
@@ -25,8 +26,7 @@ export function createInput(canvas, { touch = false } = {}) {
     const before = pitch; pitch = Math.max(-PITCH_LIMIT, Math.min(PITCH_LIMIT, pitch - dy * k)); moved += pitch - before;
   };
   const fingerKeys = keys => {
-    for (const [k, down] of Object.entries(finger.move)) if (down) keys[k] = true;
-    if (finger.sneak) keys.walk = true;
+    if ('x' in finger.move) Object.assign(keys, finger.move); else for (const [k, down] of Object.entries(finger.move)) if (down) keys[k] = true;
     if (on('jump')) keys.j = true;
     return keys;
   };
@@ -82,10 +82,10 @@ export function createInput(canvas, { touch = false } = {}) {
       button(name, held) { if (held) { finger.held.add(name); finger.tapped.add(name); } else finger.held.delete(name); },
       turn: (dx, dy, slow = 1) => turn(dx, dy, TOUCH_LOOK * touchSens * zoomFactor * slow),
       toggleAim() { aimLatch = !aimLatch; return aimLatch; },
-      toggleSneak() { finger.sneak = !finger.sneak; return finger.sneak; },
       reload: () => { reloadEdge = true; }, drink: () => { drinkEdge = true; },
       release: () => { letGo(); aimLatch = false; },
     },
+    toggleCrouch() { crouching = !crouching; return crouching; }, crouched: () => crouching || !!override?.keys?.c, stand() { crouching = false; },
     selectSlot: n => { slotEdge = n; },
     setOverride: o => { override = o; },
     setSensitivity: v => { sens = v; },
@@ -95,9 +95,9 @@ export function createInput(canvas, { touch = false } = {}) {
     using: () => down.has('KeyE') || on('use') || !!override?.use,
     moveKeys() { const keys = {}; for (const [code, k] of Object.entries(MOVE_KEYS)) if (down.has(code)) keys[k] = true; return { ...fingerKeys(keys), ...override?.keys }; },
     sample() {
-      const keys = { f: false, b: false, l: false, r: false, j: false, walk: false };
+      const keys = { f: false, b: false, l: false, r: false, j: false, walk: false, c: false };
       for (const [code, k] of Object.entries(MOVE_KEYS)) if (down.has(code)) keys[k] = true;
-      fingerKeys(keys);
+      fingerKeys(keys); if (keys.j) crouching = false; keys.c = crouching;
       const o = override;
       if (o?.keys) Object.assign(keys, o.keys);
       const s = {

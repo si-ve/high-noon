@@ -23,13 +23,20 @@ test('a held button stays held, and use is visible while held', () => {
   input.touch.button('use', false); input.touch.button('alt', false);
   assert.equal(input.sample().use, false); assert.equal(input.using(), false); assert.equal(input.aiming(), false);
 });
-test('the stick and the sneak toggle become movement keys', () => {
+test('the push of the stick travels with the keys', () => {
   const input = make({ touch: true });
-  input.touch.move({ f: true, r: true, walk: false });
-  assert.deepEqual(input.sample().keys, { f: true, b: false, l: false, r: true, j: false, walk: false });
-  assert.equal(input.moveKeys().f, true, 'the free camera flies with the stick too');
-  assert.equal(input.touch.toggleSneak(), true); assert.equal(input.sample().keys.walk, true);
-  assert.equal(input.touch.toggleSneak(), false); assert.equal(input.sample().keys.walk, false);
+  assert.deepEqual(input.sample().keys, { f: false, b: false, l: false, r: false, j: false, walk: false, c: false });
+  input.touch.move({ x: 0.5, y: 0.8 });
+  assert.deepEqual(input.sample().keys, { f: false, b: false, l: false, r: false, j: false, walk: false, c: false, x: 0.5, y: 0.8 });
+  assert.equal(input.moveKeys().y, 0.8, 'the free camera flies with the stick too');
+  input.touch.move({ f: true }); assert.equal(input.sample().keys.f, true, 'the locked run'); assert.equal('y' in input.sample().keys, false);
+});
+test('crouching stays on until the next press, a jump or a death', () => {
+  const input = make({ touch: true }), low = () => input.sample().keys.c;
+  input.toggleCrouch(); assert.equal(low(), true); assert.equal(input.crouched(), true); assert.equal(low(), true);
+  input.toggleCrouch(); assert.equal(low(), false);
+  input.toggleCrouch(); input.touch.button('jump', true); assert.equal(low(), false, 'a jump stands up'); input.touch.button('jump', false); assert.equal(low(), false);
+  input.toggleCrouch(); input.stand(); assert.equal(low(), false);
 });
 test('swiping turns the view like the mouse does, slower through the sights and with aim assist', () => {
   const input = make({ touch: true });

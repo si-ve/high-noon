@@ -1,10 +1,11 @@
 import { TEAM_NAMES } from '../../shared/constants.js';
-import { awardText } from './logic.js';
+import { awardText, voteLines } from './logic.js';
 import { assistLevel } from './touch.js';
 
 const el = (tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; };
 
-export function createEndScreen(root, { touch = false } = {}) {
+export function createEndScreen(root, { touch = false, onVote = () => {} } = {}) {
+  const ballot = el('div', undefined, 'vote'); let shown = '';
   const api = {
     show(winner, score, roster, myId, awards = []) {
       root.replaceChildren(el('h2', `${TEAM_NAMES[winner].toUpperCase()} WIN THE MATCH`, winner), el('div', `Outlaws ${score.outlaws} – ${score.lawmen} Lawmen`, 'final'));
@@ -19,8 +20,17 @@ export function createEndScreen(root, { touch = false } = {}) {
         table.append(tr);
       }
       const close = el('button', touch ? 'Close' : 'Close (Enter)'); close.tabIndex = -1; close.addEventListener('click', () => { root.hidden = true; });
-      root.append(table, close);
+      ballot.hidden = true; shown = '';
+      root.append(ballot, table, close);
       root.hidden = false;
+    },
+    // Which map next? Drawn again only when a vote came in.
+    vote(vote, mine) {
+      const lines = voteLines(vote, mine), now = JSON.stringify(lines); if (now === shown) return; shown = now;
+      ballot.hidden = lines.length === 0;
+      ballot.replaceChildren(el('div', 'Which map next?', 'question'), ...lines.map(l => {
+        const b = el('button', `${touch ? '' : `${l.n + 1}  `}${l.name}${l.votes ? ` · ${l.votes}` : ''}`, l.mine ? 'mine' : ''); b.tabIndex = -1; b.addEventListener('click', () => onVote(l.n)); return b;
+      }));
     },
     hide() { root.hidden = true; },
     isOpen: () => !root.hidden,
@@ -28,12 +38,12 @@ export function createEndScreen(root, { touch = false } = {}) {
   return api;
 }
 
-const DEFAULTS = { sensitivity: 1, sfx: 0.8, music: 0.5, quality: 'auto', fpsCap: 0, post: false, announcer: true, fps: true, hud: 'western', keys: {}, touchSens: 1, touchSize: 1, assist: 'mid', fov: 75, calm: typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches };
+const DEFAULTS = { sensitivity: 1, sfx: 0.8, music: 0.5, quality: 'auto', fpsCap: 0, post: false, announcer: true, subtitles: true, fps: true, hud: 'western', keys: {}, touchSens: 1, touchSize: 1, assist: 'mid', fov: 75, calm: typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches };
 // What can be put on another key: [action, label, the key it has by default].
 export const ACTIONS = [
-  ['forward', 'Forward', 'KeyW'], ['back', 'Back', 'KeyS'], ['left', 'Left', 'KeyA'], ['right', 'Right', 'KeyD'], ['jump', 'Jump', 'Space'], ['sneak', 'Sneak', 'ShiftLeft'],
+  ['forward', 'Forward', 'KeyW'], ['back', 'Back', 'KeyS'], ['left', 'Left', 'KeyA'], ['right', 'Right', 'KeyD'], ['jump', 'Jump', 'Space'], ['sneak', 'Sneak', 'ShiftLeft'], ['crouch', 'Crouch / fly', 'KeyF'],
   ['use', 'Use / ride', 'KeyE'], ['aim', 'Aim', 'KeyC'], ['reload', 'Reload', 'KeyR'], ['drink', 'Whiskey', 'KeyQ'], ['buy', 'Buy', 'KeyB'], ['mark', 'Mark', 'KeyT'],
-  ['smoke', 'Smoke', 'KeyZ'], ['shout', 'Shout', 'KeyV'], ['lasso', 'Lasso', 'KeyX'], ['duel', 'Duel', 'KeyG'], ['guide', 'Guide', 'KeyH'], ['team', 'Switch team', 'KeyM'],
+  ['smoke', 'Smoke', 'KeyZ'], ['shout', 'Shout', 'KeyV'], ['lasso', 'Lasso', 'KeyX'], ['duel', 'Duel / give gun', 'KeyG'], ['guide', 'Guide', 'KeyH'], ['team', 'Switch team', 'KeyM'],
 ];
 const keyName = code => code.replace(/^Key|^Digit/, '').replace('ShiftLeft', 'Shift').replace('ShiftRight', 'Shift (right)').replace('ControlLeft', 'Ctrl').replace('AltLeft', 'Alt').replace(/^Arrow/, '');
 // The game only knows the default keys. This says which default key a pressed key stands for (a key given away means nothing).
@@ -57,7 +67,7 @@ export function createSettings(root, { onChange, onResume, touch = false }) {
   }
   const controls = {};
   values.assist = assistLevel(values.assist);          // an old file has true or false
-  for (const [key, label] of [['post', 'Glow and film colours (slower, High only)'], ['calm', 'Calm view (no screen shake or sway)'], ['announcer', 'Announcer voice'], ['fps', touch ? 'Show frame rate' : 'Show frame rate (F9)']]) {
+  for (const [key, label] of [['post', 'Glow and film colours (slower, High only)'], ['calm', 'Calm view (no screen shake or sway)'], ['announcer', 'Announcer voice'], ['subtitles', 'Subtitles for what smokers say (with English)'], ['fps', touch ? 'Show frame rate' : 'Show frame rate (F9)']]) {
     const row = el('label', label, 'check'), input = el('input');
     input.type = 'checkbox'; input.checked = values[key]; input.id = 'set-' + key; input.tabIndex = -1;
     input.addEventListener('change', () => { values[key] = input.checked; save(); onChange(values); input.blur(); });

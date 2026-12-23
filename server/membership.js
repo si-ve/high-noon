@@ -1,9 +1,10 @@
 // Who is in the game: joining, bots, leaving, kicking, and putting somebody on their spawn point. Game keeps a thin method
 // of each name, which calls these with itself.
 import { AWAY_GRACE, CARRIER_IDLE, MAX_HP, TEAMS } from '../shared/constants.js';
-import { yawToward } from '../shared/physics.js';
+import { overlapsAny, playerAabb, yawToward } from '../shared/physics.js';
+import { floorUnder } from '../shared/throwing.js';
 import { resetRound } from './combos.js';
-import { resetCigarette } from './cigarette.js';
+import { cork, resetCigarette } from './cigarette.js';
 import { QUIT_EVERY } from './habit.js';
 import { BOT_NAMES, newBrain } from './bots.js';
 import { resetDrink } from './whiskey.js';
@@ -104,8 +105,8 @@ export function removePlayer(game, id) {
     if (!leaving) return;
     dropIfCarrier(game, leaving);
     if (leaving.token && game.phase !== 'lobby') {
-      const { name, team, money, kills, deaths, plants, defuses, headshots, kegKills, whiskey, lasso, used, weapons, current, alive, habitN, quitAt, wanted, streak, bountyBonus } = leaving;
-      game.departed.set(leaving.token, { name, team, money, kills, deaths, plants, defuses, headshots, kegKills, used, habitN, quitAt, wanted, streak, bountyBonus, ...(alive && { weapons, current, whiskey, lasso }) });
+      const { name, team, money, kills, deaths, plants, defuses, headshots, kegKills, shots, shotsHit, rounds, whiskey, lasso, used, weapons, current, alive, habitN, quitAt, wanted, streak, bountyBonus } = leaving;
+      game.departed.set(leaving.token, { name, team, money, kills, deaths, plants, defuses, headshots, kegKills, shots, shotsHit, rounds, used, habitN, quitAt, wanted, streak, bountyBonus, ...(alive && { weapons, current, whiskey, lasso }) });
     }
     game.players.delete(id);
     game.rosterDirty = true;
@@ -116,12 +117,26 @@ export function removePlayer(game, id) {
     }
 }
 
+// A side has eight points. Everybody has the one of his number in the side; if somebody stands there, the next that is free, and
+// when all are taken a clear spot beside one of them.
+const APART = 0.8, BESIDE = [[1.1, 0], [-1.1, 0], [0, 1.1], [0, -1.1], [1.1, 1.1], [-1.1, 1.1], [1.1, -1.1], [-1.1, -1.1]];
+function spawnPoint(game, p) {
+    const list = game.map.spawns[p.team], side = [...game.players.values()].filter(q => q.team === p.team), first = side.indexOf(p);
+    const free = ([x, , z]) => side.every(q => q === p || !q.alive || Math.hypot(q.x - x, q.z - z) >= APART);
+    const inOrder = list.map((_, i) => list[(first + i) % list.length]);
+    const clear = ([x, y, z]) => { const a = playerAabb(x, y + 0.01, z); return !overlapsAny(a.min, a.max, game.boxes) && Math.abs(floorUnder(x, y + 0.3, z, game.boxes) - y) < 0.05; };
+    return inOrder.find(free) ?? BESIDE.flatMap(([dx, dz]) => inOrder.map(([x, y, z]) => [x + dx, y, z + dz])).find(s => free(s) && clear(s)) ?? inOrder[0];
+}
+// Everybody at once: where they stood before is in nobody's way.
+export function spawnAll(game) {
+    for (const p of game.players.values()) p.alive = false;
+    for (const p of game.players.values()) game.spawn(p);
+}
+
 export function spawn(game, p, spot) {
-    const list = game.map.spawns[p.team];
-    const mates = [...game.players.values()].filter(q => q.team === p.team);
-    const s = spot ?? list[mates.indexOf(p) % list.length];
-    Object.assign(p, { nextPingAt: 0, nextShoutAt: 0, calmUntil: 0, trampledUntil: 0, trappedUntil: 0, aimedSince: null, blocked: 0, riding: false, x: s[0], y: s[1], z: s[2], vx: 0, vy: 0, vz: 0, onGround: true, alive: true, hp: MAX_HP, pitch: 0, nextFireAt: 0, reloadUntil: 0, using: false, sneaking: false, fanning: false, roped: null, history: [] });
-    resetDrink(p); resetRound(p); resetCigarette(p);           // (the habit stays: server/habit.js)
+    const s = spot ?? spawnPoint(game, p);
+    Object.assign(p, { nextPingAt: 0, nextShoutAt: 0, calmUntil: 0, trampledUntil: 0, trappedUntil: 0, aimedSince: null, blocked: 0, riding: false, low: false, x: s[0], y: s[1], z: s[2], vx: 0, vy: 0, vz: 0, onGround: true, alive: true, hp: MAX_HP, pitch: 0, nextFireAt: 0, reloadUntil: 0, using: false, sneaking: false, fanning: false, roped: null, history: [] });
+    cork(p); resetDrink(p); resetRound(p); resetCigarette(p);           // (the habit stays: server/habit.js)
     p.yaw = yawToward(s[0], s[2], 0, 0);
     p.inputQueue.length = 0;
 }
@@ -142,7 +157,7 @@ export function shuffleTeams(game) {
     // Dealt one by one: first the phones, then the other people, then the bots, so that each kind ends up split.
     const list = [...mix(all.filter(p => p.touch)), ...mix(all.filter(p => !p.touch && !p.bot)), ...mix(all.filter(p => p.bot))];
     list.forEach((p, i) => { endDuelFor(game, p); p.team = TEAMS[i % 2]; p.chose = false; p.placed = false; });
-    for (const p of list) game.spawn(p);
+    spawnAll(game);
     game.rosterDirty = true;
     return { ok: true };
 }

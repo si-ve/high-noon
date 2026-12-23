@@ -3,8 +3,9 @@ import { Game } from '../server/game.js';
 import { createNav } from '../server/navmap.js';
 import { startServer } from '../server/index.js';
 import { MAP } from '../shared/map.js';
-import { MAX_PLAYERS, TICK_DT } from '../shared/constants.js';
-import { advance, newGame, place, FAST } from './helpers.js';
+import { EYE_HEIGHT, MAX_PLAYERS, TICK_DT } from '../shared/constants.js';
+import { guardPost, thinkBot } from '../server/bots.js';
+import { advance, newGame, place, FAST, TEST_MAP } from './helpers.js';
 
 const LONG = { ...FAST, roundTime: 120, bombTime: 60 };
 const town = () => new Game({ config: LONG, map: MAP, rng: () => 0.5 });
@@ -151,7 +152,6 @@ test('bots shop again in round 1 of a match that follows a stopped one', () => {
 });
 
 // ---- Gulch V2: the guards of a team that is not a multiple of the posts take turns at the extra post ----
-import { guardPost } from '../server/bots.js';
 test('four Lawmen guard three posts (the Bank, the Depot, the Crossing): the second man at a post moves on every round, so no site is always the harder one', () => {
   const game = town(); for (let i = 0; i < 4; i++) game.addBot('lawmen');
   const lawmen = [...game.players.values()].filter(p => p.team === 'lawmen'), doubled = [];
@@ -162,4 +162,22 @@ test('four Lawmen guard three posts (the Bank, the Depot, the Crossing): the sec
     doubled.push(['A', 'B', 'Crossing'].find(id => count(id) === 2));
   }
   assert.deepEqual(new Set(doubled), new Set(['A', 'B', 'Crossing']), `the post with two men: ${doubled}`);
+});
+test('a hard bot goes for the head at close range, an easy one never does', () => {
+  let seed = 11;
+  const heads = (botSkill, far) => {
+    const game = new Game({ config: { ...LONG, botSkill }, map: TEST_MAP, rng: () => (seed = (seed * 16807) % 2147483647) / 2147483647 }), human = game.addPlayer('Ann').player, bot = game.addBot('lawmen').player;
+    game.startMatch(); advance(game, 0.2);
+    let high = 0; const n = 200;
+    for (let i = 0; i < n; i++) {
+      place(human, 8, 28); place(bot, 8, 28 - far); human.hp = bot.hp = 100; Object.assign(bot, { yaw: Math.PI, current: 'rifle', weapons: { rifle: { mag: 9, reserve: 9 } } });
+      Object.assign(bot.brain, { errAt: 0, seen: human.id, lookAt: game.time + 1, target: human.id });
+      const cmd = thinkBot(game, bot, TICK_DT);
+      if (EYE_HEIGHT + Math.tan(cmd.pitch) * far > 1.4) high++;
+    }
+    return high / n;
+  };
+  const near = heads('hard', 12);
+  assert.ok(near > 0.4 && near < 0.8, `${near} of the shots at the head`);
+  assert.equal(heads('easy', 5), 0); assert.ok(heads('hard', 35) < near / 2, 'not from far off');
 });

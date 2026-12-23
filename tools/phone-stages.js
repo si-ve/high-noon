@@ -66,6 +66,16 @@ export function stages(ctx) {
       const start = await me();
       await down(1, 130, 290); await move(1, 130, 200);                       // left thumb pushes the stick up
       await until(async () => { const m = await me(); return Math.hypot(m.x - start.x, m.z - start.z) >= 2; }, 6000, 'walking with the stick');
+      // A light push walks quietly and a hard one runs, in any direction.
+      const player = ctx.game.players.get((await st(P)).id), speed = () => Math.hypot(player.vx, player.vz);
+      const open = () => Object.assign(player, { x: 0, y: 0, z: 0 });       // the middle of the street, nothing to bump into
+      // A thumb never rests: the browser may hold a single movement back until the next one.
+      const walks = (x, y, from, to, what) => until(async () => { open(); await move(1, x + Math.random(), y); return speed() > from && speed() < to; }, 4000, what);
+      await walks(143, 268, 1, 3.3, 'a light push to walk'); check(player.sneaking, 'and without a sound');
+      await walks(200, 220, 5, 6, 'a hard push to run');
+      await up(1);                                                            // (these events cannot lift one finger of two)
+      await tap(button('crouch')); await until(() => player.low, 2000, 'crouched by tapping'); await P.screenshot({ path: `${OUT}/phone-crouch.png` });
+      await tap(button('crouch')); await until(() => !player.low, 2000, 'and up again'); await down(1, 130, 290); await move(1, 130, 200);
       const ammo = (await st(P)).hud.ammo;
       await tap(button('fire'), 2);                                           // second thumb, while still walking
       await until(async () => (await st(P)).hud.ammo !== ammo, 4000, 'a tap on fire shoots');
@@ -190,6 +200,14 @@ export function stages(ctx) {
       check(bad.length === 0, 'pop-up layout: ' + bad.join(', '));
       await P.screenshot({ path: `${OUT}/phone-combo.png` });
       await until(async () => (await st(P)).hud.combo === '', 6000, 'the pop-up goes away');
+      // A long gun to give away and a subtitle to read: both fit between the rest.
+      if ((await st(P)).phase === 'lobby') { await admin('start', {}); await until(async () => (await st(P)).phase === 'freeze', 5000, 'buy time'); await P.evaluate(() => window.__shoot.key('KeyB')); ctx.game.rounds.timeLeft = 0.01; }
+      await until(async () => (await st(P)).phase === 'live' && (await st(P)).me.alive, 15000, 'a round on the phone');
+      const me = ctx.game.players.get((await st(P)).id); me.weapons.rifle = { mag: 8, reserve: 32 }; me.hp = 100; me.smokeUntil = 0; me.lightUntil = 0; ctx.game.smoke(me.id);
+      await until(async () => !!(await box(button('give'))) && !!(await box('#subtitle')), 5000, 'the gift button and the subtitle on the phone');
+      const crowded = await layout(0, ', #subtitle, #crosshair, #prompt'); await P.screenshot({ path: `${OUT}/phone-gift.png` });
+      check(crowded.length === 0, 'gift and subtitle layout: ' + crowded.join(', '));
+      await tap(button('give')); await until(async () => !me.weapons.rifle, 3000, 'the tap gives the rifle away');
     }, { needs: ['phone-join'] }],
     ['phone-screens', async () => {
       await P.evaluate(() => document.fullscreenElement && document.exitFullscreen()); await sleep(400);     // joining went full screen

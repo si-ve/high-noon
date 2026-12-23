@@ -4,9 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>High Noon – Test this device</title>
-<link rel="stylesheet" href="/css/style.css">
-<link rel="stylesheet" href="/css/check.css">
-<script type="importmap">{"imports":{"three":"/vendor/three/three.module.js"}}</script>
+<link rel="stylesheet" href="/v/%VERSION%/public/css/style.css">
+<link rel="stylesheet" href="/v/%VERSION%/public/css/check.css">
+<script type="importmap">{"imports":{"three":"/v/%VERSION%/vendor/three/three.module.js"}}</script>
+%PRELOAD%
 </head>
 <body>
 <canvas id="game"></canvas>
@@ -18,6 +19,6 @@
   <p>Heard nothing? Turn the volume up and switch silent mode off.</p>
   <a href="/">Open the game</a>
 </main>
-<script type="module" src="/js/check.js"></script>
+<script type="module" src="/v/%VERSION%/public/js/check.js"></script>
 </body>
 </html>

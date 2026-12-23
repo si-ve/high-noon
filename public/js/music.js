@@ -1,12 +1,13 @@
 // Background music (CC0 tracks in /music/, see public/music/CREDITS.md). Cross-fades between tracks; silent while fighting.
 // An iPhone ignores <audio>.volume (it always reads 1), so the level is counted here and, where
 // there is Web Audio, applied by a gain node. `context` gives the AudioContext once there is one.
+import { asset } from './asset.js';
 export function createMusic(context = () => null) {
   const players = new Map();
   let wanted = null, volume = 0.5, unlocked = false, timer = null;
   const get = name => {
     if (!players.has(name)) {
-      const audio = new Audio(`/music/${name}.mp3`); audio.loop = name !== 'failure'; audio.volume = 0; audio.preload = 'auto';
+      const audio = new Audio(asset(`music/${name}.mp3`)); audio.loop = name !== 'failure'; audio.volume = 0; audio.preload = 'auto';
       players.set(name, { audio, level: 0, gain: null });
     }
     return players.get(name);

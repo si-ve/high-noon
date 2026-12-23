@@ -24,20 +24,21 @@ export function createLeaderboard(file) {
     } catch (err) { console.error('Could not save the leaderboard:', err.message); }
   }
   return {
-    record(players, winner) {
+    // A win counts by the share of the match somebody was there for: joining the winners for the last round is not a whole win.
+    record(players, winner, rounds = 0) {
       for (const p of players) {
         const id = p.token ? createHash('sha256').update(String(p.token)).digest('hex').slice(0, 16) : null;
         let key = id ? 'u:' + id : 'n:' + p.name.toLowerCase();
         const old = id && !entries.has(key) ? entries.get('n:' + p.name.toLowerCase()) : null;
         if (old && !old.id) { entries.delete('n:' + p.name.toLowerCase()); entries.set(key, old); old.id = id; }   // an old name-only entry is claimed by its first token
         const e = entries.get(key) ?? { name: p.name, ...(id && { id }), matches: 0, wins: 0, kills: 0, deaths: 0, headshots: 0 };
-        e.name = p.name; e.matches++; e.wins += p.team === winner ? 1 : 0;
+        e.name = p.name; e.matches++; e.wins += p.team !== winner ? 0 : rounds > 0 ? Math.min(1, (p.rounds ?? rounds) / rounds) : 1;
         e.kills += p.kills; e.deaths += p.deaths; e.headshots += p.headshots ?? 0;
         entries.set(key, e);
       }
       save();
     },
-    top: (n = 10) => [...entries.values()].sort((a, b) => b.wins - a.wins || b.kills - a.kills || a.deaths - b.deaths).slice(0, n).map(({ id, ...shown }) => shown),
+    top: (n = 10) => [...entries.values()].sort((a, b) => b.wins - a.wins || b.kills - a.kills || a.deaths - b.deaths).slice(0, n).map(({ id, ...shown }) => ({ ...shown, wins: Math.round(shown.wins * 10) / 10 })),
     reset() { entries.clear(); save(); },
   };
 }

@@ -11,6 +11,7 @@ canvas#game { position: fixed; inset: 0; width: 100%; height: 100%; display: blo
 .card input { width: 100%; font: inherit; font-size: 20px; padding: 8px 10px; border: 3px solid var(--dark); background: #fff8e8; color: var(--dark); text-align: center; }
 .card button { margin-top: 14px; width: 100%; font: inherit; font-size: 22px; padding: 10px; background: var(--red); color: var(--paper); border: 3px solid var(--dark); cursor: pointer; letter-spacing: 2px; }
 .card button:hover { background: #a82525; }
+.card button:disabled { background: linear-gradient(90deg, var(--red) var(--loaded, 0%), #5a3a2a var(--loaded, 0%)); cursor: wait; }
 #join-error { color: var(--red); margin-top: 10px; min-height: 1.2em; }
 #join .credits a { color: inherit; }
 #homescreen { margin-top: 8px; font-size: 14px; line-height: 1.3; }
@@ -79,6 +80,8 @@ canvas#game { position: fixed; inset: 0; width: 100%; height: 100%; display: blo
 #endscreen h2 { margin: 0 0 4px; font-size: 34px; letter-spacing: 2px; }
 #endscreen h2.outlaws { color: #ff8a7a; } #endscreen h2.lawmen { color: #9cc4ff; }
 #endscreen .awards { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 18px; color: #ffe36b; font-size: 16px; margin: 10px 0; } #endscreen .awards .me { text-decoration: underline; }
+#endscreen .vote { margin: 10px 0; } #endscreen .vote .question { font-size: 17px; margin-bottom: 4px; } #endscreen .vote button { margin: 0 5px; } #endscreen .vote button.mine { background: #2e6b34; }
+#endscreen .vote[hidden] { display: none; }
 #endscreen table { width: 100%; border-collapse: collapse; text-align: left; font-size: 15px; }
 #endscreen th, #endscreen td { padding: 2px 8px; } #endscreen tr.me { background: #c8a16533; }
 #settings { left: 50%; top: 50%; transform: translate(-50%, -50%); background: #1b0f08f2; border: 4px double var(--tan); padding: 16px 28px; pointer-events: auto; min-width: 340px; z-index: 6; }
@@ -343,3 +346,6 @@ body:not(.touch) #hud.shopping #team-switch { z-index: 6; }   /* in front of the
 
 /* Windows lie over the announcements, not under them. */
 #scoreboard, #buymenu, #endscreen, #settings { z-index: 6; }
+#subtitle { left: 50%; bottom: 148px; transform: translateX(-50%); width: max-content; max-width: min(640px, 70vw); text-align: center; background: #000a; color: #fff; padding: 3px 12px; border-radius: 3px; font-size: 16px; }
+#subtitle[hidden] { display: none; }
+#buymenu .item.fresh { opacity: 1; } #buymenu .item.fresh .price { font-weight: bold; }

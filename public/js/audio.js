@@ -1,6 +1,7 @@
 // Sound effects are synthesized with WebAudio – no effect files, except the smoker's voice (sounds/smoke-*.mp3): a browser's own
 // voice is not allowed to speak on a phone unless a tap started it, so the line is recorded. Every method is a safe no-op if audio is unavailable.
 // A gunshot is layered: crack (sharp attack) + driven noise body + low thump + canyon echoes.
+import { asset } from './asset.js';
 export const SHOTS = {
   revolver: { gain: 0.9, crack: 4200, body: { dur: 0.2, f0: 2600, f1: 380 }, thump: { f0: 190, f1: 48, dur: 0.2 }, echo: 0.22 },
   rifle: { gain: 1.0, crack: 5200, body: { dur: 0.32, f0: 3600, f1: 260 }, thump: { f0: 150, f1: 38, dur: 0.3 }, echo: 0.35 },
@@ -54,7 +55,7 @@ export function createAudio() {
     for (const name of ['smoke-line', 'smoke-horse', ...sayings.peek(3), ...dying.peek(2)]) {
       if (clips[name] !== undefined) continue;
       clips[name] = null;
-      fetch(`sounds/${name}.mp3`).then(r => r.arrayBuffer()).then(b => ctx.decodeAudioData(b)).then(buf => { clips[name] = buf; }).catch(() => { clips[name] = undefined; });
+      fetch(asset(`sounds/${name}.mp3`)).then(r => r.arrayBuffer()).then(b => ctx.decodeAudioData(b)).then(buf => { clips[name] = buf; }).catch(() => { clips[name] = undefined; });
     }
   }
   // A recorded clip, `delay` seconds from now; how long it lasts, or 0 when it is not loaded (yet).
@@ -220,19 +221,22 @@ export function createAudio() {
     }),
     // It is lit: the smoker's line, a deep drag, and the long satisfied breath out. `horse`: the horse has this one; `low`: the
     // smoker is nearly dead, and says something about that; `pitch`: his own voice (voicePitch), the line and the saying alike.
-    smoke(text, { horse = false, low = false, distance = 0, place, pitch = 1 } = {}) {
+    // onSay(name, at, seconds) is told what is spoken and when, for the subtitles.
+    smoke(text, { horse = false, low = false, distance = 0, place, pitch = 1, onSay = () => {} } = {}) {
       said = text;
       if (ready()) try {
         const v = attenuate(distance), out = from(place);
         const spoken = clip(horse ? 'smoke-horse' : 'smoke-line', { gain: 1.3 * v, out, rate: pitch });
         if (spoken) {
+          onSay(horse ? 'smoke-horse' : 'smoke-line', 0, spoken);
           const exhale = drag({ delay: spoken + 0.05, v, out, deep: true });
           const said = horse ? null : (low ? dying : sayings).next(n => clips[n]);
-          if (said) { clip(said, { delay: exhale + 0.1, gain: 1.1 * v, out, rate: pitch }); delete clips[said]; }
+          if (said) { onSay(said, exhale + 0.1, clip(said, { delay: exhale + 0.1, gain: 1.1 * v, out, rate: pitch })); delete clips[said]; }
           loadClips();
           return;
         }
       } catch { /* never let audio break the game */ }
+      onSay(horse ? 'smoke-horse' : 'smoke-line', 0, 2);
       try {                                                   // the clip has not loaded: the browser's voice, where it may speak
         const speech = window.speechSynthesis; if (!speech || volume <= 0 || distance > 0) return;
         const u = new SpeechSynthesisUtterance(text); u.lang = 'de-DE'; u.rate = 0.85; u.pitch = 0.5; u.volume = Math.min(1, volume);

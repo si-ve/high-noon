@@ -30,7 +30,7 @@ const answers = ws => new Promise(resolve => {
   try { ws.ping(); } catch { done(false); }
 });
 
-export function attachNet(webServers, game, { heartbeatMs = 5000, pingMs = 2000, record = () => {}, version = '' } = {}) {
+export function attachNet(webServers, game, { heartbeatMs = 5000, pingMs = 2000, record = () => {}, version = () => '' } = {}) {
   // Compressing against what went before makes a snapshot a few hundred bytes; the lowest levels are plenty for that.
   const wss = new WebSocketServer({ noServer: true, maxPayload: 64 * 1024, perMessageDeflate: { threshold: 200, serverMaxWindowBits: 13, zlibDeflateOptions: { level: 3, memLevel: 7 } } });
   for (const server of [webServers].flat())
@@ -75,7 +75,7 @@ export function attachNet(webServers, game, { heartbeatMs = 5000, pingMs = 2000,
       s.id = r.player.id; s.token = m.token ?? null; byId.set(s.id, ws); clearTimeout(s.timer);
       s.name = r.player.name; s.since = s.heardAt = performance.now();
       record(r.back ? 'rejoin' : 'join', { id: s.id, name: s.name, device: m.touch ? 'phone' : 'computer' });
-      sendJson(ws, { t: 'welcome', id: s.id, team: r.player.team, name: r.player.name, roundsToWin: game.cfg.roundsToWin, version });
+      sendJson(ws, { t: 'welcome', id: s.id, team: r.player.team, name: r.player.name, roundsToWin: game.cfg.roundsToWin, version: version() });
     };
     // The same browser is already playing: either a second window, or a connection that died without telling us.
     const rejoin = async (m, other, held) => {
@@ -104,7 +104,10 @@ export function attachNet(webServers, game, { heartbeatMs = 5000, pingMs = 2000,
         }
         if (m.t === 'input') game.queueInput(s.id, m);
         else if (m.t === 'buy') sendJson(ws, { t: 'buyResult', item: m.item, ...game.buy(s.id, m.item) });
-        else if (m.t === 'ping') game.ping(s.id);
+        else if (m.t === 'unbuy') sendJson(ws, { t: 'buyResult', item: m.item, ...game.undoBuy(s.id, m.item) });
+        else if (m.t === 'give') game.giveGun(s.id);
+        else if (m.t === 'vote') game.castVote(s.id, m.n);
+        else if (m.t === 'ping') game.ping(s.id, m.at);
         else if (m.t === 'lasso') game.lasso(s.id);
         else if (m.t === 'duel') game.challenge(s.id);
         else if (m.t === 'shout') game.shout(s.id, m.n);
@@ -152,6 +155,8 @@ export function attachNet(webServers, game, { heartbeatMs = 5000, pingMs = 2000,
     connected: () => wss.clients.size > 0,
     // For the browser check: what a dead Wi-Fi looks like to a phone. Nothing more arrives, yet the socket never closes.
     mute(id) { const ws = byId.get(id); if (ws) ws.send = () => {}; return !!ws; },
+    // The server is about to stop: tell everybody, so that they wait for it instead of wondering.
+    farewell() { for (const ws of sessions.keys()) { sendJson(ws, { t: 'bye' }); try { ws.close(1012, 'restart'); } catch {} } },
     close() { clearInterval(heartbeat); clearInterval(measure); for (const ws of wss.clients) ws.terminate(); wss.close(); },
   };
 }

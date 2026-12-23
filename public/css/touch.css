@@ -31,7 +31,7 @@ body.touch #touch { display: block; inset: 0; --s: var(--touch-scale, 1); }
 /* right thumb */
 #touch .btn-fire { right: calc(env(safe-area-inset-right) + 88px * var(--s)); bottom: calc(66px * var(--s)); width: calc(76px * var(--s)); height: calc(76px * var(--s)); font-size: calc(34px * var(--s)); background: #8b1e1ecc; }
 #touch .btn-jump { right: calc(env(safe-area-inset-right) + 14px); bottom: calc(96px * var(--s)); width: calc(52px * var(--s)); height: calc(52px * var(--s)); }
-#touch .btn-sneak { right: calc(env(safe-area-inset-right) + 20px); bottom: calc(38px * var(--s)); width: calc(46px * var(--s)); height: calc(46px * var(--s)); }
+#touch .btn-crouch { right: calc(env(safe-area-inset-right) + 20px); bottom: calc(38px * var(--s)); width: calc(46px * var(--s)); height: calc(46px * var(--s)); }
 #touch .btn-reload { right: calc(env(safe-area-inset-right) + 90px * var(--s)); bottom: calc(12px * var(--s)); width: calc(46px * var(--s)); height: calc(46px * var(--s)); }
 #touch .btn-aim { right: calc(env(safe-area-inset-right) + 18px); bottom: calc(160px * var(--s)); width: calc(52px * var(--s)); height: calc(52px * var(--s)); }
 #touch .btn-fan { right: calc(env(safe-area-inset-right) + 88px * var(--s)); bottom: calc(160px * var(--s)); }
@@ -122,7 +122,9 @@ body.touch #hud #settings { min-width: 0; width: min(420px, 92vw); max-height: 9
 body.touch #hud #scoreboard { min-width: 0; width: min(520px, 92vw); max-height: 90vh; overflow-y: auto; font-size: 12px; padding: 8px 12px; }
 body.touch #hud #endscreen { min-width: 0; width: min(560px, 94vw); max-height: 92vh; font-size: 13px; padding: 8px 14px; }
 body.touch #hud #endscreen h2 { font-size: 22px; }
-body.touch #hud #endscreen button { position: sticky; bottom: -8px; display: block; width: 100%; margin-top: 6px; }     /* always in sight, however long the list */
+body.touch #hud #endscreen .vote { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; } body.touch #hud #endscreen .vote .question { width: 100%; }
+body.touch #hud #endscreen .vote button { flex: 1; min-height: 40px; margin: 0; }
+body.touch #hud #endscreen > button { position: sticky; bottom: -8px; display: block; width: 100%; margin-top: 6px; }     /* always in sight, however long the list */
 body.touch #hud #guide { max-height: 94vh; overflow-y: auto; font-size: 12px; padding: 8px 12px; }
 body.touch #hud #guide .features, body.touch #hud #guide .keys { grid-template-columns: max-content 1fr; font-size: 12px; }
 body.touch #hud #netwarn { font-size: 16px; }
@@ -134,7 +136,7 @@ body.touch #hud #netwarn.slow { font-size: 12px; }
   #touch .btn-aim { right: calc(env(safe-area-inset-right) + 14px); bottom: calc(146px * var(--s)); width: calc(46px * var(--s)); height: calc(46px * var(--s)); }
   #touch .btn-fan { right: calc(env(safe-area-inset-right) + 86px * var(--s)); bottom: calc(140px * var(--s)); }
   #touch .btn-jump { bottom: calc(90px * var(--s)); width: calc(48px * var(--s)); height: calc(48px * var(--s)); }
-  #touch .btn-sneak { bottom: calc(40px * var(--s)); width: calc(42px * var(--s)); height: calc(42px * var(--s)); }
+  #touch .btn-crouch { bottom: calc(40px * var(--s)); width: calc(42px * var(--s)); height: calc(42px * var(--s)); }
   #touch .btn-fire { right: calc(env(safe-area-inset-right) + 70px * var(--s)); bottom: calc(56px * var(--s)); width: calc(72px * var(--s)); height: calc(72px * var(--s)); }
   #touch .btn-reload { right: calc(env(safe-area-inset-right) + 80px * var(--s)); bottom: calc(6px * var(--s)); width: calc(42px * var(--s)); height: calc(42px * var(--s)); }
   #touch .btn-use { right: calc(env(safe-area-inset-right) + 150px * var(--s)); top: 44%; }
@@ -169,3 +171,7 @@ body.touch #hud #netwarn.slow { font-size: 12px; }
 @media (orientation: portrait) {
   body.touch #rotate { display: flex; position: fixed; inset: 0; z-index: 100; align-items: center; justify-content: center; text-align: center; background: #1b120c; font-size: 22px; padding: 30px; }
 }
+body.touch #hud #subtitle { bottom: 100px; font-size: 12px; max-width: 46vw; padding: 2px 8px; }
+body.touch #hud:has(#subtitle:not([hidden])) #tip { visibility: hidden; }     /* they share a spot, like the combo pop-up */
+#touch .btn-give { left: calc(env(safe-area-inset-left) + 140px); top: 54px; }
+@media (max-height: 310px), (max-width: 700px) and (max-height: 340px) { #touch .btn-give { left: calc(env(safe-area-inset-left) + 112px); top: 46px; } }

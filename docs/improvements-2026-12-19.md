@@ -9,6 +9,10 @@ review, and what the Godot fork already has. Bugs are confirmed in the code; eve
 **82 is researched, not settled:** no Microsoft terms were found that cover publishing audio made with Edge's read-aloud
 service. The texts below describe the state before this work.
 
+**Done (2026-12-23, branch `feature/next-30`):** 5, 9, 14, 17, 18, 22, 25, 26, 27, 28, 29, 30, 32, 34, 39, 42, 43, 51, 53, 57, 61,
+62, 67, 70, 71, 72, 83, 86, 97, and the smoking habit that stopped wearing off after buy time (not in the list).
+**Dropped:** 76, there is no CI/CD available; all checks run locally. **35** already existed (three levels of aim assist).
+
 ## Start here: the ten that matter most for a game night
 
 | # | What | Why first |

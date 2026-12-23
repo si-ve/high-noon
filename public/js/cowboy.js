@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { bakeParts, part } from './merge.js';
 import { ball, bone, turned } from './shapes.js';
-import { SCARF_COLORS } from '../../shared/constants.js';
+import { LOW_DROP, SCARF_COLORS } from '../../shared/constants.js';
 import { WEAPONS } from '../../shared/weapons.js';
 
 export const TEAM_LOOK = {
@@ -233,24 +233,26 @@ export function prepareCowboys() {
 }
 export const builtShapes = () => cache.size;
 
+const SQUAT = [1.9, -2.44];                         // thigh and shin of somebody who crouches: the boots stay on the ground
 const ease = (from, to, k) => from + (to - from) * Math.min(1, k);
 // Call every frame: the stride fades in and out, and a standing man breathes.
-// riding: astride a horse. reloading: 0..1 through a reload, when the gun goes down to the belt and back.
-export function walk(model, moving, time, { riding = false, reloading = 0 } = {}) {
+// low: crouched, down on the haunches. riding: astride a horse. reloading: 0..1 through a reload, when the gun goes down to the belt and back.
+export function walk(model, moving, time, { riding = false, low = false, reloading = 0, lean = null } = {}) {
   const d = model.userData, dt = Math.min(0.1, Math.max(0, time - (d.walkedAt ?? time - 0.016)));
   d.walkedAt = time;
   d.gait = ease(d.gait, moving ? 1 : 0, dt * 9);
-  const seat = d.seat = ease(d.seat ?? 0, riding ? 1 : 0, dt * 9), stride = d.gait * (1 - seat), gallop = d.gait * seat;
+  const seat = d.seat = ease(d.seat ?? 0, riding ? 1 : 0, dt * 9), down = d.down = ease(d.down ?? 0, low && !riding ? 1 : 0, dt * 12);
+  const stride = d.gait * (1 - seat) * (1 - down * 0.6), gallop = d.gait * seat;
   const phase = time * 10 + (d.offset ??= (model.id % 7) * 0.9), [, thighL, shinL, thighR, shinR] = d.bones;      // not all in step
   for (const [thigh, shin, p, side] of [[thighL, shinL, phase, -1], [thighR, shinR, phase + Math.PI, 1]]) {
-    thigh.rotation.x = Math.sin(p) * 0.6 * stride + 1.15 * seat;
+    thigh.rotation.x = Math.sin(p) * 0.6 * stride + 1.15 * seat + SQUAT[0] * down; thigh.position.y = HIP - LOW_DROP * down;
     thigh.rotation.z = side * 0.5 * seat;                                       // knees out round the horse
-    shin.rotation.x = -Math.max(0, Math.cos(p)) * 0.95 * stride - 1.0 * seat;    // lifts the foot while the leg swings forward
+    shin.rotation.x = -Math.max(0, Math.cos(p)) * 0.95 * stride - 1.0 * seat + SQUAT[1] * down;    // lifts the foot while the leg swings forward
   }
   const bounce = Math.abs(Math.sin(phase)) * 0.035 * stride - 0.015 * stride + Math.abs(Math.sin(time * 8.5)) * 0.07 * gallop;
-  d.upper.position.y = bounce + Math.sin(time * 2 + d.offset) * 0.004 * (1 - d.gait);
-  d.upper.rotation.x = -0.06 * stride - 0.12 * gallop;                           // leans into the walk, or the gallop
-  d.upper.rotation.z = Math.sin(phase) * 0.015 * stride;
+  d.upper.position.y = bounce - LOW_DROP * down + Math.sin(time * 2 + d.offset) * 0.004 * (1 - d.gait);
+  d.upper.rotation.x = -0.06 * stride - 0.12 * gallop + (lean?.x ?? 0);                           // leans into the walk, or the gallop
+  d.upper.rotation.z = Math.sin(phase) * 0.015 * stride + (lean?.z ?? 0);      // `lean`: thrown back by a hit
   const dip = reloading > 0 ? Math.sin(Math.min(1, reloading) * Math.PI) : 0;
   for (const name of ['arms', 'held']) {
     const o = model.getObjectByName(name);

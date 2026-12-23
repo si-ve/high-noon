@@ -9,6 +9,7 @@ import { navFor } from './navmap.js';
 import { botDuelInput, inDuel } from './duel.js';
 import { solidBoxes, trainDue } from './train.js';
 import { smoked } from './hazards.js';
+import { holdFire } from './showdown.js';
 
 export const BOT_NAMES = ['Billy', 'Jesse', 'Calamity', 'Doc', 'Wyatt', 'Annie', 'Butch', 'Sundance', 'Belle', 'Hank', 'Clem', 'Rosie', 'Dusty', 'Slim', 'Tex', 'Mae'];
 const SIGHT = 50, HALF_VIEW = 1.4, TURN_RATE = 7;
@@ -251,6 +252,7 @@ export function thinkBot(game, p, dt) {
     cmd.pitch = Math.max(cmd.pitch, 0.3); cmd.yaw = clearThrow(game, p, cmd.yaw, cmd.pitch); cmd.fire = true;
   }
   if (smoking(game, p) && !p.molotovUntil && !(smokerOf(p) === 'heavy' && p.brain.target !== null)) cmd.drink = false;
+  if (holdFire(game)) cmd.drink = false;                    // nobody wants to be tipsy at the draw
   return cmd;
 }
 function think(game, p, dt) {

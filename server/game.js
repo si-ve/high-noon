@@ -30,7 +30,7 @@ import { clearHazards, openCloud, placeTrap, tickHazards } from './hazards.js';
 import { splitPhones } from './lobby.js';
 import { consumeAmmo, finishReload, refillAmmo, resetLoadout, startReload, switchToSlot } from './player.js';
 import { standingBoxes } from '../shared/standing.js';
-import { addBot, addPlayer, dropPlayer, evenOutBots, kickPlayer, moveToTeam, removeBot, removePlayer, shuffleTeams, spawn, switchTeam, teamCounts, tickAway } from './membership.js';
+import { addBot, addPlayer, dropPlayer, evenOutBots, kickPlayer, moveToTeam, removeBot, removePlayer, shuffleTeams, spawn, spawnAll, switchTeam, teamCounts, tickAway } from './membership.js';
 
 import { publicSnapshot, rosterOf, snapshotFor, spectatorSnapshot, worldSnapshot } from './views.js';
 
@@ -103,7 +103,8 @@ export class Game {
     this.map = map;
     this.dynamites.clear(); this.drops.clear(); clearHazards(this); this.blownKegs.clear(); resetDuel(this); resetBomb(this); resetCombos(this); resetBlaze(this);
     this.train = createTrain(); this.train.next += this.time; this.gatlings = createGatlings(map); this.horses = createHorses(map);
-    for (const p of this.players.values()) { if (p.brain) p.brain = newBrain(); p.roped = null; resetLoadout(p); this.spawn(p); }
+    for (const p of this.players.values()) { if (p.brain) p.brain = newBrain(); p.roped = null; resetLoadout(p); }
+    spawnAll(this);
     this.rosterDirty = true;
   }
   setPaused(on) {
@@ -179,7 +180,8 @@ export class Game {
       } else if (e.type === 'phase' && e.phase === 'lobby') {
         this.dynamites.clear(); this.drops.clear(); clearHazards(this); this.gatlings = createGatlings(this.map); this.horses = createHorses(this.map);
         for (const p of [...this.players.values()]) if (p.away !== null) this.players.delete(p.id);       // the match he was held for is over
-        for (const p of this.players.values()) { resetLoadout(p); resetWanted(p); this.spawn(p); }
+        for (const p of this.players.values()) { resetLoadout(p); resetWanted(p); }
+        spawnAll(this);
         resetBomb(this); resetShowdown(this); this.blownKegs.clear(); resetCombos(this); resetBlaze(this);
         this.rosterDirty = true;
       } else if (e.type === 'phase' && e.phase === 'freeze') {
@@ -189,8 +191,8 @@ export class Game {
           if (!p.alive && !p.keepLoadout) resetLoadout(p);
           p.keepLoadout = false;
           refillAmmo(p);
-          this.spawn(p);
         }
+        spawnAll(this);
         assignBomb(this); resetShowdown(this); this.blownKegs.clear(); resetCombos(this); resetBlaze(this); restHabit(this);     // buy time counts as a rest
         this.rosterDirty = true;
       }
@@ -243,6 +245,7 @@ export class Game {
     tickDuel(this);
     tickDrops(this);
     tickHazards(this);
+    tickShowdown(this);                                  // before the bottles: one that is due now does not burst into a countdown
     tickCigarettes(this);
     tickHabit(this);
     tickBlaze(this);

@@ -19,7 +19,7 @@ const fresh = id => {
 };
 export function resetLoadout(p) {
   p.weapons = { knife: fresh('knife'), revolver: fresh('revolver') };
-  p.current = 'revolver'; p.reloadUntil = 0; p.whiskey = 0; p.lasso = 0;
+  p.current = 'revolver'; p.reloadUntil = 0; p.whiskey = 0; p.lasso = 0; p.molotovUntil = 0;
 }
 export function refillAmmo(p) {
   for (const id of Object.keys(p.weapons)) if (WEAPONS[id].kind === 'hitscan') p.weapons[id] = fresh(id);

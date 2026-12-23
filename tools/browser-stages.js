@@ -379,8 +379,13 @@ export function stages(ctx) {
       check((await look()).render.nameTags >= 2, 'the big screen names everyone');
       { const wind = Math.round(windOf(ctx.game) * 100) / 100; await until(async () => (await look()).render.wind === wind, 3000, `the big screen's smoke drifts with the round's wind (${wind})`); }
       const [a, b] = await Promise.all([st(A), st(B)]);
+      check((await look()).shot === 'orbit', 'it circles while nothing happens: ' + (await look()).shot);
+      check(await screen.evaluate(() => !document.getElementById('sc-sound').hidden), 'it asks for one click to turn the sound on'); await screen.screenshot({ path: `${OUT}/screen-orbit.png` });
+      await screen.mouse.click(640, 400); await until(async () => (await look()).sound === 'running', 3000, 'sound after a click');
+      check(await screen.evaluate(() => document.getElementById('sc-sound').hidden), 'and the hint is gone');
       ctx.game.applyDamage(ctx.game.players.get(a.id), ctx.game.players.get(b.id), 999, true, 'revolver');
       await until(async () => (await look()).feed >= 1, 3000, 'kill on the big screen');
+      await until(async () => (await look()).shot === 'kill', 2000, 'the camera cuts to the kill'); await sleep(200); await screen.screenshot({ path: `${OUT}/screen-kill.png` });
       await until(async () => /Hand of the round.*Alice/.test((await look()).mvp), 3000, 'the hand of the round on the big screen');
       await sleep(500); await screen.screenshot({ path: `${OUT}/screen-live.png` });
       await admin('stop', {});
@@ -404,6 +409,39 @@ export function stages(ctx) {
       await until(async () => /3\. Nugget Creek/.test(await H.textContent('#playlist')), 3000, 'the list in its order'); await H.screenshot({ path: `${OUT}/admin.png`, fullPage: true });
       check((await admin('host', { autoStart: 0, rotation: 'off', rounds: {} })).ok, 'and off again');
       await H.close();
+    }],
+    ['map-vote', async () => {
+      // The players elect the next map on the end screen: by number key or by a click, and the big screen shows the count.
+      const game = ctx.game, screen = await (await A.context().browser().newContext({ viewport: { width: 1280, height: 720 } })).newPage();
+      await screen.goto(`${ctx.url}/screen?debug=1`);
+      check((await admin('host', { rotation: 'vote', playlist: ['gulch', 'gulch2', 'mine', 'creek'] })).ok, 'the players vote');
+      await freshRound(); Object.assign(game.rounds.score, { outlaws: 1, lawmen: 1 });
+      game.applyDamage(game.players.get((await st(A)).id), game.players.get((await st(B)).id), 999, false, 'revolver');
+      await until(async () => (await st(A)).endScreenOpen && !!game.vote, 8000, 'the end screen with an election');
+      const buttons = page => page.evaluate(() => [...document.querySelectorAll('#endscreen .vote button')].map(b => ({ text: b.textContent, mine: b.classList.contains('mine') })));
+      await until(async () => (await buttons(A)).length === 3, 3000, 'three maps to choose from');
+      const choice = game.vote.maps[1];
+      await A.evaluate(() => window.__shoot.key('Digit1')); await until(() => game.vote.by.size === 1, 2000, 'a vote by key');
+      await A.evaluate(() => window.__shoot.key('Digit2')); await B.evaluate(() => document.querySelectorAll('#endscreen .vote button')[1].click());
+      await until(async () => { const b = await buttons(A); return b[1]?.mine && !b[0].mine && / · 2$/.test(b[1].text); }, 3000, 'both votes on the second map');
+      await until(async () => /— 2/.test((await screen.evaluate(() => window.__screen?.().vote)) ?? ''), 5000, 'the count on the big screen');
+      await A.screenshot({ path: `${OUT}/vote-A.png` }); await screen.screenshot({ path: `${OUT}/vote-screen.png` });
+      await until(async () => (await st(A)).phase === 'lobby', 20000, 'the lobby');
+      await until(async () => (await st(A)).render.map === choice, 5000, `the elected map ${choice}`);
+      check((await admin('host', { rotation: 'off' })).ok && (await admin('config', { map: 'gulch' })).ok, 'back to the Gulch');
+      await A.evaluate(() => window.__shoot.key('Escape')); await B.evaluate(() => window.__shoot.key('Escape')); await screen.context().close();
+    }],
+    ['crouch', async () => {
+      // F goes down on the haunches: a lower eye, a smaller figure for the others, and a bullet at head height goes over it.
+      await freshRound(); const game = ctx.game, a = (await st(A)).id, b = (await st(B)).id, pa = () => game.players.get(a), pb = () => game.players.get(b);
+      Object.assign(pa(), { x: -20, y: 0, z: 0 }); Object.assign(pb(), { x: -15, y: 0, z: 0 });
+      await A.evaluate(() => window.__shoot.input({ yaw: -1.5708, pitch: -0.08 })); await B.evaluate(() => window.__shoot.input({ yaw: 1.5708, pitch: 0 })); await sleep(500);
+      const tall = (await st(A)).eye; await B.screenshot({ path: `${OUT}/crouch-before-B.png` });
+      await A.evaluate(() => window.__shoot.key('KeyF')); await until(() => pa().low, 2000, 'the server knows'); await sleep(500);
+      const low = (await st(A)).eye; check(Math.abs(tall - low - 0.55) < 0.03, `the eye goes down by 0.55 m: ${tall} to ${low}`);
+      await B.screenshot({ path: `${OUT}/crouch-B.png` }); await A.screenshot({ path: `${OUT}/crouch-A.png` });
+      await A.bringToFront(); await A.keyboard.down('Space'); await sleep(120); await A.keyboard.up('Space'); await until(() => !pa().low, 2000, 'a jump stands up');
+      await A.evaluate(() => window.__shoot.input(null)); await B.evaluate(() => window.__shoot.input(null));
     }],
     ['hosting', async () => {
       const game = ctx.game, id = (await st(A)).id, me = () => game.players.get(id);

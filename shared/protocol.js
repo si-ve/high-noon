@@ -3,13 +3,16 @@ import { HATS, MAX_MESSAGE_BYTES, PITCH_LIMIT, SCARF_COLORS, SHOUT_COUNT, TEAMS 
 
 export const MSG = {
   JOIN: 'join', INPUT: 'input', BUY: 'buy', UNBUY: 'unbuy', GIVE: 'give', TEAM: 'team', PING: 'ping', SHOUT: 'shout', SMOKE: 'smoke', WATCH: 'watch',
-  LASSO: 'lasso', DUEL: 'duel',
+  LASSO: 'lasso', DUEL: 'duel', VOTE: 'vote',
   WELCOME: 'welcome', REJECT: 'reject', SNAP: 'snap', ROSTER: 'roster', BUY_RESULT: 'buyResult', TEAM_RESULT: 'teamResult',
 };
 
 const index = (v, n) => Number.isInteger(v) && v >= 0 && v < n;
 const validLook = l => !!l && typeof l === 'object' && index(l.hat, HATS) && index(l.scarf, SCARF_COLORS.length);
 
+// How far a stick is pushed: both numbers or neither.
+const share = v => Math.max(-1, Math.min(1, v));
+const stick = k => (Number.isFinite(k.x) && Number.isFinite(k.y) ? { x: share(k.x), y: share(k.y) } : null);
 const wrapYaw = y => { const t = 2 * Math.PI; let r = ((y % t) + t) % t; if (r > Math.PI) r -= t; return r; };
 
 export function parseClientMessage(raw) {
@@ -28,6 +31,7 @@ export function parseClientMessage(raw) {
       case MSG.SMOKE: return { t: 'smoke' };
       case MSG.LASSO: return { t: 'lasso' };
       case MSG.DUEL: return { t: 'duel' };
+      case MSG.VOTE: return index(m.n, 3) ? { t: 'vote', n: m.n } : null;
       case MSG.WATCH: return { t: 'watch' };
       case MSG.SHOUT: return Number.isInteger(m.n) && m.n >= 1 && m.n <= SHOUT_COUNT ? { t: 'shout', n: m.n } : null;
       case MSG.INPUT: {
@@ -37,7 +41,7 @@ export function parseClientMessage(raw) {
         const slot = Number.isInteger(m.slot) && m.slot >= 0 && m.slot <= 4 ? m.slot : 0;
         return {
           t: 'input', seq: m.seq,
-          keys: { f: k.f === true, b: k.b === true, l: k.l === true, r: k.r === true, j: k.j === true, walk: k.walk === true },
+          keys: { f: k.f === true, b: k.b === true, l: k.l === true, r: k.r === true, j: k.j === true, walk: k.walk === true, c: k.c === true, ...stick(k) },
           yaw: wrapYaw(m.yaw), pitch: Math.max(-PITCH_LIMIT, Math.min(PITCH_LIMIT, m.pitch)),
           fire: m.fire === true, alt: m.alt === true, aim: m.aim === true, reload: m.reload === true, slot, use: m.use === true, drink: m.drink === true,
           ...(Number.isFinite(m.at) && { at: m.at }),

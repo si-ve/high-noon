@@ -8,7 +8,7 @@ export function createPlayer(id, name, team) {
     money: START_MONEY, bought: [], roundKills: 0, roundDamage: 0, roundJob: null, markedRound: null, weapons: {}, current: 'revolver', reloadUntil: 0, nextFireAt: 0,
     kills: 0, deaths: 0, plants: 0, headshots: 0, kegKills: 0, shots: 0, shotsHit: 0, rounds: 0, whiskey: 0, drinkUntil: 0, tipsyUntil: 0, lasso: 0, roped: null, fireHeld: false, streak: 0, wanted: false, used: new Set(), defuses: 0, away: null, inputQueue: [], lastSeq: 0,
     habitN: 0, quitAt: Infinity, nextCoughAt: 0, lightUntil: 0, smokeUntil: 0, litAt: 0, molotovUntil: 0, calmShotUsed: false, burnUntil: 0, burnBy: null,
-    keys: { f: false, b: false, l: false, r: false, j: false }, using: false, sneaking: false, silentTicks: 0, idle: 0, lastYaw: 0, lastPitch: 0,
+    keys: { f: false, b: false, l: false, r: false, j: false }, using: false, sneaking: false, low: false, silentTicks: 0, idle: 0, lastYaw: 0, lastPitch: 0,
   };
 }
 const fresh = id => {

@@ -1,5 +1,6 @@
 // Dead players can fly around the town and watch (if the host allows it).
 import { MAP } from '../../shared/map.js';
+import { pushOf } from '../../shared/physics.js';
 
 const SPEED = 12;
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -13,7 +14,7 @@ export function createFreeCam() {
     setBounds(s) { size = s; },
     // Fly along the view direction with WASD, up with Space, down with Shift.
     move(keys, yaw, pitch, dt) {
-      const forward = (keys.f ? 1 : 0) - (keys.b ? 1 : 0), side = (keys.r ? 1 : 0) - (keys.l ? 1 : 0), step = SPEED * dt;
+      const [forward, side] = pushOf(keys), step = SPEED * dt;
       x += (-Math.sin(yaw) * Math.cos(pitch) * forward + Math.cos(yaw) * side) * step;
       z += (-Math.cos(yaw) * Math.cos(pitch) * forward - Math.sin(yaw) * side) * step;
       y += (Math.sin(pitch) * forward + (keys.j ? 1 : 0) - (keys.walk ? 1 : 0)) * step;

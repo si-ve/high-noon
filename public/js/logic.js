@@ -1,6 +1,7 @@
 import { HABIT_NAMES, HABIT_PRICE, HABIT_SHAKE, TEAM_NAMES, habitLevel } from '../../shared/constants.js';
 // Small pure helpers for the client (unit-tested in Node).
 import { WEAPONS } from '../../shared/weapons.js';
+import { mapById } from '../../shared/maps.js';
 import { predictThrow, trapSpot } from '../../shared/throwing.js';
 
 export function nextSlot(weapons, current, dir) {
@@ -54,6 +55,8 @@ export const streakText = n => STREAKS[Math.min(n, STREAKS.length - 1)];
 const HOURS = ['morning', 'noon', 'sunset', 'dusk'];
 export const timeOfDay = round => (round > 0 ? HOURS[(round - 1) % HOURS.length] : 'noon');
 
+// The election of the next map, as lines to show; `mine` is the number of your own vote.
+export const voteLines = (vote, mine = null) => (vote ? vote.maps.map((id, n) => ({ n, name: mapById(id).name, votes: vote.counts[n], mine: n === mine })) : []);
 export const awardText = a => `${a.title}: ${a.name} — ${a.unit === '%' ? `${a.value}% of shots hit` : `${a.value} ${a.unit}${a.value === 1 ? '' : 's'}`}`;
 const ROUND_TEXT = {
   elimination: t => `${TEAM_NAMES[t]} win the round!`, timeout: t => `${TEAM_NAMES[t]} win the round! (time ran out)`,

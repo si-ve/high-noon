@@ -11,6 +11,7 @@ import { trainSignal, trainView } from './train.js';
 import { windOf } from './blaze.js';
 import { calmReady } from './habit.js';
 import { mayMark } from './teamwork.js';
+import { voteView } from './vote.js';
 
 export const rosterOf = game => [...game.players.values()].map(p => ({
   id: p.id, name: p.name, team: p.team, kills: p.kills, deaths: p.deaths, alive: p.alive, money: p.money, plants: p.plants, defuses: p.defuses,
@@ -27,12 +28,13 @@ export function worldSnapshot(game) {
       id: p.id, team: p.team, alive: p.alive, x: p.x, y: p.y, z: p.z, yaw: p.yaw, pitch: p.pitch, weapon: gatlingOf(game, p) ? 'gatling' : p.current,
       wanted: p.wanted, hat: p.hat, scarf: p.scarf, riding: !!p.riding,
       ...(p.alive && p.burnUntil > game.time && { burning: true }), ...(p.alive && p.smokeUntil > game.time && { smoking: true }),      // (Burning Habit)
+      ...(p.alive && p.low && { low: true }),
       moving: p.alive && !p.sneaking && p.onGround && (p.vx !== 0 || p.vz !== 0),
     })),
     dyn: [...game.dynamites.values()].map(d => ({ id: d.id, x: d.x, y: d.y, z: d.z, ...(d.kind !== 'dynamite' && { kind: d.kind }) })),
     clouds: cloudsView(game),
     drops: dropsView(game), duel: duelView(game), train: trainView(game), signal: trainSignal(game), gatlings: gatlingView(game), horses: horsesView(game),
-    showdown: showdownView(game), kegs: [...game.blownKegs], wind: Math.round(windOf(game) * 100) / 100,
+    showdown: showdownView(game), vote: voteView(game), kegs: [...game.blownKegs], wind: Math.round(windOf(game) * 100) / 100,
   };
 }
 

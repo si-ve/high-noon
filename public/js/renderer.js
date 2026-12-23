@@ -12,7 +12,7 @@ import { createDecals } from './decals.js';
 import { makeViewModels } from './viewmodel.js';
 import { createViewLayer } from './viewlayer.js';
 import { CIGARETTE_TIP, HORSE_COATS, animateHorse, makeHorse, setHorseDetail } from './horse.js';
-import { HORSE_SEAT, LASSO_TIME } from '../../shared/constants.js';
+import { HORSE_SEAT, LASSO_TIME, LOW_DROP } from '../../shared/constants.js';
 import { createBillboards, puff } from './billboards.js';
 import { createHazardView } from './hazardview.js';
 import { rayWorld } from '../../shared/raycast.js';
@@ -184,7 +184,7 @@ export function createRenderer(canvas) {
   function flame(id, own) {
     const model = players.get(id); if (!own && !model) return;
     camera.updateMatrixWorld();
-    const mouth = own ? new THREE.Vector3(0.1, -0.18, -0.6).applyMatrix4(camera.matrixWorld) : model.position.clone().add(new THREE.Vector3(0, 1.6, 0));
+    const mouth = own ? new THREE.Vector3(0.1, -0.18, -0.6).applyMatrix4(camera.matrixWorld) : model.position.clone().add(new THREE.Vector3(0, 1.6 - LOW_DROP * (model.userData.down ?? 0), 0));
     const ahead = own ? new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion) : new THREE.Vector3(-Math.sin(model.rotation.y), 0, -Math.cos(model.rotation.y));
     const from = [mouth.x, mouth.y, mouth.z], size = own ? 0.5 : 1;
     for (let i = 0; i < 16; i++) {
@@ -216,7 +216,7 @@ export function createRenderer(canvas) {
       if (clock >= s.until || (!s.own && !model?.visible)) { smokers.delete(id); continue; }
       if (clock < s.next) continue;
       s.next = clock + 0.22; camera.updateMatrixWorld();
-      const at = s.own ? new THREE.Vector3(0.12, -0.2, -0.7).applyMatrix4(camera.matrixWorld) : model.position.clone().add(new THREE.Vector3(0, 1.62, 0));
+      const at = s.own ? new THREE.Vector3(0.12, -0.2, -0.7).applyMatrix4(camera.matrixWorld) : model.position.clone().add(new THREE.Vector3(0, 1.62 - LOW_DROP * (model.userData.down ?? 0), 0));
       const from = [at.x, at.y, at.z], drift = (Math.random() - 0.5) * 0.3, puff = sphere(from, '#e2ddd2', 0.5);
       const size = s.own ? 0.35 : 1;      // your own puffs are right in front of your eyes
       puff.scale.setScalar(0.05 * size);
@@ -378,7 +378,7 @@ export function createRenderer(canvas) {
       if (m.userData.wasAlive && !p.alive) fall(m, id);
       m.userData.wasAlive = p.alive;
       const reload = m.userData.reloadAt === undefined ? 0 : (clock - m.userData.reloadAt) / 1.4;
-      walk(m, p.moving, clock, { riding: !!p.riding, reloading: reload < 1 ? Math.max(0.001, reload) : 0, lean: m.userData.hit && flinchLean(p.yaw, p, m.userData.hit.from, m.userData.hit.damage, clock - m.userData.hit.at) });
+      walk(m, p.moving, clock, { riding: !!p.riding, low: !!p.low, reloading: reload < 1 ? Math.max(0.001, reload) : 0, lean: m.userData.hit && flinchLean(p.yaw, p, m.userData.hit.from, m.userData.hit.damage, clock - m.userData.hit.at) });
       const label = allTags || p.team === myTeam ? nameOf(id) : '';
       if (m.userData.label !== label) {
         if (m.userData.tag) { m.remove(m.userData.tag); dispose(m.userData.tag); m.userData.tag = null; }

@@ -1,5 +1,6 @@
 // Pings and shouts (the cigarette is server/cigarette.js). Both carry `only: team`, so the network layer keeps them from the enemy.
-import { EYE_HEIGHT, PING_INTERVAL, SHOUT_INTERVAL } from '../shared/constants.js';
+import { PING_INTERVAL, SHOUT_INTERVAL } from '../shared/constants.js';
+import { eyeHeight } from '../shared/physics.js';
 import { spotAhead } from '../shared/marking.js';
 
 const mayCall = (game, p) => !!p && p.alive && !game.paused;           // the dead must not give away positions
@@ -19,7 +20,7 @@ export function ping(game, id, at) {
   const p = game.players.get(id);
   if (p && !p.alive) return lastMark(game, p, at);
   if (!mayCall(game, p) || game.time < (p.nextPingAt ?? 0)) return;
-  const pos = spotAhead([p.x, p.y + EYE_HEIGHT, p.z], p.yaw, p.pitch, game.boxes);
+  const pos = spotAhead([p.x, p.y + eyeHeight(p), p.z], p.yaw, p.pitch, game.boxes);
   if (!pos) return;                                                      // nothing there but sky
   p.nextPingAt = game.time + PING_INTERVAL;
   game.events.push({ type: 'ping', only: p.team, id, pos });

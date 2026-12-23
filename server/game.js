@@ -1,7 +1,7 @@
-import { ABANDON_GRACE, BOMB_TIME, DEFUSE_TIME, EYE_HEIGHT, FREEZE_TIME, INPUT_QUEUE_MAX, MATCH_END_TIME, MAX_INPUTS_PER_TICK, STARVED_TICKS, BOT_SKILLS, CALM_SPREAD, FAN_INTERVAL, FAN_SPREAD, HORSE_SEAT, PHASE_RULES, RIDE_SPREAD, PLANT_TIME, ROUND_END_TIME, ROUND_TIME, ROUNDS_TO_WIN, SILENT_USE_TICKS, START_MONEY, TICK_DT } from '../shared/constants.js';
+import { ABANDON_GRACE, BOMB_TIME, DEFUSE_TIME, FREEZE_TIME, INPUT_QUEUE_MAX, MATCH_END_TIME, MAX_INPUTS_PER_TICK, STARVED_TICKS, BOT_SKILLS, CALM_SPREAD, FAN_INTERVAL, FAN_SPREAD, PHASE_RULES, RIDE_SPREAD, PLANT_TIME, ROUND_END_TIME, ROUND_TIME, ROUNDS_TO_WIN, SILENT_USE_TICKS, START_MONEY, TICK_DT } from '../shared/constants.js';
 import { MAP } from '../shared/map.js';
 import { MAPS } from '../shared/maps.js';
-import { movePlayer } from '../shared/physics.js';
+import { eyeHeight, movePlayer, quiet } from '../shared/physics.js';
 import { moveSpread, WEAPONS, GATLING } from '../shared/weapons.js';
 import { recordPositions, rewound } from './lagcomp.js';
 import { blastKegs, shootKegs } from './kegs.js';
@@ -14,6 +14,7 @@ import { calmReady, resetHabit, restHabit, shake, smoking, steady, takeCalmShot,
 import { ember, resetBlaze, tickBlaze } from './blaze.js';
 import { computeAwards, roundMvp } from './awards.js';
 import { BLAST, GUNSHOT, noise } from './hearing.js';
+import { castVote } from './vote.js';
 import { newBrain, thinkBot } from './bots.js';
 import { finishDrink, startDrink } from './whiskey.js';
 import { randomSpot } from './warmup.js';
@@ -43,6 +44,7 @@ export class Game {
   constructor({ config = {}, map = MAP, rng = Math.random } = {}) {
     this.cfg = { roundsToWin: ROUNDS_TO_WIN, freezeTime: FREEZE_TIME, roundTime: ROUND_TIME, roundEndTime: ROUND_END_TIME, matchEndTime: MATCH_END_TIME, plantTime: PLANT_TIME, defuseTime: DEFUSE_TIME, bombTime: BOMB_TIME, deadCam: true, botSkill: 'normal', ...config };
     this.map = map; this.rng = rng;
+    this.vote = null;                                     // the election of the next map (server/vote.js)
     this.brainRandom = rng === Math.random ? Math.random : () => rng();
     this.time = 0; this.tickCount = 0;
     this.rounds = createRoundState(this.cfg);
@@ -142,6 +144,7 @@ export class Game {
     if (!p) return { ok: false, reason: 'unknown-player' };
     p.idle = 0; return tryUndo(p, item, this.phase);
   }
+  castVote(id, n) { castVote(this, id, n); }
   giveGun(id) { const p = this.players.get(id); if (p) giveGun(this, p); }
   switchTeam(id, team) { return switchTeam(this, id, team); }
   ping(id, at) { ping(this, id, at); }
@@ -291,14 +294,14 @@ export class Game {
     }
     const gatling = gatlingOf(this, p);
     if (gatling) {                                                        // behind the Gatling: look around and fire, nothing else
-      p.using = p.aiming = p.sneaking = false; p.viewTime = cmd.at;
+      p.using = p.aiming = p.sneaking = p.low = false; p.viewTime = cmd.at;
       movePlayer(p, ZERO_KEYS, p.yaw, TICK_DT, this.boxes);
       if (cmd.fire && rules.fire) this.fireGatling(p, gatling);
       return;
     }
     if (cmd.slot > 0 && switchToSlot(p, cmd.slot)) p.drinkUntil = 0;     // switching puts the bottle away
     if (cmd.drink && rules.move && !drinkPressed(this, p)) startDrink(this, p);     // while smoking: a burning bottle instead
-    p.using = cmd.use === true && !p.riding; p.sneaking = cmd.keys.walk === true && !p.riding; p.aiming = cmd.aim === true;
+    p.using = cmd.use === true && !p.riding; p.sneaking = quiet(cmd.keys) && !p.riding; p.low = cmd.keys.c === true && !p.riding && !inDuel(this, p); p.aiming = cmd.aim === true;
     p.aimedSince = p.aiming ? p.aimedSince ?? this.time : null;               // how long the sights have been up
     const before = p.riding ? { x: p.x, y: p.y, z: p.z, vx: p.vx, vy: p.vy, vz: p.vz, onGround: p.onGround } : null;
     const held = !rules.move || inDuel(this, p) || this.time < p.trappedUntil;        // duellists stand their ground, a bear trap holds fast
@@ -316,7 +319,7 @@ export class Game {
     if (!p.alive || !rules.fire || blocked || p.current !== 'revolver' || p.reloadUntil > 0 || !(p.weapons.revolver?.mag > 0)) { p.fanning = false; return; }
     this.tryFire(p, { extraSpread: FAN_SPREAD, interval: FAN_INTERVAL });
   }
-  eye(p) { return [p.x, p.y + EYE_HEIGHT + (p.riding ? HORSE_SEAT : 0), p.z]; }
+  eye(p) { return [p.x, p.y + eyeHeight(p), p.z]; }
   fireGatling(p, gun) {
     if (this.time < p.nextFireAt || gun.rounds <= 0 || holdFire(this)) return;
     if (--gun.rounds <= 0) gun.coolUntil = this.time + GATLING.coolTime;

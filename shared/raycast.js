@@ -1,4 +1,4 @@
-import { HEAD_BOTTOM, HEAD_HALF_WIDTH, HORSE_SEAT, PLAYER_HALF_WIDTH, PLAYER_HEIGHT } from './constants.js';
+import { HEAD_BOTTOM, HEAD_HALF_WIDTH, HORSE_SEAT, LOW_DROP, PLAYER_HALF_WIDTH, PLAYER_HEIGHT } from './constants.js';
 
 export function rayAabb(o, d, min, max) {
   let tmin = 0, tmax = Infinity;
@@ -22,12 +22,13 @@ export function rayWorld(o, d, boxes, maxDist) {
 }
 export function rayPlayer(o, d, p) {
   const y = p.y + (p.riding ? HORSE_SEAT : 0);          // a rider sits higher; the horse itself cannot be hit
+  const drop = p.low && !p.riding ? LOW_DROP : 0, chin = y + HEAD_BOTTOM - drop;      // who crouches is a smaller target
   const head = rayAabb(o, d,
-    [p.x - HEAD_HALF_WIDTH, y + HEAD_BOTTOM, p.z - HEAD_HALF_WIDTH],
-    [p.x + HEAD_HALF_WIDTH, y + PLAYER_HEIGHT, p.z + HEAD_HALF_WIDTH]);
+    [p.x - HEAD_HALF_WIDTH, chin, p.z - HEAD_HALF_WIDTH],
+    [p.x + HEAD_HALF_WIDTH, y + PLAYER_HEIGHT - drop, p.z + HEAD_HALF_WIDTH]);
   const body = rayAabb(o, d,
     [p.x - PLAYER_HALF_WIDTH, y, p.z - PLAYER_HALF_WIDTH],
-    [p.x + PLAYER_HALF_WIDTH, y + HEAD_BOTTOM, p.z + PLAYER_HALF_WIDTH]);
+    [p.x + PLAYER_HALF_WIDTH, chin, p.z + PLAYER_HALF_WIDTH]);
   if (head === Infinity && body === Infinity) return null;
   return head <= body ? { t: head, headshot: true } : { t: body, headshot: false };
 }

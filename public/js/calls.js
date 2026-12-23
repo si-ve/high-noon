@@ -24,7 +24,7 @@ const FEATURES = [
   ['🔥 Fire', 'Smoking, the whiskey key lights a burning bottle: throw it in 3 s. Fire spreads on wood with the wind (the arrow on the map); water and a Smoke Pot put it out.'],
   ['✋ Loose guns', 'A dead player’s long gun stays. Walk over it, or press E to swap. G gives yours to the comrade you look at, or throws it down.'],
 ];
-const KEYS = [['WASD / Space', 'walk, jump'], ['Shift', 'sneak (silent, accurate)'], ['1–4 / wheel', 'weapons'], ['R', 'reload'], ['B', 'shop'], ['C', 'aim'], ['E', 'plant, defuse, swap, Gatling'], ['X / G', 'lasso / give your gun (warm-up: duel)'], ['T / middle click', 'mark a spot (dead: once a round)'], ['Z', 'smoke a cigarette'], ['V', 'shout'], ['F', 'fly around when dead'], ['Tab', 'scores'], ['O', 'settings']];
+const KEYS = [['WASD / Space', 'walk, jump'], ['Shift / F', 'sneak / crouch (both silent)'], ['1–4 / wheel', 'weapons'], ['R', 'reload'], ['B', 'shop'], ['C', 'aim'], ['E', 'plant, defuse, swap, Gatling'], ['X / G', 'lasso / give your gun (warm-up: duel)'], ['T / middle click', 'mark a spot (dead: once a round)'], ['Z', 'smoke a cigarette'], ['V', 'shout'], ['F when dead', 'fly around'], ['Tab', 'scores'], ['O', 'settings']];
 
 // On a phone the same features are buttons, not keys.
 const TOUCH_TEXT = {
@@ -39,7 +39,7 @@ const TOUCH_TEXT = {
   '🔥 Fire': '🥃 while smoking lights a burning bottle: throw it in 3 s. Fire spreads on wood with the wind (the arrow on the map); water and a Smoke Pot put it out.',
   '✋ Loose guns': 'A dead player’s long gun stays. Walk over it, or tap TAKE to swap. 🤝 gives yours to the comrade you look at, or throws it down.',
 };
-const TOUCH_KEYS = [['Left thumb', 'walk; a light push sneaks, far up keeps running'], ['Swipe', 'look around'], ['🔥', 'shoot; drag it to follow a target'], ['🎯', 'sights'], ['⤒ / 🤫', 'jump / sneak'], ['↻', 'reload'],
+const TOUCH_KEYS = [['Left thumb', 'walk, as fast as you push (lightly: silent); far up keeps running'], ['Swipe', 'look around'], ['🔥', 'shoot; drag it to follow a target'], ['🎯', 'sights'], ['⤒ / ⤓', 'jump / crouch'], ['↻', 'reload'],
   ['Bottom bar', 'weapons'], ['🛒', 'shop'], ['📍 / 📢', 'mark a spot / shout'], ['☰', 'scores'], ['⚙', 'settings'], ['🕊', 'fly around when dead']];
 export const guideContent = touch => (touch
   ? { title: 'Trail guide (tap to close)', features: FEATURES.map(([name, text]) => [name, TOUCH_TEXT[name] ?? text]), keys: TOUCH_KEYS }

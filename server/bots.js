@@ -1,6 +1,6 @@
 // Computer players. A bot produces the same input commands a browser would, so every game rule applies to it unchanged.
-import { BOT_SKILLS, DEFUSE_RANGE, EYE_HEIGHT, HABIT_PRICE, HORSE_SEAT, LASSO_RANGE, LIGHT_TIME, SMOKE_TIME, habitLevel } from '../shared/constants.js';
-import { yawToward } from '../shared/physics.js';
+import { BOT_SKILLS, DEFUSE_RANGE, EYE_HEIGHT, HABIT_PRICE, HORSE_SEAT, LASSO_RANGE, LIGHT_TIME, LOW_DROP, SMOKE_TIME, habitLevel } from '../shared/constants.js';
+import { eyeHeight, yawToward } from '../shared/physics.js';
 import { rayWorld } from '../shared/raycast.js';
 import { predictThrow } from '../shared/throwing.js';
 import { LONG_GUNS, WEAPONS } from '../shared/weapons.js';
@@ -24,6 +24,8 @@ const turnTo = (from, to) => Math.atan2(Math.sin(to - from), Math.cos(to - from)
 const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const HORSE_NEAR = 14, RIDE_WORTH = 16, MOUNT_AT = 1.5;                    // a horse this close is worth fetching for a trip this long
 const HEAD_RANGE = 22, CHEST = 1.15, HEAD = 1.62;                          // a hard bot tries for the head this near
+const CROUCH_FROM = 14, CROUCH_ODDS = 0.35;                                // from here on some shoot crouched
+const drop = p => (p.low && !p.riding ? LOW_DROP : 0);
 const seat = p => (p.riding ? HORSE_SEAT : 0);
 const lobPitch = d => 0.12 + d * 0.012;                                    // how much higher to throw to land at distance d
 
@@ -59,9 +61,8 @@ function smokePot(game, p, cmd, enemy) {
 
 export const newBrain = () => ({ seq: 0, memory: null, seen: null, target: null, reactAt: 0, lookAt: 0, errAt: 0, errYaw: 0, errPitch: 0, shotAt: 0, path: null, goal: null, planAt: 0, wander: null, wanderAt: 0, checkAt: 0, last: null, jump: false, boughtRound: -1, attacker: null });
 
-function visible(game, p, q) {
-  const eye = [p.x, p.y + EYE_HEIGHT + seat(p), p.z];
-  return [1.2, 1.65].some(h => {
+function visible(game, p, q, eye = [p.x, p.y + eyeHeight(p), p.z]) {
+  return [1.2, 1.65].map(h => h - drop(q)).some(h => {
     const d = [q.x - eye[0], q.y + seat(q) + h - eye[1], q.z - eye[2]], len = Math.hypot(...d);
     if (smoked(game, eye, [q.x, q.y + seat(q) + h, q.z])) return false;
     return len < 0.1 || rayWorld(eye, d.map(v => v / len), solidBoxes(game), len) >= len - 0.05;
@@ -147,12 +148,14 @@ function walk(game, p, cmd, nav, to) {
 function aim(game, p, cmd, enemy, dt, busy) {
   const brain = p.brain, rng = game.brainRandom, d = flat(p, enemy);
   const skill = BOT_SKILLS[game.cfg.botSkill] ?? BOT_SKILLS.normal;
-  if (brain.target !== enemy.id) { brain.target = enemy.id; brain.reactAt = game.time + (0.35 + rng() * 0.35) * skill.react; brain.errAt = 0; }
-  if (game.time >= brain.errAt) { const miss = 0.045 * (1 + d / 60) * skill.miss; brain.errYaw = (rng() - 0.5) * miss; brain.errPitch = (rng() - 0.5) * miss; brain.errAt = game.time + 0.35; brain.high = !!skill.head && d <= HEAD_RANGE && rng() < skill.head; }
+  if (brain.target !== enemy.id) { brain.target = enemy.id; brain.reactAt = game.time + (0.35 + rng() * 0.35) * skill.react; brain.errAt = 0; brain.crouch = d > CROUCH_FROM && !p.riding && rng() < CROUCH_ODDS; }
+  if (game.time >= brain.errAt) { const miss = 0.045 * (1 + d / 60) * skill.miss; brain.errYaw = (rng() - 0.5) * miss; brain.errPitch = (rng() - 0.5) * miss; brain.errAt = game.time + 0.35; brain.high = !!skill.head && d <= HEAD_RANGE && rng() < skill.head;
+    brain.clearLow = brain.crouch && visible(game, p, enemy, [p.x, p.y + EYE_HEIGHT - LOW_DROP, p.z]); }          // not behind something it could not see over
   const want = yawToward(p.x, p.z, enemy.x, enemy.z) + brain.errYaw;
   const turn = turnTo(p.yaw, want), max = TURN_RATE * dt;
   cmd.yaw = p.yaw + Math.max(-max, Math.min(max, turn));
-  cmd.pitch = Math.atan2(enemy.y + seat(enemy) + (brain.high ? HEAD : CHEST) - (p.y + seat(p) + EYE_HEIGHT), d) + brain.errPitch;
+  cmd.keys.c = !!brain.crouch && !!brain.clearLow && d > CROUCH_FROM && !p.riding && p.molotovUntil <= 0;
+  cmd.pitch = Math.atan2(enemy.y + seat(enemy) + (brain.high ? HEAD : CHEST) - drop(enemy) - (p.y + eyeHeight({ riding: p.riding, low: cmd.keys.c })), d) + brain.errPitch;
   if (WEAPONS[p.current]?.scope && WEAPONS[p.current].settle) cmd.aim = true;            // useless from the hip
   const w = WEAPONS[p.current], ready = game.time >= brain.reactAt && Math.abs(turn) < 0.12 && game.time >= brain.shotAt;
   if (p.molotovUntil > 0) { if (ready && d >= BOTTLE_MIN && d <= BOTTLE_MAX) { cmd.pitch += lobPitch(d); cmd.fire = true; brain.shotAt = game.time + 1.2; } return; }     // away with the burning bottle

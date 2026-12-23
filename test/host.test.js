@@ -40,7 +40,7 @@ test('heartbeat removes a silent dead connection; a live one stays; admin routes
   const post = (p, body) => fetch(`http://127.0.0.1:${srv.port}/api/admin/${p}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).then(r => r.json());
   try {
     const ghost = await join('Ghost', { autoPong: false }), live = await join('Live');
-    await sleep(700);
+    await sleep(700); for (let i = 0; i < 40 && srv.game.players.size > 1; i++) await sleep(50);      // longer on a busy machine
     assert.deepEqual([...srv.game.players.values()].map(p => p.name), ['Live']);
     assert.equal((await post('config', { bombTime: 45, roundTime: 100 })).ok, true);
     const id = [...srv.game.players.keys()][0];

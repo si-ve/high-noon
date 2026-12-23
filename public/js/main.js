@@ -29,7 +29,8 @@ import { createTouchControls } from './touch-controls.js';
 import { prompts } from './prompts.js';
 import { locate, lowHealth } from './soundscape.js';
 import { mapById } from '../../shared/maps.js';
-import { EYE_HEIGHT, HORSE_SEAT, PHASE_RULES, TICK_DT, WALK_SPEED } from '../../shared/constants.js';
+import { EYE_HEIGHT, HORSE_SEAT, LOW_DROP, PHASE_RULES, TICK_DT, WALK_SPEED } from '../../shared/constants.js';
+import { eyeHeight } from '../../shared/physics.js';
 import { LONG_GUNS, moveSpread, WEAPONS } from '../../shared/weapons.js';
 import { spotAhead } from '../../shared/marking.js';
 
@@ -51,7 +52,8 @@ const audio = createAudio();
 audio.setAmbient(level.ambient);
 const music = createMusic(audio.context);
 let minimap = createMinimap($('minimap'), level);
-const endScreen = createEndScreen($('endscreen'), { touch: TOUCH });
+const endScreen = createEndScreen($('endscreen'), { touch: TOUCH, onVote: n => vote(n) });
+function vote(n) { if (S.snap?.vote?.maps[n]) { S.myVote = n; S.conn.send({ t: 'vote', n }); } }        // which map next
 const freecam = createFreeCam();
 const recoil = createRecoil();
 const lookPicker = createLookPicker($('look'));
@@ -263,6 +265,7 @@ input.onKey((code, isDown) => {
   if (digit && calls.menuOpen() && Number(digit[1]) >= 1 && Number(digit[1]) <= SHOUTS.length) {
     S.conn.send({ t: 'shout', n: Number(digit[1]) }); calls.closeMenu(); return true;
   }
+  if (digit && endScreen.isOpen() && S.snap?.vote) { vote(Number(digit[1]) - 1); return true; }
   if (digit && buyMenu.handleDigit(Number(digit[1]))) return true;
   // The Esc that released the mouse opened the panel; only a later one closes it.
   if (code === 'Escape' && settings.isOpen() && performance.now() - settingsOpenedAt > 250) { settings.close(); return true; }
@@ -288,7 +291,7 @@ input.onKey((code, isDown) => {
     return true;
   }
   if (code === 'KeyX') { if (S.snap?.me.alive) { if (S.snap.me.lasso) S.conn.send({ t: 'lasso' }); else hud.center('No lasso – buy one with B', 2); } return true; }
-  if (code === 'KeyF' && canFly()) { freecam.toggle(S.cam); return true; }
+  if (code === 'KeyF') { if (canFly()) freecam.toggle(S.cam); else if (S.snap?.me.alive && !S.snap.me.riding) input.toggleCrouch(); return true; }
   if (code === 'KeyO') { settings.toggle(); if (settings.isOpen()) input.unlock(); else input.lock(); return true; }
   if (code === 'KeyB') {
     if ((S.phase === 'freeze' || S.phase === 'lobby') && S.snap?.me.alive) buyMenu.toggle(); else hud.center(BUY_ERRORS['not-buy-time'], 2);
@@ -343,6 +346,7 @@ if (TOUCH) addEventListener('pointerup', () => { audio.unlock(); if (S.conn && !
 let last = performance.now(), seq = 0;
 function step() {
   const b = predictor.body; S.prevPos = { x: b.x, y: b.y, z: b.z };
+  if (!S.snap.me.alive || S.snap.me.riding) input.stand();
   const cmd = { seq: ++seq, ...input.sample(), aim: aiming(), at: interp.renderTime(performance.now()) };
   S.conn.send({ t: 'input', ...cmd });
   if (S.snap.me.alive) predictor.apply(cmd, { boxes: walls, canMove: canMove() });
@@ -423,7 +427,8 @@ function frame(now) {
   if (me && me.alive) {
     const b = predictor.body, p = S.prevPos ?? b, f = between, look = input.look();
     const seat = me.riding ? HORSE_SEAT : 0; S.seat = (S.seat ?? 0) + (seat - (S.seat ?? 0)) * Math.min(1, dt * 10);        // swing up into the saddle
-    S.cam = [p.x + (b.x - p.x) * f, p.y + (b.y - p.y) * f + EYE_HEIGHT + S.seat, p.z + (b.z - p.z) * f];
+    const low = input.crouched() && !me.riding && !me.gatling && !dueling() ? LOW_DROP : 0; S.low = (S.low ?? 0) + (low - (S.low ?? 0)) * Math.min(1, dt * 14);      // down on the haunches
+    S.cam = [p.x + (b.x - p.x) * f, p.y + (b.y - p.y) * f + EYE_HEIGHT + S.seat - S.low, p.z + (b.z - p.z) * f];
     renderer.setSway(swayOf(me));                                    // whiskey, or a smoker's shaking hands
     renderer.setCamera(S.cam[0], S.cam[1], S.cam[2], look.yaw, look.pitch); S.camYaw = look.yaw; S.view = look;
     renderer.setViewModel(me.gatling ? null : me.drinking ? 'bottle' : me.current);
@@ -442,7 +447,7 @@ function frame(now) {
     if (freecam.on && canFly()) {
       const look = input.look(); S.cam = freecam.move(input.moveKeys(), look.yaw, look.pitch, dt);
       renderer.setCamera(S.cam[0], S.cam[1], S.cam[2], look.yaw, look.pitch); S.camYaw = look.yaw; S.view = look; spectating = 'Free camera – F to follow your team again';
-    } else if (t) { const ey = t.y + EYE_HEIGHT + (t.riding ? HORSE_SEAT : 0); S.cam = [t.x, ey, t.z]; S.camYaw = t.yaw; S.view = t; renderer.setCamera(t.x, ey, t.z, t.yaw, t.pitch); spectating = `Spectating ${nameOf(watching)} – click for next${S.snap.deadCam && S.phase !== 'lobby' ? ', F to fly' : ''}`; }
+    } else if (t) { const ey = t.y + eyeHeight(t); S.cam = [t.x, ey, t.z]; S.camYaw = t.yaw; S.view = t; renderer.setCamera(t.x, ey, t.z, t.yaw, t.pitch); spectating = `Spectating ${nameOf(watching)} – click for next${S.snap.deadCam && S.phase !== 'lobby' ? ', F to fly' : ''}`; }
     else {
       const o = level.overview; S.cam = o.pos; S.view = o; renderer.setCamera(o.pos[0], o.pos[1], o.pos[2], o.yaw, o.pitch);
       if (me && S.phase !== 'lobby') spectating = 'Waiting for the next round';
@@ -476,6 +481,7 @@ function frame(now) {
     });
     tips.update(dt, { lasso: me.lasso, phase: S.phase, alive: me.alive, team: me.team, current: me.current, hp: me.hp, whiskey: me.whiskey, carrier: !!bomb.mine, planted: bomb.state === 'planted', deadCam: S.snap.deadCam });
     for (const [id, p] of S.pings) if (performance.now() >= p.until) S.pings.delete(id);
+    if (S.snap.vote) endScreen.vote(S.snap.vote, S.myVote); else S.myVote = null;
     hud.setSpectating(endScreen.isOpen() ? '' : spectating);
     $('paused').hidden = !S.snap.paused;
     hud.showScoreboard(S.tabDown && !endScreen.isOpen(), S.roster.map(p => ({ ...p, ping: S.rtt[p.id] })), S.snap.score, S.team);
@@ -504,7 +510,7 @@ if (new URLSearchParams(location.search).has('debug') && ['localhost', '127.0.0.
   installDebug({
     state: () => ({
       connected: S.connected, id: S.id, team: S.team, phase: S.phase, look: input.look(), me: S.snap?.me ?? null, bomb: S.snap?.bomb ?? null,
-      predicted: { x: predictor.body.x, y: predictor.body.y, z: predictor.body.z },
+      predicted: { x: predictor.body.x, y: predictor.body.y, z: predictor.body.z }, eye: S.cam?.[1],
       render: renderer.stats(), quality: chosenQuality === 'auto' ? auto.level() : chosenQuality,
       hud: Object.fromEntries([['health', 'hp'], ['money', 'money'], ['ammo', 'ammo'], ['timer', 'timer'], ['score', 'score'], ['center', 'center'], ['spectating', 'spectating'],
         ['chat', 'chat'], ['tip', 'tip'], ['streak', 'streak'], ['combo', 'combo'], ['habit', 'calm'], ['subtitle', 'subtitle'], ['whiskey', 'whiskey'], ['poster', 'poster'], ['badge', 'team-badge'], ['round', 'round'], ['objective', 'objective'], ['prompt', 'prompt'], ['death', 'deathinfo']].map(([k, id]) => [k, $(id).textContent])),

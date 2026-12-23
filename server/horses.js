@@ -1,7 +1,7 @@
 // Horses to ride (map.horses). E next to a free horse mounts it: the rider is faster, sits higher and jumps further.
 // E again gets off and leaves the horse where it stands. A new round puts every horse back at its post.
 import { DEFUSE_RANGE, HORSE_REACH, HORSE_SEAT, HORSE_TRAMPLE, PHASE_RULES, PLAYER_HEIGHT } from '../shared/constants.js';
-import { movePlayer, overlapsAny, playerAabb } from '../shared/physics.js';
+import { movePlayer, overlapsAny, playerAabb, pushOf } from '../shared/physics.js';
 import { plantSpot } from '../shared/sites.js';
 import { mountHooked } from './combos.js';
 import { inDuel } from './duel.js';
@@ -30,7 +30,7 @@ export function toggleHorse(game, p) {
   if (overlapsAny(a.min, [a.max[0], h.y + PLAYER_HEIGHT + HORSE_SEAT, a.max[2]], game.boxes)) return;   // no room to sit up there
   if (mountHooked(game, p, h)) return;                                                          // thrown off
   h.by = p.id; h.yaw = p.yaw;
-  Object.assign(p, { x: h.x, y: h.y, z: h.z, vx: 0, vy: 0, vz: 0, riding: true, gallop: h.fastFor === p.id, sneaking: false, fanning: false, drinkUntil: 0 });
+  Object.assign(p, { x: h.x, y: h.y, z: h.z, vx: 0, vy: 0, vz: 0, riding: true, gallop: h.fastFor === p.id, sneaking: false, low: false, fanning: false, drinkUntil: 0 });
 }
 // A horse stops bullets like a crate (its body, not the gaps between its legs). A rider's own horse is not in their way.
 export function horseBoxes(game, shooter) {
@@ -42,7 +42,7 @@ export function horseBoxes(game, shooter) {
 // A rider who keeps pushing at something only their height stops them at (a doorway) gets off by themselves.
 // Call before and after the rider's move with the state from before it.
 export function ducksOff(game, p, before, keys, yaw, dt) {
-  const pushing = keys.f || keys.b || keys.l || keys.r;
+  const pushing = pushOf(keys).some(Boolean);
   if (!p.riding || !pushing || Math.hypot(p.vx, p.vz) > 0.5) { p.blocked = 0; return; }
   const walker = { ...before, riding: false }; movePlayer(walker, keys, yaw, dt, game.boxes);
   if (Math.hypot(walker.vx, walker.vz) < 2) { p.blocked = 0; return; }               // a wall: nobody gets through here

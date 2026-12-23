@@ -1,22 +1,22 @@
 // Phone controls, the glass: a floating stick under the left thumb, swipe to look, buttons under the right.
 // Everything ends up in input.touch or in the same key handlers the keyboard uses (input.press).
-import { runLocks, stickKeys } from './touch.js';
+import { runLocks, stickPush } from './touch.js';
 
 const STICK_ZONE = { width: 0.42, top: 0.35 };       // the lower left of the screen belongs to the stick
 const TAP = { moved: 10, ms: 300 };
 
 // [action, what the button shows]. Where each sits is in touch.css.
 const NAMES = {
-  fire: 'Fire', fire2: 'Fire', aim: 'Aim', fan: 'Fan the hammer', jump: 'Jump', sneak: 'Sneak', reload: 'Reload', use: 'Use or ride', shop: 'Shop', duel: 'Duel', give: 'Give your gun away',
+  fire: 'Fire', fire2: 'Fire', aim: 'Aim', fan: 'Fan the hammer', jump: 'Jump', crouch: 'Crouch', reload: 'Reload', use: 'Use or ride', shop: 'Shop', duel: 'Duel', give: 'Give your gun away',
   fly: 'Fly', mark: 'Mark a spot', shout: 'Shout', smoke: 'Smoke', lasso: 'Lasso', whiskey: 'Drink whiskey', scores: 'Scoreboard', help: 'Guide', settings: 'Settings',
 };
 const BUTTONS = [
-  ['fire', '🔥'], ['fire2', '🔥'], ['aim', '🎯'], ['fan', '💥'], ['jump', '⤒'], ['sneak', '🤫'], ['reload', '↻'], ['use', ''],
+  ['fire', '🔥'], ['fire2', '🔥'], ['aim', '🎯'], ['fan', '💥'], ['jump', '⤒'], ['crouch', '⤓'], ['reload', '↻'], ['use', ''],
   ['shop', '🛒'], ['duel', '⚔'], ['give', '🤝'], ['fly', '🕊'], ['mark', '📍'], ['shout', '📢'], ['smoke', '🚬'], ['lasso', '➰'], ['whiskey', '🥃'],
   ['scores', '☰'], ['help', '?'], ['settings', '⚙'],
 ];
 const HOLD = { fire: 'fire', fire2: 'fire', fan: 'alt', jump: 'jump', use: 'use' };
-const KEY = { shop: 'KeyB', duel: 'KeyG', give: 'KeyG', fly: 'KeyF', mark: 'KeyT', shout: 'KeyV', smoke: 'KeyZ', lasso: 'KeyX', help: 'KeyH', settings: 'KeyO' };
+const KEY = { shop: 'KeyB', duel: 'KeyG', give: 'KeyG', fly: 'KeyF', crouch: 'KeyF', mark: 'KeyT', shout: 'KeyV', smoke: 'KeyZ', lasso: 'KeyX', help: 'KeyH', settings: 'KeyO' };
 
 export function createTouchControls(root, { input, slots, onTap, friction }) {
   const make = (cls, parent = root) => { const e = document.createElement('div'); e.className = cls; parent.append(e); return e; };
@@ -33,12 +33,11 @@ export function createTouchControls(root, { input, slots, onTap, friction }) {
     else if (act === 'reload') input.touch.reload();
     else if (act === 'whiskey') input.touch.drink();
     else if (act === 'aim') buttons.aim.classList.toggle('on', input.touch.toggleAim());
-    else if (act === 'sneak') buttons.sneak.classList.toggle('on', input.touch.toggleSneak());
     else if (act === 'scores') { scoresShown = !scoresShown; if (scoresShown) input.press('Tab'); else input.unpress('Tab'); }
   }
   function steer(f, e) {
     const dx = e.clientX - f.x0, dy = e.clientY - f.y0, radius = stick.offsetWidth / 2;
-    input.touch.move(stickKeys(dx, dy, radius));
+    input.touch.move(stickPush(dx, dy, radius));
     const out = Math.min(1, radius / (Math.hypot(dx, dy) || 1));
     knob.style.transform = `translate(${dx * out}px, ${dy * out}px)`;
     f.lock = runLocks(dx, dy, radius); stick.classList.toggle('lock', f.lock);
@@ -94,7 +93,7 @@ export function createTouchControls(root, { input, slots, onTap, friction }) {
     update(v) {
       if (last.alive && !v.alive) release();
       const show = (act, on) => { if (buttons[act].hidden === !!on) buttons[act].hidden = !on; };
-      for (const act of ['fire', 'fire2', 'aim', 'jump', 'sneak', 'reload', 'shout', 'smoke']) show(act, v.alive);
+      for (const act of ['fire', 'fire2', 'aim', 'jump', 'crouch', 'reload', 'shout', 'smoke']) show(act, v.alive);
       show('mark', v.alive || v.mark); show('give', v.alive && !v.lobby && v.longGun);
       show('fan', v.alive && v.current === 'revolver');
       show('use', v.alive && v.use);
@@ -104,7 +103,7 @@ export function createTouchControls(root, { input, slots, onTap, friction }) {
       show('whiskey', v.alive && (v.whiskey || v.bottle));
       show('lasso', v.alive && v.lasso);
       show('duel', v.alive && v.lobby); show('shop', v.alive && v.shop); show('fly', v.canFly);
-      buttons.aim.classList.toggle('on', !!v.aiming);
+      buttons.aim.classList.toggle('on', !!v.aiming); buttons.crouch.classList.toggle('on', input.crouched());
       if (!v.scores) scoresShown = false;
       last = v;
     },

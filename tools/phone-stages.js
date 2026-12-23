@@ -43,6 +43,7 @@ export function stages(ctx) {
       await admin('stop', {});
       P = await ctx.newPhone('phone'); cdp = await P.context().newCDPSession(P);
       check(await P.evaluate(() => document.body.classList.contains('touch')), 'a phone gets the touch controls');
+      check(await P.evaluate(async () => { const v = document.createElement('video'); v.muted = true; v.src = '/awake.webm'; await v.play(); v.pause(); return v.videoWidth; }) === 160, 'the video that keeps a phone awake over plain HTTP plays');
       await P.fill('#name', 'Fone'); await P.tap('#join-btn');
       await until(async () => (await st(P)).connected, 5000, 'the phone joins');
       check((await admin('state')).players.find(p => p.name === 'Fone')?.touch === true, 'the server knows it is a phone');

@@ -57,6 +57,20 @@ export function stages(ctx) {
       check((await st(A)).team === before.team, 'the same team after the hang');
       check(game.players.size === 2, 'no ghost left behind after the hang: ' + game.players.size + ' players');
     }],
+    ['old-page', async () => {
+      // A page from before an update: it joins, sees that the server has newer files, loads itself again once, and says why.
+      const context = await A.context().browser().newContext(), page = await context.newPage(); let served = 0;
+      await page.route(url => url.pathname === '/', async route => { const r = await route.fetch(), html = await r.text(); served++; const { etag, ...headers } = r.headers(); await route.fulfill({ status: r.status(), headers: served === 1 ? headers : { ...headers, etag }, body: served === 1 ? html.replace(/(name="version" content=")[^"]+/, '$1aaaaaaaaaaaa') : html }); });
+      await page.goto(`${ctx.url}/?debug=1&quality=low`); await page.fill('#name', 'Olga'); await page.click('#join-btn');
+      await until(async () => served === 2 && /updated/.test(await page.textContent('#join-error').catch(() => '')), 8000, 'the old page to load itself again and say why');
+      await page.click('#join-btn'); await until(async () => (await st(page)).connected, 5000, 'joined with the new page');
+      check(served === 2, `loaded ${served} times`);
+      // The measured ping is on everybody's scoreboard.
+      await A.evaluate(() => window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Tab', key: 'Tab', bubbles: true, cancelable: true })));
+      await until(async () => A.evaluate(() => [...document.querySelectorAll('#scoreboard tr:not(:first-child)')].some(tr => /^\d+$/.test(tr.children[3].textContent))), 6000, 'a ping on the scoreboard');
+      await A.evaluate(() => window.dispatchEvent(new KeyboardEvent('keyup', { code: 'Tab', key: 'Tab', bubbles: true })));
+      await context.close(); await until(() => ctx.game.players.size === 2, 5000, 'Olga gone');
+    }],
     ['host-move', async () => {
       const a = await st(A), b = await st(B), button = () => A.evaluate(() => document.getElementById('team-switch').textContent);
       const name = t => t === 'outlaws' ? 'Outlaws' : 'Lawmen';

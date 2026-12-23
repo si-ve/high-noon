@@ -34,7 +34,7 @@ export function addPlayer(game, name, token, look, { touch = false } = {}) {
     if (waiting) {                          // back within the grace: the same cowboy, where he stood
       Object.assign(waiting, { away: null, idle: 0, lastSeq: 0, touch }); waiting.inputQueue.length = 0;
       game.emptyFor = null; game.rosterDirty = true;
-      return { ok: true, player: waiting };
+      return { ok: true, player: waiting, back: true };
     }
     if (isFull(game.players.size) && !game.removeBot()) return { ok: false, reason: 'server-full' };   // people before bots
     const taken = [...game.players.values()].map(p => p.name);
@@ -56,7 +56,7 @@ export function addPlayer(game, name, token, look, { touch = false } = {}) {
     // Joining in the lobby or during freeze time means you can play (and buy) right away; later joiners wait for the next freeze.
     if (game.phase === 'lobby' || game.phase === 'freeze') game.spawn(p);
     game.rosterDirty = true;
-    return { ok: true, player: p };
+    return { ok: true, player: p, ...(before && { back: true }) };
 }
 
 export function addBot(game, team) {

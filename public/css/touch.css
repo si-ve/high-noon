@@ -126,6 +126,7 @@ body.touch #hud #endscreen button { position: sticky; bottom: -8px; display: blo
 body.touch #hud #guide { max-height: 94vh; overflow-y: auto; font-size: 12px; padding: 8px 12px; }
 body.touch #hud #guide .features, body.touch #hud #guide .keys { grid-template-columns: max-content 1fr; font-size: 12px; }
 body.touch #hud #netwarn { font-size: 16px; }
+body.touch #hud #netwarn.slow { font-size: 12px; }
 
 /* ---- short screens: Safari on an iPhone keeps its bars on screen and leaves about 280 points of height ---- */
 @media (max-height: 310px), (max-width: 700px) and (max-height: 340px) {

@@ -111,3 +111,9 @@ export function swayOf(me) {
   const shake = me?.smoke > 0 ? 1 : HABIT_SHAKE[habitLevel(me?.habit ?? 0)];
   return Math.min(1, Math.max((me?.tipsy ?? 0) / 2, (shake - 1) / 0.7 * 0.6));
 }
+// What the bar in the middle of the screen says about the connection, or null when all is well.
+export const SLOW_PING_MS = 250, LOST_AFTER_MS = 4000;
+export function connectionNote({ silentMs, ping }) {
+  if (silentMs >= LOST_AFTER_MS) return { slow: false, text: 'Connection lost – trying to get back…' };
+  return ping >= SLOW_PING_MS ? { slow: true, text: `Slow connection: ${ping} ms` } : null;
+}

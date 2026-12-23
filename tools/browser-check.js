@@ -75,7 +75,7 @@ try {
     check(a.team !== b.team, `teams should differ: ${a.team} vs ${b.team}`);
     const s = await admin('state'); check(s.players.length === 2, 'admin should list 2 players');
     await A.keyboard.press('KeyM');
-    await sleep(400);
+    await until(async () => /unbalanced/i.test((await st(A)).hud.center), 2000, 'the answer to the team switch');
     const a2 = await st(A); check(a2.team === a.team, 'unbalanced switch must be rejected');
     check(/unbalanced/i.test(a2.hud.center), 'center should say unbalanced, got: ' + a2.hud.center);
     await A.click('#team-switch');                       // the button must not keep the focus: Space is jump

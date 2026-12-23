@@ -13,6 +13,10 @@ export function stalled({ now, lastMessageAt, graceUntil, hidden, lastCheckAt })
   return !hidden && now >= graceUntil && now - lastMessageAt > STALL_MS;
 }
 
+// The server was updated while this page stayed open: old code against a new server. `reloadedFor` is the version the page was last
+// reloaded for; if that did not help, once is enough.
+export const outdated = (mine, theirs, reloadedFor) => !!mine && !!theirs && mine !== theirs && theirs !== reloadedFor;
+
 // A phone on Wi-Fi comes back within a second or two, so the pauses stay short; a LAN needs no slow backoff.
 export const PAUSE_FIRST_MS = 300, PAUSE_MAX_MS = 1500;
 // How long one try may wait for the server's welcome (the first join still waits longer, see net.js).

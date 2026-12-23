@@ -19,7 +19,7 @@ export function connect(name, look, { touch = false, signal, timeoutMs = JOIN_WA
     let welcomed = false, closed = false;
     const fireClose = code => { if (closed) return; closed = true; for (const fn of handlers.get('close') ?? []) fn({ t: 'close', code }); };
     const conn = {
-      id: null, team: null, name: null, roundsToWin: 8, lastMessageAt: performance.now(),
+      id: null, team: null, name: null, version: null, roundsToWin: 8, lastMessageAt: performance.now(),
       send: obj => { if (ws.readyState === 1) ws.send(JSON.stringify(obj)); },
       on: (type, fn) => { if (!handlers.has(type)) handlers.set(type, []); handlers.get(type).push(fn); },
       close: () => ws.close(),
@@ -37,7 +37,7 @@ export function connect(name, look, { touch = false, signal, timeoutMs = JOIN_WA
       conn.lastMessageAt = performance.now();
       let m; try { m = JSON.parse(ev.data); } catch { return; }
       if (!welcomed) {
-        if (m.t === 'welcome') { welcomed = true; clearTimeout(giveUpAfter); signal?.removeEventListener('abort', onAbort); Object.assign(conn, { id: m.id, team: m.team, name: m.name, roundsToWin: m.roundsToWin }); resolve(conn); }
+        if (m.t === 'welcome') { welcomed = true; clearTimeout(giveUpAfter); signal?.removeEventListener('abort', onAbort); Object.assign(conn, { id: m.id, team: m.team, name: m.name, version: m.version, roundsToWin: m.roundsToWin }); resolve(conn); }
         else if (m.t === 'reject') reject(Object.assign(new Error(m.reason === 'server-full' ? 'The server is full (16 players).' : m.reason === 'kicked' ? 'The host sent you away from this match.' : 'Could not join: ' + m.reason), { reason: m.reason }));
         return;
       }

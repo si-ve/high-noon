@@ -157,6 +157,7 @@ test('the smoker\'s sayings: all of them before any comes again, never twice in 
   const got = Array.from({ length: 40 }, () => bag.next());
   for (let i = 0; i < 40; i += 4) assert.deepEqual([...got.slice(i, i + 4)].sort(), names, 'each round has every one once: ' + got.slice(i, i + 4));
   for (let i = 1; i < 40; i++) assert.notEqual(got[i], got[i - 1], 'twice in a row at ' + i);
+  { const ahead = createBag(names), soon = ahead.peek(3); assert.equal(soon.length, 3); assert.deepEqual([ahead.next(), ahead.next(), ahead.next()], soon, 'peek tells what comes next, and takes nothing'); assert.equal(ahead.peek(9).length, 1, 'only what is left of this round'); ahead.next(); assert.equal(ahead.peek(2).length, 2, 'a new round is dealt ahead of time'); }
   const loading = createBag(names);
   assert.equal(loading.next(n => n === 'c'), 'c'); assert.equal(loading.next(() => false), null);
 });

@@ -1,6 +1,8 @@
 // Titles handed out at the end of a match. A title nobody earned is not handed out; on a tie the first keeps it.
+const MIN_SHOTS = 15;                             // fewer prove nothing about an aim
 const AWARDS = [
-  ['Sharpshooter', 'headshot', p => p.headshots],
+  ['Sharpshooter', '%', p => (p.shots >= MIN_SHOTS ? Math.round(p.shotsHit / p.shots * 100) : 0)],
+  ['Deadeye', 'headshot', p => p.headshots],
   ['Demolition expert', 'dynamite job', p => p.plants + p.defuses],
   ['Gunslinger', 'kill', p => p.kills],
   ['Boot Hill regular', 'death', p => p.deaths],

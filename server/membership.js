@@ -105,8 +105,8 @@ export function removePlayer(game, id) {
     if (!leaving) return;
     dropIfCarrier(game, leaving);
     if (leaving.token && game.phase !== 'lobby') {
-      const { name, team, money, kills, deaths, plants, defuses, headshots, kegKills, whiskey, lasso, used, weapons, current, alive, habitN, quitAt, wanted, streak, bountyBonus } = leaving;
-      game.departed.set(leaving.token, { name, team, money, kills, deaths, plants, defuses, headshots, kegKills, used, habitN, quitAt, wanted, streak, bountyBonus, ...(alive && { weapons, current, whiskey, lasso }) });
+      const { name, team, money, kills, deaths, plants, defuses, headshots, kegKills, shots, shotsHit, rounds, whiskey, lasso, used, weapons, current, alive, habitN, quitAt, wanted, streak, bountyBonus } = leaving;
+      game.departed.set(leaving.token, { name, team, money, kills, deaths, plants, defuses, headshots, kegKills, shots, shotsHit, rounds, used, habitN, quitAt, wanted, streak, bountyBonus, ...(alive && { weapons, current, whiskey, lasso }) });
     }
     game.players.delete(id);
     game.rosterDirty = true;

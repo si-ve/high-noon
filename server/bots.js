@@ -10,6 +10,7 @@ import { botDuelInput, inDuel } from './duel.js';
 import { solidBoxes, trainDue } from './train.js';
 import { smoked } from './hazards.js';
 import { holdFire } from './showdown.js';
+import { alarm, farNoise, hissing, listen } from './hearing.js';
 
 export const BOT_NAMES = ['Billy', 'Jesse', 'Calamity', 'Doc', 'Wyatt', 'Annie', 'Butch', 'Sundance', 'Belle', 'Hank', 'Clem', 'Rosie', 'Dusty', 'Slim', 'Tex', 'Mae'];
 const SIGHT = 50, HALF_VIEW = 1.4, TURN_RATE = 7;
@@ -22,6 +23,7 @@ const BUSY_RANGE = 14;                                                     // pl
 const turnTo = (from, to) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const HORSE_NEAR = 14, RIDE_WORTH = 16, MOUNT_AT = 1.5;                    // a horse this close is worth fetching for a trip this long
+const HEAD_RANGE = 22, CHEST = 1.15, HEAD = 1.62;                          // a hard bot tries for the head this near
 const seat = p => (p.riding ? HORSE_SEAT : 0);
 const lobPitch = d => 0.12 + d * 0.012;                                    // how much higher to throw to land at distance d
 
@@ -146,11 +148,11 @@ function aim(game, p, cmd, enemy, dt, busy) {
   const brain = p.brain, rng = game.brainRandom, d = flat(p, enemy);
   const skill = BOT_SKILLS[game.cfg.botSkill] ?? BOT_SKILLS.normal;
   if (brain.target !== enemy.id) { brain.target = enemy.id; brain.reactAt = game.time + (0.35 + rng() * 0.35) * skill.react; brain.errAt = 0; }
-  if (game.time >= brain.errAt) { const miss = 0.045 * (1 + d / 60) * skill.miss; brain.errYaw = (rng() - 0.5) * miss; brain.errPitch = (rng() - 0.5) * miss; brain.errAt = game.time + 0.35; }
+  if (game.time >= brain.errAt) { const miss = 0.045 * (1 + d / 60) * skill.miss; brain.errYaw = (rng() - 0.5) * miss; brain.errPitch = (rng() - 0.5) * miss; brain.errAt = game.time + 0.35; brain.high = !!skill.head && d <= HEAD_RANGE && rng() < skill.head; }
   const want = yawToward(p.x, p.z, enemy.x, enemy.z) + brain.errYaw;
   const turn = turnTo(p.yaw, want), max = TURN_RATE * dt;
   cmd.yaw = p.yaw + Math.max(-max, Math.min(max, turn));
-  cmd.pitch = Math.atan2(enemy.y + seat(enemy) + 1.15 - (p.y + seat(p) + EYE_HEIGHT), d) + brain.errPitch;
+  cmd.pitch = Math.atan2(enemy.y + seat(enemy) + (brain.high ? HEAD : CHEST) - (p.y + seat(p) + EYE_HEIGHT), d) + brain.errPitch;
   if (WEAPONS[p.current]?.scope && WEAPONS[p.current].settle) cmd.aim = true;            // useless from the hip
   const w = WEAPONS[p.current], ready = game.time >= brain.reactAt && Math.abs(turn) < 0.12 && game.time >= brain.shotAt;
   if (p.molotovUntil > 0) { if (ready && d >= BOTTLE_MIN && d <= BOTTLE_MAX) { cmd.pitch += lobPitch(d); cmd.fire = true; brain.shotAt = game.time + 1.2; } return; }     // away with the burning bottle
@@ -278,8 +280,10 @@ function think(game, p, dt) {
   if (p.alive) smokePot(game, p, cmd, brain.seen === null ? null : game.players.get(brain.seen));
   if (cmd.fire) return cmd;
   if (flames) { brain.path = null; cmd.yaw = yawToward(flames.x, flames.z, p.x, p.z); cmd.pitch = 0; cmd.keys.f = true; return cmd; }     // out of the fire first
+  const stick = hissing(game, p);
+  if (stick) { brain.path = null; cmd.yaw = yawToward(stick.x, stick.z, p.x, p.z); cmd.pitch = 0; cmd.keys.f = true; return cmd; }        // away from the dynamite
   chooseWeapon(p, cmd);
-  if (game.time >= brain.lookAt) { brain.seen = spot(game, p)?.id ?? null; brain.lookAt = game.time + 0.15; }
+  if (game.time >= brain.lookAt) { brain.seen = spot(game, p)?.id ?? null; brain.lookAt = game.time + 0.15; listen(game, p); }
   const enemy = brain.seen === null ? null : game.players.get(brain.seen);
   const goal = objective(game, p, nav), bomb = game.bomb;
   const busy = bomb.carrier === p.id || (bomb.state === 'planted' && p.team === 'lawmen');    // on a mission
@@ -288,7 +292,11 @@ function think(game, p, dt) {
     const d = flat(p, enemy), fight = d <= (busy ? BUSY_RANGE : FIGHT_RANGE[p.current] ?? 0);
     if (fight) { aim(game, p, cmd, enemy, dt, busy); return cmd; }
     brain.target = null;
-  } else brain.target = null;
+  } else {
+    brain.target = null;
+    const there = busy ? null : alarm(game, p);             // a noise close by: go and see
+    if (there) brain.memory = { ...there, until: game.time + 5 };
+  }
   // Not fighting: get on with it. Those without a mission go where they last saw an enemy.
   const chase = !busy && brain.memory && game.time < brain.memory.until && game.phase !== 'lobby';
   const to = chase ? [brain.memory.x, brain.memory.z] : game.phase === 'live' && !goal.hold ? flank(game, p, nav, goal.to) : goal.to;
@@ -305,6 +313,8 @@ function think(game, p, dt) {
     else walk(game, p, cmd, nav, [horse.x, horse.z]);
   }
   brain.pressed = cmd.use && !goal.hold;
+  const far = !cmd.keys.f && !enemy && !cmd.use && farNoise(game, p);
+  if (far) { const turn = turnTo(p.yaw, yawToward(p.x, p.z, far.x, far.z)), most = TURN_RATE * dt; cmd.yaw = p.yaw + Math.max(-most, Math.min(most, turn)); }       // standing still: look that way
   if (cmd.keys.f && fireAt(game, p.x - Math.sin(cmd.yaw), p.z - Math.cos(cmd.yaw))) cmd.keys.f = false;      // and wait rather than walk in
   setTrap(game, p, cmd);                                   // only reached while not fighting
   const gun = p.weapons[p.current];

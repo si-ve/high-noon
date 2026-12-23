@@ -7,6 +7,8 @@ import { calmReady, price, restHabit, shake, steady, takeCalmShot } from '../ser
 import { CAP, ember, ignite, setAlight } from '../server/blaze.js';
 import { HABIT_NAMES, habitLevel } from '../shared/constants.js';
 import { smokerOf } from '../server/bots.js';
+import { cloudsView } from '../server/hazards.js';
+import { fireRadius } from '../shared/fire.js';
 import { habitNote, smokeLabel, swayOf } from '../public/js/logic.js';
 
 // A wooden deck east of the middle (planks burn), a pond to the west, a keg on the deck.
@@ -376,4 +378,11 @@ test('fire does not hurt in a showdown countdown either: not the man alight, not
   advance(game, 1.5);
   assert.ok(game.showdown.active && game.time < game.showdown.until, 'still counting down');
   assert.deepEqual([a.hp, b.hp], hp);
+});
+test('a growing fire is told once: nothing about it changes in the snapshot while it grows', () => {
+  const { game, a } = onDeck();
+  const patch = ignite(game, [10, 0, 0], a); assert.ok(patch?.wood, 'on wood');
+  const told = () => JSON.stringify(cloudsView(game).find(c => c.id === patch.id)), first = told(), small = patch.r;
+  advance(game, 0.9); assert.ok(patch.r > small, 'it grows on the server'); assert.equal(told(), first);
+  assert.ok(Math.abs(fireRadius(JSON.parse(first), game.time) - patch.r) < 0.05, 'and the browser arrives at the same size');
 });

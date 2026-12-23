@@ -160,7 +160,7 @@ function onSnap(snap) {
   S.snap = snap; S.phase = snap.phase; S.lastAlive = snap.me.alive; S.team = snap.me.team; S.lastSnapAt = performance.now();
   interp.push(snap.time * 1000, snap.players, performance.now());
   useMap(snap.map);
-  renderer.syncDynamites(snap.dyn); renderer.syncClouds(snap.clouds); renderer.syncTraps(snap.traps); renderer.syncDrops(snap.drops); renderer.setTrain(snap.train); renderer.setSignal(snap.signal);
+  renderer.syncDynamites(snap.dyn); renderer.syncClouds(snap.clouds, snap.time); renderer.syncTraps(snap.traps); renderer.syncDrops(snap.drops); renderer.setTrain(snap.train); renderer.setSignal(snap.signal);
   renderer.setKegs(snap.kegs); renderer.setWind(snap.wind); walls = standingBoxes(level.boxes, snap.kegs);
   $('game').classList.toggle('showdown', !!snap.showdown);
   const corr = predictor.reconcile(snap.me, snap.ack, { boxes: walls, canMove: canMove() });

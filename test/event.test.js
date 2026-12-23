@@ -5,20 +5,54 @@ import { startServer } from '../server/index.js';
 import { createHttpHandler } from '../server/http.js';
 import { computeAwards } from '../server/awards.js';
 import { createLeaderboard } from '../server/leaderboard.js';
-import { liveGame, advance } from './helpers.js';
+import { awardText } from '../public/js/logic.js';
+import { liveGame, advance, place } from './helpers.js';
 import { createDecoder } from '../shared/wire.js';
 
-const stats = (name, o = {}) => ({ id: name, name, team: 'outlaws', kills: 0, deaths: 0, headshots: 0, plants: 0, defuses: 0, kegKills: 0, ...o });
+const stats = (name, o = {}) => ({ id: name, name, team: 'outlaws', kills: 0, deaths: 0, headshots: 0, shots: 0, shotsHit: 0, plants: 0, defuses: 0, kegKills: 0, ...o });
 const tmpFile = () => path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'highnoon-')), 'data', 'leaderboard.json');
 
 test('awards go to the best in each discipline, and only if someone did it', () => {
   const awards = computeAwards([stats('Ann', { kills: 5, headshots: 1, plants: 1 }), stats('Ben', { kills: 5, headshots: 3, defuses: 2, deaths: 4 })]);
   const by = Object.fromEntries(awards.map(a => [a.title, a]));
-  assert.equal(by.Sharpshooter.name, 'Ben'); assert.equal(by.Sharpshooter.value, 3);
+  assert.equal(by.Deadeye.name, 'Ben'); assert.equal(by.Deadeye.value, 3);
   assert.equal(by.Gunslinger.name, 'Ann', 'on a tie the first one keeps it');
   assert.equal(by['Demolition expert'].name, 'Ben');
   assert.equal(by['Boot Hill regular'].name, 'Ben');
   assert.equal(by['Powder monkey'], undefined, 'nobody used a keg');
+});
+test('the Sharpshooter is who hits with the largest share of his shots, not who fires most; a handful of shots is no proof', () => {
+  const lucky = stats('Lucky', { shots: 3, shotsHit: 3 }), sprayer = stats('Sprayer', { shots: 200, shotsHit: 40, headshots: 9 }), careful = stats('Careful', { shots: 20, shotsHit: 13 });
+  const best = computeAwards([lucky, sprayer, careful]).find(a => a.title === 'Sharpshooter');
+  assert.deepEqual([best.name, best.value, best.unit], ['Careful', 65, '%']);
+  assert.equal(awardText(best), 'Sharpshooter: Careful — 65% of shots hit');
+  assert.equal(computeAwards([lucky]).some(a => a.title === 'Sharpshooter'), false);
+});
+test('a shot counts once, however many pellets fly, and as a hit only on an enemy', () => {
+  const { game, a, b, c } = liveGame(); const shoot = () => { a.nextFireAt = 0; game.tryFire(a); };
+  a.weapons.shotgun = { mag: 2, reserve: 0 }; a.current = 'shotgun'; b.hp = 5000; place(b, 0, -4);
+  shoot(); assert.deepEqual([a.shots, a.shotsHit], [1, 1], 'all the pellets are one shot');
+  place(b, 20, -4); shoot(); assert.deepEqual([a.shots, a.shotsHit], [2, 1], 'a miss');
+  a.current = 'revolver'; c.hp = 5000; place(c, 0, -4); shoot(); assert.deepEqual([a.shots, a.shotsHit], [3, 1], 'a comrade is no hit');
+  a.current = 'knife'; shoot(); assert.equal(a.shots, 3, 'a blade is not a shot');
+  a.current = 'revolver'; game.stopMatch(); shoot(); assert.equal(a.shots, 3, 'the warm-up does not count');
+  game.startMatch(); assert.deepEqual([a.shots, a.shotsHit], [0, 0], 'a new match, a clean sheet');
+});
+test('a win in the hall of fame counts by the rounds somebody was there for', () => {
+  const board = createLeaderboard();
+  board.record([stats('All', { rounds: 10 }), stats('Late', { rounds: 1 }), stats('Lost', { rounds: 10, team: 'lawmen' })], 'outlaws', 10);
+  assert.deepEqual(board.top().map(e => [e.name, e.wins]), [['All', 1], ['Late', 0.1], ['Lost', 0]]);
+  for (let i = 0; i < 2; i++) board.record([stats('Late', { rounds: 1 })], 'outlaws', 3);
+  assert.equal(board.top().find(e => e.name === 'Late').wins, 0.8, 'shown to one decimal: 0.1 + 0.33 + 0.33');
+});
+test('the game counts the rounds everybody played, also for who has left', () => {
+  const { game, a, d } = liveGame(); let report = null;
+  game.onMatchEnd = (players, winner, rounds) => { report = { rounds, by: Object.fromEntries(players.map(p => [p.name, p.rounds])) }; };
+  const win = () => { for (const p of game.players.values()) if (p.team === 'lawmen') game.applyDamage(a, p, 999, false, 'revolver'); advance(game, 0.05); };
+  win(); d.token = 'token-of-d'; game.removePlayer(d.id); game.players.delete(d.id);
+  for (let i = 0; i < 60 && game.phase !== 'live'; i++) advance(game, 0.05);
+  game.addPlayer('Late'); win(); advance(game, 0.2);
+  assert.equal(report.rounds, 2); assert.equal(report.by.A, 2); assert.equal(report.by.D, 1, 'left after one');
 });
 test('headshots and keg kills count against enemies, inside a match', () => {
   const { game, a, b, c, d } = liveGame();
@@ -38,7 +72,7 @@ test('a finished match carries awards and reports everyone who played, also thos
     game.applyDamage(a, b, 999, true, 'revolver');
     for (let i = 0; i < 40; i++) { advance(game, 0.05); seen.push(...game.drainEvents().filter(e => e.type === 'matchWon')); if (game.phase === 'live' && b.alive) break; }
   }
-  assert.equal(seen.length, 1); assert.ok(seen[0].awards.some(x => x.title === 'Sharpshooter' && x.name === 'A'));
+  assert.equal(seen.length, 1); assert.ok(seen[0].awards.some(x => x.title === 'Deadeye' && x.name === 'A'));
   assert.deepEqual(reports, [{ names: ['A', 'B', 'C', 'D'], winner: 'outlaws' }]);
 });
 test('the leaderboard adds up matches, survives a restart and can be reset', () => {

@@ -13,6 +13,7 @@ import { BUTT, died, drinkPressed, hit as cigaretteHit, press as smoke, takeShor
 import { calmReady, resetHabit, restHabit, shake, smoking, steady, takeCalmShot, tickHabit } from './habit.js';
 import { ember, resetBlaze, tickBlaze } from './blaze.js';
 import { computeAwards, roundMvp } from './awards.js';
+import { BLAST, GUNSHOT, noise } from './hearing.js';
 import { newBrain, thinkBot } from './bots.js';
 import { finishDrink, startDrink } from './whiskey.js';
 import { randomSpot } from './warmup.js';
@@ -166,7 +167,7 @@ export class Game {
       if (e.type === 'matchStart' || (e.type === 'phase' && e.phase === 'lobby')) { this.departed.clear(); this.kicked.clear(); this.paused = false; this.emptyFor = null; }
       if (e.type === 'matchStart') {
         resetDuel(this);
-        for (const p of this.players.values()) { if (p.brain) p.brain.boughtRound = null; p.money = START_MONEY; p.kills = 0; p.deaths = 0; p.plants = 0; p.defuses = 0; p.headshots = 0; p.kegKills = 0; p.markedRound = null; p.keepLoadout = false; p.used.clear(); resetLoadout(p); resetWanted(p); resetHabit(p); }
+        for (const p of this.players.values()) { if (p.brain) p.brain.boughtRound = null; p.money = START_MONEY; p.kills = 0; p.deaths = 0; p.plants = 0; p.defuses = 0; p.headshots = 0; p.kegKills = 0; p.shots = p.shotsHit = p.rounds = 0; p.markedRound = null; p.keepLoadout = false; p.used.clear(); resetLoadout(p); resetWanted(p); resetHabit(p); }
         this.rosterDirty = true;
       } else if (e.type === 'sidesSwapped') {
         resetDuel(this);
@@ -178,8 +179,9 @@ export class Game {
         resetCombos(this);                                  // nothing hisses on into the end screen
         const gone = [...this.departed].map(([token, p]) => ({ headshots: 0, token, ...p }));
         e.awards = computeAwards([...this.players.values()]);
-        try { this.onMatchEnd?.([...this.players.values()].filter(p => !p.bot).concat(gone), e.team); } catch (err) { console.error('match report failed', err); }
+        try { this.onMatchEnd?.([...this.players.values()].filter(p => !p.bot).concat(gone), e.team, this.rounds.round); } catch (err) { console.error('match report failed', err); }
       } else if (e.type === 'roundWon') {
+        for (const p of this.players.values()) if (p.away === null) p.rounds++;       // the hall of fame counts a win by the rounds played
         e.mvp = roundMvp([...this.players.values()], e.team, e.reason);
         rewardShowdown(this, e.team);
         payBounties(this);
@@ -321,7 +323,7 @@ export class Game {
     p.nextFireAt = this.time + GATLING.interval;
     const origin = this.eye(p);
     const r = fireHitscan({ origin, yaw: p.yaw, pitch: p.pitch, weapon: GATLING, shooter: p, players: duelTargets(this, p, rewound(this, p.viewTime)), boxes: [...solidBoxes(this), ...horseBoxes(this, p)], rng: this.rng });
-    this.events.push({ type: 'shot', id: p.id, weapon: GATLING.id, from: origin, ends: r.ends });
+    this.events.push({ type: 'shot', id: p.id, weapon: GATLING.id, from: origin, ends: r.ends }); noise(this, p, p, GUNSHOT);
     for (const h of r.hits) this.applyDamage(p, this.players.get(h.targetId), h.damage, h.headshot, GATLING.id);
     shootKegs(this, p, r.ends);
   }
@@ -357,6 +359,8 @@ export class Game {
     const k = deadCalm ? takeCalmShot(this, p) : 1;
     const r = w.kind === 'melee' ? fireMelee(args) : fireHitscan(args);
     this.events.push({ type: 'shot', id: p.id, weapon: w.id, from: args.origin, ends: r.ends, ...(deadCalm && { calm: true }) });
+    if (w.kind === 'hitscan' && !w.silent) noise(this, p, p, GUNSHOT);
+    if (w.kind === 'hitscan' && this.phase === 'live') { p.shots++; if (r.hits.some(h => this.players.get(h.targetId)?.team !== p.team)) p.shotsHit++; }      // for the Sharpshooter
     for (const h of r.hits) this.applyDamage(p, this.players.get(h.targetId), Math.round(h.damage * k), h.headshot, w.id);
     if (w.kind === 'hitscan') shootKegs(this, p, r.ends);
     if (w.autoReload && p.weapons[w.id]?.mag === 0 && startReload(p, this.time)) this.events.push({ type: 'reload', id: p.id });
@@ -398,7 +402,7 @@ export class Game {
   }
   explode(d) {
     const pos = [d.x, d.y, d.z];
-    this.events.push({ type: 'explode', pos });
+    this.events.push({ type: 'explode', pos }); noise(this, d, d, BLAST);
     const owner = this.players.get(d.owner) ?? { id: d.owner, team: d.team, kills: 0, money: 0 };
     const blast = { ...WEAPONS.dynamite, radius: d.radius ?? WEAPONS.dynamite.radius };
     for (const hit of explosionDamage(pos, blast, [...this.players.values()], d.team)) {

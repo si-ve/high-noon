@@ -7,13 +7,14 @@
 // spreads from it. At most 24 burn at once. Nothing catches in buy time.
 import { PHASE_RULES } from '../shared/constants.js';
 import { holdFire } from './showdown.js';
+import { fireRadius } from '../shared/fire.js';
 import { burns } from '../shared/materials.js';
 import { inWater } from '../shared/physics.js';
 import { rayWorld } from '../shared/raycast.js';
 import { floorUnder } from '../shared/throwing.js';
 import { kegBoxes } from './kegs.js';
 
-export const SMALL = 1.5, GROW_TO = 3, GROW_TIME = 3, WOOD_TIME = 12, CAP = 24, CELL = 1.5;
+export const SMALL = 1.5, GROW_TO = 3, WOOD_TIME = 12, CAP = 24, CELL = 1.5;
 export const SPREAD_EVERY = 1, SPREAD_ODDS = 0.2, SPREAD_MIN = 2, SPREAD_MAX = 3, CLIMB = 1.5;
 export const BURN_TIME = 4, BURN_EVERY = 0.5, BURN_DAMAGE = 5, DRIP_EVERY = 1, KEG_FUSE = 3;
 const WIND_TURN_ODDS = 0.5;
@@ -104,7 +105,7 @@ export function tickBlaze(game) {
   }
   const kegs = kegBoxes(game.map);
   for (const c of fires(game)) {
-    if (c.wood && c.r < c.grow) c.r = Math.min(c.grow, c.r0 + (c.grow - c.r0) * (now - c.born) / GROW_TIME);
+    if (c.wood && c.r < c.grow) c.r = fireRadius({ r: c.r0, to: c.grow, born: c.born }, now);
     kegs.forEach((k, i) => { if (flatTo(k, c.x, c.z) <= c.r + 0.5 && Math.abs(k.min[1] - c.y) < 2 && fireOk(game)) fuseKeg(game, i, game.players.get(c.owner) ?? null); });
   }
   for (const c of fires(game)) {

@@ -54,7 +54,7 @@ export const streakText = n => STREAKS[Math.min(n, STREAKS.length - 1)];
 const HOURS = ['morning', 'noon', 'sunset', 'dusk'];
 export const timeOfDay = round => (round > 0 ? HOURS[(round - 1) % HOURS.length] : 'noon');
 
-export const awardText = a => `${a.title}: ${a.name} — ${a.value} ${a.unit}${a.value === 1 ? '' : 's'}`;
+export const awardText = a => `${a.title}: ${a.name} — ${a.unit === '%' ? `${a.value}% of shots hit` : `${a.value} ${a.unit}${a.value === 1 ? '' : 's'}`}`;
 const ROUND_TEXT = {
   elimination: t => `${TEAM_NAMES[t]} win the round!`, timeout: t => `${TEAM_NAMES[t]} win the round! (time ran out)`,
   explosion: () => 'KABOOM! Outlaws win the round', defused: () => 'Dynamite defused – Lawmen win the round',

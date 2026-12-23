@@ -120,3 +120,8 @@ test('sixteen burning cowboys and sixteen patches of fire all fit', () => {
   const fires = view.stats().flames;
   view.setBurning(Array.from({ length: 16 }, (_, i) => ({ id: i, x: i, y: 0, z: 9 }))); view.update(1); assert.ok(view.stats().flames >= fires + 160);
 });
+test('a fire on wood grows by the clock of the server, from what it was told once', () => {
+  const view = createHazardView(new THREE.Scene()), told = { id: 8, kind: 'fire', x: 0, y: 0, z: 0, r: 1.5, to: 3, born: 10 };
+  const size = now => { view.syncClouds([told], now); return view.stats().fires[0]; };
+  assert.deepEqual([size(10), size(11.5), size(13), size(20)], [1.5, 2.25, 3, 3]);
+});

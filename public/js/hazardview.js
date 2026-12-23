@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { createBillboards } from './billboards.js';
 import { TEAM_LOOK } from './cowboy.js';
 import { windDrift } from './logic.js';
+import { fireRadius } from '../../shared/fire.js';
 
 const DOTS = 90, FADE_IN = 0.6, FADE_OUT = 1;
 const LANDING = '#a3281c', AIRBURST = '#d9972b';      // the helper's ring: wanted-poster red, or brass gold when the throw goes off in the air
@@ -77,7 +78,7 @@ export function createHazardView(scene) {
   });
   const syncTraps = list => sync(traps, list, d => trapModel(d.team), (m, d) => m.position.set(d.x, d.y, d.z));
 
-  function syncClouds(list) {
+  function syncClouds(list, now = 0) {                     // `now` is the clock of the snapshot
     const seen = new Set();
     for (const c of list) {
       seen.add(c.id);
@@ -85,7 +86,8 @@ export function createHazardView(scene) {
         const scorch = c.kind === 'fire' ? new THREE.Mesh(new THREE.CircleGeometry(c.r, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#1c0d05', transparent: true, opacity: 0.45, depthWrite: false })) : null;
         if (scorch) { scorch.position.set(c.x, c.y + 0.02, c.z); scene.add(scorch); }
         clouds.set(c.id, { ...c, r0: c.r, parts: puffs(c), born: clock, gone: null, scorch });
-      } else Object.assign(clouds.get(c.id), { gone: null, r: c.r });      // a patch on wood grows from 1.5 m to 3 m
+      } else Object.assign(clouds.get(c.id), { gone: null });
+      clouds.get(c.id).r = fireRadius(c, now);              // a patch on wood grows from 1.5 m to 3 m
     }
     for (const [id, c] of clouds) if (!seen.has(id)) c.gone ??= clock;
   }
@@ -157,7 +159,7 @@ export function createHazardView(scene) {
     ringMaterial.color.set(preview.airburst ? AIRBURST : LANDING);
   }
   function clear() { burning = []; syncThrown([]); syncTraps([]); for (const [id, c] of clouds) remove(id, c); for (const cloud of [smoke, flames, glow]) { cloud.begin(); cloud.end(); } }
-  const stats = () => ({ thrown: thrown.size, traps: traps.size, smoke: smoke.count, flames: flames.count, glow: glow.count, burning: burning.length, dots: dots.count, ring: ring.visible ? ring.scale.x : 0 });
+  const stats = () => ({ fires: [...clouds.values()].filter(c => c.kind === 'fire').map(c => c.r), thrown: thrown.size, traps: traps.size, smoke: smoke.count, flames: flames.count, glow: glow.count, burning: burning.length, dots: dots.count, ring: ring.visible ? ring.scale.x : 0 });
   const setWind = angle => { wind = angle; };
   const setBurning = list => { burning = list; };      // [{ id, x, y, z }], every frame
   return { setDetail, setBurning, syncThrown, syncTraps, syncClouds, update, smokeAt, setPreview, setWind, clear, stats };

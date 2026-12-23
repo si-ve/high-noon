@@ -55,7 +55,7 @@ export const WADE_FACTOR = 0.55;        // wading through the creek: this much o
 export const HORSE_TRAMPLE = 40;        // damage for an enemy ridden down at a gallop
 export const RIDE_SPREAD = 0.012;       // a saddle is no shooting rest, and worse at a gallop
 export const CALM_SPREAD = 0.6;         // the steady hand of a Last Smoke (server/combos.js)
-export const BOT_SKILLS = Object.freeze({ easy: { react: 1.7, miss: 1.9 }, normal: { react: 1, miss: 1 }, hard: { react: 0.55, miss: 0.5 } });
+export const BOT_SKILLS = Object.freeze({ easy: { react: 1.7, miss: 1.9 }, normal: { react: 1, miss: 1 }, hard: { react: 0.55, miss: 0.5, head: 0.6 } });
 export const SILENT_USE_TICKS = 10;
 export const STARVED_TICKS = 3;                  // ticks without any input before the server lets a player fall or slide on its own
 

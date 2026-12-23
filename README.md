@@ -62,11 +62,12 @@ Hold the phone **sideways**. The layout follows what PUBG Mobile players know:
 
 | Where | Action |
 |---|---|
-| Left thumb | joystick: a light push sneaks, a full push runs, dragging far up and letting go keeps running until you touch it again |
+| Left thumb | joystick, in any direction and as fast as you push: a light push walks without a sound, a full push runs, dragging far up and letting go keeps running until you touch it again |
 | Swipe anywhere else | look around |
 | 🔥 (big, right; a second one on the left) | shoot; drag it to follow a target while shooting |
 | 🎯 | sights on / off |
-| ⤒ 🤫 ↻ | jump, sneak (on / off), reload |
+| ⤒ ⤓ ↻ | jump, crouch (on / off), reload |
+| 🤝 | give your long gun to the teammate you look at, or throw it down |
 | 💥 (revolver) | fan the hammer |
 | The button with a word (PLANT, DEFUSE, RIDE, TAKE, MAN, ...) | what E does; hold it to plant or defuse |
 | Bottom bar | tap a weapon to switch |
@@ -102,17 +103,18 @@ Browsers keep some things for secure pages (tilt, microphone, offline storage, W
 | Left click | fire / throw |
 | Space | jump |
 | Shift (hold) | sneak: slow, no footstep sound |
+| F | crouch (again or a jump: stand up): slow and silent, a smaller target, and you can hide behind low cover |
 | E | hold: plant / defuse the dynamite (stand still); tap: swap for a gun on the ground, man or leave a Gatling, get on or off a horse |
 | C (hold, or tap to keep) | aim down the sights (any gun); a tap keeps them up until the next tap, handy on a trackpad |
 | Right mouse | aim down the sights (hold); with the revolver: fan the hammer |
 | X | throw your lasso |
-| G | warm-up: challenge the player you look at to a duel |
+| G | give your long gun to the teammate you look at, or throw it down; warm-up: challenge the player you look at to a duel |
 | Mouse wheel | switch weapon |
 | R | reload |
 | 1–4 | weapon slots (1 long gun, 2 sidearm, 3 knife, 4 throwable or trap) |
 | Q | drink your whiskey |
-| B | the store (freeze time and warm-up): press the number of a shelf, then of the thing on it, or click it; 0 goes back or closes |
-| T or middle click | mark a spot for your team |
+| B | the store (freeze time and warm-up): press the number of a shelf, then of the thing on it, or click it; 0 goes back or closes. Choose something you just bought again to undo it: you get the full price back |
+| T or middle click | mark a spot for your team; when dead, once a round |
 | Z | smoke a cigarette; again: flick it (see Western features) |
 | V, then 1–4 | shout: Cover me! / Follow me! / Enemy here! / Yee-haw! |
 | F | fly around while dead |
@@ -121,13 +123,15 @@ Browsers keep some things for secure pages (tilt, microphone, offline storage, W
 | M | switch team: in the lobby, and in buy time if the other side is two people short or has a bot to swap with |
 | F8 | switch the HUD style (western / minimal) |
 | F9 | show or hide the frame rate (top right) |
-| O or Esc | settings: mouse sensitivity, effects and music volume, announcer, graphics (Auto, High, Medium or Low), a frame rate limit, glow and film colours (off unless you want it; costs speed), frame rate, HUD style, and your own keys (Esc also releases the mouse) |
+| O or Esc | settings: mouse sensitivity, effects and music volume, announcer, English subtitles for the German smoker, graphics (Auto, High, Medium or Low), a frame rate limit, glow and film colours (off unless you want it; costs speed), frame rate, HUD style, and your own keys (Esc also releases the mouse) |
 
 Dead players spectate their teammates until the next round; click to switch the watched player, or press F to fly. First-time players get short tips on screen, once per browser.
 
 **Warm-up:** while the lobby waits for the host, everyone can move, shoot and take any gun for free. Whoever is shot is back at once, somewhere random in town (teammates still cannot hurt each other). None of it counts.
 
 **Dropped out?** The page reconnects by itself. During a match your cowboy stays where he was for 15 seconds, marked "reconnecting…" on the scoreboard; come back in time and you play on. He can be shot meanwhile, and he drops the dynamite if he carries it. Later than that you still get your team, money and score back (and your smoking habit and your bounty), and ride again next round.
+
+**Loading:** the join button counts up while the files arrive; the browser keeps them, so the next visit is quick. When the host stops the server, the page says so and waits for it to come back.
 
 **Slow connection?** The scoreboard shows everybody's ping, and a note appears when yours stays above 250 ms.
 
@@ -142,7 +146,7 @@ Open `http://localhost:3000/admin` **on the host machine**. Other devices get an
 - scan the QR code of the join address with a phone,
 - add and remove bots and set how good they are (easy, normal, hard),
 - shuffle the teams or move a single player to the other team (lobby only),
-- let the evening run by itself: start when enough people are there (10 seconds' warning), fill each side with bots up to a number, and change the map after each match, in order or at random, from the maps you tick, each with its own rounds to win,
+- let the evening run by itself: start when enough people are there (10 seconds' warning), fill each side with bots up to a number, and change the map after each match, in order, at random or **by vote** (three maps on the result screen, one vote per person), from the maps you tick, each with its own rounds to win,
 - see all players with their ping and kick someone,
 - see the all-time list and reset it.
 
@@ -150,11 +154,11 @@ The settings are remembered in `data/settings.json` for the next start. **Somebo
 
 ## Big screen (host only)
 
-Open `http://localhost:3000/screen` on the host machine and put it on a projector. It circles over the town with names, score, timer and kill feed; in the lobby it shows the join address (also as a QR code) and the hall of fame, and after a match the awards. It never shows who carries the dynamite, but it does show where everyone is, so let it face the audience, not the players. It is silent.
+Open `http://localhost:3000/screen` on the host machine and put it on a projector. It circles over the town with names, score, timer and kill feed, and cuts to kills, to the planted dynamite and to duels; in the lobby it shows the join address (also as a QR code) and the hall of fame, and after a match the awards. It never shows who carries the dynamite, but it does show where everyone is, so let it face the audience, not the players. Click the page once to turn its sound on (browsers insist on that click).
 
 ## Bots
 
-**Add bot** on the admin page puts a computer player on the smaller team (their names end in "bot"). They walk, shoot what they see, buy guns they can afford (and sometimes a lasso or something to throw), cannot see through smoke, walk out of fire, fetch horses for long ways, go round by different routes, plant and defuse. A person joining a full game takes a bot's place, bots hold their fire in the warm-up, and they carry the dynamite only if no person can.
+**Add bot** on the admin page puts a computer player on the smaller team (their names end in "bot"). They walk, shoot what they see, buy guns they can afford (and sometimes a lasso or something to throw), cannot see through smoke, hear shots, steps and hissing dynamite and go and look, sometimes crouch to shoot, walk out of fire, fetch horses for long ways, go round by different routes, plant and defuse. A person joining a full game takes a bot's place, bots hold their fire in the warm-up, and they carry the dynamite only if no person can. The hard ones aim for the head at close range.
 
 ## Rules
 
@@ -188,9 +192,9 @@ Open `http://localhost:3000/screen` on the host machine and put it on a projecto
 - **Gatling guns (Dusty Gulch):** four, on the roofs of the blocks beside the middle lane (General Store, Sheriff, Stables, Blacksmith); crate steps in the side lanes lead up. **E** mans it: 40 rounds, then 4 s of cooling.
 - **Steam train (town only, Gulch V2):** a 44 m train (locomotive, coal car, three cars, a flatcar of crates and a red caboose) at 9 m/s, rock to rock along the rails through the Bank, the Crossing and the Depot. It runs on a timetable tied to the round: the first time **10 s** after the round goes live, then every **34 s**, alternately west to east and east to west (the first one of a round runs east on odd rounds and west on even ones). The signal lamps (the Crossing tower, the Bank hall, the water tanks of the Depot) turn red 7 s ahead, the whistle sounds 4 s ahead and the banner says which way it runs. It stops bullets, runs over whoever stands on the rails, and **shuts any point of the rails for 4.9 s**: long enough to plant behind it (3 s), not long enough to defuse (6 s). It sweeps: coming from the west it shuts the Bank first, then the Crossing, then the Depot. The numbers and why they were chosen: [docs/gulch-v2-review.md](docs/gulch-v2-review.md).
 - **Horses:** saddled and waiting near both camps. **E** mounts: much faster, a higher jump, and you sit higher. E again gets off and leaves the horse where it stands. A saddle is no shooting rest, a gallop into an enemy does 40 damage, and a horse stops bullets like a crate. A doorway too low for a rider puts you back on your feet; planting and defusing are done on foot. A new round puts the horses back.
-- **Cigarette (Burning Habit):** **Z** lights one: 0.8 s with the gun lowered, and your cowboy says "Erstma ene roochen", takes a deep drag and says one of 35 things only a smoker would (your team hears it, the enemy sees the smoke). It burns 10 s with a steadier hand, and after 3 s the next shot is a **Dead Calm** shot: dead on, and harder once you are hooked. **Z** again flicks the butt. A hit of 20 or more knocks it out of your mouth. Next to a horse, the horse gets it; in water it fizzles.
+- **Cigarette (Burning Habit):** **Z** lights one: 0.8 s with the gun lowered, and your cowboy says "Erstma ene roochen", takes a deep drag and says one of 55 things only a smoker would (ten others when he is nearly dead; English subtitles can be turned off in the settings) (your team hears it, the enemy sees the smoke). It burns 10 s with a steadier hand, and after 3 s the next shot is a **Dead Calm** shot: dead on, and harder once you are hooked. **Z** again flicks the butt. A hit of 20 or more knocks it out of your mouth. Next to a horse, the horse gets it; in water it fizzles.
   - **The habit:** the first two are free, then each costs **5, 10, then 15 health** (it can kill you; an enemy who hurt you in the last 5 s gets that kill) and steadies more. Without one your hands shake (Smoker, Hooked, Chain smoker), the hooked cough loudly, and a chain smoker may drop hot ash. 20 s without one is one step down; a new round is two. The 🚬 button shows the price.
-  - **Fire:** fire lights what burns. Wood catches and spreads by itself, mostly with the wind, at most 24 patches; burnt wood stays charred for the round. People catch fire for 4 s (5 every 0.5 s) and set the wood they run over alight. A keg near a flame hisses 3 s and blows. Fire hurts everyone, your team too; water and a **Smoke Pot** put it out, and nothing catches in buy time.
+  - **Fire:** fire lights what burns. Wood catches and spreads by itself, mostly with the wind (the arrow on the minimap), at most 24 patches; burnt wood stays charred for the round. People catch fire for 4 s (5 every 0.5 s) and set the wood they run over alight. A keg near a flame hisses 3 s and blows. Fire hurts everyone, your team too; water and a **Smoke Pot** put it out, and nothing catches in buy time.
   - **Whiskey and fire:** smoking, the whiskey key makes a **burning bottle**: throw it (fire) within 3 s or it bursts in your hand. Tipsy, lighting up breathes fire: 25 and alight to whoever is in front within 3 m, and one time in three you catch fire too. Lighting up also burns through a lasso and shortens the fuse of the dynamite in your hand.
   - **Bots smoke too:** every other bot is a heavy smoker (lights up whenever it is not fighting and fights with burning bottles), the others are careful (only the free ones, and a Smoke Pot onto fire nearby).
 - **Nugget Creek:** twice as long and twice as wide as the town, two forts with a Gatling each, a creek you can wade (slowly) or cross on three bridges, and the claim to fight for on the island.
@@ -198,7 +202,7 @@ Open `http://localhost:3000/screen` on the host machine and put it on a projecto
 
 ### Match end
 
-Awards go to the Sharpshooter (headshots), Demolition expert (plants and defuses), Gunslinger (kills), Boot Hill regular (deaths) and Powder monkey (keg kills). Wins, kills, deaths and headshots of all matches are kept by name in `data/leaderboard.json` on the host.
+After each round the **hand of the round** is named. Awards go to the Sharpshooter (share of shots that hit, from 15 shots on), Deadeye (headshots), Demolition expert (plants and defuses), Gunslinger (kills), Boot Hill regular (deaths) and Powder monkey (keg kills). A win counts by the share of the rounds you were there for. Wins, kills, deaths and headshots of all matches are kept by name in `data/leaderboard.json` on the host.
 
 ### Rounds and money
 
@@ -223,7 +227,7 @@ Awards go to the Sharpshooter (headshots), Demolition expert (plants and defuses
 | Bowie Knife | 3 | free | 55 | melee | $1500 |
 | Dynamite | 4 | $300 | up to 100 | thrown, explodes after 2.5 s, 6 m radius | $300 |
 | Smoke Pot | 4 | $300 | – | a cloud nobody sees through, 12 s | – |
-| Bear Trap | 4 | $350 | 20 | holds an enemy fast for 2.5 s | $300 |
+| Bear Trap | 4 | $350 | 20 | holds an enemy fast for 2.5 s; enemies see it only from 4 m (8 m sneaking) | $300 |
 | Fire Bottle | 4 | $500 | 10 per 0.5 s | burns friend and foe for 6 s | $300 |
 | Whiskey | – | $300 | heals 50 | drink with Q | – |
 | Lasso | – | $400 | – | one throw, drags an enemy to you | – |

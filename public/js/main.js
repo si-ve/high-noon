@@ -481,7 +481,7 @@ function frame(now) {
     });
     tips.update(dt, { lasso: me.lasso, phase: S.phase, alive: me.alive, team: me.team, current: me.current, hp: me.hp, whiskey: me.whiskey, carrier: !!bomb.mine, planted: bomb.state === 'planted', deadCam: S.snap.deadCam });
     for (const [id, p] of S.pings) if (performance.now() >= p.until) S.pings.delete(id);
-    if (S.snap.vote) endScreen.vote(S.snap.vote, S.myVote); else S.myVote = null;
+    if (!S.snap.vote) S.myVote = null; endScreen.vote(S.snap.vote, S.myVote);
     hud.setSpectating(endScreen.isOpen() ? '' : spectating);
     $('paused').hidden = !S.snap.paused;
     hud.showScoreboard(S.tabDown && !endScreen.isOpen(), S.roster.map(p => ({ ...p, ping: S.rtt[p.id] })), S.snap.score, S.team);

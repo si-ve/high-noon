@@ -428,6 +428,7 @@ export function stages(ctx) {
       await A.screenshot({ path: `${OUT}/vote-A.png` }); await screen.screenshot({ path: `${OUT}/vote-screen.png` });
       await until(async () => (await st(A)).phase === 'lobby', 20000, 'the lobby');
       await until(async () => (await st(A)).render.map === choice, 5000, `the elected map ${choice}`);
+      check((await st(A)).endScreenOpen, 'the result can still be read in the lobby'); await until(() => A.evaluate(() => document.querySelector('#endscreen .vote').hidden), 1500, 'the closed ballot to go away');
       check((await admin('host', { rotation: 'off' })).ok && (await admin('config', { map: 'gulch' })).ok, 'back to the Gulch');
       await A.evaluate(() => window.__shoot.key('Escape')); await B.evaluate(() => window.__shoot.key('Escape')); await screen.context().close();
     }],

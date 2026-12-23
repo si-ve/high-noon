@@ -52,6 +52,13 @@ test('a lasso misses what is too far, not aimed at, behind a wall or on your own
 });
 
 // ---- quick-draw duel ----
+test('smoke hides you from a lasso and from a duel challenge', () => {
+  const cloud = (g, z) => g.clouds.push({ id: 77, kind: 'smoke', x: 0, y: 0, z, r: 2, until: g.time + 60 });
+  const { game, a, b } = liveGame(); place(a, 0, 0); place(b, 0, -8); a.lasso = 1; cloud(game, -4); game.lasso(a.id); assert.equal(b.roped, null);
+  a.lasso = 1; game.clouds.length = 0; game.lasso(a.id); assert.equal(b.roped?.by, a.id, 'without the smoke it catches');
+  const g = newGame(), p = g.addPlayer('P').player, q = g.addPlayer('Q').player; place(p, 0, 0); place(q, 0, -8); cloud(g, -4);
+  g.challenge(p.id); assert.equal(g.challenges.size, 0); g.clouds.length = 0; p.challengeAt = 0; g.challenge(p.id); assert.equal(g.challenges.size, 1);
+});
 function challenge() {
   const g = new Game({ config: FAST, map: TEST_MAP, rng: () => 0.5 });
   const a = g.addPlayer('A').player, b = g.addPlayer('B').player, c = g.addPlayer('C').player;

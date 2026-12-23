@@ -6,7 +6,7 @@ export function createPlayer(id, name, team) {
     id, name, team, alive: false, hp: 0,
     x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, onGround: true, yaw: 0, pitch: 0,
     money: START_MONEY, weapons: {}, current: 'revolver', reloadUntil: 0, nextFireAt: 0,
-    kills: 0, deaths: 0, plants: 0, headshots: 0, kegKills: 0, whiskey: 0, drinkUntil: 0, tipsyUntil: 0, lasso: 0, roped: null, fireHeld: false, streak: 0, wanted: false, used: new Set(), defuses: 0, inputQueue: [], lastSeq: 0,
+    kills: 0, deaths: 0, plants: 0, headshots: 0, kegKills: 0, whiskey: 0, drinkUntil: 0, tipsyUntil: 0, lasso: 0, roped: null, fireHeld: false, streak: 0, wanted: false, used: new Set(), defuses: 0, away: null, inputQueue: [], lastSeq: 0,
     habitN: 0, quitAt: Infinity, nextCoughAt: 0, lightUntil: 0, smokeUntil: 0, litAt: 0, molotovUntil: 0, calmShotUsed: false, burnUntil: 0, burnBy: null,
     keys: { f: false, b: false, l: false, r: false, j: false }, using: false, sneaking: false, silentTicks: 0, idle: 0, lastYaw: 0, lastPitch: 0,
   };

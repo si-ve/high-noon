@@ -20,16 +20,19 @@ export const SIGHS = Array.from({ length: SAYINGS }, (_, i) => `smoke-ahh-${i + 
 export const DYING = Array.from({ length: DYING_SAYINGS }, (_, i) => `smoke-dying-${i + 1}`);
 
 // Hands out names in a shuffled order, all of them before any comes again, and never the same one twice in a row.
-// next(usable) skips names that cannot be played yet; null when none can.
+// next(usable) skips names that cannot be played yet; null when none can. peek(n): the next n of this round, to load them ahead.
 export function createBag(names, rng = Math.random) {
   let bag = [], last = null;
+  function deal() {
+    if (bag.length) return;
+    bag = names.filter(n => n !== last);
+    for (let i = bag.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [bag[i], bag[j]] = [bag[j], bag[i]]; }
+    if (last !== null) bag.push(last);
+  }
   return {
+    peek(n) { deal(); return bag.slice(0, n); },
     next(usable = () => true) {
-      if (!bag.length) {
-        bag = names.filter(n => n !== last);
-        for (let i = bag.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [bag[i], bag[j]] = [bag[j], bag[i]]; }
-        if (last !== null) bag.push(last);
-      }
+      deal();
       const i = bag.findIndex(usable); if (i < 0) return null;
       last = bag.splice(i, 1)[0];
       return last;
@@ -46,8 +49,9 @@ export function createAudio() {
   let muffle = null, comp = null, heartIn = 0, announcer = true, said = '';
   const clips = {};                                       // name -> AudioBuffer, once loaded
   const sayings = createBag(SIGHS), dying = createBag(DYING);
+  // Only the lines that come next: all 65 sayings would be a megabyte to fetch and some 40 MB of memory once decoded.
   function loadClips() {
-    for (const name of ['smoke-line', 'smoke-horse', ...SIGHS, ...DYING]) {
+    for (const name of ['smoke-line', 'smoke-horse', ...sayings.peek(3), ...dying.peek(2)]) {
       if (clips[name] !== undefined) continue;
       clips[name] = null;
       fetch(`sounds/${name}.mp3`).then(r => r.arrayBuffer()).then(b => ctx.decodeAudioData(b)).then(buf => { clips[name] = buf; }).catch(() => { clips[name] = undefined; });
@@ -224,7 +228,8 @@ export function createAudio() {
         if (spoken) {
           const exhale = drag({ delay: spoken + 0.05, v, out, deep: true });
           const said = horse ? null : (low ? dying : sayings).next(n => clips[n]);
-          if (said) clip(said, { delay: exhale + 0.1, gain: 1.1 * v, out, rate: pitch });
+          if (said) { clip(said, { delay: exhale + 0.1, gain: 1.1 * v, out, rate: pitch }); delete clips[said]; }
+          loadClips();
           return;
         }
       } catch { /* never let audio break the game */ }
@@ -237,6 +242,7 @@ export function createAudio() {
     // Another drag while it burns, quieter.
     drag: safe((distance = 0, place) => { drag({ v: 0.6 * attenuate(distance), out: from(place) }); }),
     setAnnouncer(on) { announcer = on; },
+    clipsHeld: () => Object.values(clips).filter(Boolean).length,
     get said() { return said; },
     hit: safe(headshot => {
       tone({ freq: 1200, dur: 0.05, gain: 0.25, wave: 'square', lp: 3000 });

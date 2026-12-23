@@ -3,6 +3,7 @@ const post = (path, body) => fetch('/api/admin/' + path, { method: 'POST', heade
 import { qrCanvas } from './qr.js';
 const REASONS = { 'server-full': 'The town is full.', 'no-bots': 'There are no bots to remove.', 'not-in-lobby': 'Only possible in the lobby (stop the match first).', 'no-players': 'No players have joined yet.', invalid: 'Value out of range.' };
 const msg = r => { $('msg').textContent = r.ok ? '' : (REASONS[r.reason] ?? 'Failed: ' + r.reason); };
+const hostSet = changes => post('host', changes).then(r => { msg(r); refresh(); });
 const FIELDS = ['roundsToWin', 'roundTime', 'freezeTime', 'bombTime'];
 const TEAM = { outlaws: 'Outlaws', lawmen: 'Lawmen' };
 let editing = false, paused = false;
@@ -21,6 +22,21 @@ function showCode(url) {
   const caption = document.createElement('figcaption'); caption.textContent = `Scan with a phone to join: ${url}`;
   $('join-qr').replaceChildren(...(url ? [qrCanvas(url), caption] : []));
 }
+// The maps in the order they are played: a tick puts one at the end of the list, taking it off removes it.
+let hosting = null;
+function showHosting(h) {
+  if (!h) return;
+  const before = JSON.stringify([hosting?.playlist, hosting?.rounds]); hosting = h;
+  for (const id of ['autoStart', 'botFill', 'rotation']) if (document.activeElement !== $(id)) $(id).value = h[id];
+  if (before === JSON.stringify([h.playlist, h.rounds])) return;
+  const maps = [...$('map').options].map(o => ({ id: o.value, name: o.textContent })), at = id => { const i = h.playlist.indexOf(id); return i < 0 ? 99 : i; };
+  $('playlist').replaceChildren(...maps.sort((a, b) => at(a.id) - at(b.id)).map(m => {
+    const label = document.createElement('label'), on = document.createElement('input'), rounds = document.createElement('input');
+    Object.assign(on, { type: 'checkbox', checked: h.playlist.includes(m.id), onchange: () => hostSet({ playlist: on.checked ? [...hosting.playlist, m.id] : hosting.playlist.filter(x => x !== m.id) }).then(() => { on.checked = hosting.playlist.includes(m.id); }) }); on.dataset.map = m.id;
+    Object.assign(rounds, { type: 'number', min: 1, max: 30, value: h.rounds[m.id] ?? '', title: 'Rounds to win on this map', onchange: () => { const { [m.id]: _, ...rest } = hosting.rounds; hostSet({ rounds: rounds.value === '' ? rest : { ...rest, [m.id]: Number(rounds.value) } }); } }); rounds.style.width = '56px'; rounds.dataset.rounds = m.id;
+    label.append(on, ` ${h.playlist.includes(m.id) ? `${at(m.id) + 1}. ` : ''}${m.name} `, rounds); return label;
+  }));
+}
 async function refresh() {
   try {
     const s = await (await fetch('/api/admin/state')).json();
@@ -31,11 +47,12 @@ async function refresh() {
     $('deadCam').checked = s.config.deadCam;
     if (document.activeElement !== $('botSkill')) $('botSkill').value = s.config.botSkill;
     if (document.activeElement !== $('map')) $('map').value = s.config.map;
+    showHosting(s.host);
     $('map').disabled = s.phase !== 'lobby';
     paused = s.paused; $('pause').textContent = paused ? 'Resume' : 'Pause';
     $('players').replaceChildren(...s.players.map(p => {
       const tr = document.createElement('tr');
-      for (const v of [(p.touch ? '📱 ' : '') + p.name, TEAM[p.team], p.kills, p.deaths, '$' + p.money, p.alive ? 'yes' : 'no']) { const td = document.createElement('td'); td.textContent = v; tr.append(td); }
+      for (const v of [(p.touch ? '📱 ' : '') + p.name + (p.away ? ' (reconnecting…)' : ''), TEAM[p.team], p.kills, p.deaths, '$' + p.money, p.alive ? 'yes' : 'no', p.ping === null ? '–' : `${p.ping} ms`]) { const td = document.createElement('td'); td.textContent = v; tr.append(td); }
       const other = p.team === 'outlaws' ? 'lawmen' : 'outlaws';
       const td = document.createElement('td');
       if (s.phase === 'lobby') td.append(button(`→ ${TEAM[other]}`, 'kick', () => post('team', { id: p.id, team: other }).then(r => { msg(r); refresh(); })), ' ');
@@ -51,6 +68,8 @@ async function refresh() {
 $('start').onclick = () => post('start').then(r => { msg(r); refresh(); });
 $('stop').onclick = () => post('stop').then(() => { msg({ ok: true }); refresh(); });
 $('pause').onclick = () => post('pause', { on: !paused }).then(r => { msg(r); refresh(); });
+for (const id of ['autoStart', 'botFill']) $(id).onchange = () => { hostSet({ [id]: Number($(id).value) }); $(id).blur(); };
+$('rotation').onchange = () => { hostSet({ rotation: $('rotation').value }); $('rotation').blur(); };
 $('map').onchange = () => { post('config', { map: $('map').value }).then(r => { msg(r); refresh(); }); $('map').blur(); };
 $('botSkill').onchange = () => post('config', { botSkill: $('botSkill').value }).then(r => { msg(r); refresh(); });
 $('deadCam').onchange = () => post('config', { deadCam: $('deadCam').checked }).then(r => { msg(r); refresh(); });

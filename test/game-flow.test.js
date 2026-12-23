@@ -62,11 +62,12 @@ test('17th player rejected; duplicate names uniquified; empty → Cowboy', () =>
   assert.deepEqual(g.addPlayer('X'), { ok: false, reason: 'server-full' });
   const h = newGame(); h.addPlayer('Doc'); assert.equal(h.addPlayer('Doc').player.name, 'Doc (2)'); assert.equal(h.addPlayer('').player.name, 'Cowboy');
 });
-test('switchTeam: lobby + balanced ok; unbalanced and in-match rejected', () => {
+test('switchTeam: lobby + balanced ok; unbalanced and mid-round rejected', () => {
   const g = newGame(); const a = g.addPlayer('A').player, b = g.addPlayer('B').player, c = g.addPlayer('C').player; // o,l,o
   assert.deepEqual(g.switchTeam(b.id, 'outlaws'), { ok: false, reason: 'unbalanced' });
   assert.equal(g.switchTeam(c.id, 'lawmen').ok, true); assert.equal(c.team, 'lawmen');
-  g.startMatch(); assert.deepEqual(g.switchTeam(a.id, 'lawmen'), { ok: false, reason: 'not-in-lobby' });
+  g.startMatch(); assert.deepEqual(g.switchTeam(a.id, 'lawmen'), { ok: false, reason: 'unbalanced' });
+  g.rounds.phase = 'live'; assert.deepEqual(g.switchTeam(a.id, 'lawmen'), { ok: false, reason: 'not-now' });
 });
 test('setRoundsToWin validates', () => {
   const g = newGame(); assert.equal(g.setRoundsToWin(5).ok, true); assert.equal(g.rounds.cfg.roundsToWin, 5);

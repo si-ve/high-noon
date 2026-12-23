@@ -54,3 +54,15 @@ test('the host decides whether the dead may fly around', () => {
   assert.equal(g.setConfig({ deadCam: false }).ok, true); assert.equal(g.snapshotFor(a.id).deadCam, false);
   assert.equal(g.setConfig({ deadCam: 'yes' }).ok, false);
 });
+test('coming back does not wipe the smoking habit or the price on your head', () => {
+  const { game: g, a } = liveGame(); a.token = 'token-smoker-1'; Object.assign(a, { habitN: 8, quitAt: g.time + 5, wanted: true, streak: 4, bountyBonus: 150 });
+  g.removePlayer(a.id); const back = g.addPlayer('A', 'token-smoker-1').player;
+  assert.deepEqual([back.habitN, back.wanted, back.streak, back.bountyBonus], [8, true, 4, 150]);
+  advance(g, 6); assert.equal(back.habitN, 7, 'and the habit still wears off');
+});
+test('who dropped out with a cigarette lit starts quitting; a rest between rounds and the side swap count for the absent too', () => {
+  const { game: g, a } = liveGame(); a.token = 'token-smoker-2'; Object.assign(a, { habitN: 5, quitAt: Infinity, smokeUntil: g.time + 9, wanted: true, streak: 3 });
+  g.removePlayer(a.id); g.applyRoundEvents([{ type: 'sidesSwapped' }, { type: 'phase', phase: 'freeze' }]);
+  const back = g.addPlayer('A', 'token-smoker-2').player; assert.deepEqual([back.habitN, back.wanted, back.streak], [3, false, 0]);
+  assert.ok(Number.isFinite(back.quitAt));
+});

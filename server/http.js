@@ -1,5 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { promisify } from 'node:util';
+import zlib from 'node:zlib';
 import { lanUrls } from './index.js';
 
 export const isLoopback = addr => addr === '127.0.0.1' || addr === '::1' || addr === '::ffff:127.0.0.1';
@@ -19,9 +21,33 @@ export function adminRefusal(req, api) {
   return null;
 }
 
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.svg': 'image/svg+xml', '.json': 'application/json', '.mp3': 'audio/mpeg', '.webp': 'image/webp' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.svg': 'image/svg+xml', '.json': 'application/json', '.mp3': 'audio/mpeg', '.webp': 'image/webp', '.webm': 'video/webm' };
 
-export function createHttpHandler({ game, net, board, rootDir, getPort = () => 0, secure = false }) {
+// What is worth packing. (Pictures and sound are packed already.) A browser takes brotli only over HTTPS or on localhost, so a phone
+// on the Wi-Fi gets gzip.
+const PACKED = new Set(['.js', '.css', '.html', '.svg', '.json']);
+const PACK = {
+  br: promisify((data, done) => zlib.brotliCompress(data, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 7, [zlib.constants.BROTLI_PARAM_SIZE_HINT]: data.length } }, done)),
+  gzip: promisify((data, done) => zlib.gzip(data, { level: 9 }, done)),
+};
+const packingFor = (req, file) => {
+  if (!PACKED.has(path.extname(file)) || req.headers.range) return null;
+  const takes = (req.headers['accept-encoding'] ?? '').split(',').map(s => s.trim()).filter(s => !/;\s*q=0(\.0*)?$/.test(s)).map(s => s.split(';')[0]);
+  return takes.includes('br') ? 'br' : takes.includes('gzip') ? 'gzip' : null;
+};
+const MAX_ERRORS_A_MINUTE = 30;
+
+export function createHttpHandler({ game, net, board, host = null, rootDir, getPort = () => 0, secure = false, record = () => {}, version = '' }) {
+  const packed = new Map();                       // file + packing -> { tag, data: Promise<Buffer> }: each file is packed once, until it changes
+  const withVersion = data => Buffer.from(data.toString('utf8').replace('%VERSION%', version));
+  async function pack(file, packing, tag, change) {
+    const key = `${packing}:${file}`, have = packed.get(key);
+    if (have?.tag === tag) return have.data;
+    const data = fs.promises.readFile(file).then(d => (change ? change(d) : d)).then(d => (packing ? PACK[packing](d) : d));
+    packed.set(key, { tag, data }); data.catch(() => packed.delete(key));
+    return data;
+  }
+  let errorsSince = 0, errorCount = 0;
   const mounts = [
     ['/shared/', path.join(rootDir, 'shared')],
     ['/vendor/three/', path.join(rootDir, 'node_modules', 'three', 'build')],
@@ -38,12 +64,15 @@ export function createHttpHandler({ game, net, board, rootDir, getPort = () => 0
   };
   // Files are streamed, not read whole. A browser that asks again with the tag it was given gets a bare 304, and a range
   // request (Safari asks for every sound and video that way) gets just that piece.
-  const sendFile = (req, res, file) => {
+  const sendFile = (req, res, file, change = null) => {
     fs.stat(file, (err, st) => {
       if (err || !st.isFile()) return send(res, 404, 'Not found', 'text/plain');
-      const etag = `"${st.size.toString(16)}-${Math.floor(st.mtimeMs).toString(16)}"`;
-      const headers = { 'content-type': TYPES[path.extname(file)] ?? 'application/octet-stream', 'cache-control': 'no-cache', etag, 'last-modified': st.mtime.toUTCString(), 'accept-ranges': 'bytes' };
+      const packing = packingFor(req, file), etag = `"${st.size.toString(16)}-${Math.floor(st.mtimeMs).toString(16)}${change ? '-' + version : ''}${packing ? '-' + packing : ''}"`;
+      const headers = { 'content-type': TYPES[path.extname(file)] ?? 'application/octet-stream', 'cache-control': 'no-cache', etag, 'last-modified': st.mtime.toUTCString(), 'accept-ranges': 'bytes', ...(PACKED.has(path.extname(file)) && { vary: 'accept-encoding' }) };
       if (req.headers['if-none-match'] === etag) { res.writeHead(304, headers); return void res.end(); }
+      if (packing || change) return void pack(file, packing, etag, change).then(data => {
+        res.writeHead(200, { ...headers, ...(packing && { 'content-encoding': packing }), 'content-length': data.length }); res.end(req.method === 'HEAD' ? undefined : data);
+      }).catch(() => { if (!res.headersSent) send(res, 500, 'error', 'text/plain'); });
       const range = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range ?? '');
       let start = 0, end = st.size - 1, status = 200;
       if (range && (range[1] || range[2])) {
@@ -72,8 +101,8 @@ export function createHttpHandler({ game, net, board, rootDir, getPort = () => 0
       const r = game.rounds;
       return send(res, 200, {
         phase: r.phase, round: r.round, score: r.score, roundsToWin: game.cfg.roundsToWin, urls: lanUrls(getPort(), undefined, secure),
-        config: { map: game.map.id, roundsToWin: game.cfg.roundsToWin, roundTime: game.cfg.roundTime, freezeTime: game.cfg.freezeTime, bombTime: game.cfg.bombTime, deadCam: game.cfg.deadCam, botSkill: game.cfg.botSkill }, paused: game.paused,
-        players: [...game.players.values()].map(p => ({ id: p.id, name: p.name, team: p.team, kills: p.kills, deaths: p.deaths, money: p.money, alive: p.alive, bot: !!p.bot, touch: !!p.touch })),
+        config: { map: game.map.id, roundsToWin: game.cfg.roundsToWin, roundTime: game.cfg.roundTime, freezeTime: game.cfg.freezeTime, bombTime: game.cfg.bombTime, deadCam: game.cfg.deadCam, botSkill: game.cfg.botSkill }, host: host?.settings ?? null, paused: game.paused,
+        players: [...game.players.values()].map(p => ({ id: p.id, name: p.name, team: p.team, kills: p.kills, deaths: p.deaths, money: p.money, alive: p.alive, bot: !!p.bot, touch: !!p.touch, away: p.away !== null, ping: net.pingOf?.(p.id) ?? null })),
       });
     }
     if (route === 'leaderboard' && req.method === 'GET') return send(res, 200, board.top());
@@ -83,7 +112,8 @@ export function createHttpHandler({ game, net, board, rootDir, getPort = () => 0
     if (route === 'start') return send(res, 200, game.startMatch());
     if (route === 'stop') { game.stopMatch(); return send(res, 200, { ok: true }); }
     if (route === 'kick') return send(res, 200, { ok: net.kick(body.id) });
-    if (route === 'config') return send(res, 200, game.setConfig(body));
+    if (route === 'config') return send(res, 200, (host?.config ?? (c => game.setConfig(c)))(body));
+    if (route === 'host' && host) return send(res, 200, host.set(body));
     if (route === 'team') return send(res, 200, game.moveToTeam(body.id, body.team));
     if (route === 'shuffle') return send(res, 200, game.shuffleTeams());
     if (route === 'pause') return send(res, 200, game.setPaused(body.on));
@@ -91,6 +121,18 @@ export function createHttpHandler({ game, net, board, rootDir, getPort = () => 0
     if (route === 'bot-remove') return send(res, 200, game.removeBot() ? { ok: true } : { ok: false, reason: 'no-bots' });
     if (route === 'leaderboard-reset') { board.reset(); return send(res, 200, { ok: true }); }
     return send(res, 404, 'Not found', 'text/plain');
+  }
+
+  // An error in somebody's browser. Anybody on the network may send one, so: JSON only, short, and only so many a minute.
+  async function clientError(req, res) {
+    if (!/^application\/json\b/i.test(req.headers['content-type'] ?? '')) return send(res, 415, 'Send JSON', 'text/plain');
+    if (Date.now() - errorsSince > 60000) { errorsSince = Date.now(); errorCount = 0; }
+    const e = await readBody(req);
+    if (typeof e?.message !== 'string') return send(res, 400, { ok: false });
+    if (++errorCount > MAX_ERRORS_A_MINUTE) return send(res, 429, { ok: false });
+    const text = k => (typeof e[k] === 'string' && e[k] ? e[k] : undefined);
+    record('browser-error', { message: e.message, where: text('where'), stack: text('stack'), agent: text('agent'), version: text('version') });
+    send(res, 200, { ok: true });
   }
 
   return (req, res) => {
@@ -101,11 +143,12 @@ export function createHttpHandler({ game, net, board, rootDir, getPort = () => 0
       if (isAdmin && !isLocal(req)) return send(res, 403, 'Admin is only available on the server machine', 'text/plain');
       const refusal = isAdmin && adminRefusal(req, pathname.startsWith('/api/admin/'));
       if (refusal) return send(res, refusal[0], refusal[1], 'text/plain');
-      if (pathname === '/') return sendFile(req, res, path.join(pub, 'index.html'));
+      if (pathname === '/') return sendFile(req, res, path.join(pub, 'index.html'), withVersion);
+      if (pathname === '/api/client-error' && req.method === 'POST') return void clientError(req, res).catch(() => send(res, 500, 'error', 'text/plain'));
       if (pathname === '/admin') return sendFile(req, res, path.join(pub, 'admin.html'));
       if (pathname === '/screen') return sendFile(req, res, path.join(pub, 'screen.html'));
       if (pathname === '/check') return sendFile(req, res, path.join(pub, 'check.html'));
-      if (pathname === '/icon.png' || pathname === '/icon.svg') return sendFile(req, res, path.join(pub, pathname.slice(1)));
+      if (pathname === '/awake.webm' || pathname === '/icon.png' || pathname === '/icon.svg') return sendFile(req, res, path.join(pub, pathname.slice(1)));
       if (pathname === '/api/ping') { res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }); return void res.end('{"ok":true}'); }      // for /check to time
       if (pathname.startsWith('/api/admin/')) return void admin(req, res, pathname.slice('/api/admin/'.length)).catch(() => send(res, 500, 'error', 'text/plain'));
       for (const [prefix, dir] of mounts) {

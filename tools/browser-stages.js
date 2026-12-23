@@ -57,6 +57,22 @@ export function stages(ctx) {
       check((await st(A)).team === before.team, 'the same team after the hang');
       check(game.players.size === 2, 'no ghost left behind after the hang: ' + game.players.size + ' players');
     }],
+    ['old-page', async () => {
+      // A page from before an update: it joins, sees that the server has newer files, loads itself again once, and says why.
+      const context = await A.context().browser().newContext(), page = await context.newPage(); let loads = 0; page.on('framenavigated', () => loads++);
+      await page.addInitScript(() => document.addEventListener('readystatechange', () => {      // before the game's script runs, the first time only
+        if (document.readyState === 'interactive' && !sessionStorage.getItem('aged')) { sessionStorage.setItem('aged', '1'); document.querySelector('meta[name=version]').content = 'aaaaaaaaaaaa'; }
+      }));
+      await page.goto(`${ctx.url}/?debug=1&quality=low`); await page.fill('#name', 'Olga'); await page.click('#join-btn');
+      await until(async () => loads === 2 && /updated/.test(await page.textContent('#join-error').catch(() => '')), 8000, 'the old page to load itself again and say why');
+      await page.click('#join-btn'); await until(async () => (await st(page)).connected, 5000, 'joined with the new page');
+      check(loads === 2, `loaded ${loads} times`);
+      // The measured ping is on everybody's scoreboard.
+      await A.evaluate(() => window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Tab', key: 'Tab', bubbles: true, cancelable: true })));
+      await until(async () => A.evaluate(() => [...document.querySelectorAll('#scoreboard tr:not(:first-child)')].some(tr => /^\d+$/.test(tr.children[3].textContent))), 6000, 'a ping on the scoreboard');
+      await A.evaluate(() => window.dispatchEvent(new KeyboardEvent('keyup', { code: 'Tab', key: 'Tab', bubbles: true })));
+      await context.close(); await until(() => ctx.game.players.size === 2, 5000, 'Olga gone');
+    }],
     ['host-move', async () => {
       const a = await st(A), b = await st(B), button = () => A.evaluate(() => document.getElementById('team-switch').textContent);
       const name = t => t === 'outlaws' ? 'Outlaws' : 'Lawmen';
@@ -87,6 +103,35 @@ export function stages(ctx) {
       check(moved >= 3, 'A should have moved >= 3 m, moved ' + moved.toFixed(2));
       check(Math.abs(a.predicted.x - a.me.x) < 0.3 && Math.abs(a.predicted.z - a.me.z) < 0.3, `prediction drifted: predicted (${a.predicted.x.toFixed(2)},${a.predicted.z.toFixed(2)}) server (${a.me.x.toFixed(2)},${a.me.z.toFixed(2)})`);
     }, { needs: ['buy'] }],
+    ['live-drop', async () => {
+      // A dropped connection in the middle of a round: the same cowboy is still standing there, and the others are told.
+      const before = await st(A), game = ctx.game, hero = game.players.get(before.id); hero.hp = 70;
+      await B.evaluate(() => window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Tab', key: 'Tab', bubbles: true, cancelable: true })));
+      let told = false;
+      await A.evaluate(() => { window.__RealWS = window.WebSocket; window.WebSocket = function () { return { readyState: 0, send() {}, close() {} }; }; window.__shoot.dropConnection(); });
+      await until(async () => (told = await B.evaluate(() => /Alice \(reconnecting/.test(document.getElementById('scoreboard').textContent))), 4000, 'the scoreboard to say who is reconnecting');
+      await A.evaluate(() => { window.WebSocket = window.__RealWS; dispatchEvent(new Event('online')); });
+      await until(async () => { const s = await st(A); return s.connected && s.me; }, 8000, 'A back in the round');
+      await B.evaluate(() => window.dispatchEvent(new KeyboardEvent('keyup', { code: 'Tab', key: 'Tab', bubbles: true })));
+      const after = await st(A);
+      check(told && after.id === before.id && after.me.alive && after.me.hp === 70, `the same living cowboy: id ${before.id} -> ${after.id}, alive ${after.me.alive}, hp ${after.me.hp}`);
+      check(Math.hypot(after.predicted.x - before.me.x, after.predicted.z - before.me.z) < 0.5, 'where he stood');
+      check(game.players.size === 2, 'no ghost left behind: ' + game.players.size + ' players');
+    }, { needs: ['move'] }],
+    ['change-sides', async () => {
+      // Two against none is not even: between rounds the button offers the other side, and money and guns come along.
+      const game = ctx.game, a = game.players.get((await st(A)).id), bots = [game.addBot(a.team).player, game.addBot(a.team).player], shown = () => A.evaluate(() => !document.getElementById('team-switch').hidden);
+      for (const q of bots) { q.bot = false; q.brain = null; }              // people who do nothing
+      check(!await shown(), 'no button in a running round');
+      await admin('stop', {}); game.cfg.freezeTime = 20; for (const q of [a, ...bots]) game.moveToTeam(q.id, a.team);
+      check((await admin('start', {})).ok, 'start'); await until(async () => (await st(A)).phase === 'freeze' && await shown(), 5000, 'the button in buy time');
+      const from = a.team; await A.screenshot({ path: `${OUT}/change-sides-A.png` });
+      check(await A.evaluate(() => { const b = document.getElementById('team-switch'), r = b.getBoundingClientRect(); return !document.getElementById('buymenu').hidden && document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) === b; }), 'with the shop open, a click on the button must reach it'); await A.evaluate(() => window.__shoot.key('KeyM'));
+      await until(async () => (await st(A)).team !== from && a.team !== from && !await shown(), 4000, 'on the other side, and the button gone');
+      for (const q of bots) game.removePlayer(q.id);
+      game.cfg.freezeTime = 3; await admin('stop', {}); game.moveToTeam(a.id, from); check((await admin('start', {})).ok, 'a match for the next stages');
+      await until(async () => (await st(A)).phase === 'live' && (await st(B)).phase === 'live', 12000, 'live again');
+    }, { needs: ['live-drop'] }],
     ['feed', async () => {
       const a = await st(A), b = await st(B);
       await A.evaluate(([k, v]) => window.__shoot.feed([{ type: 'kill', killer: k, victim: v, weapon: 'revolver', headshot: true }]), [a.id, b.id]);
@@ -326,6 +371,8 @@ export function stages(ctx) {
       check(await screen.evaluate(() => !!document.getElementById('sc-qr')) === lanUrls(Number(new URL(ctx.url).port)).length > 0, 'a QR code whenever there is an address to join');
       check(/Hall of fame/.test((await look()).board), 'hall of fame after a finished match: ' + (await look()).board);
       await sleep(400); await screen.screenshot({ path: `${OUT}/screen-lobby.png` });
+      check((await admin('config', { map: 'creek' })).ok, 'the Creek'); await sleep(2500); await screen.screenshot({ path: `${OUT}/screen-creek.png` });
+      check((await admin('config', { map: 'gulch' })).ok, 'back to the Gulch');
       check(problems.length === 0, 'screen errors: ' + problems.join(' | '));
       await screen.context().close();
     }, { needs: ['match-end'] }],
@@ -333,7 +380,12 @@ export function stages(ctx) {
       const H = await A.context().newPage(); await H.goto(`${ctx.url}/admin`);
       await until(async () => (await H.locator('#join-qr canvas').count()) === 1, 5000, 'a QR code to join on the admin page');
       check(/to join: http:\/\/\S+:\d+$/.test(await H.textContent('#join-qr figcaption')), 'the address behind the code is written under it');
-      await H.screenshot({ path: `${OUT}/admin.png` });
+      // The evening by itself: what is set here is what the server uses, and the page shows it back.
+      await H.fill('#autoStart', '9'); await H.press('#autoStart', 'Enter'); await H.selectOption('#rotation', 'order'); await H.uncheck('[data-map=gulch2]'); await H.fill('[data-rounds=creek]', '4'); await H.press('[data-rounds=creek]', 'Enter');
+      const host = async () => (await admin('state')).host;
+      await until(async () => { const h = await host(); return h.autoStart === 9 && h.rotation === 'order' && h.rounds.creek === 4 && h.playlist.join() === 'gulch,mine,creek'; }, 4000, 'the settings to arrive');
+      await until(async () => /3\. Nugget Creek/.test(await H.textContent('#playlist')), 3000, 'the list in its order'); await H.screenshot({ path: `${OUT}/admin.png`, fullPage: true });
+      check((await admin('host', { autoStart: 0, rotation: 'off', rounds: {} })).ok, 'and off again');
       await H.close();
     }],
     ['hosting', async () => {
@@ -492,6 +544,9 @@ export function stages(ctx) {
         for (const q of bots) ctx.game.removeBot(q.id);
         ctx.game.setPaused(false);
         ctx.game.players.get(b.id).smokeUntil = 0;
+        pb.burnUntil = ctx.game.time + 60; pb.hp = 1e6;      // somebody on fire can be seen from outside
+        await until(async () => (await st(A)).render.hazards.burning === 1, 3000, 'A to see Bob burning'); await sleep(200); await A.screenshot({ path: `${OUT}/burning-A.png` });
+        Object.assign(pb, { burnUntil: 0, hp: 100 });
       }
       await A.evaluate(() => window.__shoot.feed([{ type: 'combo', combo: 'gotALight' }]));
       await until(async () => (await st(A)).hud.combo.includes('company'), 3000, 'combo pop-up');

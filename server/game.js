@@ -30,7 +30,7 @@ import { clearHazards, openCloud, placeTrap, tickHazards } from './hazards.js';
 import { splitPhones } from './lobby.js';
 import { consumeAmmo, finishReload, refillAmmo, resetLoadout, startReload, switchToSlot } from './player.js';
 import { standingBoxes } from '../shared/standing.js';
-import { addBot, addPlayer, kickPlayer, moveToTeam, removeBot, removePlayer, shuffleTeams, spawn, switchTeam, teamCounts } from './membership.js';
+import { addBot, addPlayer, dropPlayer, evenOutBots, kickPlayer, moveToTeam, removeBot, removePlayer, shuffleTeams, spawn, switchTeam, teamCounts, tickAway } from './membership.js';
 
 import { publicSnapshot, rosterOf, snapshotFor, spectatorSnapshot, worldSnapshot } from './views.js';
 
@@ -72,6 +72,8 @@ export class Game {
   // Without an id: the newest bot of the larger team. Returns false if there is none.
   removeBot(id) { return removeBot(this, id); }
   removePlayer(id) { return removePlayer(this, id); }
+  // The connection is gone, but the player may be back in a moment.
+  dropPlayer(id) { return dropPlayer(this, id); }
   spawn(p, spot) { return spawn(this, p, spot); }
   queueInput(id, cmd) {
     const p = this.players.get(id);
@@ -163,7 +165,7 @@ export class Game {
         resetDuel(this);
         const other = t => t === 'outlaws' ? 'lawmen' : 'outlaws';
         for (const p of this.players.values()) { p.team = other(p.team); p.money = START_MONEY; p.keepLoadout = false; p.used.clear(); resetLoadout(p); resetWanted(p); }
-        for (const d of this.departed.values()) { d.team = other(d.team); d.money = START_MONEY; delete d.weapons; delete d.current; }
+        for (const d of this.departed.values()) { d.team = other(d.team); d.money = START_MONEY; delete d.weapons; delete d.current; resetWanted(d); }
         this.rosterDirty = true;
       } else if (e.type === 'matchWon') {
         resetCombos(this);                                  // nothing hisses on into the end screen
@@ -176,11 +178,13 @@ export class Game {
         for (const p of this.players.values()) addMoney(p, roundPayout(p.team === e.team, this.rounds.lossStreak[p.team]));
       } else if (e.type === 'phase' && e.phase === 'lobby') {
         this.dynamites.clear(); this.drops.clear(); clearHazards(this); this.gatlings = createGatlings(this.map); this.horses = createHorses(this.map);
+        for (const p of [...this.players.values()]) if (p.away !== null) this.players.delete(p.id);       // the match he was held for is over
         for (const p of this.players.values()) { resetLoadout(p); resetWanted(p); this.spawn(p); }
         resetBomb(this); resetShowdown(this); this.blownKegs.clear(); resetCombos(this); resetBlaze(this);
         this.rosterDirty = true;
       } else if (e.type === 'phase' && e.phase === 'freeze') {
         this.dynamites.clear(); this.drops.clear(); clearHazards(this); this.gatlings = createGatlings(this.map); this.horses = createHorses(this.map);
+        evenOutBots(this);
         for (const p of this.players.values()) {
           if (!p.alive && !p.keepLoadout) resetLoadout(p);
           p.keepLoadout = false;
@@ -209,6 +213,7 @@ export class Game {
       for (const p of this.players.values()) { if (p.inputQueue.length) p.lastSeq = p.inputQueue.at(-1).seq; p.inputQueue.length = 0; }
       return;
     }
+    tickAway(this, dt);
     if (this.phase === 'lobby') this.tickWarmup();
     for (const p of this.players.values()) if (p.bot) this.queueInput(p.id, thinkBot(this, p, dt));
     const rules = PHASE_RULES[this.phase];

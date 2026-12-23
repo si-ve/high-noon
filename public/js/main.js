@@ -2,7 +2,9 @@ import { standingBoxes } from '../../shared/standing.js';
 import { connect } from './net.js';
 import { installDebug } from './debug.js';
 import { createEventHandler } from './events.js';
-import { createReconnect, stalled, RECONNECT_TRY_MS } from './reconnect.js';
+import { createReconnect, outdated, stalled, RECONNECT_TRY_MS } from './reconnect.js';
+import { createWakeKeeper } from './wakelock.js';
+import { installReporter } from './report.js';
 import { createRenderer } from './renderer.js';
 import { LEVELS, createAutoQuality, createPacer, preset } from './quality.js';
 import { createStepper } from './stepper.js';
@@ -20,7 +22,7 @@ import { createLookPicker } from './lookpicker.js';
 import { createCalls, SHOUTS } from './calls.js';
 import { createTips } from './tips.js';
 import { chooseSpectateTarget, nextTarget } from './spectate.js';
-import { habitNote, musicFor, nextSlot, smokeLabel, swayOf, throwPreview, timeOfDay } from './logic.js';
+import { connectionNote, habitNote, mayChangeSides, musicFor, nextSlot, smokeLabel, swayOf, throwPreview, timeOfDay } from './logic.js';
 import { createRecoil } from './recoil.js';
 import { aimFriction, assistLevel, isTouchMode, needsHomeScreen, touchText } from './touch.js';
 import { createTouchControls } from './touch-controls.js';
@@ -31,6 +33,8 @@ import { EYE_HEIGHT, HORSE_SEAT, PHASE_RULES, TICK_DT, WALK_SPEED } from '../../
 import { moveSpread, WEAPONS } from '../../shared/weapons.js';
 
 const $ = id => document.getElementById(id);
+const VERSION = document.querySelector('meta[name=version]')?.content ?? '';
+installReporter(VERSION);
 const TOUCH = isTouchMode(location.search, matchMedia('(pointer: coarse)').matches);      // a phone or tablet
 document.body.classList.toggle('touch', TOUCH);
 $('homescreen').hidden = !needsHomeScreen(navigator.userAgent, navigator.standalone || matchMedia('(display-mode: standalone)').matches);
@@ -91,7 +95,7 @@ addEventListener('resize', () => renderer.resize());
 
 const S = {
   conn: null, id: null, team: null, name: null, snap: null, roster: [], phase: 'lobby', connected: false, lastAlive: false,
-  prevPos: null, spectateId: null, lastLook: { yaw: 0, pitch: 0 }, camYaw: 0, tabDown: false, cam: [0, 0, 0], stepTimers: new Map(), flashUntil: 0, fuseTimer: 0, lastSnapAt: 0, matchWinner: null, streak: 0, lastKillAt: -1e9, pings: new Map(),
+  prevPos: null, spectateId: null, lastLook: { yaw: 0, pitch: 0 }, camYaw: 0, tabDown: false, cam: [0, 0, 0], stepTimers: new Map(), flashUntil: 0, fuseTimer: 0, lastSnapAt: 0, matchWinner: null, streak: 0, lastKillAt: -1e9, pings: new Map(), rtt: {},
 };
 
 const WARMUP_TEXT = 'Warm-up – waiting for the host (B: free guns)';
@@ -124,10 +128,10 @@ const updateMusic = () => music.play(musicFor(S.connected ? S.phase : 'menu', S.
 function updateTeamButton() {
   renderer.setSleeve(S.team);
   const b = $('team-switch'), other = S.team === 'outlaws' ? 'Lawmen' : 'Outlaws';
-  b.hidden = S.phase !== 'lobby'; b.textContent = `Switch to ${other}${TOUCH ? '' : ' (M)'}`;
+  b.hidden = !mayChangeSides(S.roster, S.id, S.phase); b.textContent = `Switch to ${other}${TOUCH ? '' : ' (M)'}`;
 }
 function requestTeamSwitch() {
-  if (S.phase !== 'lobby' || !S.conn) return;
+  if (!mayChangeSides(S.roster, S.id, S.phase) || !S.conn) return;
   S.conn.send({ t: 'team', team: S.team === 'outlaws' ? 'lawmen' : 'outlaws' });
 }
 const dueling = () => !!S.snap?.duel && (S.snap.duel.a === S.id || S.snap.duel.b === S.id);
@@ -177,6 +181,17 @@ function onSnap(snap) {
   for (const e of snap.ev) handleEvent(e);
 }
 
+// This page is older than the server's files: load it again (the server holds the place in the round for a moment).
+const RELOADED = 'highnoon-reloaded-for';
+function reloadIfOld(c) {
+  let before = null; try { before = sessionStorage.getItem(RELOADED); } catch { return false; }
+  if (!outdated(VERSION, c.version, before)) return false;
+  sessionStorage.setItem(RELOADED, c.version); S.connected = false; location.reload();
+  return true;
+}
+try { if (VERSION && sessionStorage.getItem(RELOADED) === VERSION) { $('join-error').textContent = 'The game was updated. Ride in again!'; sessionStorage.removeItem(RELOADED); } } catch {}
+
+const wake = TOUCH ? createWakeKeeper() : null;
 let joining = false;
 async function join(name) {
   if (joining || S.connected) return;           // a double click must not make two cowboys
@@ -188,6 +203,8 @@ async function join(name) {
   try { S.conn = await connect(name, lookPicker.value(), { touch: TOUCH }); }
   catch (err) { $('join-error').textContent = err.message; throw err; }
   finally { joining = false; }
+  if (reloadIfOld(S.conn)) return;
+  wake?.keep();
   S.typedName = name;
   const c = S.conn;
   Object.assign(S, { id: c.id, team: c.team, name: c.name, connected: true, lastSnapAt: performance.now() });
@@ -202,7 +219,8 @@ function fullScreen() { document.documentElement.requestFullscreen?.()?.then(() 
 // Everything a connection tells us. Used for the first one and for each one after a drop.
 function listen(c) {
   c.on('snap', onSnap);
-  c.on('roster', m => { S.roster = m.players; });
+  c.on('roster', m => { S.roster = m.players; updateTeamButton(); });
+  c.on('pings', m => { S.rtt = m.ms; });
   c.on('teamResult', m => {
     if (m.ok) { S.team = m.team; updateTeamButton(); }
     else hud.center(m.reason === 'unbalanced' ? 'Teams would be unbalanced' : 'Cannot switch teams now', 2);
@@ -212,9 +230,9 @@ function listen(c) {
 }
 const reconnector = createReconnect({
   connect: ({ signal }) => connect(S.typedName ?? S.name, lookPicker.value(), { touch: TOUCH, signal, timeoutMs: RECONNECT_TRY_MS }),
-  onLost: () => { $('netwarn').textContent = 'Connection lost – trying to get back…'; },
-  onBack: c => { S.conn = c; Object.assign(S, { id: c.id, team: c.team, name: c.name, connected: true, lastSnapAt: performance.now(), snap: null }); listen(c); $('netwarn').hidden = true; },
-  onGiveUp: text => { $('netwarn').hidden = false; $('netwarn').textContent = text; },
+  onLost: () => { $('netwarn').classList.remove('slow'); $('netwarn').textContent = 'Connection lost – trying to get back…'; },
+  onBack: c => { if (reloadIfOld(c)) return; S.conn = c; Object.assign(S, { id: c.id, team: c.team, name: c.name, connected: true, lastSnapAt: performance.now(), snap: null }); listen(c); $('netwarn').hidden = true; wake?.keep(); },
+  onGiveUp: text => { wake?.release(); $('netwarn').classList.remove('slow'); $('netwarn').hidden = false; $('netwarn').textContent = text; },
   finalText: TOUCH ? 'Connection lost – tap to rejoin' : 'Connection lost – press F5 to rejoin',
 });
 const { giveUp, start: reconnect } = reconnector;
@@ -353,7 +371,7 @@ let fpsFrames = 0, fpsSince = performance.now();
 function countFrame(now) {
   fpsFrames++;
   if (now - fpsSince < 500) return;
-  if (!$('fps').hidden) $('fps').textContent = `${Math.round(fpsFrames * 1000 / (now - fpsSince))} FPS`;
+  if (!$('fps').hidden) $('fps').textContent = `${Math.round(fpsFrames * 1000 / (now - fpsSince))} FPS${S.connected && S.rtt[S.id] !== undefined ? ` · ${S.rtt[S.id]} ms` : ''}`;
   fpsFrames = 0; fpsSince = now;
 }
 
@@ -370,7 +388,8 @@ function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000); last = now;
   const between = advance();
   if (S.connected && S.snap) {
-    $('netwarn').hidden = now - S.lastSnapAt < 4000;
+    const note = connectionNote({ silentMs: now - S.lastSnapAt, ping: S.rtt[S.id] }), bar = $('netwarn');
+    bar.hidden = !note; if (note) { bar.classList.toggle('slow', note.slow); if (bar.textContent !== note.text) bar.textContent = note.text; }
   }
   const others = interp.sample(now);
   const me = S.snap?.me;
@@ -444,7 +463,7 @@ function frame(now) {
     for (const [id, p] of S.pings) if (performance.now() >= p.until) S.pings.delete(id);
     hud.setSpectating(endScreen.isOpen() ? '' : spectating);
     $('paused').hidden = !S.snap.paused;
-    hud.showScoreboard(S.tabDown && !endScreen.isOpen(), S.roster, S.snap.score, S.team);
+    hud.showScoreboard(S.tabDown && !endScreen.isOpen(), S.roster.map(p => ({ ...p, ping: S.rtt[p.id] })), S.snap.score, S.team);
     const duel = S.snap.showdown?.ids;
     minimap.draw({ train: S.snap.train, me: { ...predictor.body, alive: me.alive }, myYaw: input.look().yaw, myId: S.id, myTeam: S.team, others, bomb, kegs: S.snap.kegs, pings: [...S.pings.values()], horses: (S.snap.horses ?? []).filter(h => h.by === null), enemies: performance.now() < S.flashUntil, rival: duel?.includes(S.id) ? duel.find(id => id !== S.id) : null });
   }

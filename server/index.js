@@ -10,6 +10,9 @@ import { certProblems, loadTls, redirectPlain, sharePort } from './https.js';
 import { attachNet } from './net.js';
 import { startLoop } from './loop.js';
 import { createLeaderboard } from './leaderboard.js';
+import { createConnLog } from './connlog.js';
+import { createHost } from './host.js';
+import { clientVersion } from './version.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -24,20 +27,22 @@ export function lanUrls(port, interfaces = os.networkInterfaces(), secure = fals
   return found.sort((a, b) => a.rank - b.rank).map(f => f.url);
 }
 
-export async function startServer({ port = DEFAULT_PORT, host = '0.0.0.0', config, heartbeatMs, leaderboardFile = null, tls = null, log = console.log } = {}) {
+export async function startServer({ port = DEFAULT_PORT, host = '0.0.0.0', config, heartbeatMs, pingMs, leaderboardFile = null, connectionLog = null, settingsFile = null, tls = null, log = console.log } = {}) {
   const game = new Game({ config });
   const board = createLeaderboard(leaderboardFile);      // tests keep it in memory
+  const hosting = createHost(game, { file: settingsFile });
   game.onMatchEnd = (players, winner) => board.record(players, winner);
+  const record = createConnLog(connectionLog), version = clientVersion(ROOT);
   let net, boundPort = port;
-  const handler = createHttpHandler({ game, board, net: { kick: id => net.kick(id) }, rootDir: ROOT, getPort: () => boundPort, secure: !!tls });
+  const handler = createHttpHandler({ game, board, host: hosting, net: { kick: id => net.kick(id), pingOf: id => net.pingOf(id) }, record, version, rootDir: ROOT, getPort: () => boundPort, secure: !!tls });
   // With a certificate there are two web servers behind the one port that is listened on.
   const webs = tls ? [http.createServer(redirectPlain(handler)), https.createServer(tls, handler)] : [http.createServer(handler)];
   const server = tls ? sharePort(...webs) : webs[0];
-  net = attachNet(webs, game, { heartbeatMs });
+  net = attachNet(webs, game, { heartbeatMs, pingMs, record, version });
   await new Promise((resolve, reject) => { server.once('error', reject); server.listen(port, host, resolve); });
   boundPort = server.address().port;
 
-  const stopLoop = startLoop(() => { game.tick(TICK_DT); net.broadcastTick(); }, TICK_DT * 1000, { busy: () => net.connected() });
+  const stopLoop = startLoop(() => { game.tick(TICK_DT); hosting.tick(TICK_DT); net.broadcastTick(); }, TICK_DT * 1000, { busy: () => net.connected() });
 
   log(`High Noon server listening on port ${boundPort}`);
   return {
@@ -49,7 +54,7 @@ export async function startServer({ port = DEFAULT_PORT, host = '0.0.0.0', confi
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const port = Number(process.env.PORT) || DEFAULT_PORT;
   const tls = loadTls(path.join(ROOT, 'data', 'tls'));
-  Promise.resolve().then(() => startServer({ port, leaderboardFile: path.join(ROOT, 'data', 'leaderboard.json'), tls, log: () => {} })).then(s => {
+  Promise.resolve().then(() => startServer({ port, leaderboardFile: path.join(ROOT, 'data', 'leaderboard.json'), connectionLog: path.join(ROOT, 'data', 'connections.log'), settingsFile: path.join(ROOT, 'data', 'settings.json'), tls, log: () => {} })).then(s => {
     console.log(`High Noon server running${s.secure ? ' with HTTPS' : ''}. Players join at:`);
     const urls = lanUrls(s.port, undefined, s.secure);
     if (tls) {

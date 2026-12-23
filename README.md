@@ -78,7 +78,7 @@ Hold the phone **sideways**. The layout follows what PUBG Mobile players know:
 - **Is my device up to it?** Open the address with `/check` behind it (also linked on the join screen): it measures 3D, the frame rate and the way to the host, and plays a shot so you hear whether sound works.
 - **Fair teams:** the players on phones are spread evenly over both teams (and marked 📱 on the scoreboard), unless they pick a side themselves.
 - **Full screen:** see above. Android does it by itself, an iPhone needs Share → Add to Home Screen.
-- **Screen lock:** if the phone locked and the game says the connection is lost, tap the message and ride in again; you keep your team, money and score.
+- **Screen lock:** the game asks the phone to stay awake (over plain HTTP with a silent video, since browsers allow the proper way only over HTTPS; not every phone honours it). If it locked anyway, unlock it: the game reconnects by itself.
 - No tilt aiming yet: browsers only allow it over HTTPS (see below).
 
 ## HTTPS (optional)
@@ -118,7 +118,7 @@ Browsers keep some things for secure pages (tilt, microphone, offline storage, W
 | F | fly around while dead |
 | H | guide card with the western features |
 | Tab (hold) | scoreboard |
-| M | switch team (lobby only, if teams stay balanced) |
+| M | switch team: in the lobby, and in buy time if the other side is two people short or has a bot to swap with |
 | F8 | switch the HUD style (western / minimal) |
 | F9 | show or hide the frame rate (top right) |
 | O or Esc | settings: mouse sensitivity, effects and music volume, announcer, graphics (Auto, High, Medium or Low), a frame rate limit, glow and film colours (off unless you want it; costs speed), frame rate, HUD style, and your own keys (Esc also releases the mouse) |
@@ -127,7 +127,9 @@ Dead players spectate their teammates until the next round; click to switch the 
 
 **Warm-up:** while the lobby waits for the host, everyone can move, shoot and take any gun for free. Whoever is shot is back at once, somewhere random in town (teammates still cannot hurt each other). None of it counts.
 
-**Dropped out?** Join again from the same browser during the same match and you get your team, money, score and (if you were alive) your guns back.
+**Dropped out?** The page reconnects by itself. During a match your cowboy stays where he was for 15 seconds, marked "reconnecting…" on the scoreboard; come back in time and you play on. He can be shot meanwhile, and he drops the dynamite if he carries it. Later than that you still get your team, money and score back (and your smoking habit and your bounty), and ride again next round.
+
+**Slow connection?** The scoreboard shows everybody's ping, and a note appears when yours stays above 250 ms.
 
 ## Admin page (host only)
 
@@ -140,8 +142,11 @@ Open `http://localhost:3000/admin` **on the host machine**. Other devices get an
 - scan the QR code of the join address with a phone,
 - add and remove bots and set how good they are (easy, normal, hard),
 - shuffle the teams or move a single player to the other team (lobby only),
-- see all players and kick someone,
+- let the evening run by itself: start when enough people are there (10 seconds' warning), fill each side with bots up to a number, and change the map after each match, in order or at random, from the maps you tick, each with its own rounds to win,
+- see all players with their ping and kick someone,
 - see the all-time list and reset it.
+
+The settings are remembered in `data/settings.json` for the next start. **Somebody keeps dropping out?** `data/connections.log` has a line for every join, drop (with the reason and the last ping) and error a player's browser reported. It holds player names and stays on the host.
 
 ## Big screen (host only)
 

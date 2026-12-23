@@ -111,3 +111,16 @@ export function swayOf(me) {
   const shake = me?.smoke > 0 ? 1 : HABIT_SHAKE[habitLevel(me?.habit ?? 0)];
   return Math.min(1, Math.max((me?.tipsy ?? 0) / 2, (shake - 1) / 0.7 * 0.6));
 }
+// What the bar in the middle of the screen says about the connection, or null when all is well.
+export const SLOW_PING_MS = 250, LOST_AFTER_MS = 4000;
+export function connectionNote({ silentMs, ping }) {
+  if (silentMs >= LOST_AFTER_MS) return { slow: false, text: 'Connection lost – trying to get back…' };
+  return ping >= SLOW_PING_MS ? { slow: true, text: `Slow connection: ${ping} ms` } : null;
+}
+// Would the server let you change sides now? In the warm-up it answers itself; in buy time only to a side with two fewer, or against a bot.
+export function mayChangeSides(roster, id, phase) {
+  if (phase === 'lobby') return true;
+  const me = roster.find(p => p.id === id); if (phase !== 'freeze' || !me) return false;
+  const own = roster.filter(p => p.team === me.team).length, others = roster.filter(p => p.team !== me.team);
+  return own - others.length >= 2 || others.some(p => p.bot);
+}

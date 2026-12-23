@@ -63,6 +63,8 @@ canvas#game { position: fixed; inset: 0; width: 100%; height: 100%; display: blo
 #reloading { left: 50%; top: 56%; transform: translateX(-50%); font-size: 18px; }
 #deathinfo { left: 50%; top: 30%; transform: translateX(-50%); font-size: 22px; color: #ff9a8a; white-space: nowrap; }
 #netwarn { left: 50%; top: 40%; transform: translateX(-50%); font-size: 24px; background: #8b1e1e; padding: 10px 18px; white-space: nowrap; z-index: 5; }
+#netwarn.slow { top: 27%; font-size: 14px; padding: 4px 12px; background: #8b1e1ecc; }
+#awake { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -1; pointer-events: none; }
 #damage { inset: 0; opacity: 0; background: radial-gradient(ellipse at center, transparent 45%, rgba(190,10,0,.85) 100%); }
 #hitdir { left: 50%; top: 50%; width: 260px; height: 260px; margin: -130px 0 0 -130px; opacity: 0; }
 #hitdir span { position: absolute; left: 50%; top: 0; margin-left: -24px; border-left: 24px solid transparent; border-right: 24px solid transparent; border-bottom: 34px solid #ff2a1a; filter: drop-shadow(0 0 4px #000); }
@@ -198,6 +200,7 @@ canvas#game.showdown { filter: sepia(.55) contrast(1.12); }
 #help { left: 50%; top: auto; bottom: 6px; transform: translateX(-50%); width: max-content; max-width: 96vw; text-align: center; font-size: 12px; letter-spacing: .4px; opacity: .65; }
 #team-switch { bottom: 34px; font-size: 14px; padding: 6px 16px; }
 #team-switch:hover { border-color: var(--gold); }
+body:not(.touch) #hud.shopping #team-switch { z-index: 6; }   /* in front of the open shop */
 #tip { bottom: 84px; border-radius: 6px; border-width: 1px; box-shadow: 0 2px 10px #0008; }
 #spectating { bottom: 124px; font-size: 16px; padding: 4px 16px; }
 

@@ -107,3 +107,16 @@ test('the landing ring is a western red, or brass gold when the throw will burst
   }
   assert.deepEqual(colours, ['#a3281c', '#d9972b']);
 });
+test('a burning cowboy is seen by everybody: flames over his whole body that follow him, and go out with the fire', () => {
+  const view = createHazardView(new THREE.Scene());
+  view.setBurning([{ id: 3, x: 5, y: 0, z: 2 }]); view.update(1);
+  assert.equal(view.stats().burning, 1); const flames = view.stats().flames; assert.ok(flames >= 10, `flames: ${flames}`);
+  view.setBurning([{ id: 3, x: 6, y: 0, z: 2 }, { id: 4, x: 0, y: 0, z: 0 }]); view.update(1.1); assert.ok(view.stats().flames > flames);
+  view.setBurning([]); view.update(1.2); assert.equal(view.stats().flames, 0);
+});
+test('sixteen burning cowboys and sixteen patches of fire all fit', () => {
+  const view = createHazardView(new THREE.Scene());
+  view.syncClouds(Array.from({ length: 16 }, (_, i) => ({ id: i + 1, kind: 'fire', x: i * 4, y: 0, z: 0, r: 2 }))); view.update(1);
+  const fires = view.stats().flames;
+  view.setBurning(Array.from({ length: 16 }, (_, i) => ({ id: i, x: i, y: 0, z: 9 }))); view.update(1); assert.ok(view.stats().flames >= fires + 160);
+});

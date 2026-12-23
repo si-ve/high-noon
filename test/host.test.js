@@ -24,6 +24,16 @@ test('shuffleTeams keeps teams balanced, only in the lobby', () => {
   const c = g.teamCounts(); assert.equal(Math.abs(c.outlaws - c.lawmen), 1);
   g.startMatch(); assert.equal(g.shuffleTeams().reason, 'not-in-lobby');
 });
+test('one lost ping is no reason to throw anybody out: the connection must miss two in a row', async () => {
+  const srv = await startServer({ port: 0, host: '127.0.0.1', heartbeatMs: 200, log: () => {} });
+  try {
+    const ws = new WebSocket(`ws://127.0.0.1:${srv.port}`, { autoPong: false }); let n = 0, closed = false;
+    ws.on('open', () => ws.send(JSON.stringify({ t: 'join', name: 'Flaky' }))); ws.on('close', () => { closed = true; }); ws.on('error', () => {});
+    ws.on('ping', () => { if (++n % 2 === 0) ws.pong(); });                // every other ping is lost
+    await sleep(1500); assert.ok(n >= 5, `pings seen: ${n}`); assert.equal(closed, false); assert.equal(srv.game.players.size, 1);
+    ws.terminate();
+  } finally { await srv.close(); }
+});
 test('heartbeat removes a silent dead connection; a live one stays; admin routes work', async () => {
   const srv = await startServer({ port: 0, host: '127.0.0.1', heartbeatMs: 150, log: () => {} });
   const join = (name, opts) => new Promise(r => { const ws = new WebSocket(`ws://127.0.0.1:${srv.port}`, opts); ws.on('open', () => { ws.send(JSON.stringify({ t: 'join', name })); r(ws); }); ws.on('error', () => {}); });

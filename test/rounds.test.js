@@ -72,3 +72,29 @@ test('a short match (first to 2) has no half-time', () => {
   tickRound(s, 0.1, { outlaws: 1, lawmen: 0 });
   assert.equal(tickRound(s, 1.01, both).some(e => e.type === 'sidesSwapped'), false);
 });
+// Outlaws win every round until the match is over; `change(s, round)` may alter the settings after a round. Returns the rounds after which the sides swapped.
+function playThrough(roundsToWin, change = () => {}) {
+  const s = createRoundState({ ...cfg, roundsToWin }), swaps = []; startMatch(s); let winner = 'outlaws';
+  for (let round = 1; round < 60; round++) {
+    tickRound(s, 1.01, both); tickRound(s, 0.1, { outlaws: winner === 'outlaws' ? 1 : 0, lawmen: winner === 'lawmen' ? 1 : 0 });
+    winner = winner === 'outlaws' ? 'lawmen' : 'outlaws'; change(s, round);
+    const ev = tickRound(s, 1.01, both); if (ev.some(e => e.type === 'sidesSwapped')) swaps.push(round);
+    if (ev.some(e => e.type === 'matchWon')) return { swaps, s };
+  }
+  throw new Error('the match never ended');
+}
+test('changing the rounds to win in the middle of a match: the sides still swap exactly once', () => {
+  assert.deepEqual(playThrough(8).swaps, [7]);
+  assert.deepEqual(playThrough(8, (s, round) => { if (round === 6) s.cfg.roundsToWin = 5; }).swaps, [6], 'past the new half-time already: at the next chance');
+  assert.deepEqual(playThrough(5, (s, round) => { if (round === 6) s.cfg.roundsToWin = 8; }).swaps, [4], 'not a second time');
+});
+test('a target lowered below a team\'s score ends the match for the team that is ahead', () => {
+  const s = createRoundState({ ...cfg, roundsToWin: 3 }); startMatch(s); s.score = { outlaws: 2, lawmen: 0 }; s.cfg.roundsToWin = 2;
+  tickRound(s, 1.01, both); tickRound(s, 0.1, { outlaws: 0, lawmen: 1 });
+  assert.deepEqual(tickRound(s, 1.01, both)[0], { type: 'matchWon', team: 'outlaws' });
+});
+test('the lobby starts from nil: no score left over from the last match', () => {
+  const s = live(); tickRound(s, 0.1, { outlaws: 1, lawmen: 0 }); stopMatch(s); assert.deepEqual(s.score, { outlaws: 0, lawmen: 0 });
+  assert.deepEqual(playThrough(2).s.phase, 'matchEnd'); const { s: done } = playThrough(2); assert.ok(done.score.outlaws + done.score.lawmen > 0, 'the end screen still shows it');
+  tickRound(done, 2.01, both); assert.equal(done.phase, 'lobby'); assert.deepEqual(done.score, { outlaws: 0, lawmen: 0 });
+});

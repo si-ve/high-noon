@@ -113,6 +113,7 @@ export function createEventHandler(ctx) {
       case 'showdown':
         hud.center(e.ids.includes(S.id) ? 'SHOWDOWN! Hold your fire…' : `SHOWDOWN: ${nameOf(e.ids[0])} vs ${nameOf(e.ids[1])}`, 3); audio.bell(); break;
       case 'draw': hud.center('DRAW!', 1.5); audio.whistle(); break;
+      case 'autostart': hud.center(`The match starts in ${e.seconds} s`, 1.3); break;
       case 'sidesSwapped': hud.center('Half-time: the sides are swapped and the money is reset', 5); break;
       case 'moved': if (e.id === S.id) hud.center('You changed sides, so that the phones are split evenly', 4); break;
       case 'wanted': hud.poster(e.id === S.id ? 'YOU' : nameOf(e.id), e.amount); audio.whistle(); break;

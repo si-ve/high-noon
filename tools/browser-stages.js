@@ -453,6 +453,19 @@ export function stages(ctx) {
       check((await admin('host', { autoStart: 0, rotation: 'off', rounds: {} })).ok, 'and off again');
       await H.close();
     }],
+    ['map-viewer', async () => {
+      // Maps from above: every map draws, a click shows what is in sight, and deaths of this match are counted in their square.
+      const game = ctx.game, V = await A.context().newPage(), wrong = []; V.on('pageerror', e => wrong.push(e.message));
+      const fallen = (x, z, bot) => ({ team: 'outlaws', x, y: 0, z, bot }); for (let i = 0; i < 5; i++) game.onDeath('mission', fallen(0.5, 0.5, i > 2), fallen(9, 9), i ? 'rifle' : 'knife');
+      await V.goto(`${ctx.url}/maps#mission`); await until(async () => /^5 deaths/.test(await V.textContent('#ramp')), 5000, 'the deaths on the map');
+      await V.selectOption('#who', 'bots'); check(/^2 deaths/.test(await V.textContent('#ramp')), 'only the bots'); await V.selectOption('#who', 'all');
+      const r = await V.locator('#plan').boundingBox(), at = (x, z) => [r.x + (x + 28) / 56 * r.width, r.y + (z + 30) / 60 * r.height], size = await V.evaluate(() => document.querySelector('#map').options.length);
+      await V.mouse.click(...at(-13, 2.5)); await V.mouse.move(...at(0.8, 0.8)); const said = await V.textContent('#hover');
+      check(/ m from the point/.test(said) && /5 deaths here: rifle 4, knife 1/.test(said), `what the pointer says: ${said}`);
+      await V.screenshot({ path: `${OUT}/maps.png`, fullPage: true });
+      for (let i = 0; i < size; i++) { await V.selectOption('#map', { index: i }); await sleep(150); }
+      check(!wrong.length, wrong.join(' / ')); await V.close();
+    }],
     ['map-vote', async () => {
       // The players elect the next map on the end screen: by number key or by a click, and the big screen shows the count.
       const game = ctx.game, screen = await (await A.context().browser().newContext({ viewport: { width: 1280, height: 720 } })).newPage();

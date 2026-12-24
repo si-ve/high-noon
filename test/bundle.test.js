@@ -10,7 +10,7 @@ const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'highnoon-bundle-')); after(()
 const pub = path.join(dir, 'public', 'js'); fs.mkdirSync(pub, { recursive: true });
 
 test('every page loads its script as one file, under an address that may be kept for good', async () => {
-  for (const [page, name] of [['/', 'main'], ['/screen', 'screen'], ['/check', 'check']]) {
+  for (const [page, name] of [['/', 'main'], ['/screen', 'screen'], ['/check', 'check'], ['/maps', 'mapview']]) {
     const html = await (await fetch(base + page)).text(), scripts = [...html.matchAll(/<script [^>]*src="([^"]+)"|loadGame\("([^"]+)"/g)].map(m => m[1] ?? m[2]), size = Number(/data-size="(\d+)"|loadGame\("[^"]+", (\d+)\)/.exec(html).slice(1).find(Boolean));
     assert.equal(scripts.length, 1); assert.match(scripts[0], new RegExp(`^/v/[0-9a-f]+/public/js/${name}\\.bundle\\.js$`));
     const r = await fetch(base + scripts[0]), body = Buffer.from(await r.arrayBuffer()); assert.equal(r.status, 200); assert.match(r.headers.get('content-type'), /javascript/); assert.match(r.headers.get('cache-control'), /immutable/); assert.match(r.headers.get('content-encoding'), /br|gzip/);

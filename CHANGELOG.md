@@ -13,6 +13,7 @@ with every file of the game.
 - **Arcs** on the side a shot or a step comes from, for phones without headphones.
 - Four ways to fall, real shadows under cowboys near by, three more hats and three more scarves.
 - "Balance teams" on the host page evens out the sides by how well people play.
+- For the host: `/maps` shows every map from above, what can be seen from a point, and where people died.
 - Your own summary after a match: kills, deaths, best streak, longest shot.
 - Shorter address `highnoon.local`, where the network allows it. The game loads as one file, less than half as much to fetch.
 

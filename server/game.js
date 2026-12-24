@@ -57,6 +57,7 @@ export class Game {
     this.departed = new Map(); this.kicked = new Set(); this.paused = false;
     this.events = []; this.rosterDirty = false; this.sharedSnapshot = null;
     this.skillByToken = null; this.kegsBackAt = 0;   // (token) => how good somebody was in earlier matches (server/index.js); when blown kegs are back in the warm-up
+    this.onDeath = null;                          // (map id, victim, killer or null, weapon) in a match
     this.onMatchEnd = null;                       // (everyone who played, winning team)
     this.emptyFor = null;                         // seconds the match has been waiting for people to come back
     this.nextPlayerId = 1; this.nextDynId = 1;
@@ -410,6 +411,7 @@ export class Game {
     this.rosterDirty = true;
     const recap = attacker?.x !== undefined && { dist: Math.round(Math.hypot(attacker.x - target.x, attacker.z - target.z)), killerHp: Math.max(0, attacker.hp) };
     this.events.push({ type: 'kill', killer: attacker?.id ?? null, victim: target.id, weapon: weaponId, headshot, ...recap });
+    if (this.phase !== 'lobby') this.onDeath?.(this.map.id, target, attacker ?? null, weaponId);
   }
   // The end of a thrown thing: a blast, or a cloud that stays.
   burst(id, d, w) {

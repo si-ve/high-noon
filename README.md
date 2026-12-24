@@ -255,6 +255,8 @@ There is no build step. The server puts each page's script into one small file w
 - `npm run test:all`: everything: `npm test`, then the smoke match, then the browser check. Run it before pushing.
 - `npm run smoke`: headless 6-bot full match against a real server.
 - `npm run map:report -- gulch`: how a map measures against the guidelines in `docs/map-design-guidelines.md` (path lengths, ways into the sites, longest lines of sight). `npm run map:balance -- gulch 300` plays that many rounds of bots against bots and prints the win rate and where the dynamite goes; a fair map stays between 35 % and 65 % for each side.
+- `http://localhost:3000/maps` (host only, also linked on the admin page): every map from above. Click a point to see what is in sight from there; the violet squares are where people died in matches on this machine (`data/deaths.jsonl`, without names). `npm run map:balance -- gulch 100 4 --deaths` adds the deaths of 100 rounds of bots.
+- `npm run shots -- --compare main`: the same tour through every map with this version and another one, side by side in `test-output/compare/index.html`, the biggest change first. A picture in which nothing changed differs by up to 0.1 %.
 - `npm run balance` (add `-- --trials 1000`): a shooting range that fires the guns at standing targets and complains if one gun makes another pointless. Run it after changing a weapon.
 - `npm run soak -- 10`: 16 players over real connections for ten minutes; prints bandwidth, the spacing of updates, processor and memory use a minute at a time.
 - `npm run perf` (add `-- low` or `-- high` to pick the graphics chip): frame times and the arrival of server updates with 16 players. Run it before and after changing the graphics.

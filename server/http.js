@@ -44,7 +44,7 @@ const MAX_ERRORS_A_MINUTE = 30;
 // The number people can say ("we play version 11"); the long one next to it changes with every file.
 const RELEASE = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version.split('.')[0];
 
-export function createHttpHandler({ game, net, board, host = null, rootDir, getPort = () => 0, secure = false, record = (..._) => {}, version = () => String(), bundle = null }) {
+export function createHttpHandler({ game, net, board, deaths = null, host = null, rootDir, getPort = () => 0, secure = false, record = (..._) => {}, version = () => String(), bundle = null }) {
   const packed = new Map();                       // file + packing -> { tag, data: Promise<Buffer> }: each file is packed once, until it changes
   // A page gets the version into its addresses, and a list of the modules its script needs. `current`: the version last handed
   // out; only files asked for under that one are true to their address, and may be kept.
@@ -101,7 +101,7 @@ export function createHttpHandler({ game, net, board, host = null, rootDir, getP
       stream.pipe(res);
     });
   };
-  const PAGES = { '/': ['index.html', '/js/main.js'], '/screen': ['screen.html', '/js/screen.js'], '/check': ['check.html', '/js/check.js'] };
+  const PAGES = { '/': ['index.html', '/js/main.js'], '/screen': ['screen.html', '/js/screen.js'], '/check': ['check.html', '/js/check.js'], '/maps': ['mapview.html', '/js/mapview.js'] };
   const bundles = new Map(Object.values(PAGES).map(([, entry]) => [bundleName(entry), entry]));
   async function sendPage(req, res, [name, entry]) {
     const v = version(), whole = await bundle?.(entry, v); current = v;
@@ -130,6 +130,7 @@ export function createHttpHandler({ game, net, board, host = null, rootDir, getP
       });
     }
     if (route === 'leaderboard' && req.method === 'GET') return send(res, 200, board.top());
+    if (route === 'deaths' && req.method === 'GET') return send(res, 200, deaths?.of(new URL(req.url, 'http://x').searchParams.get('map')) ?? []);
     if (req.method !== 'POST') return send(res, 404, 'Not found', 'text/plain');
     const body = await readBody(req);
     if (body === null) return send(res, 400, { ok: false, reason: 'bad-request' });
@@ -164,7 +165,7 @@ export function createHttpHandler({ game, net, board, host = null, rootDir, getP
     try {
       let pathname;
       try { pathname = decodeURIComponent(new URL(req.url, 'http://x').pathname); } catch { return send(res, 404, 'Not found', 'text/plain'); }
-      const isAdmin = pathname === '/admin' || pathname === '/screen' || pathname.startsWith('/api/admin/');
+      const isAdmin = pathname === '/admin' || pathname === '/screen' || pathname === '/maps' || pathname.startsWith('/api/admin/');
       if (isAdmin && !isLocal(req)) return send(res, 403, 'Admin is only available on the server machine', 'text/plain');
       const refusal = isAdmin && adminRefusal(req, pathname.startsWith('/api/admin/'));
       if (refusal) return send(res, refusal[0], refusal[1], 'text/plain');

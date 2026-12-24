@@ -24,7 +24,8 @@
     "map:sites": "node tools/site-report.js",
     "art": "node tools/ingest-art.js",
     "art:docs": "node tools/art-prompts.js",
-    "art:tour": "node tools/art-tour.js"
+    "art:tour": "node tools/art-tour.js",
+    "shots": "node tools/shots.js"
   },
   "dependencies": {
     "esbuild": "^0.28.2",

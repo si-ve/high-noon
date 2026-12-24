@@ -85,7 +85,7 @@ function applyGraphics(v) {
   if (chosen !== chosenQuality) { chosenQuality = chosen; auto = newAuto(); sharpness.reset(); }
   if (v.fpsCap !== fpsCap) { fpsCap = v.fpsCap; auto.setCap(fpsCap); sharpness.setCap(fpsCap); }
   const p = preset(chosen === 'auto' ? auto.level() : chosen, { touch: TOUCH, dpr: window.devicePixelRatio || 1 });
-  renderer.setResolution(p.ratio * sharpness.scale()); renderer.setFancy(p.fancy); renderer.setPainted(p.art); renderer.setPost(p.post && v.post); renderer.setFireDetail(p.fire);
+  renderer.setResolution(p.ratio * sharpness.scale()); renderer.setFancy(p.fancy); renderer.setLiveShadows(p.people); renderer.setPainted(p.art); renderer.setPost(p.post && v.post); renderer.setFireDetail(p.fire);
 }
 let hudFromUrl = new URLSearchParams(location.search).get('hud');
 const settings = createSettings($('settings'), {

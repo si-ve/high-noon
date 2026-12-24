@@ -523,6 +523,18 @@ export function createRenderer(canvas) {
   const film = createFilm(renderer);
   // Drawn pixels per CSS pixel.
   function setResolution(ratio) { if (ratio !== renderer.getPixelRatio()) { renderer.setPixelRatio(ratio); resize(); } }
+  // On high the cowboys and horses near by throw real shadows too: then the shadow map is painted again every other frame.
+  const calls = { picture: 0, shadows: 0 };           // draw calls for what is seen, and what painting the shadows adds
+  const SHADOWS_TO = 25, HORSE_SHADOWS_TO = 14; let live = false, odd = false;
+  function setLiveShadows(on) { if (on !== live) { live = on; spots.material.opacity = on ? 0.15 : 0.3; castNearby(); repaintShadows(); } }
+  function castNearby() {
+    const near = (m, reach) => live && fancy && m.visible && Math.hypot(m.position.x - camera.position.x, m.position.z - camera.position.z) < reach;
+    for (const m of [...players.values(), ...horses, ...corpses.map(c => c.body)]) {
+      const on = near(m, m.userData.rig ? HORSE_SHADOWS_TO : SHADOWS_TO);        // a horse has fourteen parts
+      if (!!m.userData.casts === on) continue;
+      m.userData.casts = on; m.traverse(o => { if (o.isMesh) o.castShadow = on; });
+    }
+  }
   function setFancy(on) {
     if (on === fancy) return;
     fancy = on; sun.castShadow = on; repaintShadows();
@@ -644,13 +656,15 @@ export function createRenderer(canvas) {
     shakeAmount = Math.max(0, shakeAmount - dt * 2);
     const fov = zoom ?? baseFov;
     if (Math.abs(camera.fov - fov) > 0.1) { camera.fov += (fov - camera.fov) * Math.min(1, dt * 14); camera.updateProjectionMatrix(); }
+    if (live && fancy) { castNearby(); if (odd = !odd) repaintShadows(); }
     view.update(dt, hemisphere);
-    renderer.info.reset();
+    renderer.info.reset(); const repainting = renderer.shadowMap.needsUpdate && sun.castShadow;
     const grade = film.active ? film.pass() : null;
     if (grade) renderer.setRenderTarget(grade.target);
     renderer.render(scene, camera);
     if (!(zoom !== null && camera.fov < 45)) view.draw(renderer);      // behind the scope there are no hands
     if (grade) { renderer.setRenderTarget(null); renderer.render(grade.scene, grade.camera); }
+    if (repainting) calls.shadows = Math.max(0, renderer.info.render.calls - calls.picture); else calls.picture = renderer.info.render.calls;
   }
   function resize() {
     const w = window.innerWidth, h = window.innerHeight;
@@ -660,10 +674,10 @@ export function createRenderer(canvas) {
   const countPointLights = () => { let n = 0; scene.traverse(o => { if (o.isPointLight) n++; }); return n; };
   const stats = () => ({
     hazards: hazards.stats(),
-    pixelRatio: renderer.getPixelRatio(), shadows: sun.castShadow,
+    pixelRatio: renderer.getPixelRatio(), shadows: sun.castShadow, casting: [...players.values()].filter(m => m.userData.casts).length,
     remotePlayers: [...players.values()].filter(m => m.visible).length, effects: effects.length,
     nameTags: [...players.values()].filter(m => m.visible && m.userData.tag).length, bombVisible: bomb.visible, fov: camera.fov, stars: [...players.values()].filter(m => m.visible && m.userData.star).length, blownKegs: kegs.filter(k => k.geometry === kegBlown).length,
-    map: mapId, drops: drops.size, train: !!trainModel?.visible, gatlings: guns.length, drawCalls: renderer.info.render.calls, triangles: renderer.info.render.triangles, holding: view.weapon, viewCigarette: view.cigarette, ...signs.counts(), wind, smokers: smokers.size, cigarettes: [...players.values()].filter(m => m.visible && m.userData.cigarette?.visible).length, decals: decals.count, corpses: corpses.length, hour: ambience?.hour, pointLights: countPointLights(),
+    map: mapId, drops: drops.size, train: !!trainModel?.visible, gatlings: guns.length, drawCalls: calls.picture, shadowCalls: calls.shadows, triangles: renderer.info.render.triangles, holding: view.weapon, viewCigarette: view.cigarette, ...signs.counts(), wind, smokers: smokers.size, cigarettes: [...players.values()].filter(m => m.visible && m.userData.cigarette?.visible).length, decals: decals.count, corpses: corpses.length, hour: ambience?.hour, pointLights: countPointLights(),
   });
-  return { splash, flinch, jumpCut, setTeamColors, setFireDetail: hazards.setDetail, smoke, reveal, cough, flame, hiss, buildMap, setPainted, setTrain, setSignal, setHorses, horseSmoke, noteReload, setPost: film.set, setResolution, horses: () => horses, setGatlings, setWind, gatlingShot, lasso, syncPlayers, syncDynamites: hazards.syncThrown, syncClouds: hazards.syncClouds, syncTraps: hazards.syncTraps, setPreview: hazards.setPreview, smokeAt: hazards.smokeAt, syncDrops, setBomb, setCamera, setViewModel, setViewState, setSleeve, setFancy, setZoom, setSway, setFov, setCalm, setKegs, setTimeOfDay, bulletHole, noteHeadshot, clearRound, ping, say, shake, tracer, muzzleFlash, flashAt, explosion, bigExplosion, render, resize, stats };
+  return { setLiveShadows, splash, flinch, jumpCut, setTeamColors, setFireDetail: hazards.setDetail, smoke, reveal, cough, flame, hiss, buildMap, setPainted, setTrain, setSignal, setHorses, horseSmoke, noteReload, setPost: film.set, setResolution, horses: () => horses, setGatlings, setWind, gatlingShot, lasso, syncPlayers, syncDynamites: hazards.syncThrown, syncClouds: hazards.syncClouds, syncTraps: hazards.syncTraps, setPreview: hazards.setPreview, smokeAt: hazards.smokeAt, syncDrops, setBomb, setCamera, setViewModel, setViewState, setSleeve, setFancy, setZoom, setSway, setFov, setCalm, setKegs, setTimeOfDay, bulletHole, noteHeadshot, clearRound, ping, say, shake, tracer, muzzleFlash, flashAt, explosion, bigExplosion, render, resize, stats };
 }

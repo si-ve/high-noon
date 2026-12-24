@@ -15,8 +15,8 @@ test('the presets get cheaper from high to low', () => {
 
 test('a computer keeps shadows at medium; a phone starts without them but keeps the painted look', () => {
   assert.equal(preset('medium', { touch: false, dpr: 1 }).fancy, true);
-  assert.deepEqual(preset('medium', { touch: true, dpr: 3 }), { ratio: 1.5, fancy: false, art: true, post: false, fire: 0.6 });
-  assert.deepEqual(preset('high', { touch: false, dpr: 1 }), { ratio: 1, fancy: true, art: true, post: true, fire: 1 });
+  assert.deepEqual(preset('medium', { touch: true, dpr: 3 }), { ratio: 1.5, fancy: false, art: true, post: false, fire: 0.6, people: false });
+  assert.deepEqual(preset('high', { touch: false, dpr: 1 }), { ratio: 1, fancy: true, art: true, post: true, fire: 1, people: true });
 });
 
 // Feeds `ms`-long frames for `seconds`; returns the levels it stepped to.

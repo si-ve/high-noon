@@ -18,7 +18,7 @@ export function teamColors(safe) {
   palette = safe ? 'safe' : 'usual';
   for (const team of Object.keys(TEAM_LOOK)) { Object.assign(TEAM_LOOK[team], USUAL[team], safe && SAFE[team]); for (const m of Object.values(sides[team])) m.userData.rim.value.set(TEAM_LOOK[team].band); }
 }
-export const HAT_NAMES = ['Stetson', 'Bowler', 'Sombrero'];
+export const HAT_NAMES = ['Stetson', 'Bowler', 'Sombrero', 'Top hat', 'Gambler', 'Coonskin'];
 const HIP = 0.8, KNEE = 0.43, LEG_X = 0.11, SKIN = '#e8b88c', HAIR = '#4a2c16', LEATHER = '#24160c', BRASS = '#d4af37';
 
 const box = (w, h, d, color, x, y, z) => part(new THREE.BoxGeometry(w, h, d), color, x, y, z);
@@ -138,7 +138,7 @@ export function setHeld(group, weapon) {
   if (d.weapon === id) return;
   for (const name of ['arms', 'held']) group.getObjectByName(name)?.removeFromParent();
   const arms = baked(`arms-${palette}-${d.team}-${pose}`, () => armParts(TEAM_LOOK[d.team] ?? TEAM_LOOK.outlaws, pose), sideOf(d.team).solid); arms.name = 'arms';
-  d.upper.add(arms); d.weapon = id;
+  d.upper.add(arms); d.weapon = id; d.casts = false;             // the new arms throw no shadow yet (renderer.js)
   if (!manning) { const held = baked(`held-${id}`, HELD[id]); held.name = 'held'; d.upper.add(held); }
   if (d.far) { d.far = false; setFar(group, true); }
 }
@@ -153,6 +153,12 @@ function hatParts(style, color, band) {
   const crown = (profile, r, y, around = 20) => [turned(profile, color, { around }), turned([[r, y], [r * 0.98, y + 0.05]], band, { around })];
   if (style === 1) return crown([[0.14, 1.75], [0.25, 1.76], [0.27, 1.79], [0.245, 1.79], [0.17, 1.775], [0.168, 1.86], [0.14, 1.93], [0.08, 1.965], [0.001, 1.975]], 0.175, 1.78);
   if (style === 2) return crown([[0.14, 1.75], [0.45, 1.745], [0.55, 1.8], [0.52, 1.8], [0.4, 1.775], [0.17, 1.78], [0.11, 1.95], [0.075, 2.05], [0.001, 2.065]], 0.175, 1.79, 24);
+  if (style === 3) return crown([[0.14, 1.75], [0.25, 1.755], [0.275, 1.785], [0.25, 1.785], [0.165, 1.775], [0.158, 1.95], [0.172, 2.1], [0.16, 2.112], [0.001, 2.112]], 0.169, 1.79);
+  if (style === 4) return crown([[0.14, 1.75], [0.36, 1.752], [0.365, 1.766], [0.35, 1.772], [0.18, 1.775], [0.172, 1.9], [0.16, 1.915], [0.1, 1.9], [0.001, 1.9]], 0.18, 1.79);
+  if (style === 5) {                                     // a fur cap with a ringed tail down the neck
+    const fur = '#7d6247', dark = '#2f241a', tail = [0, 1, 2, 3, 4].map(i => ball(0.052 - i * 0.004, i % 2 ? dark : fur, 0.03, 1.74 - i * 0.062, 0.19 + i * 0.012, 1, 0.85, 1, 8, 6));
+    return [...crown([[0.14, 1.72], [0.18, 1.73], [0.188, 1.8], [0.165, 1.88], [0.1, 1.93], [0.001, 1.945]], 0.19, 1.765).map((p, i) => (i ? p : turned([[0.14, 1.72], [0.18, 1.73], [0.188, 1.8], [0.165, 1.88], [0.1, 1.93], [0.001, 1.945]], fur, { around: 20 }))), ...tail];
+  }
   const parts = crown([[0.14, 1.75], [0.34, 1.76], [0.37, 1.81], [0.345, 1.815], [0.29, 1.785], [0.175, 1.78], [0.165, 1.91], [0.13, 1.955], [0.07, 1.935], [0.001, 1.93]], 0.178, 1.79);
   parts[0].scale.set(1, 1, 1.06);
   return parts;

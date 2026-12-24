@@ -92,8 +92,8 @@ export const KEG_RADIUS = 5;
 export const LASSO_RANGE = 12;
 export const LASSO_TIME = 0.8;     // seconds of being dragged
 export const DUEL_RANGE = 20;      // how far a challenge carries
-export const HATS = 3;
-export const SCARF_COLORS = ['#c0392b', '#2e86c1', '#27ae60', '#f1c40f', '#8e44ad'];
+export const HATS = 6;
+export const SCARF_COLORS = ['#c0392b', '#2e86c1', '#27ae60', '#f1c40f', '#8e44ad', '#f4efe2', '#1d1d22', '#e67e22'];
 
 export const AWAY_GRACE = 15;          // seconds a cowboy stays standing in the round after his connection dropped
 export const ABANDON_GRACE = 90;       // seconds a match waits when every person has dropped out

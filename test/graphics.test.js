@@ -1,11 +1,11 @@
 import { test } from 'node:test'; import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { builtShapes, freeCowboy, makeCowboy, prepareCowboys, walk } from '../public/js/cowboy.js';
+import { HAT_NAMES, TEAM_LOOK, builtShapes, freeCowboy, makeCowboy, makeHat, prepareCowboys, walk } from '../public/js/cowboy.js';
 import { makeViewModels } from '../public/js/viewmodel.js';
 import { animateHorse, makeHorse } from '../public/js/horse.js';
 import { bakeStatic, lampsOf, part, shadeBases } from '../public/js/merge.js';
 import { groundShadows } from '../public/js/ground.js';
-import { HEAD_BOTTOM, HEAD_HALF_WIDTH, PLAYER_HALF_WIDTH, PLAYER_HEIGHT } from '../shared/constants.js';
+import { HATS, SCARF_COLORS, HEAD_BOTTOM, HEAD_HALF_WIDTH, PLAYER_HALF_WIDTH, PLAYER_HEIGHT } from '../shared/constants.js';
 import { MAP } from '../shared/map.js';
 
 const meshes = root => { const out = []; root.traverse(o => { if (o.isMesh) out.push(o); }); return out; };
@@ -108,9 +108,18 @@ test('everything that stands on the ground throws a soft shadow around its foot'
 test('every look is built before the match, so nobody new costs a frame', () => {
   prepareCowboys();
   const built = builtShapes();
-  for (const team of ['outlaws', 'lawmen']) for (let hat = 0; hat < 3; hat++) for (let scarf = 0; scarf < 5; scarf++)
+  for (const team of ['outlaws', 'lawmen']) for (let hat = 0; hat < HATS; hat++) for (let scarf = 0; scarf < SCARF_COLORS.length; scarf++)
     for (const w of ['revolver', 'rifle', 'shotgun', 'knife', 'dynamite', 'gatling']) makeCowboy(team, hat, scarf, w);
   assert.equal(builtShapes(), built);
+});
+test('every hat has a name, sits on the head, shows the colour of the side, and no two look alike', () => {
+  assert.equal(HAT_NAMES.length, HATS); assert.ok(HATS >= 6 && SCARF_COLORS.length >= 8); assert.equal(new Set(SCARF_COLORS).size, SCARF_COLORS.length); const sizes = new Set();
+  for (let i = 0; i < HATS; i++) {
+    const g = makeHat('outlaws', i).geometry, band = new THREE.Color(TEAM_LOOK.outlaws.band), c = g.attributes.color; g.computeBoundingBox(); const { min, max } = g.boundingBox;
+    assert.ok(min.y > 1.4 && max.y < 2.2, `${HAT_NAMES[i]}: ${min.y} to ${max.y}`); let shown = 0; for (let k = 0; k < c.count; k++) if (Math.abs(c.getX(k) - band.r) + Math.abs(c.getY(k) - band.g) + Math.abs(c.getZ(k) - band.b) < 0.02) shown++;
+    assert.ok(shown > 10, `${HAT_NAMES[i]} has no band`); sizes.add([min.x, max.y, max.z].map(n => n.toFixed(2)).join());
+  }
+  assert.equal(sizes.size, HATS);
 });
 test('the reins stay in the saddle whatever the neck does', () => {
   for (const [name, how] of [['standing', {}], ['grazing', { graze: true }], ['ducking under the rider\'s aim', { duck: 1 }], ['galloping', { speed: 9 }]]) {

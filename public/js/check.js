@@ -17,7 +17,7 @@ function frameRate() {
     try {
       renderer = createRenderer($('game'));
       const touch = isTouchMode(location.search, matchMedia('(pointer: coarse)').matches), p = preset(touch ? 'medium' : 'high', { touch, dpr: window.devicePixelRatio || 1 });
-      renderer.setResolution(p.ratio); renderer.setFancy(p.fancy); renderer.setPainted(p.art);
+      renderer.setResolution(p.ratio); renderer.setFancy(p.fancy); renderer.setLiveShadows(p.people); renderer.setPainted(p.art);
       renderer.buildMap(mapById('gulch'));
     } catch (err) { console.warn(err); resolve(null); return; }
     addEventListener('resize', () => renderer.resize());

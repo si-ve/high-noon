@@ -19,6 +19,7 @@ export function stages(ctx) {
       // Cheap enough for an ordinary laptop: few draw calls, and no per-pixel cost for a crowd of lights. Each painted surface
       // is one baked mesh, drawn twice with shadows, which is why the limit is 110 and not 80.
       check(a.render.drawCalls <= 110, 'draw calls: ' + a.render.drawCalls);
+      check(a.render.shadowCalls <= 70, 'draw calls for the shadows: ' + a.render.shadowCalls);
       check(a.render.pointLights <= 1, 'point lights: ' + a.render.pointLights);
     }],
     ['reconnect', async () => {

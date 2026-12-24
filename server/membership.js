@@ -1,6 +1,6 @@
 // Who is in the game: joining, bots, leaving, kicking, and putting somebody on their spawn point. Game keeps a thin method
 // of each name, which calls these with itself.
-import { AWAY_GRACE, CARRIER_IDLE, MAX_HP, TEAMS } from '../shared/constants.js';
+import { AWAY_GRACE, CARRIER_IDLE, HATS, MAX_HP, SCARF_COLORS, TEAMS } from '../shared/constants.js';
 import { overlapsAny, playerAabb, yawToward } from '../shared/physics.js';
 import { floorUnder } from '../shared/throwing.js';
 import { resetRound } from './combos.js';
@@ -44,7 +44,7 @@ export function addPlayer(game, name, token, look, { touch = false } = {}) {
     const p = createPlayer(game.nextPlayerId++, uniqueName(before?.name ?? sanitizeName(name), taken), before?.team ?? pickTeam(game.teamCounts(), game.teamCounts(p => p.touch), touch, game.teamCounts(p => !p.bot)));
     resetLoadout(p);
     p.token = token;
-    p.hat = look?.hat ?? p.id % 3; p.scarf = look?.scarf ?? p.id % 5;
+    p.hat = look?.hat ?? p.id % HATS; p.scarf = look?.scarf ?? p.id % SCARF_COLORS.length;
     if (before) {                           // back after a dropped connection: same money, score and, for survivors, guns
       game.departed.delete(token);
       const { name: _, team: __, weapons, current, ...kept } = before;
@@ -66,7 +66,7 @@ export function addBot(game, team) {
     const taken = [...game.players.values()].map(p => p.name);
     const name = BOT_NAMES.map(n => `${n} (bot)`).find(n => !taken.includes(n)) ?? uniqueName('Bot', taken);
     const waiting = game.emptyFor;
-    const r = game.addPlayer(name, undefined, { hat: game.nextPlayerId % 3, scarf: game.nextPlayerId % 5 });
+    const r = game.addPlayer(name, undefined, { hat: game.nextPlayerId % HATS, scarf: game.nextPlayerId % SCARF_COLORS.length });
     if (!r.ok) return r;
     game.emptyFor = waiting;                // a bot does not count as somebody coming back
     r.player.name = name; r.player.bot = true; r.player.brain = newBrain();

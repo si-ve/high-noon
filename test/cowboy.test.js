@@ -30,7 +30,7 @@ test('behind the Gatling he holds it with empty hands reaching forward', () => {
   const c = makeCowboy('outlaws', 0, 0, 'revolver'); setHeld(c, 'gatling');
   assert.equal(named(c, 'held'), undefined); assert.ok(front(named(c, 'arms')) < -0.4);
 });
-test('nothing that moves casts a real shadow: the shadow map is painted once per map', () => {
+test('nothing that moves casts a real shadow by itself: the shadow map is painted once per map, except on high', () => {
   for (const [what, model] of [['cowboy', makeCowboy('outlaws', 0, 0, 'rifle')], ['train', buildTrain({ halfWidth: 1.1, height: 3 })], ['gatling', buildGatling()]])
     model.traverse(o => assert.ok(!o.castShadow, `${what} casts a shadow`));
 });

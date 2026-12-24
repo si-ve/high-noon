@@ -45,7 +45,7 @@ async function refresh() {
     $('urls').textContent = 'Players join at: ' + (s.urls.length ? s.urls.join('  or  ') : 'http://localhost:' + location.port) + (s.urls.length ? `  or, on most devices:  ${s.short}` : '');
     showCode(s.urls[0] ?? '');                          // a code for localhost would lead nowhere
     if (!editing) for (const f of FIELDS) $(f).value = s.config[f];
-    $('deadCam').checked = s.config.deadCam;
+    $('deadCam').checked = s.config.deadCam; $('nightRounds').checked = s.config.nightRounds;
     if (document.activeElement !== $('botSkill')) $('botSkill').value = s.config.botSkill;
     if (document.activeElement !== $('map')) $('map').value = s.config.map;
     showHosting(s.host);
@@ -77,7 +77,7 @@ $('rotation').onchange = () => { hostSet({ rotation: $('rotation').value }); $('
 $('map').onchange = () => { post('config', { map: $('map').value }).then(r => { msg(r); refresh(); }); $('map').blur(); };
 $('mode').onchange = () => { post('config', { mode: $('mode').value }).then(r => { msg(r); refresh(); }); $('mode').blur(); };
 $('botSkill').onchange = () => post('config', { botSkill: $('botSkill').value }).then(r => { msg(r); refresh(); });
-$('deadCam').onchange = () => post('config', { deadCam: $('deadCam').checked }).then(r => { msg(r); refresh(); });
+for (const k of ['deadCam', 'nightRounds']) $(k).onchange = () => post('config', { [k]: $(k).checked }).then(r => { msg(r); refresh(); });
 for (const b of document.querySelectorAll('[data-preset]')) b.onclick = () => post('config', PRESETS[b.dataset.preset]).then(r => { msg(r); editing = false; refresh(); });
 $('balance').onclick = () => post('balance').then(r => { msg(r); refresh(); });
 $('shuffle').onclick = () => post('shuffle').then(r => { msg(r); refresh(); });

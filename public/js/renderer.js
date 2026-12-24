@@ -32,6 +32,8 @@ const TRACER_LOOK = new THREE.MeshBasicMaterial({ color: '#ffe9a8', transparent:
 const RIPPLE = new THREE.RingGeometry(0.86, 1, 28).rotateX(-Math.PI / 2), WATER_TOP = 0.215;
 const DEBRIS_COUNT = 70, DEBRIS_COLORS = ['#2a1a0e', '#7a4a25', '#7a4a25'].map(c => new THREE.Color(c));
 
+// A round spot of light that fades towards its edge.
+const poolTexture = () => canvasTexture(128, 128, g => { const fade = g.createRadialGradient(64, 64, 0, 64, 64, 64); fade.addColorStop(0, '#ffffff'); fade.addColorStop(0.4, '#8a8a8a'); fade.addColorStop(1, '#000000'); g.fillStyle = fade; g.fillRect(0, 0, 128, 128); });
 // Dry dirt: soft patches of lighter and darker sand, grit and a few pebbles. One tile is 14 m and repeats without a seam.
 function groundTexture() {
   const S = 512;
@@ -163,7 +165,10 @@ export function createRenderer(canvas) {
   // Smoke and dust are soft billboards, the lantern glows too: one draw call each for all of them.
   const smokeCloud = createBillboards(MAX_EFFECTS), glowCloud = createBillboards(96, { additive: true }), glows = [];
   scene.add(smokeCloud.mesh, glowCloud.mesh);
-  const GLOW = { morning: 0.3, noon: 0.22, sunset: 0.6, dusk: 0.9 };
+  const GLOW = { morning: 0.3, noon: 0.22, sunset: 0.6, dusk: 0.9, night: 1.2 };
+  // Light on the ground under each lantern, and the flash of a shot that is seen from far away: only at night.
+  const pools = new THREE.InstancedMesh(new THREE.CircleGeometry(1, 28).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: poolTexture(), color: '#ffb65c', transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }), 96), flares = [], FLARE = 0.28, FLARE_COLOR = new THREE.Color('#ffc36a');
+  pools.count = 0; pools.visible = false; pools.frustumCulled = false; scene.add(pools);
   const grain = grainTexture(), rock = rockTexture(), textured = [];       // [material, its texture]
   let fancy = true, painted = true, world = null, mapId = null, hour = null;                // world: everything that belongs to the current map
 
@@ -357,7 +362,9 @@ export function createRenderer(canvas) {
       if (!o.isMesh) return;
       if (o.material.vertexColors && o.geometry.attributes.color) shadeBases(o.geometry, 0.78);
     });
-    glows.push(...lampsOf(decor));
+    glows.push(...lampsOf(decor)); pools.count = Math.min(96, glows.length);
+    for (let i = 0; i < pools.count; i++) { const { x, y, z } = glows[i].at, down = rayWorld([x, y, z], [0, -1, 0], map.boxes, y); pools.setMatrixAt(i, new THREE.Matrix4().makeScale(3.6, 1, 3.6).setPosition(x, y - down + 0.04, z)); }
+    pools.instanceMatrix.needsUpdate = true;
     ambience = createAmbience(world, { stage: scene, hemisphere, sunLight: sun, skyMesh: decor.getObjectByName('sky'), horizon: decor.getObjectByName('horizon'), sunDisc: decor.getObjectByName('sun'), map });
     if (hour) ambience.setTimeOfDay(hour);
   }
@@ -482,7 +489,7 @@ export function createRenderer(canvas) {
     const ring = new THREE.Mesh(RIPPLE, new THREE.MeshBasicMaterial({ color: '#e6f6f6', transparent: true, depthWrite: false }));
     ring.position.set(x, WATER_TOP, z); addEffect(ring, 0.9, (o, f) => { o.scale.setScalar((0.15 + 0.75 * Math.sqrt(f)) * Math.sqrt(size)); o.material.opacity = 0.5 * (1 - f); });
   }
-  const setTimeOfDay = name => { hour = name; ambience?.setTimeOfDay(name); repaintShadows(); };
+  const setTimeOfDay = name => { hour = name; pools.visible = name === 'night'; ambience?.setTimeOfDay(name); repaintShadows(); };
   function syncDrops(list = []) {
     const seen = new Set();
     for (const d of list) {
@@ -590,6 +597,7 @@ export function createRenderer(canvas) {
     addEffect(null, 0.07);
   }
   function flashAt(pos, big = 1) {            // muzzle flash of another player's gun; `big` swells its powder smoke
+    if (hour === 'night' && !document.hidden) flares.push({ at: pos, born: clock });
     const s = new THREE.Sprite(flashLook);
     s.position.set(...pos); s.scale.set(0.9, 0.9, 1); addEffect(s, 0.07, undefined, true);
     for (let i = 0; i < 3; i++) {                                 // black powder hangs in the air
@@ -647,6 +655,7 @@ export function createRenderer(canvas) {
     glowCloud.begin();
     const glow = (GLOW[hour] ?? 0.35) * (0.92 + Math.sin(clock * 9) * 0.04 + Math.sin(clock * 23) * 0.04);       // lamps flicker a little
     for (const g of glows) { glowCloud.push(g.at.x, g.at.y, g.at.z, 1.5, g.color, glow * 0.55); glowCloud.push(g.at.x, g.at.y, g.at.z, 0.5, g.color, glow); }
+    for (let i = flares.length - 1; i >= 0; i--) { const f = (clock - flares[i].born) / FLARE; if (f >= 1) flares.splice(i, 1); else { const [x, y, z] = flares[i].at; glowCloud.push(x, y, z, 1.9 * (1 - f * 0.4), FLARE_COLOR, 0.9 * (1 - f)); } }
     glowCloud.end();
     ambience?.update(dt, camera.position);
     moveFrontier(dt);

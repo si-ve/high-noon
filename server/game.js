@@ -44,7 +44,7 @@ const ZERO_KEYS = Object.freeze({ f: false, b: false, l: false, r: false, j: fal
 
 export class Game {
   constructor({ config = {}, map = MAP, rng = Math.random } = {}) {
-    this.cfg = { roundsToWin: ROUNDS_TO_WIN, freezeTime: FREEZE_TIME, roundTime: ROUND_TIME, roundEndTime: ROUND_END_TIME, matchEndTime: MATCH_END_TIME, plantTime: PLANT_TIME, defuseTime: DEFUSE_TIME, bombTime: BOMB_TIME, deadCam: true, botSkill: 'normal', mode: 'dynamite', killsToWin: KILLS_TO_WIN, matchTime: MATCH_TIME, ...config };
+    this.cfg = { roundsToWin: ROUNDS_TO_WIN, freezeTime: FREEZE_TIME, roundTime: ROUND_TIME, roundEndTime: ROUND_END_TIME, matchEndTime: MATCH_END_TIME, plantTime: PLANT_TIME, defuseTime: DEFUSE_TIME, bombTime: BOMB_TIME, deadCam: true, nightRounds: true, botSkill: 'normal', mode: 'dynamite', killsToWin: KILLS_TO_WIN, matchTime: MATCH_TIME, ...config };
     this.map = map; this.rng = rng;
     this.vote = null;                                     // the election of the next map (server/vote.js)
     this.brainRandom = rng === Math.random ? Math.random : () => rng();
@@ -117,7 +117,7 @@ export class Game {
     return { ok: true, paused: this.paused };
   }
   setConfig(changes) {
-    if (changes?.deadCam !== undefined && typeof changes.deadCam !== 'boolean') return { ok: false, reason: 'invalid' };
+    for (const k of ['deadCam', 'nightRounds']) if (changes?.[k] !== undefined && typeof changes[k] !== 'boolean') return { ok: false, reason: 'invalid' };
     if (changes?.botSkill !== undefined && !Object.hasOwn(BOT_SKILLS, changes.botSkill)) return { ok: false, reason: 'invalid' };
     const RANGES = { roundsToWin: [1, 30], roundTime: [30, 600], freezeTime: [3, 60], bombTime: [15, 120], killsToWin: [1, 200], matchTime: [60, 3600] };
     const wanted = Object.entries(RANGES).filter(([k]) => changes?.[k] !== undefined);
@@ -133,7 +133,7 @@ export class Game {
     for (const [k] of wanted) this.cfg[k] = changes[k];
     if (changes?.mode !== undefined) this.cfg.mode = changes.mode;
     if (changes?.map !== undefined) this.useMap(MAPS[changes.map]);
-    if (changes?.deadCam !== undefined) this.cfg.deadCam = changes.deadCam;
+    for (const k of ['deadCam', 'nightRounds']) if (changes?.[k] !== undefined) this.cfg[k] = changes[k];
     if (changes?.botSkill !== undefined) this.cfg.botSkill = changes.botSkill;
     return { ok: true };
   }
@@ -340,7 +340,7 @@ export class Game {
     p.nextFireAt = this.time + GATLING.interval; giveUpSafety(p);
     const origin = this.eye(p);
     const r = fireHitscan({ origin, yaw: p.yaw, pitch: p.pitch, weapon: GATLING, shooter: p, players: duelTargets(this, p, rewound(this, p.viewTime, p.rewindLimit)), boxes: [...solidBoxes(this), ...horseBoxes(this, p)], rng: this.rng });
-    this.events.push({ type: 'shot', id: p.id, weapon: GATLING.id, from: origin, ends: r.ends }); noise(this, p, p, GUNSHOT);
+    this.events.push({ type: 'shot', id: p.id, weapon: GATLING.id, from: origin, ends: r.ends }); noise(this, p, p, GUNSHOT); p.flashedAt = this.time;
     for (const h of r.hits) this.applyDamage(p, this.players.get(h.targetId), h.damage, h.headshot, GATLING.id);
     shootKegs(this, p, r.ends);
   }
@@ -376,7 +376,7 @@ export class Game {
     const k = deadCalm ? takeCalmShot(this, p) : 1;
     const r = w.kind === 'melee' ? fireMelee(args) : fireHitscan(args);
     this.events.push({ type: 'shot', id: p.id, weapon: w.id, from: args.origin, ends: r.ends, ...(deadCalm && { calm: true }) });
-    if (w.kind === 'hitscan' && !w.silent) noise(this, p, p, GUNSHOT);
+    if (w.kind === 'hitscan' && !w.silent) { noise(this, p, p, GUNSHOT); p.flashedAt = this.time; }
     if (w.kind === 'hitscan' && this.phase === 'live') { p.shots++; if (r.hits.some(h => this.players.get(h.targetId)?.team !== p.team)) p.shotsHit++; }      // for the Sharpshooter
     for (const h of r.hits) this.applyDamage(p, this.players.get(h.targetId), Math.round(h.damage * k), h.headshot, w.id);
     if (w.kind === 'hitscan') shootKegs(this, p, r.ends);

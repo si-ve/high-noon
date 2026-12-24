@@ -62,7 +62,7 @@ const SKY_VERTEX = `
 varying vec3 vDir;
 void main() { vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
 const SKY_FRAGMENT = `
-uniform vec3 top, mid, low, sunDir, sunColor; uniform float time, clouds;
+uniform vec3 top, mid, low, sunDir, sunColor; uniform float time, clouds, cloudLight;
 varying vec3 vDir;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float noise(vec2 p) {
@@ -79,7 +79,7 @@ void main() {
     float n = noise(p) * 0.55 + noise(p * 2.1 + 7.0) * 0.3 + noise(p * 4.3 + 3.0) * 0.15;
     float cover = smoothstep(0.62 - clouds * 0.2, 0.86 - clouds * 0.2, n) * smoothstep(0.03, 0.22, d.y);
     vec3 lit = mix(mid, vec3(1.0), 0.6) + sunColor * 0.2 * pow(s, 3.0);
-    c = mix(c, lit, cover * 0.7);
+    c = mix(c, lit * cloudLight, cover * 0.7);
   }
   gl_FragColor = vec4(c, 1.0);
   #include <tonemapping_fragment>
@@ -103,7 +103,7 @@ export function sunDisc() {
   sun.name = 'sun'; sun.position.set(120, 110, 200); sun.lookAt(0, 0, 0); return sun;
 }
 export function sky() {
-  const uniforms = { top: { value: new THREE.Color() }, mid: { value: new THREE.Color() }, low: { value: new THREE.Color() }, sunDir: { value: new THREE.Vector3() }, sunColor: { value: new THREE.Color() }, time: { value: 0 }, clouds: { value: 0.5 } };
+  const uniforms = { top: { value: new THREE.Color() }, mid: { value: new THREE.Color() }, low: { value: new THREE.Color() }, sunDir: { value: new THREE.Vector3() }, sunColor: { value: new THREE.Color() }, time: { value: 0 }, clouds: { value: 0.5 }, cloudLight: { value: 1 } };
   const mesh = new THREE.Mesh(new THREE.SphereGeometry(300, 24, 16), new THREE.ShaderMaterial({ uniforms, vertexShader: SKY_VERTEX, fragmentShader: SKY_FRAGMENT, side: THREE.BackSide, depthWrite: false }));
   paintSky(mesh, '#5f93c9', '#f2c48c', '#e8b27a', [120, 110, 200], '#fff3c4');
   mesh.name = 'sky'; return mesh;

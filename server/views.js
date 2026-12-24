@@ -12,6 +12,7 @@ import { windOf } from './blaze.js';
 import { calmReady } from './habit.js';
 import { mayMark } from './teamwork.js';
 import { voteView } from './vote.js';
+import { isDark } from '../shared/hours.js';
 import { arena, gunGame, mayShop, safe, targetOf, waitToStand } from './modes.js';
 
 export const rosterOf = game => [...game.players.values()].map(p => ({
@@ -24,6 +25,7 @@ export function worldSnapshot(game) {
   const r = game.rounds;
   return {
     t: 'snap', map: game.map.id, tick: game.tickCount, time: game.time, paused: game.paused, deadCam: game.cfg.deadCam,
+    dark: isDark({ ...game.cfg, round: r.round, phase: r.phase }),
     phase: r.phase, timeLeft: Math.max(0, r.timeLeft), round: r.round, score: r.score, roundsToWin: game.cfg.roundsToWin, mode: game.cfg.mode, target: targetOf(game.cfg),
     players: [...game.players.values()].map(p => ({
       id: p.id, team: p.team, alive: p.alive, x: p.x, y: p.y, z: p.z, yaw: p.yaw, pitch: p.pitch, weapon: gatlingOf(game, p) ? 'gatling' : p.current,

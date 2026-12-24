@@ -22,7 +22,8 @@ import { createLookPicker } from './lookpicker.js';
 import { createCalls, SHOUTS } from './calls.js';
 import { createTips } from './tips.js';
 import { chooseSpectateTarget, nextTarget } from './spectate.js';
-import { awayText, connectionNote, habitNote, mayChangeSides, musicFor, nextSlot, reconnectText, smokeLabel, swayOf, throwPreview, timeOfDay } from './logic.js';
+import { awayText, connectionNote, habitNote, mayChangeSides, musicFor, nextSlot, reconnectText, smokeLabel, swayOf, throwPreview } from './logic.js';
+import { timeOfDay } from '../../shared/hours.js';
 import { createRecoil } from './recoil.js';
 import { aimFriction, assistLevel, isTouchMode, needsHomeScreen, touchText } from './touch.js';
 import { createTouchControls } from './touch-controls.js';
@@ -194,7 +195,8 @@ function onSnap(snap) {
   buyMenu.update(snap.me.money, snap.phase === 'lobby' ? 'lobby' : S.shopOpen ? 'freeze' : 'live', [...Object.keys(snap.me.weapons), ...(snap.me.whiskey ? ['whiskey'] : []), ...(snap.me.lasso ? ['lasso'] : [])], snap.me.bought);     // first, so the shop knows the phase before it opens
   if (prevPhase !== snap.phase) {
     if (snap.phase === 'freeze' || snap.phase === 'lobby') { renderer.clearRound(); S.pings.clear(); }
-    renderer.setTimeOfDay(timeOfDay(snap.phase === 'lobby' ? 0 : snap.round));
+    renderer.setTimeOfDay(snap.dark ? 'night' : timeOfDay(snap.phase === 'lobby' ? 0 : snap.round));
+    if (snap.dark && snap.phase === 'freeze') hud.center('Night falls – a muzzle flash gives you away', 4);
     hud.setBaseMessage(snap.phase === 'lobby' ? WARMUP_TEXT : '');
     if (snap.phase === 'lobby') { hud.center(WARMUP_TEXT); hud.setDeathInfo(''); }     // drop any leftover round message
     updateTeamButton();

@@ -10,6 +10,8 @@ const HOURS = {
   noon: { tint: '#ffffff', top: '#4f86c6', mid: '#f0cfa4', low: '#e6b684', sky: '#d4e0ff', ground: '#b8926a', fill: 1.75, sun: '#ffe2b4', power: 1.9, from: [62, 54, 22], disc: '#fff3c4' },
   sunset: { tint: '#ffa078', top: '#3f4488', mid: '#ff8a4a', low: '#d45c36', sky: '#d8c4ff', ground: '#9c6450', fill: 1.55, sun: '#ff9a50', power: 2.0, from: [-80, 26, 20], disc: '#ff7a3a' },
   dusk: { tint: '#5c5480', top: '#141b40', mid: '#5e4274', low: '#8e5258', sky: '#bcc0f4', ground: '#66566a', fill: 1.55, sun: '#a8b4ff', power: 1.0, from: [-30, 60, -40], disc: '#e8ecff' },
+  // A round in the dark (shared/hours.js): shapes up to some thirty metres, beyond that only what shines.
+  night: { tint: '#1a1c34', top: '#04060f', mid: '#141a38', low: '#10142a', sky: '#8090d8', ground: '#2a2a40', fill: 1.05, sun: '#8ea2ff', power: 0.65, from: [-30, 60, -40], disc: '#e8ecff', fog: [10, 62], clouds: 0.12 },
 };
 
 // A round mote: a plain point is a square, which shows when one drifts past your nose.
@@ -75,8 +77,8 @@ export function createAmbience(scene, { stage = scene, hemisphere, sunLight, sky
     setTimeOfDay(name) {
       if (name === hour || !HOURS[name]) return;
       hour = name; const h = HOURS[name];
-      paintSky(skyMesh, h.top, h.mid, h.low, [h.from[0], Math.max(18, h.from[1]), h.from[2]], h.disc);
-      stage.background = new THREE.Color(h.low); stage.fog.color.set(h.low);
+      paintSky(skyMesh, h.top, h.mid, h.low, [h.from[0], Math.max(18, h.from[1]), h.from[2]], h.disc); skyMesh.material.uniforms.cloudLight.value = h.clouds ?? 1;
+      stage.background = new THREE.Color(h.low); stage.fog.color.set(h.low); [stage.fog.near, stage.fog.far] = h.fog ?? [90, 320];
       hemisphere.color.set(h.sky); hemisphere.groundColor.set(h.ground); hemisphere.intensity = h.fill;
       sunLight.color.set(h.sun); sunLight.intensity = h.power; sunLight.position.set(...h.from);
       horizon?.material.color.set(h.tint);

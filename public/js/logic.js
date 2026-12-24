@@ -52,8 +52,6 @@ export function surfaceNormal(point, boxes, eps = 0.02) {
 }
 const STREAKS = ['', '', 'Double trouble!', 'Triple threat!', 'Gunslinger!', 'Legend of the West!'];
 export const streakText = n => STREAKS[Math.min(n, STREAKS.length - 1)];
-const HOURS = ['morning', 'noon', 'sunset', 'dusk'];
-export const timeOfDay = round => (round > 0 ? HOURS[(round - 1) % HOURS.length] : 'noon');
 
 // The election of the next map, as lines to show; `mine` is the number of your own vote.
 export const voteLines = (vote, mine = null) => (vote ? vote.maps.map((id, n) => ({ n, name: mapById(id).name, votes: vote.counts[n], mine: n === mine })) : []);

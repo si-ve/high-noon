@@ -13,9 +13,10 @@ import { holdFire } from './showdown.js';
 import { arena, mayShop } from './modes.js';
 import { personaOf } from './persona.js';
 import { alarm, farNoise, hissing, listen } from './hearing.js';
+import { isDark } from '../shared/hours.js';
 
 export const BOT_NAMES = ['Billy', 'Jesse', 'Calamity', 'Doc', 'Wyatt', 'Annie', 'Butch', 'Sundance', 'Belle', 'Hank', 'Clem', 'Rosie', 'Dusty', 'Slim', 'Tex', 'Mae'];
-const SIGHT = 50, HALF_VIEW = 1.4, TURN_RATE = 7;
+const SIGHT = 50, NIGHT_SIGHT = 24, FLASH_SEEN = 1.2, HALF_VIEW = 1.4, TURN_RATE = 7;
 // Farther than this they close in first.
 const FIGHT_RANGE = { buffalo: 50, rifle: 45, carbine: 35, evans: 30, shotgun: 12, walker: 30, revolver: 26, bow: 25, colts: 22, sawedoff: 10, knife: 2 };
 const BEST_FIRST = ['buffalo', 'rifle', 'evans', 'carbine', 'shotgun', 'walker', 'colts', 'bow', 'sawedoff', 'revolver'];
@@ -71,6 +72,8 @@ function visible(game, p, q, eye = [p.x, p.y + eyeHeight(p), p.z]) {
     return len < 0.1 || rayWorld(eye, d.map(v => v / len), solidBoxes(game), len) >= len - 0.05;
   });
 }
+// How far off a bot makes somebody out: half as far in the dark, unless a muzzle flash has just shown where they are.
+export const sightOf = (game, q) => (isDark({ ...game.cfg, round: game.rounds.round, phase: game.phase }) && !(game.time - q.flashedAt < FLASH_SEEN) ? NIGHT_SIGHT : SIGHT);
 // The nearest enemy the bot can actually see: in front of it, close by, or the one who just shot it.
 function spot(game, p) {
   if (game.phase === 'lobby') return null;                // no fighting during the warm-up
@@ -78,7 +81,7 @@ function spot(game, p) {
   for (const q of game.players.values()) {
     if (q.team === p.team || !q.alive) continue;
     const d = flat(p, q);
-    if (d >= bestD) continue;
+    if (d >= bestD || d > sightOf(game, q)) continue;
     const inView = Math.abs(turnTo(p.yaw, yawToward(p.x, p.z, q.x, q.z))) < HALF_VIEW;
     if (!(inView || d < 7 || p.brain.attacker === q.id)) continue;
     if (visible(game, p, q)) { best = q; bestD = d; }

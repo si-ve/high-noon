@@ -3,7 +3,8 @@ import { WEAPONS } from '../../shared/weapons.js';
 import { createRenderer } from './renderer.js';
 import { createInterpolator } from './interpolation.js';
 import { qrCanvas } from './qr.js';
-import { awardText, roundText, surfaceNormal, timeOfDay, voteLines } from './logic.js';
+import { awardText, roundText, surfaceNormal, voteLines } from './logic.js';
+import { timeOfDay } from '../../shared/hours.js';
 import { createDirector } from './spectate.js';
 import { createAudio } from './audio.js';
 import { createScreenSound } from './screensound.js';
@@ -114,7 +115,7 @@ function onSnap(m) {
     phase = m.phase;
     if (phase === 'freeze' || phase === 'lobby') { renderer.clearRound(); mvp = null; if (phase === 'freeze') awards = []; }
     if (phase === 'lobby') { clearTimeout(bannerTimer); $('sc-banner').textContent = ''; $('sc-feed').replaceChildren(); }     // nothing left over from the match
-    renderer.setTimeOfDay(timeOfDay(phase === 'lobby' ? 0 : m.round));
+    renderer.setTimeOfDay(m.dark ? 'night' : timeOfDay(phase === 'lobby' ? 0 : m.round));
     refresh(); drawCards();
   }
   for (const e of m.ev) handle(e);

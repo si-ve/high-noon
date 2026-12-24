@@ -48,7 +48,7 @@ export function buildMineDecor(map) {
   box(g, 0.3, 1.4, 0.3, TIMBER, 0, 6.2, 0);
   const sign = (text, x, y, z, turn, w = 4) => { const s = textPlane(text, w, w * 0.22); s.position.set(x, y, z); s.rotation.y = turn; g.add(s); };
   for (const side of [-1, 1]) {
-    sign("DEVIL'S MINE", side * 3.02, 4.4, 0, side * Math.PI / 2);
+    sign("DEVIL'S MINE", side * 3.02, 4.4, 0, side * Math.PI / 2); for (const z of [-1.6, 1.6]) box(g, 0.06, 0.32, 0.06, '#222222', side * 2.99, 4.9, z);       // it hangs from the beam
     sign('NORTH SHAFT', side * 25.06, 3.75, -18, side * Math.PI / 2, 3.4);
     sign('SOUTH SHAFT', side * 25.06, 3.75, 18, side * Math.PI / 2, 3.4);
   }

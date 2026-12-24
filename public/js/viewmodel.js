@@ -86,7 +86,7 @@ function rifleHands(sleeve, { stock, receiver, lever, foreEnd, under, short = 1,
   const z = [foreEnd.z[0] * short, foreEnd.z[1] * short], bars = [{ bar: { ...foreEnd, z } }, ...under.map(b => ({ bar: { ...b, z: [b.z[0] * short, b.z[1] * short] } }))];
   const avoid = [...plates, held, ...bars], behind = Math.max(...held.outline.map(([z]) => z)) + 0.02;
   const right = grasp('hand-right', {
-    along: 'z', levels: sections(plates, 'z', [0, 1, 2, 3].map(i => behind + i * 0.024)), thumb: sections(plates, 'z', [behind - 0.008])[0], avoid,
+    along: 'z', levels: sections(plates, 'z', [0, 1, 2, 3].map(i => behind + i * 0.024)), thumb: sections(plates, 'z', [behind - 0.008])[0], avoid, cuff: 0.03,                        // the elbow is far back: the sleeve starts closer to the hand
   }, elbows[0], sleeve);
   const left = cradle('hand-left', { z: (z[0] * 0.75 + z[1] * 0.25), bottom: foreEnd.y - foreEnd.r, half: foreEnd.r, top: foreEnd.y + 0.024 }, elbows[1], sleeve, avoid);
   return [right, left];
@@ -158,7 +158,7 @@ function shotgun(sleeve) {
   const tubes = [-0.03, 0.03].map(x => ({ bar: { x, y: 0.038 + hinge[1], r: 0.03, z: [-0.5 + hinge[0], hinge[0]] }, on: 'barrels' }));
   const avoid = [...plates, wood, ...tubes];
   const right = grasp('hand-right', {
-    along: 'z', levels: sections(plates, 'z', [0, 1, 2, 3].map(i => behind + i * 0.024)), thumb: sections(plates, 'z', [behind + 0.04])[0], avoid,
+    along: 'z', levels: sections(plates, 'z', [0, 1, 2, 3].map(i => behind + i * 0.024)), thumb: sections(plates, 'z', [behind + 0.04])[0], avoid, cuff: 0.03,
   }, [0.17, -0.3, 0.5], sleeve);
   const left = cradle('hand-left', { z, bottom, half: wood.width / 2, top: 0.016 }, [-0.27, -0.3, 0.19], sleeve, avoid);
   return [receiver, hammer, barrels, right, left];
@@ -289,7 +289,7 @@ function stringHand(name, at, elbow, sleeve) {
     skin.push(...finger([x + 0.026, y + h, z + 0.05], [x + 0.016, y + h, z + 0.004], 0.0135, 0.0125, SKIN), ...finger([x + 0.016, y + h, z + 0.004], [x - 0.004, y + h - 0.006, z + 0.026], 0.0125, 0.0108, SKIN_DARK));
   });
   skin.push(...finger([x + 0.05, y + 0.03, z + 0.1], [x + 0.036, y + 0.052, z + 0.08], 0.02, 0.014, SKIN));      // the thumb folded out of the way
-  const wrist = [x + 0.06, y - 0.03, z + 0.15], forearm = arm(wrist, elbow, sleeve);
+  const wrist = [x + 0.06, y - 0.03, z + 0.15], forearm = arm(wrist, elbow, sleeve, { path: [], sizes: [], toward: p => [p[0] + 1, p[1], p[2]], cuff: 0.06 });
   skin.push(...bone([x + 0.05, y - 0.01, z + 0.11], wrist, 0.04, 0.034, SKIN, 12), ...forearm.skin);
   const g = solid(name, skin); g.add(forearm.mesh); return g;
 }
@@ -307,11 +307,13 @@ function bowHand(name, at, elbow, sleeve) {
 }
 function bow(sleeve) {
   const limbs = new THREE.CatmullRomCurve3([[0, 0.36, 0.02], [0, 0.22, -0.09], [0, 0, -0.12], [0, -0.22, -0.09], [0, -0.36, 0.02]].map(p => new THREE.Vector3(...p)));
-  const frame = solid('frame', [part(new THREE.TubeGeometry(limbs, 24, 0.014, 8), WALNUT), box(0.036, 0.1, 0.03, '#2a1a0e', 0, 0, -0.12),
-    box(0.003, 0.72, 0.003, '#e8d9b5', 0, 0, 0.02)]);
+  const frame = solid('frame', [part(new THREE.TubeGeometry(limbs, 24, 0.014, 8), WALNUT), box(0.036, 0.1, 0.03, '#2a1a0e', 0, 0, -0.12)]);
+  // The string: drawn to the fingers while an arrow lies on it, straight while the hand fetches the next one (viewlayer.js).
+  const cord = (from, to) => finger(from, to, 0.0016, 0.0016, '#e8d9b5')[0], nock = [0.011, 0.02, 0.111];
+  const string = solid('string', [cord([0, 0.355, 0.017], nock), cord([0, -0.355, 0.017], nock)]), slack = solid('string-rest', [cord([0, 0.355, 0.017], [0, -0.355, 0.017])]); slack.visible = false;
   const arrow = solid('arrow', [rod(0.006, 0.52, WOOD_LIGHT, 0.016, 0.02, -0.14, 8), tube(0.001, 0.016, 0.05, STEEL, 0.016, 0.02, -0.425, 8),
     box(0.002, 0.04, 0.07, '#b3262a', 0.016, 0.02, 0.085)]);
-  return [frame, arrow, bowHand('hand-right', [0, 0, -0.105], [-0.2, -0.3, 0.24], sleeve), stringHand('hand-left', [0.016, 0.02, 0.1], [0.3, -0.28, 0.5], sleeve)];
+  return [frame, string, slack, arrow, bowHand('hand-right', [0, 0, -0.105], [-0.2, -0.3, 0.24], sleeve), stringHand('hand-left', [0.016, 0.02, 0.1], [0.3, -0.28, 0.5], sleeve)];
 }
 // ---- things to throw and to set ----
 function smokepot(sleeve) {

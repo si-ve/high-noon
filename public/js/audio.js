@@ -278,12 +278,6 @@ export function createAudio() {
       for (const delay of [0.07, 0.13]) burst({ dur: 0.05, type: 'highpass', f0: 3200, gain: 0.1 * v, delay: delay + Math.random() * 0.03, out });
     }),
     spur: safe(() => { tone({ freq: 4700, dur: 0.07, gain: 0.035, delay: 0.03 }); tone({ freq: 6100, dur: 0.05, gain: 0.025, delay: 0.06 }); }),
-    ping: safe(() => { tone({ freq: 880, dur: 0.1, gain: 0.3, wave: 'triangle' }); tone({ freq: 1320, dur: 0.18, gain: 0.25, wave: 'triangle', delay: 0.09 }); }),
-    // A wordless holler for each of the four shouts.
-    shout: safe(n => {
-      const calls = [[[330, 392], [392, 330]], [[262, 330], [330, 440]], [[440, 440], [440, 440], [440, 370]], [[330, 700], [700, 260]]][n - 1] ?? [];
-      calls.forEach(([freq, freq2], i) => tone({ freq, freq2, dur: n === 4 ? 0.32 : 0.14, gain: 0.3, wave: 'sawtooth', lp: 1500, delay: i * (n === 4 ? 0.34 : 0.16) }));
-    }),
     ding: safe(() => { tone({ freq: 1760, dur: 0.5, gain: 0.35 }); tone({ freq: 2637, dur: 0.35, gain: 0.2 }); }),
     fanfare: safe(() => { [392, 523, 659, 784].forEach((f, i) => tone({ freq: f, dur: 0.16, gain: 0.25, wave: 'square', lp: 2200, delay: i * 0.07 })); }),
     // The piano and the horses are where the map says (its `ambient`); a map without any is silent of them.

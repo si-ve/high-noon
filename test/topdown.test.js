@@ -1,6 +1,6 @@
 // What the map viewer (/maps) draws and counts, without a browser.
 import { test } from 'node:test'; import assert from 'node:assert/strict';
-import { blocks, countBy, floorAt, heat, inkFor, seenFrom, sees, walkSeconds } from '../public/js/topdown.js';
+import { blocks, countBy, floorAt, heat, inkFor, seenFrom, sees, walkSeconds, planWidth } from '../public/js/topdown.js';
 import { MAPS } from '../shared/maps.js';
 
 const box = (x0, y0, z0, x1, y1, z1, kind = 'wall') => ({ min: [x0, y0, z0], max: [x1, y1, z1], kind });
@@ -33,4 +33,9 @@ test('weapons are listed by how often they killed', () => {
 test('every map can be drawn, and a way takes the time it takes at a run', () => {
   assert.equal(walkSeconds(55).toFixed(1), '10.0');
   for (const map of Object.values(MAPS)) { assert.ok(blocks(map).length > 20, map.id); assert.equal(seenFrom(map, [0, 0], { rays: 36 }).length, 36); }
+});
+test('the plan fits beside the table, and a window without a size yet does not break it', () => {
+  const size = { minX: -28, maxX: 28, minZ: -30, maxZ: 30 };
+  assert.equal(planWidth(2000, 740, size), 560, 'as high as the window has room for'); assert.equal(planWidth(860, 740, size), 500, 'or as wide');
+  assert.equal(planWidth(0, 0, size), 200); assert.equal(planWidth(0, 740, size), 200);
 });

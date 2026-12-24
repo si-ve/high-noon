@@ -7,6 +7,7 @@ const UP = new THREE.Vector3(0, 1, 0);
 // For what is far away: everything made inside `build` is as large as ever, with far fewer sides.
 let coarse = false;
 export function coarsely(build) { coarse = true; try { return build(); } finally { coarse = false; } }
+export const isCoarse = () => coarse;
 export const sidesOf = n => (coarse ? Math.max(4, Math.min(6, Math.round(n * 0.45))) : n);
 
 // A ball, or an egg when stretched.

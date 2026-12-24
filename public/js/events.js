@@ -1,9 +1,8 @@
 // What a server event does on this device: the sounds, the lines of text and the effects. `ctx` is what main.js holds
 // (the pieces of the page, `S` the game state, and `level` / `walls` of the map in play, which change with the map).
-import { SHOUTS } from './calls.js';
 import { modeStart, stepText } from './modes.js';
 import { LADDER, isArena } from '../../shared/modes.js';
-import { deathRecap, hitAngle, roundText, streakText, subtitleOf, surfaceNormal, voicePitch } from './logic.js';
+import { deathRecap, hitAngle, roundText, streakText, subtitleOf, surfaceNormal, voicePitch, wakeText } from './logic.js';
 import { LINE_ENGLISH, TEXTS } from './sayings.js';
 import { announce, materialAt, nearMiss } from './soundscape.js';
 import { siteNames } from '../../shared/sites.js';
@@ -25,12 +24,7 @@ export function createEventHandler(ctx) {
     const line = announce(e, announcerView()); if (line) audio.say(line);
     switch (e.type) {
       case 'matchStart': endScreen.hide(); break;
-      case 'ping': S.pings.set(e.id, { pos: e.pos, until: performance.now() + 5000 }); renderer.ping(e.id, e.pos); audio.ping(); if (e.dead) calls.line(e.id === S.id ? 'You' : nameOf(e.id), '☠ marks a spot from the grave'); break;
-      case 'shout': {
-        const text = SHOUTS[e.n - 1];
-        calls.line(e.id === S.id ? 'You' : nameOf(e.id), text); renderer.say(e.id, text); audio.shout(e.n);
-        break;
-      }
+      case 'awake': hud.center(wakeText({ playing: e.playing, comesBack: isArena(S.snap?.mode) }), 3); break;
       case 'smoke':
         if (e.horse !== undefined) { calls.line('Gaul', `🚬 ${HORSE_SMOKE_LINE}`); renderer.horseSmoke(e.horse, HORSE_SMOKE_LINE); soundAt(e.id, (distance, place) => { audio.match(distance, place); audio.smoke(HORSE_SMOKE_LINE, { horse: true, distance, place, onSay: captions('Gaul', distance) }); }); break; }
         calls.line(e.id === S.id ? 'You' : nameOf(e.id), `🚬 ${SMOKE_LINE}`); renderer.say(e.id, SMOKE_LINE); renderer.smoke(e.id, e.id === S.id); soundAt(e.id, (distance, place) => audio.smoke(SMOKE_LINE, { low: e.low, distance, place, pitch: voicePitch(e.id), onSay: captions(e.id === S.id ? 'You' : nameOf(e.id), distance) }));
@@ -129,7 +123,7 @@ export function createEventHandler(ctx) {
       case 'draw': hud.center('DRAW!', 1.5); audio.whistle(); break;
       case 'autostart': hud.center(`The match starts in ${e.seconds} s`, 1.3); break;
       case 'sidesSwapped': hud.center('Half-time: the sides are swapped and the money is reset', 5); break;
-      case 'moved': if (e.id === S.id) hud.center('You changed sides, so that the phones are split evenly', 4); break;
+      case 'moved': if (e.id === S.id) hud.center(e.why === 'even' ? 'You changed sides, to even them out' : 'You changed sides, so that the phones are split evenly', 4); break;
       case 'wanted': hud.poster(e.id === S.id ? 'YOU' : nameOf(e.id), e.amount); audio.whistle(); break;
       case 'bounty': hud.addKill(`★ ${nameOf(e.id)} collects the $${e.amount} bounty on ${nameOf(e.target)}`); if (e.id === S.id) audio.coins(); break;
       case 'drink': if (e.id === S.id) audio.gulp(); break;

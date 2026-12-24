@@ -30,7 +30,7 @@ export function solid(name, parts) {
 
 // Forearm from the wrist to the elbow: skin at the wrist, then a rolled shirt sleeve in the team colour. hand: where
 // the skin comes from, so that hand, wrist and forearm are one form ({ path: points before the wrist, sizes: their
-// [half-thickness, half-width], toward: what the hand holds }).
+// [half-thickness, half-width], toward: what the hand holds, cuff: how far up the arm the sleeve starts, 0 at the wrist, 1 at the elbow }).
 export function arm(wrist, elbow, sleeve, hand = { path: [], sizes: [], toward: p => [p[0] + 1, p[1], p[2]] }) {
   const at = f => wrist.map((v, i) => v + (elbow[i] - v) * f);
   const side = p => [p[0] + 1, p[1], p[2]];                                               // any way round: these are round
@@ -40,10 +40,10 @@ export function arm(wrist, elbow, sleeve, hand = { path: [], sizes: [], toward: 
     return [0, 1].map(k => lerp(sizes[i - 1][k], sizes[i][k], f)); };
   const skin = [loft(path, { size, toward: hand.toward, rings: 4 + 2 * hand.path.length, sides: 12, pad: hand.path.length ? 0.85 : 1, skin: SKIN, crease: CREASE, sideShade: 0.05 })];
   // the sleeve rolled up into a cuff, then the arm in it
-  const cuff = loft([at(0.24), at(0.34)], { size: u => { const r = 0.056 + 0.007 * Math.sin(Math.PI * u); return [r, r]; }, toward: side, rings: 4, sides: 16, pad: 1, skin: '#ffffff', crease: '#ffffff' });
-  const cloth = bakeParts([cuff, limb(at(0.32), elbow, 0.052, 0.072, '#ffffff', 14), ball(0.056, '#ffffff', ...at(0.6), 1, 1, 1, 12, 8), limb(elbow, at(1.5), 0.072, 0.082, '#ffffff', 14)]);
+  const from = hand.cuff ?? 0.24, cuff = loft([at(from), at(from + 0.1)], { size: u => { const r = 0.056 + 0.007 * Math.sin(Math.PI * u); return [r, r]; }, toward: side, rings: 4, sides: 16, pad: 1, skin: '#ffffff', crease: '#ffffff' });
+  const cloth = bakeParts([cuff, limb(at(from + 0.08), elbow, 0.052, 0.072, '#ffffff', 14), ball(0.056, '#ffffff', ...at(0.6), 1, 1, 1, 12, 8), limb(elbow, at(1.5), 0.072, 0.082, '#ffffff', 14)]);
   cloth.deleteAttribute('color');
-  const mesh = new THREE.Mesh(cloth, sleeve); mesh.userData.sleeve = true;
+  const mesh = new THREE.Mesh(cloth, sleeve); mesh.userData.sleeve = true; mesh.userData.wrist = wrist;
   return { skin, mesh };
 }
 // A fist around an upright grip (the bear trap's jaw).
@@ -92,7 +92,7 @@ const lerp = (a, b, u) => a + (b - a) * u;
 // front or underside to the far side, the thumb from the web over the back to the far side, pointing forward. trigger
 // ([z, y]): the first finger curls round it instead (`index`: the section it starts from). thumb: the thumb's section.
 export function grasp(name, hold, elbow, sleeve) {
-  const { levels, along = 'y', side = 1, index = null, trigger = null, avoid = [] } = hold, thumb = hold.thumb ?? levels[0], r = FINGER, skin = [];
+  const { levels, along = 'y', side = 1, index = null, trigger = null, avoid = [], cuff = undefined } = hold, thumb = hold.thumb ?? levels[0], r = FINGER, skin = [];
   const N = along === 'y' ? [-1, 0] : [0, -1];                                            // (z, y): the front of a grip, the underside of a stock
   const first = levels[0].c, last = levels[levels.length - 1].c, run = Math.hypot(first[0] - last[0], first[1] - last[1]);
   const A = run > 1e-6 ? [(first[0] - last[0]) / run, (first[1] - last[1]) / run] : (along === 'y' ? [0, 1] : [-1, 0]);   // little finger to first
@@ -134,7 +134,7 @@ export function grasp(name, hold, elbow, sleeve) {
   skin.push(slab(palmPath, palmSize, axis(mid), across));
   // the back of the hand down to the wrist, and the arm: behind the grip, or below and behind a stock
   const wrist = along === 'y' ? at(side * (mid.hw + 0.02), mid, -(mid.d + 0.012), -(run / 2 + 0.035)) : at(side * (mid.hw + 0.035), mid, 0.3 * mid.d, -(run / 2 + 0.03));
-  const from = palmPath[1], forearm = arm(wrist, elbow, sleeve, { path: [from, wrist.map((v, i) => lerp(from[i], v, 0.5) + (i ? 0 : side * 0.006))], sizes: [[PALM, 0.03], [0.024, 0.032]], toward: axis(mid) });
+  const from = palmPath[1], forearm = arm(wrist, elbow, sleeve, { path: [from, wrist.map((v, i) => lerp(from[i], v, 0.5) + (i ? 0 : side * 0.006))], sizes: [[PALM, 0.03], [0.024, 0.032]], toward: axis(mid), cuff });
   skin.push(...forearm.skin);                                                              // from inside the palm, one form down the arm
   const g = solid(name, skin); g.add(forearm.mesh); g.userData.avoid = avoid; return g;
 }

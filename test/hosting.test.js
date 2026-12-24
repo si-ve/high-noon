@@ -56,7 +56,7 @@ test('settings survive a restart, the map and the rounds too; a damaged file is 
   let srv = await start(); assert.equal((await post(srv, 'config', { map: 'mine', roundsToWin: 6, bombTime: 33, botSkill: 'hard' })).ok, true); assert.equal((await post(srv, 'host', { rotation: 'random', autoStart: 4, playlist: ['mine', 'creek'], rounds: { creek: 5 } })).ok, true);
   assert.equal((await post(srv, 'host', { autoStart: 99 })).ok, false); await srv.close();
   srv = await start(); const st = await (await fetch(`http://127.0.0.1:${srv.port}/api/admin/state`)).json();
-  assert.deepEqual([st.config.map, st.config.roundsToWin, st.config.bombTime, st.config.botSkill], ['mine', 6, 33, 'hard']); assert.deepEqual(st.host, { rotation: 'random', autoStart: 4, playlist: ['mine', 'creek'], rounds: { creek: 5 }, botFill: 0 }); await srv.close();
+  assert.deepEqual([st.config.map, st.config.roundsToWin, st.config.bombTime, st.config.botSkill], ['mine', 6, 33, 'hard']); assert.deepEqual(st.host, { rotation: 'random', autoStart: 4, playlist: ['mine', 'creek'], rounds: { creek: 5 }, botFill: 0, voteMode: false, voteTime: 15, evenTeams: false, night: false, voting: false }); await srv.close();
   fs.writeFileSync(file, '{ half'); const said = console.error; console.error = () => {}; try { srv = await start(); } finally { console.error = said; } assert.equal(srv.game.map.id, 'gulch'); assert.ok(fs.existsSync(file + '.bak')); await srv.close();
 });
 

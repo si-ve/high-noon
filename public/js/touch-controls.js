@@ -8,21 +8,26 @@ const TAP = { moved: 10, ms: 300 };
 // [action, what the button shows]. Where each sits is in touch.css.
 const NAMES = {
   fire: 'Fire', fire2: 'Fire', aim: 'Aim', fan: 'Fan the hammer', jump: 'Jump', crouch: 'Crouch', reload: 'Reload', use: 'Use or ride', shop: 'Shop', duel: 'Duel', give: 'Give your gun away',
-  fly: 'Fly', mark: 'Mark a spot', shout: 'Shout', smoke: 'Smoke', lasso: 'Lasso', whiskey: 'Drink whiskey', scores: 'Scoreboard', help: 'Guide', settings: 'Settings',
+  fly: 'Fly', smoke: 'Smoke', lasso: 'Lasso', whiskey: 'Drink whiskey', menu: 'Menu',
 };
 const BUTTONS = [
   ['fire', '🔥'], ['fire2', '🔥'], ['aim', '🎯'], ['fan', '💥'], ['jump', '⤒'], ['crouch', '⤓'], ['reload', '↻'], ['use', ''],
-  ['shop', '🛒'], ['duel', '⚔'], ['give', '🤝'], ['fly', '🕊'], ['mark', '📍'], ['shout', '📢'], ['smoke', '🚬'], ['lasso', '➰'], ['whiskey', '🥃'],
-  ['scores', '☰'], ['help', '?'], ['settings', '⚙'],
+  ['shop', '🛒'], ['duel', '⚔'], ['give', '🤝'], ['fly', '🕊'], ['smoke', '🚬'], ['lasso', '➰'], ['whiskey', '🥃'],
+  ['menu', '☰'],
 ];
+// Behind the ☰: seldom needed, so they need not be on the screen all the time, and with room for their names.
+const MENU = [['scores', 'Scores'], ['help', 'Guide'], ['settings', 'Settings']];
 const HOLD = { fire: 'fire', fire2: 'fire', fan: 'alt', jump: 'jump', use: 'use' };
-const KEY = { shop: 'KeyB', duel: 'KeyG', give: 'KeyG', fly: 'KeyF', crouch: 'KeyF', mark: 'KeyT', shout: 'KeyV', smoke: 'KeyZ', lasso: 'KeyX', help: 'KeyH', settings: 'KeyO' };
+const KEY = { shop: 'KeyB', duel: 'KeyG', give: 'KeyG', fly: 'KeyF', crouch: 'KeyF', smoke: 'KeyZ', lasso: 'KeyX', help: 'KeyH', settings: 'KeyO' };
 
 export function createTouchControls(root, { input, slots, onTap, friction }) {
   const make = (cls, parent = root) => { const e = document.createElement('div'); e.className = cls; parent.append(e); return e; };
   const pad = make('look'), stick = make('stick'), knob = make('knob', stick);
   stick.hidden = true;
-  const buttons = Object.fromEntries(BUTTONS.map(([act, face]) => { const b = make(`btn btn-${act}`); b.dataset.act = act; b.textContent = face; b.setAttribute('role', 'button'); b.setAttribute('aria-label', NAMES[act]); return [act, b]; }));
+  const row = make('menu'); row.hidden = true;
+  // An entry vanishes under the finger that chose it: without this the browser's click would land on whatever has just opened there.
+  row.addEventListener('touchend', e => e.preventDefault());
+  const buttons = Object.fromEntries([...BUTTONS, ...MENU].map(([act, face]) => { const b = make(`btn btn-${act}`, MENU.some(m => m[0] === act) ? row : root); b.dataset.act = act; b.textContent = face; b.setAttribute('role', 'button'); if (NAMES[act]) b.setAttribute('aria-label', NAMES[act]); return [act, b]; }));
   const fingers = new Map();                          // pointer id -> what that finger is doing
   let scoresShown = false, locked = false, last = {};
 
@@ -33,8 +38,13 @@ export function createTouchControls(root, { input, slots, onTap, friction }) {
     else if (act === 'reload') input.touch.reload();
     else if (act === 'whiskey') input.touch.drink();
     else if (act === 'aim') buttons.aim.classList.toggle('on', input.touch.toggleAim());
-    else if (act === 'scores') { scoresShown = !scoresShown; if (scoresShown) input.press('Tab'); else input.unpress('Tab'); }
+    else if (act === 'scores') showScores(!scoresShown);
+    else if (act === 'menu') {                          // it also puts away what it opened
+      if (scoresShown) showScores(false); else if (last.guide) input.press(KEY.help); else if (last.settings) input.press(KEY.settings); else { row.hidden = !row.hidden; return; }
+    }
+    row.hidden = true;
   }
+  function showScores(on) { scoresShown = on; if (on) input.press('Tab'); else input.unpress('Tab'); }
   function steer(f, e) {
     const dx = e.clientX - f.x0, dy = e.clientY - f.y0, radius = stick.offsetWidth / 2;
     input.touch.move(stickPush(dx, dy, radius));
@@ -51,6 +61,7 @@ export function createTouchControls(root, { input, slots, onTap, friction }) {
     const act = e.target.dataset?.act, f = { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, at: performance.now() };
     e.target.setPointerCapture?.(e.pointerId);
     if (act) { f.act = act; f.el = e.target; fingers.set(e.pointerId, f); e.target.classList.add('down'); press(act); return; }
+    row.hidden = true;
     const taken = [...fingers.values()].some(o => o.stick);
     if (!taken && e.clientX < innerWidth * STICK_ZONE.width && e.clientY > innerHeight * STICK_ZONE.top) {
       f.stick = true; restStick();
@@ -93,8 +104,8 @@ export function createTouchControls(root, { input, slots, onTap, friction }) {
     update(v) {
       if (last.alive && !v.alive) release();
       const show = (act, on) => { if (buttons[act].hidden === !!on) buttons[act].hidden = !on; };
-      for (const act of ['fire', 'fire2', 'aim', 'jump', 'crouch', 'reload', 'shout', 'smoke']) show(act, v.alive);
-      show('mark', v.alive || v.mark); show('give', v.alive && !v.lobby && v.longGun);
+      for (const act of ['fire', 'fire2', 'aim', 'jump', 'crouch', 'reload', 'smoke']) show(act, v.alive);
+      show('give', v.alive && !v.lobby && v.longGun);
       show('fan', v.alive && v.current === 'revolver');
       show('use', v.alive && v.use);
       if (v.use && buttons.use.textContent !== v.use) buttons.use.textContent = v.use;
@@ -105,6 +116,7 @@ export function createTouchControls(root, { input, slots, onTap, friction }) {
       show('duel', v.alive && v.lobby); show('shop', v.alive && v.shop); show('fly', v.canFly);
       buttons.aim.classList.toggle('on', !!v.aiming); buttons.crouch.classList.toggle('on', input.crouched());
       if (!v.scores) scoresShown = false;
+      buttons.menu.classList.toggle('on', !row.hidden || scoresShown || !!v.guide || !!v.settings);
       last = v;
     },
     autoRunning: () => locked,

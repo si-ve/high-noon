@@ -45,3 +45,5 @@ export function countBy(list, what) {
   const n = new Map(); for (const d of list) n.set(what(d), (n.get(what(d)) ?? 0) + 1);
   return [...n].sort((a, b) => b[1] - a[1]);
 }
+// How wide the plan is drawn, in pixels: beside the table (360 px) and no higher than the window. A page that opens may not have a size yet.
+export const planWidth = (room, tall, { minX, maxX, minZ, maxZ }) => Math.max(200, Math.min(room - 360, Math.max(420, tall - 140) * (maxX - minX) / (maxZ - minZ)));

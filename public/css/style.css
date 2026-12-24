@@ -84,8 +84,22 @@ canvas#game { position: fixed; inset: 0; width: 100%; height: 100%; display: blo
 #endscreen .tale { font-size: 17px; margin: 6px 0; }
 #endscreen .hero { font-size: 20px; margin: 6px 0; }
 #endscreen .awards { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 18px; color: #ffe36b; font-size: 16px; margin: 10px 0; } #endscreen .awards .me { text-decoration: underline; }
-#endscreen .vote { margin: 10px 0; } #endscreen .vote .question { font-size: 17px; margin-bottom: 4px; } #endscreen .vote button { margin: 0 5px; } #endscreen .vote button.mine { background: #2e6b34; }
-#endscreen .vote[hidden] { display: none; }
+/* The ballot (js/ballot.js): cards like handbills on a board, the same on the end screen and on the big screen. */
+.ballot { margin: 10px 0; font-family: Georgia, serif; } .ballot[hidden] { display: none; }
+.ballot .question { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; font-size: 20px; font-weight: bold; } .ballot .side { font-size: 15px; font-weight: normal; } .ballot .side.soon { font-weight: bold; }
+.ballot.over .question { justify-content: center; font-size: 24px; }
+.ballot .cards { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; margin-top: 8px; }
+:is(#endscreen, #sc-vote) .ballot .card { position: relative; display: flex; align-items: center; gap: 8px; min-width: 0; margin: 0; padding: 7px 8px 10px; text-align: left; font-family: inherit; color: #24140a; text-shadow: none;
+  background: #fbf1d6; border: 2px solid #8a6236; border-radius: 3px; box-shadow: 0 2px 5px #0006; overflow: hidden; transition: opacity .3s, transform .2s; }
+#endscreen .ballot .card:hover { border-color: #a3281c; transform: translateY(-1px); }
+.ballot .pic { flex: none; width: 60px; height: 45px; border: 1px solid #8a6236; } .ballot .sign { display: grid; place-items: center; font-size: 30px; line-height: 1; border: 0; }
+.ballot .text { display: grid; gap: 1px; min-width: 0; flex: 1; align-self: stretch; align-content: center; } .ballot .name { font-size: 16px; line-height: 1.15; }
+.ballot kbd { display: inline-block; min-width: 17px; margin-right: 5px; text-align: center; font: bold 13px Georgia, serif; color: #fbf1d6; background: #5b3a20; border-radius: 3px; }
+.ballot .note { font-size: 12px; line-height: 1.2; opacity: .8; } .ballot .who { font-size: 13px; line-height: 1.2; min-height: 1.2em; color: #1f5a22; font-weight: bold; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ballot .n { font-size: 24px; min-width: 15px; text-align: right; } .ballot .card i { position: absolute; left: 0; bottom: 0; height: 5px; width: 0; background: #a3281c; transition: width .3s; }
+:is(#endscreen, #sc-vote) .ballot .card.mine { background: #e3efc6; border-color: #2e6b34; }
+:is(#endscreen, #sc-vote) .ballot .card.won { background: #ffe08a; border-color: #a3281c; box-shadow: 0 0 0 3px #a3281c, 0 4px 14px #0009; } .ballot .card.lost { opacity: .4; }
+#endscreen:has(.ballot:not([hidden])) { width: min(760px, 94vw); box-sizing: border-box; } #hud:has(:is(#endscreen.alone, #hostmenu):not([hidden])) #center { visibility: hidden; } #endscreen.alone { top: 12px; transform: translate(-50%, 0); padding: 6px 18px 12px; }
 #endscreen table { width: 100%; border-collapse: collapse; text-align: left; font-size: 15px; }
 #endscreen th, #endscreen td { padding: 2px 8px; } #endscreen tr.me { background: #c8a16533; }
 #settings { left: 50%; top: 50%; transform: translate(-50%, -50%); background: #1b0f08f2; border: 4px double var(--tan); padding: 16px 28px; pointer-events: auto; min-width: 340px; z-index: 6; }
@@ -146,7 +160,8 @@ canvas#game.showdown { filter: sepia(.55) contrast(1.12); }
 #chat { left: 20px; bottom: 130px; display: flex; flex-direction: column; gap: 4px; }
 #chat .line { background: #1b0f08cc; border-left: 4px solid var(--tan); padding: 3px 10px; color: var(--paper); }
 #tip { left: 50%; bottom: 74px; transform: translateX(-50%); max-width: 520px; text-align: center; background: #f4e4bcf0; color: var(--dark); border: 2px solid var(--dark); padding: 6px 16px; font-size: 16px; }
-#shouts { left: 20px; top: 45%; background: #1b0f08ee; border: 2px solid var(--tan); padding: 8px 16px; color: var(--paper); line-height: 1.6; white-space: pre; }
+#hostmenu { left: 50%; top: 18%; transform: translateX(-50%); background: #1b0f08f2; border: 4px double var(--tan); padding: 10px 22px 12px; color: var(--paper); font-size: 18px; line-height: 1.7; white-space: pre; z-index: 6; pointer-events: auto; }
+#hostmenu h3 { margin: 0 0 4px; color: var(--tan); } #hostmenu .hint { font-size: 13px; opacity: .8; } #hostmenu div:not(.hint) { cursor: pointer; }
 #guide { left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(1000px, 96vw); max-height: 92vh; overflow: hidden; background: #f4e4bcfa; color: var(--dark); border: 6px double var(--dark); padding: 14px 24px; z-index: 5; }
 #guide, #tip { text-shadow: none; }
 #guide h3 { margin: 0 0 10px; text-align: center; }
@@ -157,7 +172,7 @@ canvas#game.showdown { filter: sepia(.55) contrast(1.12); }
 /* The HUD, tidied: one kind of panel everywhere, the same margins on every edge, sizes that follow the window. */
 :root { --panel: rgba(24, 14, 8, .78); --edge: rgba(200, 161, 101, .6); --gold: #ffd27a; --gap: 18px; }
 #hud { font-variant-numeric: tabular-nums; text-shadow: 0 1px 2px #000c; }
-#timer, #score, #team-badge, #scoreboard, #buymenu, #endscreen, #settings, #weapons div, #killfeed div, #spectating, #team-switch, #hp, #ammo, #money, #shouts {
+#timer, #score, #team-badge, #scoreboard, #buymenu, #endscreen, #settings, #weapons div, #killfeed div, #spectating, #team-switch, #hp, #ammo, #money {
   background: var(--panel); border: 1px solid var(--edge); border-radius: 6px; box-shadow: 0 2px 10px #0007; }
 
 /* top middle: score, clock, round */
@@ -187,7 +202,6 @@ canvas#game.showdown { filter: sepia(.55) contrast(1.12); }
 #team-badge.lawmen { border-color: var(--edge); border-left-color: #4f8fe8; color: #b9d5ff; }
 #chat { left: var(--gap); bottom: 122px; font-size: 15px; }
 #chat .line { background: var(--panel); border-left: 3px solid var(--gold); border-radius: 0 4px 4px 0; padding: 3px 12px; }
-#shouts { left: var(--gap); }
 
 /* bottom right: what you carry */
 #money { right: var(--gap); bottom: var(--gap); min-width: 150px; text-align: right; font-size: 20px; padding: 2px 16px; color: #a8e685; }
@@ -247,7 +261,7 @@ body:not(.touch) #hud.shopping #team-switch { z-index: 6; }   /* in front of the
 /* ---- HUD look 1: western. Paper tags, a wooden sign for the score, a pocket watch for the clock. ---- */
 #hud.western { --ink: #3a2212; --stamp: #8b1e1e; font-family: Copperplate, 'Copperplate Gothic Bold', 'Copperplate Gothic Light', Rockwell, 'Roboto Slab', Georgia, serif; text-shadow: none; }
 #hud.western :is(#round, #objective, #center, #prompt, #reloading, #deathinfo, #streak, #help, #whiskey) { text-shadow: 0 2px 3px #000, 0 0 9px #000c; }
-#hud.western :is(#hp, #ammo, #timer, #weapons div, #killfeed div, #spectating, #chat .line, #shouts, #team-switch) {
+#hud.western :is(#hp, #ammo, #timer, #weapons div, #killfeed div, #spectating, #chat .line, #team-switch) {
   background: radial-gradient(ellipse at center, #f2e3ba 35%, #d8bd84 100%); color: var(--ink); border: 2px solid var(--ink); border-radius: 2px;
   box-shadow: 0 3px 0 #0007, inset 0 0 0 2px #ecd9aa, inset 0 0 0 3px #3a221255; }
 #hud.western #score { top: 12px; padding: 8px 34px; font-size: 17px; letter-spacing: 3px; color: #f6d98a; text-shadow: 0 2px 0 #000b; border: 2px solid #24140a; border-radius: 3px;
@@ -280,8 +294,8 @@ body:not(.touch) #hud.shopping #team-switch { z-index: 6; }   /* in front of the
 #hud.western #killfeed div { font-size: 13px; margin-bottom: 5px; }
 #hud.western #killfeed div:nth-child(odd) { transform: rotate(.6deg); } #hud.western #killfeed div:nth-child(even) { transform: rotate(-.5deg); }
 #hud.western #help { font-family: Georgia, serif; }
-#hud.western :is(#scoreboard, #buymenu, #endscreen, #settings) { background: radial-gradient(ellipse at center, #f4e6c0 40%, #dcc28c 100%); color: var(--ink); border: 4px double var(--ink); border-radius: 3px; box-shadow: 0 10px 40px #000c, inset 0 0 40px #a5782f55; }
-#hud.western #settings h3 { color: var(--stamp); border-bottom: 3px double var(--ink); padding-bottom: 6px; }
+#hud.western :is(#scoreboard, #buymenu, #endscreen, #settings, #hostmenu) { background: radial-gradient(ellipse at center, #f4e6c0 40%, #dcc28c 100%); color: var(--ink); border: 4px double var(--ink); border-radius: 3px; box-shadow: 0 10px 40px #000c, inset 0 0 40px #a5782f55; }
+#hud.western :is(#settings, #hostmenu) h3 { color: var(--stamp); border-bottom: 3px double var(--ink); padding-bottom: 6px; }
 #hud.western #buymenu .title { border-color: var(--ink); } #hud.western #buymenu .heading { color: var(--stamp); }
 #hud.western #buymenu .item { border-color: #3a221255; background: #fff8e066; } #hud.western #buymenu .item:hover { border-color: var(--stamp); background: #fff8e0; }
 #hud.western #buymenu .item.mine { border-color: #2f6a1f; }
@@ -362,7 +376,7 @@ body:not(.touch) #hud.shopping #team-switch { z-index: 6; }   /* in front of the
 
 /* Text size, from the settings. Zoom grows a tag together with its distance from the edge, so the stacks in the corners stay stacks;
    what is measured by the window is divided by it again. */
-#hud > :is(#timer, #score, #round, #objective, #center, #prompt, #reloading, #deathinfo, #streak, #combo, #calm, #subtitle, #hp, #ammo, #cylinder, #money, #weapons, #whiskey, #team-badge, #team-switch, #chat, #shouts, #tip, #killfeed,
+#hud > :is(#timer, #score, #round, #objective, #center, #prompt, #reloading, #deathinfo, #streak, #combo, #calm, #subtitle, #hp, #ammo, #cylinder, #money, #weapons, #whiskey, #team-badge, #team-switch, #chat, #tip, #killfeed,
   #spectating, #help, #netwarn, #scoreboard, #endscreen, #settings, #buymenu, #guide) { zoom: var(--text, 1); }
 #center { max-width: calc(86vw / var(--text, 1)); }
 #subtitle { max-width: min(640px, 70vw / var(--text, 1)); }

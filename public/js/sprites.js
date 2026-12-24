@@ -1,4 +1,4 @@
-// Pictures over the heads: words, the marker for a spot somebody pointed at, the eye of whoever lit the third match.
+// Pictures over the heads: words, and the eye of whoever lit the third match.
 import * as THREE from 'three';
 
 export function canvasTexture(w, h, draw) {
@@ -9,7 +9,7 @@ export function canvasTexture(w, h, draw) {
 // Sprites share one geometry inside three.js and player models share theirs per team: neither may be disposed with one object.
 export const dispose = obj => obj.traverse(o => { o.skeleton?.dispose(); if (o.userData.shared) return; if (!o.isSprite) o.geometry?.dispose(); o.material?.map?.dispose(); o.material?.dispose(); });
 
-// Words over a teammate's head, and the marker for a spot somebody pointed at (both seen through walls).
+// Words over somebody's head (seen through walls).
 export function bubble(text, color, wide = 1) {            // wide: a longer line needs a longer bubble
   const w = 384 * wide, map = canvasTexture(w, 80, g => {
     g.fillStyle = 'rgba(245,230,196,0.95)'; g.strokeStyle = '#3a2212'; g.lineWidth = 5; g.beginPath(); g.roundRect(4, 4, w - 8, 72, 22); g.fill(); g.stroke();
@@ -17,12 +17,6 @@ export function bubble(text, color, wide = 1) {            // wide: a longer lin
   });
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map, depthTest: false, toneMapped: false })); s.scale.set(1.5 * wide, 0.32, 1); s.position.y = 2.7; return s;
 }
-const markTexture = () => canvasTexture(64, 64, g => {
-  g.fillStyle = '#ffe36b'; g.strokeStyle = '#3a1a00'; g.lineWidth = 5; g.beginPath();
-  g.moveTo(32, 62); g.lineTo(12, 26); g.arc(32, 24, 20, Math.PI, 0); g.closePath(); g.fill(); g.stroke();
-  g.fillStyle = '#3a1a00'; g.beginPath(); g.arc(32, 24, 7, 0, Math.PI * 2); g.fill();
-});
-
 
 // Over the head of whoever lit the third match: an eye that walls do not hide.
 const eyeTexture = () => canvasTexture(64, 64, g => {
@@ -31,19 +25,12 @@ const eyeTexture = () => canvasTexture(64, 64, g => {
   g.fillStyle = '#fff3c4'; g.beginPath(); g.arc(32, 32, 9, 0, Math.PI * 2); g.fill();
 });
 
-export function createSigns({ scene, players, now }) {
-  const markMap = markTexture(), eyeMap = eyeTexture();
-  const marks = new Map(), bubbles = new Map(), reveals = new Map();        // one of each per player
-  const removeMark = id => { const m = marks.get(id); if (m) { scene.remove(m.sprite); m.sprite.material.dispose(); marks.delete(id); } };
+export function createSigns({ players, now }) {
+  const eyeMap = eyeTexture();
+  const bubbles = new Map(), reveals = new Map();        // one of each per player
   const removeBubble = id => { const b = bubbles.get(id); if (b) { b.sprite.removeFromParent(); dispose(b.sprite); bubbles.delete(id); } };
   const removeReveal = id => { const r = reveals.get(id); if (r) { r.sprite.removeFromParent(); r.sprite.material.dispose(); reveals.delete(id); } };
   return {
-    ping(id, pos) {
-      removeMark(id);
-      const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: markMap, depthTest: false, sizeAttenuation: false, toneMapped: false }));
-      sprite.scale.set(0.05, 0.05, 1); sprite.center.set(0.5, 0); sprite.position.fromArray(pos); sprite.renderOrder = 10;
-      scene.add(sprite); marks.set(id, { sprite, until: now() + 5 });
-    },
     say(id, text) {
       removeBubble(id);
       const model = players.get(id); if (!model) return;
@@ -67,11 +54,9 @@ export function createSigns({ scene, players, now }) {
       removeBubble(id);
       const sprite = bubble(text, '#3a2212'); sprite.material.depthTest = true; model.add(sprite); bubbles.set(id, { sprite, until: now() + 2 });
     },
-    counts: () => ({ marks: marks.size, bubbles: bubbles.size, reveals: reveals.size }),
-    clearMarks() { [...marks.keys()].forEach(removeMark); },
+    counts: () => ({ bubbles: bubbles.size, reveals: reveals.size }),
     update() {
       const t = now();
-      for (const [id, m] of marks) if (t >= m.until) removeMark(id);
       for (const [id, b] of bubbles) if (t >= b.until) removeBubble(id);
       for (const [id, r] of reveals) if (t >= r.until) removeReveal(id);
     },

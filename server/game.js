@@ -7,7 +7,6 @@ import { recordPositions, rewound } from './lagcomp.js';
 import { blastKegs, shootKegs } from './kegs.js';
 import { armShowdown, createShowdown, holdFire, resetShowdown, rewardShowdown, tickShowdown } from './showdown.js';
 import { noteKill, resetWanted } from './wanted.js';
-import { ping, shout } from './teamwork.js';
 import { armCombos, atPeace, payBounties, resetCombos, tickCombos } from './combos.js';
 import { BUTT, died, drinkPressed, hit as cigaretteHit, press as smoke, takeShortFuse, throwPressed, tickCigarettes } from './cigarette.js';
 import { calmReady, resetHabit, restHabit, shake, smoking, steady, takeCalmShot, tickHabit } from './habit.js';
@@ -34,7 +33,7 @@ import { MODES } from '../shared/modes.js';
 import { arena, armArena, giveUpSafety, gunGame, mayShop, safe, scoreKill, tickArena } from './modes.js';
 import { consumeAmmo, finishReload, refillAmmo, resetLoadout, startReload, switchToSlot } from './player.js';
 import { standingBoxes } from '../shared/standing.js';
-import { addBot, addPlayer, dropPlayer, balanceTeams, evenOutBots, kickPlayer, moveToTeam, removeBot, removePlayer, shuffleTeams, spawn, spawnAll, switchTeam, teamCounts, tickAway } from './membership.js';
+import { addBot, addPlayer, dropPlayer, balanceTeams, evenOutBots, fallAsleep, kickPlayer, moveToTeam, nobodyHere, removeBot, removePlayer, shuffleTeams, spawn, spawnAll, switchTeam, teamCounts, tickAway, wakeUp } from './membership.js';
 
 import { publicSnapshot, rosterOf, snapshotFor, spectatorSnapshot, worldSnapshot } from './views.js';
 
@@ -46,7 +45,7 @@ export class Game {
   constructor({ config = {}, map = MAP, rng = Math.random } = {}) {
     this.cfg = { roundsToWin: ROUNDS_TO_WIN, freezeTime: FREEZE_TIME, roundTime: ROUND_TIME, roundEndTime: ROUND_END_TIME, matchEndTime: MATCH_END_TIME, plantTime: PLANT_TIME, defuseTime: DEFUSE_TIME, bombTime: BOMB_TIME, deadCam: true, nightRounds: true, botSkill: 'normal', mode: 'dynamite', killsToWin: KILLS_TO_WIN, matchTime: MATCH_TIME, ...config };
     this.map = map; this.rng = rng;
-    this.vote = null;                                     // the election of the next map (server/vote.js)
+    this.vote = null;                                     // the ballot on what comes next (server/vote.js)
     this.brainRandom = rng === Math.random ? Math.random : () => rng();
     this.time = 0; this.tickCount = 0;
     this.rounds = createRoundState(this.cfg);
@@ -81,6 +80,9 @@ export class Game {
   removePlayer(id) { return removePlayer(this, id); }
   // The connection is gone, but the player may be back in a moment.
   dropPlayer(id) { return dropPlayer(this, id); }
+  // The page is connected but has gone quiet, or speaks again (server/net.js).
+  fallAsleep(id) { return fallAsleep(this, id); }
+  wakeUp(id) { return wakeUp(this, id); }
   spawn(p, spot) { return spawn(this, p, spot); }
   queueInput(id, cmd) {
     const p = this.players.get(id);
@@ -95,6 +97,7 @@ export class Game {
     if (this.players.size === 0) return { ok: false, reason: 'no-players' };
     for (const p of splitPhones([...this.players.values()])) { this.events.push({ type: 'moved', id: p.id }); this.rosterDirty = true; }
     this.applyRoundEvents(roundsStart(this.rounds));
+    if (nobodyHere(this) && [...this.players.values()].some(p => p.asleep)) this.emptyFor = 0;      // the host started it from another tab: it waits for him to look
     return { ok: true };
   }
   stopMatch() {
@@ -157,13 +160,11 @@ export class Game {
   }
   // The shop keeps the hours of buy time also in the middle of a Team Deathmatch, and stays shut in a Gun Game.
   shopPhase(p) { return this.phase === 'lobby' ? 'lobby' : mayShop(this, p) ? 'freeze' : arena(this) ? 'live' : this.phase; }
-  castVote(id, n) { castVote(this, id, n); }
+  castVote(id, question, n) { castVote(this, id, question, n); }
   giveGun(id) { const p = this.players.get(id); if (p) giveGun(this, p); }
   switchTeam(id, team) { return switchTeam(this, id, team); }
-  ping(id, at) { ping(this, id, at); }
   lasso(id) { const p = this.players.get(id); if (p) throwLasso(this, p); }
   challenge(id) { const p = this.players.get(id); if (p) challenge(this, p); }
-  shout(id, n) { shout(this, id, n); }
   smoke(id) { const p = this.players.get(id); if (p) smoke(this, p); }
   drainEvents() { const e = this.events; this.events = []; return e; }
   roster() { this.rosterDirty = false; return rosterOf(this); }
@@ -183,7 +184,7 @@ export class Game {
       if (e.type === 'matchStart' || (e.type === 'phase' && e.phase === 'lobby')) { this.departed.clear(); this.kicked.clear(); this.paused = false; this.emptyFor = null; }
       if (e.type === 'matchStart') {
         resetDuel(this);
-        for (const p of this.players.values()) { if (p.brain) p.brain.boughtRound = null; p.money = START_MONEY; p.kills = 0; p.deaths = 0; p.plants = 0; p.defuses = 0; p.headshots = 0; p.kegKills = 0; p.shots = p.shotsHit = p.rounds = 0; p.markedRound = null; p.step = 0; p.bestStreak = p.longest = 0; p.longestGun = null; p.safeUntil = p.shopUntil = 0; p.keepLoadout = false; p.used.clear(); resetLoadout(p); resetWanted(p); resetHabit(p); }
+        for (const p of this.players.values()) { if (p.brain) p.brain.boughtRound = null; p.money = START_MONEY; p.kills = 0; p.deaths = 0; p.plants = 0; p.defuses = 0; p.headshots = 0; p.kegKills = 0; p.shots = p.shotsHit = p.rounds = 0; p.step = 0; p.bestStreak = p.longest = 0; p.longestGun = null; p.safeUntil = p.shopUntil = 0; p.keepLoadout = false; p.used.clear(); resetLoadout(p); resetWanted(p); resetHabit(p); }
         this.rosterDirty = true;
       } else if (e.type === 'sidesSwapped') {
         resetDuel(this);
@@ -199,7 +200,7 @@ export class Game {
         if (this.rounds.hero) e.hero = this.rounds.hero;
         try { this.onMatchEnd?.([...this.players.values()].filter(p => !p.bot).concat(gone), e.team, arena(this) ? 0 : this.rounds.round); } catch (err) { console.error('match report failed', err); }
       } else if (e.type === 'roundWon') {
-        for (const p of this.players.values()) if (p.away === null) p.rounds++;       // the hall of fame counts a win by the rounds played
+        for (const p of this.players.values()) if (p.away === null && !p.asleep) p.rounds++;       // the hall of fame counts a win by the rounds played
         e.mvp = roundMvp([...this.players.values()], e.team, e.reason);
         rewardShowdown(this, e.team);
         payBounties(this);
@@ -216,7 +217,7 @@ export class Game {
         evenOutBots(this);
         for (const p of this.players.values()) {
           if (!p.alive && !p.keepLoadout) resetLoadout(p);
-          p.keepLoadout = false; p.bought = []; p.roundKills = 0; p.roundDamage = 0; p.roundJob = null;
+          p.keepLoadout = p.asleep && p.keepLoadout; p.bought = []; p.roundKills = 0; p.roundDamage = 0; p.roundJob = null;
           refillAmmo(p);
         }
         spawnAll(this);
@@ -231,7 +232,7 @@ export class Game {
 
   // ---- simulation ----
   tickWarmup() {
-    for (const p of this.players.values()) if (!p.alive) { resetLoadout(p); this.spawn(p, randomSpot(this, p)); this.rosterDirty = true; }
+    for (const p of this.players.values()) if (!p.alive && !p.asleep) { resetLoadout(p); this.spawn(p, randomSpot(this, p)); this.rosterDirty = true; }
     if (this.blownKegs.size && this.time >= this.kegsBackAt) this.blownKegs.clear();
   }
   tick(dt = TICK_DT) {

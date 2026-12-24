@@ -11,12 +11,12 @@ export const TIPS = {
   fan: 'Right-click with the revolver to fan the hammer: fast, but wild. Hold C to aim down the sights, or tap C to keep them up.',
   throwing: 'The dotted line shows where it flies, the ring how far it reaches. Click to throw.',
   trap: 'The ring shows where the trap goes. Click to set it where an enemy will step.',
-  team: 'T (or middle click) marks a spot for your team. V shouts to them. Z lights a cigarette.',
+  smoke: 'Z lights a cigarette: after 3 seconds one shot flies dead true. Two are free in a round.',
   dead: "You're down. Click to watch another teammate, F to fly around.",
 };
 // The same tips with a phone's buttons.
 export const TOUCH_TIPS = {
-  welcome: 'Left thumb walks, swipe to look, 🔥 shoots. 🛒 opens the free shop, ⚔ challenges someone to a duel, ? explains the rest.',
+  welcome: 'Left thumb walks, swipe to look. The gun fires by itself at an enemy in the crosshair. 🛒 free shop, ☰ guide.',
   shop: 'Buy time: tap what you want in the shop. Whiskey heals you, smoke hides you.',
   carry: 'You carry the dynamite: stand in the red ring and hold PLANT.',
   defuse: 'The dynamite is planted: stand next to it and hold DEFUSE.',
@@ -25,7 +25,7 @@ export const TOUCH_TIPS = {
   fan: '💥 fans the revolver hammer: fast, but wild. 🎯 aims down the sights.',
   throwing: 'The dotted line shows where it flies, the ring how far it reaches. 🔥 throws.',
   trap: 'The ring shows where the trap goes. 🔥 sets it where an enemy will step.',
-  team: '📍 marks a spot for your team. 📢 shouts to them. 🚬 lights a cigarette.',
+  smoke: '🚬 lights a cigarette: after 3 seconds one shot flies dead true. Two are free in a round.',
   dead: "You're down. Tap the view to watch another teammate, 🕊 to fly around.",
 };
 // The first tip that fits the situation and has not been shown.
@@ -41,7 +41,7 @@ const WHEN = [
   ['fan', c => c.phase === 'live' && c.alive && c.current === 'revolver'],
   ['throwing', c => c.alive && WEAPONS[c.current]?.kind === 'throw'],
   ['trap', c => c.alive && WEAPONS[c.current]?.kind === 'trap'],
-  ['team', c => c.phase === 'live' && c.alive],
+  ['smoke', c => c.phase === 'live' && c.alive],
 ];
 export const pickTip = (seen, context) => WHEN.find(([id, fits]) => !seen.has(id) && fits(context))?.[0] ?? null;
 

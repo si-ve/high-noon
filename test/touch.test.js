@@ -81,7 +81,7 @@ test('texts name the buttons on a phone, not the keys', () => {
 const KEYS = /\b(WASD|Shift|Tab|Esc|[Rr]ight-click|[Mm]iddle|[Cc]lick|mouse|wheel|press|number)\b|\b[BCEFGHMOQRTVXZ]\b|1–4/;
 test('every first-time tip has a phone version that names no key', () => {
   assert.deepEqual(Object.keys(TOUCH_TIPS).sort(), Object.keys(TIPS).sort());
-  for (const [id, text] of Object.entries(TOUCH_TIPS)) assert.doesNotMatch(text, KEYS, id);
+  for (const [id, text] of Object.entries(TOUCH_TIPS)) { assert.doesNotMatch(text, KEYS, id); assert.doesNotMatch(text, /⚙|, \? /, `${id}: these buttons are behind the ☰ now`); }
 });
 test('the trail guide on a phone explains the same features with buttons', () => {
   const desk = guideContent(false), phone = guideContent(true);

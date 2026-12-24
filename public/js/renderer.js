@@ -73,8 +73,8 @@ export function createRenderer(canvas) {
   const bomb = bundle(); bomb.visible = false; scene.add(bomb);
   const now = () => clock;
   let ambience = null;
-  const signs = createSigns({ scene, players, now });
-  const { ping, say, reveal, cough } = signs;
+  const signs = createSigns({ players, now });
+  const { say, reveal, cough } = signs;
   const shake = amount => { if (!calm) shakeAmount = Math.max(shakeAmount, amount); };
   const fx = createEffects({ scene, camera, players, view, flashMap, now, night: () => hour === 'night', shake }), { addEffect, sphere, drifting } = fx;
   const setWind = angle => { fx.setWind(angle); hazards.setWind(angle ?? 0); };
@@ -170,7 +170,7 @@ export function createRenderer(canvas) {
         // never draw the player whose eyes we are looking through
       const away = Math.hypot(p.x - camera.position.x, p.z - camera.position.z) * camera.fov / 75;         // through a scope they are nearer
       setFar(m, away > (m.userData.far ? FAR_FROM - 3 : FAR_FROM));
-      m.position.set(p.x, p.y + (p.riding ? HORSE_SEAT : 0), p.z); m.rotation.y = p.yaw;
+      m.position.set(p.x, p.y + (p.riding ? HORSE_SEAT + frontier.liftOf(id) : 0), p.z); m.rotation.y = p.yaw;
       if (p.burning && m.visible) ablaze.push({ id, x: p.x, y: m.position.y, z: p.z });
       if (p.smoking || m.userData.cigarette) mouthCigarette(m).visible = !!p.smoking && m.visible;
       if (m.userData.cigarette?.visible && clock >= (m.userData.nextPuff ?? 0)) {                  // it smokes by itself while it burns
@@ -192,7 +192,7 @@ export function createRenderer(canvas) {
   }
   // Into a replay or out of it: nobody has died just because the picture changed.
   const jumpCut = () => { for (const m of players.values()) m.userData.wasAlive = false; };
-  const clearRound = () => { hazards.clear(); clearCorpses(); fx.clear(); signs.clearMarks(); };
+  const clearRound = () => { hazards.clear(); clearCorpses(); fx.clear(); };
   // Somebody was hit: he is thrown back a little (syncPlayers).
   const flinch = (id, from, damage) => { const m = players.get(id); if (m && from) m.userData.hit = { from, damage, at: clock }; };
   const setTimeOfDay = name => { hour = name; pools.visible = name === 'night'; ambience?.setTimeOfDay(name); repaintShadows(); };
@@ -305,5 +305,5 @@ export function createRenderer(canvas) {
     map: mapId, drops: drops.size, drawCalls: calls.picture, shadowCalls: calls.shadows, triangles: renderer.info.render.triangles, holding: view.weapon, viewCigarette: view.cigarette, ...signs.counts(), cigarettes: [...players.values()].filter(m => m.visible && m.userData.cigarette?.visible).length, corpses: corpses.length, hour: ambience?.hour, pointLights: countPointLights(),
   });
   const { setTrain, setSignal, setHorses, horseSmoke, setGatlings, gatlingShot } = frontier, { smoke, flame, hiss, splash, bulletHole, tracer, lasso, muzzleFlash, flashAt, explosion, bigExplosion } = fx;
-  return { setLiveShadows, splash, flinch, jumpCut, setTeamColors, setFireDetail: hazards.setDetail, smoke, reveal, cough, flame, hiss, buildMap, setPainted, setTrain, setSignal, setHorses, horseSmoke, noteReload, setPost: film.set, setResolution, horses: () => horses, setGatlings, setWind, gatlingShot, lasso, syncPlayers, syncDynamites: hazards.syncThrown, syncClouds: hazards.syncClouds, syncTraps: hazards.syncTraps, setPreview: hazards.setPreview, smokeAt: hazards.smokeAt, syncDrops, setBomb, setCamera, setViewModel, setViewState, setSleeve, setFancy, setZoom, setSway, setFov, setCalm, setKegs, setTimeOfDay, bulletHole, noteHeadshot, clearRound, ping, say, shake, tracer, muzzleFlash, flashAt, explosion, bigExplosion, render, resize, stats };
+  return { setLiveShadows, splash, flinch, jumpCut, setTeamColors, setFireDetail: hazards.setDetail, smoke, reveal, cough, flame, hiss, buildMap, setPainted, setTrain, setSignal, setHorses, horseSmoke, noteReload, setPost: film.set, setResolution, horses: () => horses, setGatlings, setWind, gatlingShot, lasso, syncPlayers, syncDynamites: hazards.syncThrown, syncClouds: hazards.syncClouds, syncTraps: hazards.syncTraps, setPreview: hazards.setPreview, smokeAt: hazards.smokeAt, syncDrops, setBomb, setCamera, setViewModel, setViewState, setSleeve, setFancy, setZoom, setSway, setFov, setCalm, setKegs, setTimeOfDay, bulletHole, noteHeadshot, clearRound, say, shake, tracer, muzzleFlash, flashAt, explosion, bigExplosion, render, resize, stats };
 }

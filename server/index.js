@@ -14,6 +14,7 @@ import { startLoop } from './loop.js';
 import { createLeaderboard } from './leaderboard.js';
 import { createConnLog } from './connlog.js';
 import { createDeathLog } from './deathlog.js';
+import { createMatchLog } from './matchlog.js';
 import { createHost } from './host.js';
 import { createVersion } from './version.js';
 
@@ -30,25 +31,26 @@ export function lanUrls(port, interfaces = os.networkInterfaces(), secure = fals
   return found.sort((a, b) => a.rank - b.rank).map(f => f.url);
 }
 
-export async function startServer({ port = DEFAULT_PORT, host = '0.0.0.0', config = undefined, heartbeatMs = undefined, pingMs = undefined, leaderboardFile = null, connectionLog = null, deathsFile = null, settingsFile = null, tls = null, bundled = true, log = console.log } = {}) {
+export async function startServer({ port = DEFAULT_PORT, host = '0.0.0.0', config = undefined, heartbeatMs = undefined, pingMs = undefined, quietMs = undefined, leaderboardFile = null, connectionLog = null, deathsFile = null, settingsFile = null, tls = null, bundled = true, log = console.log } = {}) {
   const game = new Game({ config });
   const board = createLeaderboard(leaderboardFile);      // tests keep it in memory
   const deaths = createDeathLog(deathsFile); game.onDeath = deaths.note;
-  const hosting = createHost(game, { file: settingsFile });
+  const hosting = createHost(game, { file: settingsFile, record: (event, fields) => record(event, fields) });
   game.skillByToken = token => board.skill(token);
-  game.onMatchEnd = (players, winner, rounds) => board.record(players, winner, rounds);
-  const record = createConnLog(connectionLog), version = createVersion(ROOT), bundle = bundled ? createBundler(ROOT) : null;
+  const record = createConnLog(connectionLog), matches = createMatchLog(game, record, { started: () => net.forgetFrames(), ended: () => net.noteFrames() });
+  game.onMatchEnd = (players, winner, rounds) => { matches.won(winner); board.record(players, winner, rounds); };
+  const version = createVersion(ROOT), bundle = bundled ? createBundler(ROOT) : null;
   let net, boundPort = port;
-  const handler = createHttpHandler({ game, board, deaths, host: hosting, net: { kick: id => net.kick(id), pingOf: id => net.pingOf(id) }, record, version, bundle, rootDir: ROOT, getPort: () => boundPort, secure: !!tls });
+  const handler = createHttpHandler({ game, board, deaths, host: hosting, net: { kick: id => net.kick(id), pingOf: id => net.pingOf(id), framesOf: id => net.framesOf(id) }, record, version, bundle, rootDir: ROOT, getPort: () => boundPort, secure: !!tls });
   // With a certificate there are two web servers behind the one port that is listened on.
   const webs = tls ? [http.createServer(redirectPlain(handler)), https.createServer(tls, handler)] : [http.createServer(handler)];
   /** @type {any} */
   const server = tls ? sharePort(...webs) : webs[0];
-  net = attachNet(webs, game, { heartbeatMs, pingMs, record, version });
+  net = attachNet(webs, game, { heartbeatMs, pingMs, quietMs, record, version, host: hosting });
   await new Promise((resolve, reject) => { server.once('error', reject); server.listen(port, host, resolve); });
   boundPort = server.address().port;
 
-  const stopLoop = startLoop(() => { game.tick(TICK_DT); hosting.tick(TICK_DT); net.broadcastTick(); }, TICK_DT * 1000, { busy: () => net.connected() });
+  const stopLoop = startLoop(() => { game.tick(TICK_DT); hosting.tick(TICK_DT); matches.tick(); net.broadcastTick(); }, TICK_DT * 1000, { busy: () => net.connected() });
 
   log(`High Noon server listening on port ${boundPort}`);
   const close = () => new Promise(resolve => { stopLoop(); net.close(); server.close(() => resolve(undefined)); server.closeAllConnections?.(); });

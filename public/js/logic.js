@@ -2,6 +2,7 @@ import { HABIT_NAMES, HABIT_PRICE, HABIT_SHAKE, TEAM_NAMES, habitLevel } from '.
 // Small pure helpers for the client (unit-tested in Node).
 import { WEAPONS } from '../../shared/weapons.js';
 import { mapById } from '../../shared/maps.js';
+import { MODES } from '../../shared/modes.js';
 import { predictThrow, trapSpot } from '../../shared/throwing.js';
 
 export function nextSlot(weapons, current, dir) {
@@ -53,8 +54,22 @@ export function surfaceNormal(point, boxes, eps = 0.02) {
 const STREAKS = ['', '', 'Double trouble!', 'Triple threat!', 'Gunslinger!', 'Legend of the West!'];
 export const streakText = n => STREAKS[Math.min(n, STREAKS.length - 1)];
 
-// The election of the next map, as lines to show; `mine` is the number of your own vote.
-export const voteLines = (vote, mine = null) => (vote ? vote.maps.map((id, n) => ({ n, name: mapById(id).name, votes: vote.counts[n], mine: n === mine })) : []);
+// The ballot on what comes next (server/vote.js), as rows of cards: [{ id, title, cards }]. The number keys count on through all of them.
+const ASK = { mode: { title: 'Game', name: id => MODES[id].name, note: id => MODES[id].blurb }, map: { title: 'Map', name: id => mapById(id).name, note: () => '' } };
+const NAMED = 3;                        // so many names on a card, then only how many more
+export function ballotLines(vote, myId = null, nameOf = id => String(id)) {
+  let key = 0;
+  return (vote?.ask ?? []).map(({ id, options, now, votes, won }) => ({ id, title: ASK[id].title, cards: options.map((option, n) => {
+    const mine = votes[n].includes(myId), names = [...(mine ? ['You'] : []), ...votes[n].filter(v => v !== myId).map(nameOf)];
+    return { q: id, n, option, key: ++key, name: ASK[id].name(option), note: n === now ? 'as it is now' : ASK[id].note(option), votes: votes[n].length, share: vote.voters ? votes[n].length / vote.voters : 0, mine,
+      who: names.slice(0, NAMED).join(', ') + (names.length > NAMED ? ` +${names.length - NAMED}` : ''), won: won === n, lost: won !== undefined && won !== n };
+  }) }));
+}
+export function ballotTitle(vote) {
+  const over = vote.ask.some(a => a.won !== undefined);
+  if (!over) return { text: 'What do we play next?', side: `${vote.voted} of ${vote.voters} voted · ${vote.left} s`, over };
+  return { text: `Next: ${vote.ask.map(a => ASK[a.id].name(a.options[a.won])).join(' on ')}`, side: '', over };
+}
 export const awardText = a => `${a.title}: ${a.name} — ${a.unit === '%' ? `${a.value}% of shots hit` : `${a.value} ${a.unit}${a.value === 1 ? '' : 's'}`}`;
 // What somebody did in a match, for their own end screen (server/awards.js).
 export function summaryLines(tale) {
@@ -132,6 +147,13 @@ export function reconnectText(tries, { stopping = false } = {}) {
   if (stopping) return `The server is restarting – back in a moment${tries ? ` (try ${tries})` : ''}`;
   return tries ? `Reconnecting… (try ${tries})` : 'Connection lost – trying to get back…';
 }
+// How smoothly it runs on somebody's device (public/js/framerate.js), for the host; below this a fight is hard to follow.
+const CHOPPY = { fps: 28, low: 15 };
+export const framesText = f => (f ? `${f.fps < CHOPPY.fps || f.low < CHOPPY.low ? '⚠ ' : ''}${f.fps} / ${f.low}${f.quality === 'low' ? ' (low graphics)' : ''}` : '–');
+// A name on the scoreboard and in the admin page, with what the others should know about it.
+export const scoreName = p => `${p.asleep ? '💤 ' : p.alive ? '' : '☠ '}${p.touch ? '📱 ' : ''}${p.name}${p.away ? ' (reconnecting…)' : p.asleep ? ' (asleep)' : ''}`;
+// For somebody whose page had gone quiet and is back; `comesBack`: a fight in which the dead stand up again.
+export const wakeText = ({ playing, comesBack = false }) => `Welcome back!${playing ? '' : comesBack ? ' You stand up in a moment' : ' You play again in the next round'}`;
 export const awayText = seconds => (seconds < 2 ? '' : `You were away ${seconds < 100 ? `${Math.round(seconds)} s` : `${Math.round(seconds / 60)} min`}`);
 // What the bar in the middle of the screen says about the connection, or null when all is well.
 export const SLOW_PING_MS = 250, LOST_AFTER_MS = 4000;

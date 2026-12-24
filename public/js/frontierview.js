@@ -48,7 +48,7 @@ export function createFrontierView({ scene, camera, signs, now, fx: { addEffect,
       d.fresh = false;
       const climb = moved?.y ?? 0, airborne = !!rider && (rider.onGround === undefined ? Math.abs(climb) > 0.6 : !rider.onGround);
       const speed = moved ? Math.hypot(moved.x, moved.z) : 0;
-      animateHorse(h, { speed, climb, airborne, duck: rider?.duck ?? 0 }, dt, now());
+      animateHorse(h, { speed, climb, airborne, duck: rider?.duck ?? 0, ridden: !!rider }, dt, now()); d.by = rider ? s.by : null;
       setHorseDetail(h, h.position.distanceTo(camera.position) > 22);
       const dust = n => { for (let k = 0; k < n; k++) {                    // kicked up by the hooves
         const from = [at.x + (Math.random() - 0.5) * 0.7, at.y + 0.12, at.z + (Math.random() - 0.5) * 0.7], puff = sphere(from, '#cfa976', 0.45), rise = 0.3 + Math.random() * 0.4;
@@ -67,6 +67,8 @@ export function createFrontierView({ scene, camera, signs, now, fx: { addEffect,
       }
     });
   }
+  // How far the horse under a rider is off the ground at this moment of its gallop: he goes up and down with the saddle.
+  const liftOf = id => horses.find(h => h.userData.by === id)?.userData.rig.position.y ?? 0;
   function horseSmoke(i, text) {
     const h = horses[i]; if (!h) return;
     h.userData.smokeUntil = now() + 8; h.userData.nextPuff = now() + 0.4;
@@ -89,5 +91,5 @@ export function createFrontierView({ scene, camera, signs, now, fx: { addEffect,
     smoke.scale.setScalar(0.3);
     addEffect(smoke, 2.2, (o, f) => { o.position.y = from[1] + f * 3; o.scale.setScalar(0.3 + f * 1.1); o.material.opacity = 0.6 * (1 - f); });
   }
-  return { buildFrontier, setSignal, setTrain, setHorses, horseSmoke, setGatlings, gatlingShot, moveFrontier, horses, stats: () => ({ train: !!trainModel?.visible, gatlings: guns.length }) };
+  return { buildFrontier, setSignal, setTrain, setHorses, liftOf, horseSmoke, setGatlings, gatlingShot, moveFrontier, horses, stats: () => ({ train: !!trainModel?.visible, gatlings: guns.length }) };
 }

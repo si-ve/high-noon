@@ -71,12 +71,13 @@ export function buildCreekDecor(map) {
       box(g, 0.12, 4, 0.12, '#2a1a10', cx, 10.2, cz); box(g, 0.04, 0.9, 1.5, FLAG[side], cx, 11.7, cz + 0.8);
       box(g, 0.06, 2.3, 1.3, '#2a1a10', face + out * 0.04, 1.15, cz);                                   // its door
       for (const z of [cz - 2.4, cz + 2.4]) box(g, 0.06, 0.5, 1, '#1a120c', face + out * 0.04, 5.2, z); // loopholes
-      sign(side === 'west' ? 'FORT RECKLESS' : 'FORT PROSPECT', face + out * 0.08, 3.6, cz, out * Math.PI / 2, 4.4);
+      sign(side === 'west' ? 'FORT RECKLESS' : 'FORT PROSPECT', face + out * 0.05, 3.6, cz, out * Math.PI / 2, 4.4);
     }
     if (b.color === '#d9cdb0') {                                                   // tents: a ridge roof, a pole, a dark flap
       const cx = (b.min[0] + b.max[0]) / 2, cz = (b.min[2] + b.max[2]) / 2;
       for (const s of [-1, 1]) { const m = box(g, w * 0.78, 0.06, d + 0.3, s < 0 ? '#e6dcc2' : '#cfc2a2', cx + s * w * 0.26, b.max[1] + 0.48, cz); m.rotation.z = -s * 0.75; }
-      box(g, 0.1, 0.1, d + 0.6, TIMBER, cx, b.max[1] + 0.98, cz); box(g, 0.9, 1.6, 0.05, '#3a3024', cx, 0.8, b.max[2] + 0.03); box(g, 0.9, 1.6, 0.05, '#3a3024', cx, 0.8, b.min[2] - 0.03);
+      box(g, 0.1, 0.1, d + 0.6, TIMBER, cx, b.max[1] + 0.42 + w * 0.2422, cz);        // the ridge pole, right under where the two sides meet
+      box(g, 0.9, 1.6, 0.05, '#3a3024', cx, 0.8, b.max[2] + 0.03); box(g, 0.9, 1.6, 0.05, '#3a3024', cx, 0.8, b.min[2] - 0.03);
     }
     if (b.color === '#6b4a2a') {                                                   // wagon: wheels, a tilt of canvas
       const cx = (b.min[0] + b.max[0]) / 2, cz = (b.min[2] + b.max[2]) / 2;

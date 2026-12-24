@@ -36,7 +36,7 @@ export function createInput(canvas, { touch = false } = {}) {
     if (!locked()) return;
     turn(e.movementX, e.movementY, SENSITIVITY * sens * zoomFactor);
   });
-  document.addEventListener('mousedown', e => { if (!locked()) return; if (e.button === 1) { e.preventDefault(); handleKey('MouseMiddle'); } if (e.button === 0) firing = true; if (e.button === 2) aiming = true; });
+  document.addEventListener('mousedown', e => { if (!locked()) return; if (e.button === 1) e.preventDefault(); if (e.button === 0) firing = true; if (e.button === 2) aiming = true; });
   document.addEventListener('mouseup', e => { if (e.button === 0) firing = false; if (e.button === 2) aiming = false; });
   document.addEventListener('contextmenu', e => e.preventDefault());
   document.addEventListener('wheel', e => {

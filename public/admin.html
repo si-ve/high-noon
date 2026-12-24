@@ -40,18 +40,25 @@
   </div><div id="msg"></div>
 </div>
 <div class="panel"><h2>The evening runs by itself</h2>
+  <div class="row"><button id="night">Game night</button><span id="night-text"></span></div>
+  <div class="row" style="margin-top:10px">
+    <button id="vote">Let everybody vote now</button><button id="next">Next map now</button>
+  </div>
+  <div style="font-size:14px;margin:6px 0 10px">Playing on this computer yourself? Press P in the game for all of this.</div>
   <div class="row">
     <label>Start when <input id="autoStart" type="number" min="0" max="16" style="width:60px"> people are there (0: I start)</label>
     <label>Fill each side with bots up to <input id="botFill" type="number" min="0" max="8" style="width:60px"> (0: off)</label>
   </div>
   <div class="row" style="margin-top:10px">
     <label>After each match <select id="rotation"><option value="off">stay on the same map</option><option value="order">the next map in the list</option><option value="random">a random map from the list</option><option value="vote">the players vote (three from the list)</option></select></label>
+    <label><input id="voteMode" type="checkbox"> The players vote on the game as well</label>
+    <label><input id="evenTeams" type="checkbox"> Even out the sides after each match</label>
   </div>
   <div class="row" id="playlist" style="margin-top:10px"></div>
   <div style="font-size:14px;margin-top:6px">The number next to a map is its rounds to win; empty means the usual number.</div>
 </div>
 <div class="panel"><h2>Players</h2>
-  <table><thead><tr><th>Name</th><th>Team</th><th>K</th><th>D</th><th>$</th><th>Alive</th><th>Ping</th><th></th></tr></thead><tbody id="players"></tbody></table>
+  <table><thead><tr><th>Name</th><th>Team</th><th>K</th><th>D</th><th>$</th><th>Alive</th><th>Ping</th><th title="Frames a second: on average, and in its slow moments">FPS</th><th></th></tr></thead><tbody id="players"></tbody></table>
 </div>
 <div class="panel"><h2>Hall of fame</h2>
   <table><thead><tr><th>Name</th><th>Matches</th><th>Wins</th><th>K</th><th>D</th><th>Headshots</th></tr></thead><tbody id="board"></tbody></table>

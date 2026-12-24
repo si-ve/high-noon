@@ -1,4 +1,4 @@
-import { standingBoxes } from '../../shared/standing.js';
+import { standingBoxes, trainBox } from '../../shared/standing.js';
 import { connect } from './net.js';
 import { installDebug } from './debug.js';
 import { createEventHandler } from './events.js';
@@ -6,6 +6,7 @@ import { createReconnect, outdated, stalled, RECONNECT_TRY_MS } from './reconnec
 import { createWakeKeeper } from './wakelock.js';
 import { installReporter } from './report.js';
 import { createRenderer } from './renderer.js';
+import { createFrameReport } from './framerate.js';
 import { LEVELS, createAutoQuality, createPacer, createResolution, preset } from './quality.js';
 import { createStepper } from './stepper.js';
 import { createInterpolator } from './interpolation.js';
@@ -20,6 +21,7 @@ import { createEndScreen, createSettings, keyRemap } from './overlays.js';
 import { createFreeCam } from './freecam.js';
 import { createLookPicker } from './lookpicker.js';
 import { createCalls } from './calls.js';
+import { createHostMenu, hostSaid } from './hostmenu.js';
 import { createTips } from './tips.js';
 import { chooseSpectateTarget, nextTarget } from './spectate.js';
 import { awayText, connectionNote, habitNote, mayChangeSides, musicFor, reconnectText, smokeLabel, swayOf, throwPreview } from './logic.js';
@@ -27,6 +29,7 @@ import { timeOfDay } from '../../shared/hours.js';
 import { createRecoil } from './recoil.js';
 import { aimFriction, assistLevel, isTouchMode, needsHomeScreen, touchText } from './touch.js';
 import { createTouchControls } from './touch-controls.js';
+import { autoFireAllowed, createAutoFire, onTarget, reachOf } from './autofire.js';
 import { prompts } from './prompts.js';
 import { lowHealth } from './soundscape.js';
 import { createSoundArcs } from './soundarcs.js';
@@ -34,7 +37,7 @@ import { mapById } from '../../shared/maps.js';
 import { exactInput, packInput } from '../../shared/input.js';
 import { createKillcam } from './killcam.js';
 import { modeGoal, modeObjective } from './modes.js';
-import { EYE_HEIGHT, HORSE_SEAT, LOW_DROP, PHASE_RULES, TICK_DT, WALK_SPEED } from '../../shared/constants.js';
+import { EYE_HEIGHT, HORSE_SEAT, LOW_DROP, PHASE_RULES, RIDE_SPREAD, TICK_DT, WALK_SPEED } from '../../shared/constants.js';
 import { eyeHeight } from '../../shared/physics.js';
 import { LONG_GUNS, moveSpread, WEAPONS } from '../../shared/weapons.js';
 import { createHearing } from './hearing.js';
@@ -58,12 +61,13 @@ const audio = createAudio();
 audio.setAmbient(level.ambient);
 const music = createMusic(audio.context);
 let minimap = createMinimap($('minimap'), level);
-const endScreen = createEndScreen($('endscreen'), { touch: TOUCH, onVote: n => vote(n) });
-function vote(n) { if (S.snap?.vote?.maps[n]) { S.myVote = n; S.conn.send({ t: 'vote', n }); } }        // which map next
+const endScreen = createEndScreen($('endscreen'), { touch: TOUCH, onVote: (q, n) => S.conn.send({ t: 'vote', q, n }) });
+// For whoever plays on the server's own machine: S.host is { night } there and null for everybody else.
+const hostMenu = createHostMenu($('hostmenu'), { state: () => ({ phase: S.phase, paused: !!S.snap?.paused, voting: !!S.snap?.vote, night: !!S.host?.night }), send: what => S.conn.send({ t: 'host', do: what }) });
 const freecam = createFreeCam();
 const recoil = createRecoil(), soundArcs = createSoundArcs();
 const lookPicker = createLookPicker($('look'));
-const calls = createCalls({ menu: $('shouts'), chat: $('chat'), guide: $('guide'), touch: TOUCH, onPick: n => input.press(`Digit${n}`) });
+const calls = createCalls({ chat: $('chat'), guide: $('guide'), touch: TOUCH });
 const tips = createTips($('tip'), { touch: TOUCH });
 // An open shop frees the mouse for clicking, and takes it back when it closes.
 const buyMenu = createBuyMenu($('buymenu'), {
@@ -106,10 +110,10 @@ addEventListener('resize', () => renderer.resize());
 
 const S = {
   conn: null, id: null, team: null, name: null, snap: null, roster: [], phase: 'lobby', connected: false, stopping: false, lastAlive: false,
-  prevPos: null, spectateId: null, view: { yaw: 0, pitch: 0 }, lastLook: { yaw: 0, pitch: 0 }, camYaw: 0, tabDown: false, cam: [0, 0, 0], stepTimers: new Map(), flashUntil: 0, fuseTimer: 0, lastSnapAt: 0, matchWinner: null, streak: 0, lastKillAt: -1e9, pings: new Map(), rtt: {},
+  prevPos: null, spectateId: null, view: { yaw: 0, pitch: 0 }, lastLook: { yaw: 0, pitch: 0 }, camYaw: 0, tabDown: false, cam: [0, 0, 0], stepTimers: new Map(), flashUntil: 0, fuseTimer: 0, lastSnapAt: 0, matchWinner: null, streak: 0, lastKillAt: -1e9, rtt: {},
 };
 
-const WARMUP_TEXT = 'Warm-up – waiting for the host (B: free guns)';
+const warmupText = () => (S.host ? 'Warm-up – P: start the match, and more for the host (B: free guns)' : 'Warm-up – waiting for the host (B: free guns)');
 const BUY_ERRORS = {
   'no-money': 'Not enough money', 'slot-taken': 'You already carry one of that kind', 'already-owned': 'You already carry that',
   'not-buy-time': 'Buying is only possible during buy time and warm-up', 'not-alive': 'You are dead', 'unknown-item': 'Unknown item', 'in-duel': 'Not during a duel', 'not-bought-now': 'Only what you bought just now goes back',
@@ -122,7 +126,6 @@ function useMap(id) {
   if (id === level.id) return;
   level = mapById(id); walls = level.boxes;
   renderer.buildMap(level); minimap = createMinimap($('minimap'), level); audio.setAmbient(level.ambient); freecam.setBounds(level.size);
-  S.pings.clear();
 }
 function announcerView() {
   const players = S.snap?.players ?? [];
@@ -183,11 +186,11 @@ function onSnap(snap) {
   if (wasShut && S.shopOpen && snap.phase === 'live' && snap.me.alive) hud.center(TOUCH ? 'Back on your feet – 🛒 opens the shop for a moment' : 'Back on your feet – B opens the shop for a moment', 2.5);
   buyMenu.update(snap.me.money, snap.phase === 'lobby' ? 'lobby' : S.shopOpen ? 'freeze' : 'live', [...Object.keys(snap.me.weapons), ...(snap.me.whiskey ? ['whiskey'] : []), ...(snap.me.lasso ? ['lasso'] : [])], snap.me.bought);     // first, so the shop knows the phase before it opens
   if (prevPhase !== snap.phase) {
-    if (snap.phase === 'freeze' || snap.phase === 'lobby') { renderer.clearRound(); S.pings.clear(); }
+    if (snap.phase === 'freeze' || snap.phase === 'lobby') { renderer.clearRound(); }
     renderer.setTimeOfDay(snap.dark ? 'night' : timeOfDay(snap.phase === 'lobby' ? 0 : snap.round));
     if (snap.dark && snap.phase === 'freeze') hud.center('Night falls – a muzzle flash gives you away', 4);
-    hud.setBaseMessage(snap.phase === 'lobby' ? WARMUP_TEXT : '');
-    if (snap.phase === 'lobby') { hud.center(WARMUP_TEXT); hud.setDeathInfo(''); }     // drop any leftover round message
+    hud.setBaseMessage(snap.phase === 'lobby' ? warmupText() : '');
+    if (snap.phase === 'lobby') { hud.center(warmupText()); hud.setDeathInfo(''); }     // drop any leftover round message
     updateTeamButton();
     if (snap.phase === 'freeze' && snap.me.shop) buyMenu.open();
     updateMusic();
@@ -222,11 +225,11 @@ async function join(name) {
   wake?.keep();
   S.typedName = name;
   const c = S.conn;
-  Object.assign(S, { id: c.id, team: c.team, name: c.name, connected: true, stopping: false, lastSnapAt: performance.now() });
+  Object.assign(S, { id: c.id, team: c.team, name: c.name, host: c.host, connected: true, stopping: false, lastSnapAt: performance.now() });
   try { localStorage.setItem('highnoon-name', name.trim() || c.name); } catch {}     // what was typed, without any "(2)"
   $('join').hidden = true; $('hud').hidden = false;
   listen(c);
-  hud.setBaseMessage(WARMUP_TEXT); updateTeamButton(); updateMusic();
+  hud.setBaseMessage(warmupText()); updateTeamButton(); updateMusic();
 }
 
 function fullScreen() { document.documentElement.requestFullscreen?.()?.then(() => screen.orientation?.lock?.('landscape')).catch(() => {}); }
@@ -241,6 +244,7 @@ function listen(c) {
     else hud.center(m.reason === 'unbalanced' ? 'Teams would be unbalanced' : 'Cannot switch teams now', 2);
   });
   c.on('buyResult', m => { if (!m.ok) hud.center(BUY_ERRORS[m.reason] ?? 'Cannot buy that', 2); });
+  c.on('hostResult', m => { S.host = { night: m.night }; const said = hostSaid(m); if (said) hud.center(said, 3); });
   c.on('bye', () => { S.stopping = true; });                     // the host is restarting the server
   c.on('close', ev => { S.connected = false; S.awaySince = c.lastMessageAt; $('netwarn').hidden = false; if (ev.code === 4000) giveUp('The host sent you away from this match.', { final: true }); else reconnect(); });
 }
@@ -248,7 +252,7 @@ const reconnector = createReconnect({
   connect: ({ signal }) => connect(S.typedName ?? S.name, lookPicker.value(), { touch: TOUCH, signal, timeoutMs: RECONNECT_TRY_MS }),
   onLost: () => { $('netwarn').classList.remove('slow'); $('netwarn').textContent = reconnectText(0, S); },
   onTry: n => { $('netwarn').textContent = reconnectText(n, S); },
-  onBack: c => { if (reloadIfOld(c)) return; S.conn = c; Object.assign(S, { id: c.id, team: c.team, name: c.name, connected: true, stopping: false, lastSnapAt: performance.now(), snap: null }); listen(c); $('netwarn').hidden = true; wake?.keep(); S.stopping = false; const away = awayText((performance.now() - S.awaySince) / 1000); if (away) hud.center(away, 3); },
+  onBack: c => { if (reloadIfOld(c)) return; S.conn = c; Object.assign(S, { id: c.id, team: c.team, name: c.name, host: c.host, connected: true, stopping: false, lastSnapAt: performance.now(), snap: null }); listen(c); $('netwarn').hidden = true; wake?.keep(); S.stopping = false; const away = awayText((performance.now() - S.awaySince) / 1000); if (away) hud.center(away, 3); },
   onGiveUp: text => { wake?.release(); $('netwarn').classList.remove('slow'); $('netwarn').hidden = false; $('netwarn').textContent = text; },
   finalText: TOUCH ? 'Connection lost – tap to rejoin' : 'Connection lost – press F5 to rejoin',
 });
@@ -266,7 +270,7 @@ addEventListener('online', comeBack);
 addEventListener('focus', comeBack);
 addEventListener('pageshow', ev => { if (ev.persisted) comeBack(); });
 
-bindKeys({ S, input, calls, endScreen, buyMenu, settings, hud, freecam, vote, requestTeamSwitch, canFly, longGun, walls: () => walls, openedAt: () => settingsOpenedAt, BUY_ERRORS });
+bindKeys({ S, input, calls, hostMenu, endScreen, buyMenu, settings, hud, freecam, requestTeamSwitch, canFly, longGun, openedAt: () => settingsOpenedAt, BUY_ERRORS });
 // Releasing the mouse with Esc opens the settings; capturing it again closes them.
 let wasLocked = false, settingsOpenedAt = 0;
 document.addEventListener('pointerlockchange', () => {
@@ -282,12 +286,24 @@ function friction() {
   frictionAt = { frame: frames, value: frictionNow() };
   return frictionAt.value;
 }
+function enemiesNow() {
+  const teams = new Map(S.snap.players.map(p => [p.id, p.team]));
+  return [...interp.sample(performance.now())].filter(([id]) => id !== S.id && teams.get(id) !== S.team).map(([, p]) => p);
+}
+const inTheWay = () => (S.snap.train && level.train ? [...walls, trainBox(level.train, S.snap.train.x)] : walls);      // of a look or a bullet
 function frictionNow() {
-  const level = assistLevel(settings.values().assist);
-  if (level === 'off' || !S.snap?.me.alive) return 1;
-  const teams = new Map(S.snap.players.map(p => [p.id, p.team])), look = input.look();
-  const enemies = [...interp.sample(performance.now())].filter(([id]) => id !== S.id && teams.get(id) !== S.team).map(([, p]) => p);
-  return aimFriction(S.cam, look.yaw, look.pitch, enemies, walls, level);
+  const assist = assistLevel(settings.values().assist);
+  if (assist === 'off' || !S.snap?.me.alive) return 1;
+  const look = input.look();
+  return aimFriction(S.cam, look.yaw, look.pitch, enemiesNow(), inTheWay(), assist);
+}
+// On a phone the gun fires by itself while the crosshair is on an enemy (a setting).
+const autoFire = createAutoFire();
+function firesByItself() {
+  const me = S.snap.me, duel = S.snap.showdown, body = predictor.body;
+  if (!TOUCH || !settings.values().autoFire || !autoFireAllowed({ me, phase: S.phase, dueling: dueling(), holding: duel?.hold > 0 })) return autoFire(false, 0);
+  const reach = reachOf(WEAPONS[me.current], { aiming: aiming(), loose: moveSpread(Math.hypot(body.vx, body.vz), body.onGround) + (me.riding && !WEAPONS[me.current].saddle ? 2.5 * RIDE_SPREAD : 0) });
+  return autoFire(onTarget({ eye: S.cam, ...input.look(), targets: enemiesNow(), boxes: inTheWay(), clouds: S.snap.clouds, reach }), performance.now());
 }
 const controls = TOUCH ? createTouchControls($('touch'), { input, slots: $('weapons'), onTap: spectateNext, friction }) : null;
 if (TOUCH) {
@@ -307,7 +323,8 @@ let last = performance.now(), seq = 0;
 function step() {
   const b = predictor.body; S.prevPos = { x: b.x, y: b.y, z: b.z };
   if (!S.snap.me.alive || S.snap.me.riding) input.stand();
-  const cmd = exactInput({ seq: ++seq, ...input.sample(), aim: aiming(), at: interp.renderTime(performance.now()) });
+  const hands = input.sample(); if (firesByItself()) hands.fire = true;
+  const cmd = exactInput({ seq: ++seq, ...hands, aim: aiming(), at: interp.renderTime(performance.now()) });
   S.conn.send(packInput(cmd));
   if (S.snap.me.alive) predictor.apply(cmd, { boxes: walls, canMove: canMove() });
 }
@@ -325,12 +342,13 @@ function countFrame(now) {
   fpsFrames = 0; fpsSince = now;
 }
 
-const pacer = createPacer();
+const pacer = createPacer(), smoothness = createFrameReport();
 function frame(now) {
   frames++;
   requestAnimationFrame(frame);
   if (!pacer.due(now, fpsCap)) return;
   countFrame(now);
+  const told = smoothness.frame(now - last, now); if (told && S.connected && !document.hidden) S.conn.send({ t: 'fps', ...told, quality: chosenQuality === 'auto' ? auto.level() : chosenQuality });      // (for the host)
   if (chosenQuality === 'auto' && S.connected && !document.hidden) {
     // First fewer pixels, which hardly show in a fight; only when that is used up, the simpler picture.
     if (sharpness.frame(now - last, now)) applyGraphics(settings.values());
@@ -396,7 +414,6 @@ function frame(now) {
       if (me && S.phase !== 'lobby') spectating = me.standIn == null ? 'Waiting for the next round' : 'Back in a moment…';
       else if (me && !me.alive) spectating = 'Back in a moment…';
     }
-    if (me?.mark && spectating) spectating += ' · T marks a spot, once';
   }
   renderer.setHorses(S.snap?.horses, id => (id === S.id ? (me?.alive ? { x: S.cam[0], y: S.cam[1] - EYE_HEIGHT - (S.seat ?? 0), z: S.cam[2], yaw: input.look().yaw, onGround: predictor.body.onGround, duck: Math.max(aiming() ? 1 : 0, Math.min(1, (-input.look().pitch - 0.08) / 0.4)) } : null) : others.get(id) ?? null), dt);
   if (me) {
@@ -420,16 +437,15 @@ function frame(now) {
     hud.fade(dt); hud.heard(me.alive ? soundArcs.view(now, S.camYaw, S.cam) : []);
     controls?.update({
       alive: me.alive, use: here.use, current: me.current, lasso: me.lasso, whiskey: me.whiskey, lobby: S.phase === 'lobby', smoke: smokeLabel(me), bottle: me.bottle > 0,
-      shop: me.shop, canFly: canFly(), aiming: input.aimKey(), scores: S.tabDown, mark: me.mark, longGun: longGun(me),
+      shop: me.shop, canFly: canFly(), aiming: input.aimKey(), scores: S.tabDown, guide: calls.guideOpen(), settings: settings.isOpen(), longGun: longGun(me),
     });
     tips.update(dt, { shop: me.shop, lasso: me.lasso, phase: S.phase, alive: me.alive, team: me.team, current: me.current, hp: me.hp, whiskey: me.whiskey, carrier: !!bomb.mine, planted: bomb.state === 'planted', deadCam: S.snap.deadCam });
-    for (const [id, p] of S.pings) if (performance.now() >= p.until) S.pings.delete(id);
-    if (!S.snap.vote) S.myVote = null; endScreen.vote(S.snap.vote, S.myVote);
+    hostMenu.draw(); endScreen.vote(S.snap.vote, { myId: S.id, nameOf });
     hud.setSpectating(endScreen.isOpen() ? '' : spectating);
     $('paused').hidden = !S.snap.paused;
     hud.showScoreboard(S.tabDown && !endScreen.isOpen(), S.roster.map(p => ({ ...p, ping: S.rtt[p.id] })), S.snap.score, S.team);
     const duel = S.snap.showdown?.ids;
-    minimap.draw({ safeColors: settings.values().colors === 'safe', wind: S.snap.wind ?? null, train: S.snap.train, me: { ...predictor.body, alive: me.alive }, myYaw: input.look().yaw, myId: S.id, myTeam: S.team, others, bomb, kegs: S.snap.kegs, pings: [...S.pings.values()], horses: (S.snap.horses ?? []).filter(h => h.by === null), enemies: performance.now() < S.flashUntil, rival: duel?.includes(S.id) ? duel.find(id => id !== S.id) : null });
+    minimap.draw({ safeColors: settings.values().colors === 'safe', wind: S.snap.wind ?? null, train: S.snap.train, me: { ...predictor.body, alive: me.alive }, myYaw: input.look().yaw, myId: S.id, myTeam: S.team, others, bomb, kegs: S.snap.kegs, horses: (S.snap.horses ?? []).filter(h => h.by === null), enemies: performance.now() < S.flashUntil, rival: duel?.includes(S.id) ? duel.find(id => id !== S.id) : null });
   }
   $('smokescreen').style.opacity = renderer.smokeAt(S.cam ?? [0, 0, 0]) * 0.96;
   renderer.render(dt);
@@ -457,7 +473,7 @@ if (new URLSearchParams(location.search).has('debug') && ['localhost', '127.0.0.
       render: renderer.stats(), quality: chosenQuality === 'auto' ? auto.level() : chosenQuality,
       hud: Object.fromEntries([['health', 'hp'], ['money', 'money'], ['ammo', 'ammo'], ['timer', 'timer'], ['score', 'score'], ['center', 'center'], ['spectating', 'spectating'],
         ['chat', 'chat'], ['tip', 'tip'], ['streak', 'streak'], ['combo', 'combo'], ['habit', 'calm'], ['subtitle', 'subtitle'], ['whiskey', 'whiskey'], ['poster', 'poster'], ['badge', 'team-badge'], ['round', 'round'], ['objective', 'objective'], ['prompt', 'prompt'], ['death', 'deathinfo']].map(([k, id]) => [k, $(id).textContent])),
-      said: audio.said, buyMenuOpen: buyMenu.isOpen(), killFeed: hud.killFeedLines(), endScreenOpen: endScreen.isOpen(), settingsOpen: settings.isOpen(), guideOpen: calls.guideOpen(), shoutsOpen: calls.menuOpen(), music: music.state(),
+      said: audio.said, buyMenuOpen: buyMenu.isOpen(), killFeed: hud.killFeedLines(), endScreenOpen: endScreen.isOpen(), settingsOpen: settings.isOpen(), guideOpen: calls.guideOpen(), hostMenuOpen: hostMenu.isOpen(), music: music.state(),
     }),
     join: name => join(name), dropConnection: () => S.conn?.close(), setOverride: o => input.setOverride(o), key: code => input.press(code), feed: events => events.forEach(handleEvent),
   });

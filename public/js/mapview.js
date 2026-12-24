@@ -1,6 +1,6 @@
 // The map viewer (/maps, on the host's machine): a map from above, what can be seen from a point, and where people died on it.
 import { MAPS, mapById, sitesOf } from '../../shared/maps.js';
-import { blocks, countBy, floorAt, heat, inkFor, seenFrom, sees, walkSeconds } from './topdown.js';
+import { blocks, countBy, floorAt, heat, inkFor, planWidth, seenFrom, sees, walkSeconds } from './topdown.js';
 
 const $ = id => document.getElementById(id), canvas = /** @type {HTMLCanvasElement} */ ($('plan')), g = canvas.getContext('2d');
 const INK = { ground: '#f6efe2', low: '#cfc6b6', mid: '#aba294', full: '#80786c', text: '#2b1a10' };
@@ -16,7 +16,7 @@ function rows(table, head, list) {
   table.replaceChildren(...[head, ...list].map((cells, i) => { const tr = document.createElement('tr'); tr.append(...cells.map(c => { const td = document.createElement(i ? 'td' : 'th'); td.textContent = c; return td; })); return tr; }));
 }
 function draw() {
-  const { minX, maxX, minZ, maxZ } = map.size, wide = Math.min(canvas.parentElement.clientWidth - 360, Math.max(420, innerHeight - 140) * (maxX - minX) / (maxZ - minZ)), ratio = devicePixelRatio || 1;
+  const { minX, maxX, minZ, maxZ } = map.size, wide = planWidth(canvas.parentElement.clientWidth, innerHeight, map.size), ratio = devicePixelRatio || 1;
   scale = wide / (maxX - minX); const tall = (maxZ - minZ) * scale;
   canvas.width = Math.round(wide * ratio); canvas.height = Math.round(tall * ratio); canvas.style.width = `${wide}px`; canvas.style.height = `${tall}px`; g.setTransform(ratio, 0, 0, ratio, 0, 0);
   g.fillStyle = INK.ground; g.fillRect(0, 0, wide, tall);

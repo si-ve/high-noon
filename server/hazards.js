@@ -1,7 +1,7 @@
 // What a thrown pot or a set trap leaves in the town: clouds of smoke, patches of fire and bear traps.
 import { PHASE_RULES } from '../shared/constants.js';
 import { floorUnder, trapSpot } from '../shared/throwing.js';
-import { rayWorld } from '../shared/raycast.js';
+import { rayWorld, throughSmoke } from '../shared/raycast.js';
 import { WEAPONS } from '../shared/weapons.js';
 import { inDuel } from './duel.js';
 import { arena } from './modes.js';
@@ -57,15 +57,7 @@ export function tickHazards(game) {
   }
   spring(game);
 }
-// Does a line from `a` to `b` go through smoke? Bots cannot see through it.
-export function smoked(game, a, b) {
-  const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], len2 = d[0] * d[0] + d[1] * d[1] + d[2] * d[2];
-  return game.clouds.some(c => {
-    if (c.kind !== 'smoke') return false;
-    const m = [c.x, c.y + 1.2, c.z], t = len2 ? Math.max(0, Math.min(1, ((m[0] - a[0]) * d[0] + (m[1] - a[1]) * d[1] + (m[2] - a[2]) * d[2]) / len2)) : 0;
-    return Math.hypot(a[0] + d[0] * t - m[0], a[1] + d[1] * t - m[1], a[2] + d[2] * t - m[2]) < c.r * 0.85;
-  });
-}
+export const smoked = (game, a, b) => throughSmoke(game.clouds, a, b);
 // A fire on wood grows: how it does is told once (shared/fire.js), not its size every tick.
 export const cloudsView = game => game.clouds.map(c => ({ id: c.id, kind: c.kind, x: c.x, y: c.y, z: c.z, r: c.r0 ?? c.r, ...(c.wood && { to: c.grow, born: c.born }) }));
 // An enemy's trap has to be looked for: it is only told to who is close by, a little sooner to who sneaks. The big screen, which

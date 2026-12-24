@@ -82,9 +82,10 @@ test('in the saddle he sits astride and does not walk', () => {
   assert.ok(Math.abs(bone('thigh-left').rotation.z) < 0.01 && Math.abs(bone('thigh-left').rotation.x) < 0.02, 'off the horse he stands straight again');
 });
 test('reloading takes the gun down to the belt and brings it back', () => {
-  const c = makeCowboy('lawmen', 0, 0, 'rifle'), held = () => c.getObjectByName('held').position.y, arms = () => c.getObjectByName('arms').position.y;
-  walk(c, false, 0, { reloading: 0.5 }); assert.ok(held() < -0.1 && arms() < -0.1, `${held()}`);
-  walk(c, false, 0.1); assert.ok(Math.abs(held()) < 0.01 && Math.abs(arms()) < 0.01);
+  const c = makeCowboy('lawmen', 0, 0, 'rifle'), middle = name => { const m = c.getObjectByName(name); m.updateMatrix(); m.geometry.computeBoundingBox(); return m.geometry.boundingBox.getCenter(new THREE.Vector3()).applyMatrix4(m.matrix).y; };
+  walk(c, false, 0); const held = middle('held'), arms = middle('arms');
+  walk(c, false, 0.02, { reloading: 0.5 }); assert.ok(middle('held') < held - 0.1 && middle('arms') < arms - 0.05, `${held} to ${middle('held')}`);
+  walk(c, false, 0.1); assert.ok(Math.abs(middle('held') - held) < 0.01 && Math.abs(middle('arms') - arms) < 0.01);
 });
 test('lamps glow, the faintly glowing water does not', () => {
   const root = new THREE.Group(), lit = (opts, x) => { const m = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial({ emissive: '#ffb23c', ...opts })); m.position.set(x, 2, 0); root.add(m); };

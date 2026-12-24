@@ -23,9 +23,13 @@
 - [ ] Phones are held sideways. iPhone: Share → Add to Home Screen gives full screen. That icon keeps the laptop's address, so add it on the Wi-Fi you play on.
 - [ ] Every phone, once (most drops come from these): screen timeout **10 minutes or more**, battery saver **off**, and when Android says the Wi-Fi has no internet, tap **stay connected** (and "don't ask again").
 - [ ] After an update of the game: everybody loads the page again once. A page that is still open does it by itself when it reconnects.
-- [ ] Everybody rides in and tries the warm-up: **B** (phone: 🛒) gives free guns, **H** (phone: ?) explains.
+- [ ] Everybody rides in and tries the warm-up: **B** (phone: 🛒) gives free guns, **H** (phone: ☰, Guide) explains. Phones: the gun fires by itself once the crosshair is on an enemy.
 
-## Running a match (admin page)
+## Running the evening
+
+**The easy way:** click **Game night** on the admin page. When enough people are there a vote comes up (which game, which map), bots fill the sides, and the next match follows by itself. If you play on the host laptop, **P** in the game opens the same things: start, pause, next map, vote.
+
+**By hand (admin page):**
 
 1. Pick the game (**Dynamite**, **Team Deathmatch**, **Gun Game**), the map and the length (**Quick**, **Standard**, **Long**). San Perdido is for four to eight people, Nugget Creek for many.
 2. **Shuffle teams** if old hands sit together, or **Balance teams** once a match has shown who is good. Add bots until the teams are full enough.
@@ -38,10 +42,11 @@
 |---|---|
 | Nobody can reach the address | Same Wi-Fi? Firewall allowed? Guest network? Try the laptop's hotspot. |
 | One device cannot | Open `/check` on it. Try another browser. |
-| It stutters for one player | Settings (**O** or ⚙): Graphics **Low**, frame rate limit 30. Charger in. |
+| It stutters for one player | The FPS column on the admin page shows whose device struggles. There: Settings (**O**, phone: ☰): Graphics **Low**, frame rate limit 30. Charger in. |
 | It stutters for everybody | Host on charger? Close programs on the host. Move closer to the router. |
 | A phone drops out again and again | Screen timeout, battery saver, and the "no internet" question of Android (see above). Then mobile data off, and closer to the router. `data/connections.log` says when and why each connection ended. |
 | Somebody cannot tell the sides apart, or cannot read the text | Settings: **Team colours** orange and blue, **Text size** large. Without headphones: **Show where shots and footsteps come from** (on by default on phones). |
+| Somebody is marked 💤 | Their phone is dark or in another app. They look at the game and are back; until then nobody can shoot them. |
 | A player dropped out | They open the address again with the same browser and keep team, money and score. |
 | The server window was closed | Start it again; players reload. A running match is lost. |
 | Port 3000 is taken | By an old High Noon server: the start script offers to restart it. By another program: see *Troubleshooting* in the README. |
@@ -49,4 +54,4 @@
 ## Afterwards
 
 - [ ] Stop the server (`start-server.bat stop` or `./start-server.sh stop`).
-- [ ] The all-time list is kept in `data/leaderboard.json`.
+- [ ] The all-time list is kept in `data/leaderboard.json`, and what was played in `data/connections.log` (`npm run vectors` sums it up).

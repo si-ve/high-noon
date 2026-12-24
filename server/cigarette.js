@@ -8,7 +8,7 @@ import { rayWorld } from '../shared/raycast.js';
 import { launch } from '../shared/throwing.js';
 import { WEAPONS } from '../shared/weapons.js';
 import { ember, fireOk, fuseKeg, ignite, setAlight } from './blaze.js';
-import { feedHorse, lightUp, puff } from './combos.js';
+import { feedHorse, lightUp } from './combos.js';
 import { lit, out, pay } from './habit.js';
 import { kegBoxes } from './kegs.js';
 
@@ -41,7 +41,6 @@ export function lightNow(game, p) {
   if (!pay(game, p)) return;
   p.smokeUntil = game.time + SMOKE_TIME; p.litAt = game.time;
   game.events.push({ type: 'smoke', only: p.team, id: p.id, ...(p.hp < DYING_HP && { low: true }) });     // near death: he says so
-  puff(game, p);
   lit(game, p, ember);
   rules(game, p);
   if (p.tipsyUntil > game.time && fireOk(game)) breath(game, p);

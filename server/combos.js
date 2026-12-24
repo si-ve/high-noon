@@ -45,9 +45,6 @@ export function singe(game, attacker, target, amount, weaponId) {
 }
 
 // ---- lighting up ----
-export const puff = (game, p) => game.events.push({ type: 'puff', id: p.id, only: rivals(p.team) });     // the other side sees it, but hears nothing
-
-
 function lastSmoke(game, p) {
   if (game.startCount[p.team] < 2 || others(game, p).some(q => q.team === p.team && q.alive) || !fire(game, p, 'lastSmoke')) return;
   p.calmUntil = game.time + LAST_SMOKE_CALM;

@@ -41,13 +41,16 @@ const packingFor = (req, file) => {
 };
 const MAX_ERRORS_A_MINUTE = 30;
 
+// The number people can say ("we play version 11"); the long one next to it changes with every file.
+const RELEASE = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version.split('.')[0];
+
 export function createHttpHandler({ game, net, board, host = null, rootDir, getPort = () => 0, secure = false, record = (..._) => {}, version = () => String(), bundle = null }) {
   const packed = new Map();                       // file + packing -> { tag, data: Promise<Buffer> }: each file is packed once, until it changes
   // A page gets the version into its addresses, and a list of the modules its script needs. `current`: the version last handed
   // out; only files asked for under that one are true to their address, and may be kept.
   let current = null;
   const addressOf = (v, url) => `/v/${v}${/^\/(shared|vendor)\//.test(url) ? '' : '/public'}${url}`;
-  const fillIn = (entry, v, whole) => data => Buffer.from((whole ? data.toString('utf8').replace(`/public${entry}"`, `/public${bundleName(entry)}"`) : data.toString('utf8')).replace('%PRELOAD%', () => (whole ? (entry === '/js/main.js' ? [] : [{ url: bundleName(entry), size: whole.length }]) : moduleList(rootDir, entry)).map(m => `<link rel="modulepreload" href="${addressOf(v, m.url)}" data-size="${m.size}">`).join('\n')).replace('%SIZE%', whole?.length ?? 0).replaceAll('%VERSION%', v));
+  const fillIn = (entry, v, whole) => data => Buffer.from((whole ? data.toString('utf8').replace(`/public${entry}"`, `/public${bundleName(entry)}"`) : data.toString('utf8')).replace('%PRELOAD%', () => (whole ? (entry === '/js/main.js' ? [] : [{ url: bundleName(entry), size: whole.length }]) : moduleList(rootDir, entry)).map(m => `<link rel="modulepreload" href="${addressOf(v, m.url)}" data-size="${m.size}">`).join('\n')).replace('%SIZE%', whole?.length ?? 0).replace('%RELEASE%', RELEASE).replaceAll('%VERSION%', v));
   async function pack(file, packing, tag, change) {
     return packOnce(`${packing}:${file}`, tag, () => fs.promises.readFile(file).then(d => (change ? change(d) : d)).then(d => (packing ? PACK[packing](d) : d)));
   }

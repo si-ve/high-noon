@@ -1,12 +1,14 @@
 import { TEAM_NAMES } from '../../shared/constants.js';
 import { LADDER } from '../../shared/modes.js';
-import { awardText, summaryLines, voteLines } from './logic.js';
+import { createBallot } from './ballot.js';
+import { awardText, summaryLines } from './logic.js';
 import { assistLevel } from './touch.js';
 
 const el = (tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; };
 
-export function createEndScreen(root, { touch = false, onVote = _n => {} } = {}) {
-  const ballot = el('div', undefined, 'vote'); let shown = '';
+export function createEndScreen(root, { touch = false, onVote = (_question, _n) => {} } = {}) {
+  const ballot = createBallot({ keys: !touch, onVote }); let asked = false, alone = false;
+  const closer = () => { const b = el('button', touch ? 'Close' : 'Close (Enter)'); b.tabIndex = -1; b.addEventListener('click', () => { root.hidden = true; }); return b; };
   const api = {
     show(winner, score, roster, myId, awards = [], { mode = 'dynamite', hero = null, tales = [] } = {}) {
       root.replaceChildren(el('h2', `${TEAM_NAMES[winner].toUpperCase()} WIN THE MATCH`, winner), el('div', `Outlaws ${score.outlaws} – ${score.lawmen} Lawmen`, 'final'));
@@ -24,18 +26,14 @@ export function createEndScreen(root, { touch = false, onVote = _n => {} } = {})
         for (const v of [p.name, TEAM_NAMES[p.team], p.kills, p.deaths, ...(mode === 'gungame' ? [Math.min((p.step ?? 0) + 1, LADDER.length)] : mode === 'deathmatch' ? [] : [p.plants, p.defuses])]) tr.append(el('td', v));
         table.append(tr);
       }
-      const close = el('button', touch ? 'Close' : 'Close (Enter)'); close.tabIndex = -1; close.addEventListener('click', () => { root.hidden = true; });
-      ballot.hidden = true; shown = '';
-      root.append(ballot, table, close);
-      root.hidden = false;
+      root.append(table, closer()); root.children[1].after(ballot.root);                  // the vote right under the result: that is what there is to do now
+      alone = false; root.classList.remove('alone'); root.hidden = false;
     },
-    // Which map next? Drawn again only when a vote came in.
-    vote(vote, mine) {
-      const lines = voteLines(vote, mine), now = JSON.stringify(lines); if (now === shown) return; shown = now;
-      ballot.hidden = lines.length === 0;
-      ballot.replaceChildren(el('div', 'Which map next?', 'question'), ...lines.map(l => {
-        const b = el('button', `${touch ? '' : `${l.n + 1}  `}${l.name}${l.votes ? ` · ${l.votes}` : ''}`, l.mine ? 'mine' : ''); b.tabIndex = -1; b.addEventListener('click', () => onVote(l.n)); return b;
-      }));
+    // What do we play next? In the warm-up the ballot comes up by itself, without the end screen of a match round it.
+    vote(vote, who) {
+      if (vote && !asked && root.hidden) { root.replaceChildren(ballot.root, closer()); alone = true; root.classList.add('alone'); root.hidden = false; }
+      asked = !!vote; ballot.draw(vote, who);
+      if (!vote && alone) { alone = false; root.hidden = true; }
     },
     hide() { root.hidden = true; },
     isOpen: () => !root.hidden,

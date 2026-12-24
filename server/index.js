@@ -35,7 +35,7 @@ export async function startServer({ port = DEFAULT_PORT, host = '0.0.0.0', confi
   const game = new Game({ config });
   const board = createLeaderboard(leaderboardFile);      // tests keep it in memory
   const deaths = createDeathLog(deathsFile); game.onDeath = deaths.note;
-  const hosting = createHost(game, { file: settingsFile });
+  const hosting = createHost(game, { file: settingsFile, record: (event, fields) => record(event, fields) });
   game.skillByToken = token => board.skill(token);
   const record = createConnLog(connectionLog), matches = createMatchLog(game, record, { started: () => net.forgetFrames(), ended: () => net.noteFrames() });
   game.onMatchEnd = (players, winner, rounds) => { matches.won(winner); board.record(players, winner, rounds); };
@@ -46,7 +46,7 @@ export async function startServer({ port = DEFAULT_PORT, host = '0.0.0.0', confi
   const webs = tls ? [http.createServer(redirectPlain(handler)), https.createServer(tls, handler)] : [http.createServer(handler)];
   /** @type {any} */
   const server = tls ? sharePort(...webs) : webs[0];
-  net = attachNet(webs, game, { heartbeatMs, pingMs, quietMs, record, version });
+  net = attachNet(webs, game, { heartbeatMs, pingMs, quietMs, record, version, host: hosting });
   await new Promise((resolve, reject) => { server.once('error', reject); server.listen(port, host, resolve); });
   boundPort = server.address().port;
 

@@ -2,13 +2,13 @@ const $ = id => document.getElementById(id);
 const post = (path, body) => fetch('/api/admin/' + path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body ?? {}) }).then(r => r.json());
 import { framesText } from './logic.js';
 import { qrCanvas } from './qr.js';
-const REASONS = { 'server-full': 'The town is full.', 'no-bots': 'There are no bots to remove.', 'not-in-lobby': 'Only possible in the lobby (stop the match first).', 'no-players': 'No players have joined yet.', invalid: 'Value out of range.' };
+const REASONS = { 'server-full': 'The town is full.', 'no-bots': 'There are no bots to remove.', 'already-voting': 'They are voting already.', 'not-in-lobby': 'Only possible in the lobby (stop the match first).', 'no-players': 'No players have joined yet.', invalid: 'Value out of range.' };
 const msg = r => { $('msg').textContent = r.ok ? '' : (REASONS[r.reason] ?? 'Failed: ' + r.reason); };
 const hostSet = changes => post('host', changes).then(r => { msg(r); refresh(); });
 const FIELDS = ['roundsToWin', 'roundTime', 'freezeTime', 'bombTime', 'killsToWin', 'matchTime'];
 const USED_BY = { dynamite: ['roundsToWin', 'roundTime', 'freezeTime', 'bombTime'], deathmatch: ['killsToWin', 'matchTime', 'freezeTime'], gungame: ['matchTime'] };
 const TEAM = { outlaws: 'Outlaws', lawmen: 'Lawmen' };
-let editing = false, paused = false;
+let editing = false, paused = false, phase = 'lobby';
 const PRESETS = {
   quick: { roundsToWin: 5, roundTime: 90, freezeTime: 10, bombTime: 35 },
   standard: { roundsToWin: 8, roundTime: 120, freezeTime: 12, bombTime: 40 },
@@ -30,6 +30,9 @@ function showHosting(h) {
   if (!h) return;
   const before = JSON.stringify([hosting?.playlist, hosting?.rounds]); hosting = h;
   for (const id of ['autoStart', 'botFill', 'rotation']) if (document.activeElement !== $(id)) $(id).value = h[id];
+  for (const id of ['voteMode', 'evenTeams']) $(id).checked = h[id];
+  $('night').textContent = h.night ? 'Game night is on: switch it off' : 'Game night'; $('vote').disabled = h.voting;
+  $('night-text').textContent = h.night ? `A match starts when ${h.autoStart} people are there. Before each one everybody votes on the game and the map; bots fill the sides, which are evened out after each match.` : 'One click: votes, starts, bots and even sides, all by themselves.';
   if (before === JSON.stringify([h.playlist, h.rounds])) return;
   const maps = [...$('map').options].map(o => ({ id: o.value, name: o.textContent })), at = id => { const i = h.playlist.indexOf(id); return i < 0 ? 99 : i; };
   $('playlist').replaceChildren(...maps.sort((a, b) => at(a.id) - at(b.id)).map(m => {
@@ -49,7 +52,7 @@ async function refresh() {
     $('deadCam').checked = s.config.deadCam; $('nightRounds').checked = s.config.nightRounds;
     if (document.activeElement !== $('botSkill')) $('botSkill').value = s.config.botSkill;
     if (document.activeElement !== $('map')) $('map').value = s.config.map;
-    showHosting(s.host);
+    phase = s.phase; showHosting(s.host);
     if (document.activeElement !== $('mode')) $('mode').value = s.config.mode;
     $('map').disabled = $('mode').disabled = s.phase !== 'lobby';
     for (const f of FIELDS) $(f).closest('label').hidden = !USED_BY[s.config.mode].includes(f);
@@ -80,6 +83,9 @@ $('mode').onchange = () => { post('config', { mode: $('mode').value }).then(r =>
 $('botSkill').onchange = () => post('config', { botSkill: $('botSkill').value }).then(r => { msg(r); refresh(); });
 for (const k of ['deadCam', 'nightRounds']) $(k).onchange = () => post('config', { [k]: $(k).checked }).then(r => { msg(r); refresh(); });
 for (const b of document.querySelectorAll('[data-preset]')) b.onclick = () => post('config', PRESETS[b.dataset.preset]).then(r => { msg(r); editing = false; refresh(); });
+for (const k of ['voteMode', 'evenTeams']) $(k).onchange = () => hostSet({ [k]: $(k).checked });
+for (const k of ['night', 'vote']) $(k).onclick = () => post(k).then(r => { msg(r); refresh(); });
+$('next').onclick = () => { if (phase === 'lobby' || confirm('This ends the match. Go to the next map?')) post('next').then(r => { msg(r); refresh(); }); };
 $('balance').onclick = () => post('balance').then(r => { msg(r); refresh(); });
 $('shuffle').onclick = () => post('shuffle').then(r => { msg(r); refresh(); });
 $('save').onclick = () => post('config', Object.fromEntries(FIELDS.map(f => [f, Number($(f).value)]))).then(r => { msg(r); editing = false; refresh(); });

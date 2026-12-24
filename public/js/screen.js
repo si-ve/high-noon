@@ -3,7 +3,8 @@ import { WEAPONS } from '../../shared/weapons.js';
 import { createRenderer } from './renderer.js';
 import { createInterpolator } from './interpolation.js';
 import { qrCanvas } from './qr.js';
-import { awardText, roundText, surfaceNormal, voteLines } from './logic.js';
+import { awardText, roundText, surfaceNormal } from './logic.js';
+import { createBallot } from './ballot.js';
 import { timeOfDay } from '../../shared/hours.js';
 import { createDirector } from './spectate.js';
 import { createAudio } from './audio.js';
@@ -21,6 +22,7 @@ renderer.buildMap(level);
 addEventListener('resize', () => renderer.resize());
 const interp = createInterpolator();
 let votes = 'null', snap = null, roster = [], phase = null, awards = [], mvp = null, info = { urls: [], board: [] };
+const ballot = createBallot(); $('sc-vote').append(ballot.root);
 const director = createDirector(); let shot = { shot: 'orbit' };
 // Sound: a browser keeps quiet until somebody clicks the page or presses a key once.
 const audio = createAudio(); audio.setAmbient(level.ambient);
@@ -83,8 +85,8 @@ function drawCards() {
     ...(info.urls.length ? info.urls : [location.origin]).map(u => el('div', u, 'url')), ...(info.urls.length ? [el('div', `or, on most devices: ${info.short}`, 'hint')] : []), el('div', 'Play on a computer, or on a phone held sideways', 'hint'), el('div', `${roster.length} in town`)]);
   panel('sc-mvp', phase === 'roundEnd' && !!mvp, () => [el('h2', '★ Hand of the round'), el('div', mvp.name, 'name'), el('div', mvp.why)]);
   panel('sc-awards', end && awards.length > 0, () => [el('h2', 'Awards'), ...awards.map(a => el('div', awardText(a)))]);
-  panel('sc-vote', end && !!snap?.vote, () => [el('h2', 'Which map next?'), ...voteLines(snap.vote).map(l => el('div', `${l.name} — ${l.votes}`))]);
-  panel('sc-board', (lobby || end) && info.board.length > 0, () => [el('h2', 'Hall of fame'),
+  $('sc-vote').hidden = !snap?.vote; ballot.draw(snap?.vote ?? null, { nameOf });
+  panel('sc-board', (lobby || end) && !snap?.vote && info.board.length > 0, () => [el('h2', 'Hall of fame'),
     table(['', 'Name', 'Wins', 'Kills', 'Deaths'], info.board.map((e, i) => [i + 1, e.name, e.wins, e.kills, e.deaths]))]);
 }
 function drawTeams() {

@@ -122,8 +122,9 @@ body.touch #hud #settings { min-width: 0; width: min(420px, 92vw); max-height: 9
 body.touch #hud #scoreboard { min-width: 0; width: min(520px, 92vw); max-height: 90vh; overflow-y: auto; font-size: 12px; padding: 8px 12px; }
 body.touch #hud #endscreen { min-width: 0; width: min(560px, 94vw); max-height: 92vh; font-size: 13px; padding: 8px 14px; }
 body.touch #hud #endscreen h2 { font-size: 22px; }
-body.touch #hud #endscreen .vote { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; } body.touch #hud #endscreen .vote .question { width: 100%; }
-body.touch #hud #endscreen .vote button { flex: 1; min-height: 40px; margin: 0; }
+body.touch #hud #endscreen:has(.ballot:not([hidden])) { width: min(760px, 96vw / var(--text, 1)); } body.touch #hud #endscreen.alone { top: 6px; }
+body.touch #hud .ballot { margin: 2px 0 6px; } body.touch #hud .ballot .question { font-size: 16px; } body.touch #hud .ballot .side { font-size: 13px; } body.touch #hud .ballot .cards { gap: 6px; margin-top: 5px; }
+body.touch #hud .ballot .card { min-height: 58px; padding: 4px 6px 8px; gap: 6px; } body.touch #hud .ballot .pic { width: 48px; height: 36px; } body.touch #hud .ballot .name { font-size: 14px; } body.touch #hud .ballot .note { font-size: 11px; }
 body.touch #hud #endscreen > button { position: sticky; bottom: -8px; display: block; width: 100%; margin-top: 6px; }     /* always in sight, however long the list */
 body.touch #hud #guide { max-height: 94vh; overflow-y: auto; font-size: 12px; padding: 8px 12px; }
 body.touch #hud #guide .features, body.touch #hud #guide .keys { grid-template-columns: max-content 1fr; font-size: 12px; }

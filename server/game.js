@@ -46,7 +46,7 @@ export class Game {
   constructor({ config = {}, map = MAP, rng = Math.random } = {}) {
     this.cfg = { roundsToWin: ROUNDS_TO_WIN, freezeTime: FREEZE_TIME, roundTime: ROUND_TIME, roundEndTime: ROUND_END_TIME, matchEndTime: MATCH_END_TIME, plantTime: PLANT_TIME, defuseTime: DEFUSE_TIME, bombTime: BOMB_TIME, deadCam: true, nightRounds: true, botSkill: 'normal', mode: 'dynamite', killsToWin: KILLS_TO_WIN, matchTime: MATCH_TIME, ...config };
     this.map = map; this.rng = rng;
-    this.vote = null;                                     // the election of the next map (server/vote.js)
+    this.vote = null;                                     // the ballot on what comes next (server/vote.js)
     this.brainRandom = rng === Math.random ? Math.random : () => rng();
     this.time = 0; this.tickCount = 0;
     this.rounds = createRoundState(this.cfg);
@@ -161,7 +161,7 @@ export class Game {
   }
   // The shop keeps the hours of buy time also in the middle of a Team Deathmatch, and stays shut in a Gun Game.
   shopPhase(p) { return this.phase === 'lobby' ? 'lobby' : mayShop(this, p) ? 'freeze' : arena(this) ? 'live' : this.phase; }
-  castVote(id, n) { castVote(this, id, n); }
+  castVote(id, question, n) { castVote(this, id, question, n); }
   giveGun(id) { const p = this.players.get(id); if (p) giveGun(this, p); }
   switchTeam(id, team) { return switchTeam(this, id, team); }
   ping(id, at) { ping(this, id, at); }

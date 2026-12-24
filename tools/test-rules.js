@@ -7,7 +7,7 @@ export const SLOW_TESTS = ['test/stop-old-server.test.js', 'test/startup.test.js
 
 // Unit tests that talk over real sockets and wait for real time to pass (heartbeats, drops). Beside fifty other test files on a busy
 // processor they miss their moments, so they have a pass of their own, a few at a time.
-export const NETWORK_TESTS = ['asleep', 'away', 'bots', 'bundle', 'check', 'connection', 'deathlog', 'devices', 'evening', 'event', 'host', 'hosting', 'https', 'loading', 'review', 'server', 'teamwork'].map(n => `test/${n}.test.js`);
+export const NETWORK_TESTS = ['asleep', 'away', 'bots', 'bundle', 'check', 'connection', 'deathlog', 'devices', 'evening', 'event', 'game-night', 'host', 'hosting', 'https', 'loading', 'review', 'server', 'teamwork'].map(n => `test/${n}.test.js`);
 
 // Files that change how every test runs.
 export const RUN_ALL = ['package.json', 'package-lock.json', 'eslint.config.js', 'shared/constants.js', 'tools/test.js', 'tools/changed.js', 'tools/test-rules.js'];
@@ -31,6 +31,8 @@ export const IGNORED = [/\.md$/, /^docs\//];
 const PHONE = ['phone-join', 'phone-play', 'phone-ride', 'phone-screens'];
 export const STAGE_ROWS = [
   [/^public\/(admin\.html|js\/admin\.js)$/, ['admin-page', 'modes']],
+  [/^public\/js\/hostmenu\.js$/, ['admin-page']],
+  [/^public\/js\/ballot\.js$|^server\/vote\.js$/, ['map-vote', 'phone-screens']],
   [/^public\/(screen\.html|js\/screen\.js|css\/screen\.css)$|^server\/leaderboard\.js$/, ['big-screen', 'map-vote']],
   [/^public\/(mapview\.html|js\/mapview\.js|js\/topdown\.js)$|^server\/deathlog\.js$/, ['map-viewer']],
   [/^public\/(check\.html|css\/check\.css|js\/check\.js|js\/check-logic\.js)$/, ['check-page']],

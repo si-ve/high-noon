@@ -3,14 +3,15 @@ import path from 'node:path';
 import { promisify } from 'node:util';
 import zlib from 'node:zlib';
 import { lanUrls } from './index.js';
-import { shortUrl } from './shortname.js';
+import { SHORT_NAME, shortUrl } from './shortname.js';
 import { personaOf } from './persona.js';
 import { bundleName } from './bundle.js';
 import { moduleList } from './version.js';
 
 export const isLoopback = addr => addr === '127.0.0.1' || addr === '::1' || addr === '::ffff:127.0.0.1';
 // A request that came through a tunnel or proxy on this machine looks local but is not: those add forwarding headers.
-export const isLocal = req => isLoopback(req.socket.remoteAddress) && !['x-forwarded-for', 'cf-connecting-ip', 'x-real-ip', 'forwarded'].some(h => req.headers[h]);
+const FORWARDED = ['x-forwarded-for', 'cf-connecting-ip', 'x-real-ip', 'forwarded'];
+export const isLocal = req => isLoopback(req.socket.remoteAddress) && !FORWARDED.some(h => req.headers[h]);
 
 // A web page open in the host's own browser can send requests to this machine too (a form, or a name that points at 127.0.0.1).
 // So the admin also wants a local name in Host, no foreign Origin, and a JSON body, which a plain cross-site form cannot send.
@@ -23,6 +24,18 @@ export function adminRefusal(req, api) {
   if (origin !== undefined) { try { if (new URL(origin).host.toLowerCase() !== req.headers.host.toLowerCase()) return [403, 'Foreign origin']; } catch { return [403, 'Foreign origin']; } }
   if (req.method === 'POST' && !/^application\/json\b/i.test(req.headers['content-type'] ?? '')) return [415, 'Send JSON'];
   return null;
+}
+
+// Who may host from inside the game: the page in a browser on this very machine, whichever of its addresses was opened. A connection
+// to oneself has the same address at both ends, which nobody else on the Wi-Fi can have. As with the admin page, the name must be
+// one of this machine's own, and the page must have come from here.
+const bare = address => String(address ?? '').replace(/^::ffff:/, '');
+export function mayHost(req) {
+  const { remoteAddress, localAddress } = req.socket, name = (req.headers.host ?? '').replace(/:\d+$/, '').toLowerCase(), { origin } = req.headers;
+  if (FORWARDED.some(h => req.headers[h]) || !(isLoopback(remoteAddress) || (remoteAddress && bare(remoteAddress) === bare(localAddress)))) return false;
+  if (!LOCAL_NAMES.has(name) && name !== bare(localAddress) && name !== SHORT_NAME) return false;
+  if (origin === undefined) return true;                // not a browser
+  try { return new URL(origin).host.toLowerCase() === req.headers.host.toLowerCase(); } catch { return false; }
 }
 
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.svg': 'image/svg+xml', '.json': 'application/json', '.mp3': 'audio/mpeg', '.webp': 'image/webp', '.webm': 'video/webm' };
@@ -125,7 +138,7 @@ export function createHttpHandler({ game, net, board, deaths = null, host = null
       const r = game.rounds;
       return send(res, 200, {
         phase: r.phase, round: r.round, score: r.score, roundsToWin: game.cfg.roundsToWin, urls: lanUrls(getPort(), undefined, secure), short: shortUrl(getPort(), secure),
-        config: { map: game.map.id, roundsToWin: game.cfg.roundsToWin, roundTime: game.cfg.roundTime, freezeTime: game.cfg.freezeTime, bombTime: game.cfg.bombTime, deadCam: game.cfg.deadCam, nightRounds: game.cfg.nightRounds, botSkill: game.cfg.botSkill, mode: game.cfg.mode, killsToWin: game.cfg.killsToWin, matchTime: game.cfg.matchTime }, host: host?.settings ?? null, paused: game.paused,
+        config: { map: game.map.id, roundsToWin: game.cfg.roundsToWin, roundTime: game.cfg.roundTime, freezeTime: game.cfg.freezeTime, bombTime: game.cfg.bombTime, deadCam: game.cfg.deadCam, nightRounds: game.cfg.nightRounds, botSkill: game.cfg.botSkill, mode: game.cfg.mode, killsToWin: game.cfg.killsToWin, matchTime: game.cfg.matchTime }, host: host ? { ...host.settings, night: host.night(), voting: !!game.vote } : null, paused: game.paused,
         players: [...game.players.values()].map(p => ({ id: p.id, name: p.name, team: p.team, kills: p.kills, deaths: p.deaths, money: p.money, alive: p.alive, bot: !!p.bot, ...(p.bot && { kind: personaOf(p).name }), touch: !!p.touch, away: p.away !== null, asleep: p.asleep, ping: net.pingOf?.(p.id) ?? null, frames: net.framesOf?.(p.id) ?? null })),
       });
     }
@@ -134,14 +147,15 @@ export function createHttpHandler({ game, net, board, deaths = null, host = null
     if (req.method !== 'POST') return send(res, 404, 'Not found', 'text/plain');
     const body = await readBody(req);
     if (body === null) return send(res, 400, { ok: false, reason: 'bad-request' });
-    if (route === 'start') return send(res, 200, game.startMatch());
+    if (route === 'start') return send(res, 200, (host ? host.start() : game.startMatch()));
     if (route === 'stop') { game.stopMatch(); return send(res, 200, { ok: true }); }
     if (route === 'kick') return send(res, 200, { ok: net.kick(body.id) });
     if (route === 'config') return send(res, 200, (host?.config ?? (c => game.setConfig(c)))(body));
     if (route === 'host' && host) return send(res, 200, host.set(body));
+    if (['next', 'vote', 'night'].includes(route) && host) return send(res, 200, host.command(route));
     if (route === 'team') return send(res, 200, game.moveToTeam(body.id, body.team));
     if (route === 'shuffle') return send(res, 200, game.shuffleTeams());
-    if (route === 'balance') return send(res, 200, game.balanceTeams());
+    if (route === 'balance') return send(res, 200, host ? host.command('balance') : game.balanceTeams());
     if (route === 'pause') return send(res, 200, game.setPaused(body.on));
     if (route === 'bot-add') { const r = game.addBot(body.team); return send(res, 200, r.ok ? { ok: true, id: r.player.id } : r); }
     if (route === 'bot-remove') return send(res, 200, game.removeBot() ? { ok: true } : { ok: false, reason: 'no-bots' });

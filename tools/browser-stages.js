@@ -451,6 +451,15 @@ export function stages(ctx) {
       await until(async () => { const h = await host(); return h.autoStart === 9 && h.rotation === 'order' && h.rounds.creek === 4 && h.playlist.join() === 'gulch,mine,creek,mission'; }, 4000, 'the settings to arrive');
       await until(async () => /3\. Nugget Creek/.test(await H.textContent('#playlist')), 3000, 'the list in its order'); await H.screenshot({ path: `${OUT}/admin.png`, fullPage: true });
       check((await admin('host', { autoStart: 0, rotation: 'off', rounds: {} })).ok, 'and off again');
+      // One button for the evening, and the same from inside the game for the host who plays along on this machine.
+      await H.click('#night'); await until(async () => (await host()).night && /switch it off/.test(await H.textContent('#night')) && /when 2 people/.test(await H.textContent('#night-text')), 4000, 'game night on'); await H.screenshot({ path: `${OUT}/admin-night.png`, fullPage: true });
+      await H.click('#night'); await until(async () => !(await host()).night, 4000, 'and off'); ctx.game.vote = null;
+      await until(async () => /P: start the match/.test((await st(A)).hud.center), 5000, 'the host to be told about the key'); const press = key => A.evaluate(k => window.__shoot.key(k), key), menu = () => A.evaluate(() => document.querySelector('#hostmenu').innerText);
+      await press('KeyP'); check((await st(A)).hostMenuOpen && /1 +Start the match/.test(await menu()), 'the host menu'); await sleep(200); await A.screenshot({ path: `${OUT}/host-menu-A.png` });
+      await press('Digit1'); await until(() => ctx.game.phase !== 'lobby', 3000, 'the match to start from inside the game'); check(!(await st(A)).hostMenuOpen, 'a command closes the menu');
+      await press('KeyP'); await until(async () => /1 +Pause/.test(await menu()), 2000, 'other commands in a match'); await press('Digit1'); await until(() => ctx.game.paused, 2000, 'the pause'); await press('KeyP'); await until(async () => /1 +Go on/.test(await menu()), 2000, 'the way back'); await press('Digit1'); await until(() => !ctx.game.paused, 2000, 'on it goes');
+      await press('KeyP'); await press('Digit2'); check(/Really\?/.test(await menu()) && ctx.game.phase !== 'lobby', 'ending a match wants a second press'); await press('Digit2'); await until(() => ctx.game.phase === 'lobby', 2000, 'the end of the match');
+      while (ctx.game.removeBot()) { /* those the game night had brought */ }
       await H.close();
     }],
     ['map-viewer', async () => {
@@ -467,26 +476,36 @@ export function stages(ctx) {
       check(!wrong.length, wrong.join(' / ')); await V.close();
     }],
     ['map-vote', async () => {
-      // The players elect the next map on the end screen: by number key or by a click, and the big screen shows the count.
+      // The players choose what comes next, the game and the map, on the end screen: by number key or by a click. The big screen shows it too.
       const game = ctx.game, screen = await (await A.context().browser().newContext({ viewport: { width: 1280, height: 720 } })).newPage();
-      await screen.goto(`${ctx.url}/screen?debug=1`);
-      check((await admin('host', { rotation: 'vote', playlist: ['gulch', 'gulch2', 'mine', 'creek'] })).ok, 'the players vote');
+      const wrong = []; screen.on('pageerror', e => wrong.push(e.message)); await screen.goto(`${ctx.url}/screen?debug=1`);
+      check((await admin('host', { rotation: 'vote', voteMode: true, playlist: ['gulch', 'gulch2', 'mine', 'creek'] })).ok, 'the players vote');
       await freshRound(); Object.assign(game.rounds.score, { outlaws: 1, lawmen: 1 });
       game.applyDamage(game.players.get((await st(A)).id), game.players.get((await st(B)).id), 999, false, 'revolver');
       await until(async () => (await st(A)).endScreenOpen && !!game.vote, 8000, 'the end screen with an election');
-      const buttons = page => page.evaluate(() => [...document.querySelectorAll('#endscreen .vote button')].map(b => ({ text: b.textContent, mine: b.classList.contains('mine') })));
-      await until(async () => (await buttons(A)).length === 3, 3000, 'three maps to choose from');
-      const choice = game.vote.maps[1];
-      await A.evaluate(() => window.__shoot.key('Digit1')); await until(() => game.vote.by.size === 1, 2000, 'a vote by key');
-      await A.evaluate(() => window.__shoot.key('Digit2')); await B.evaluate(() => document.querySelectorAll('#endscreen .vote button')[1].click());
-      await until(async () => { const b = await buttons(A); return b[1]?.mine && !b[0].mine && / · 2$/.test(b[1].text); }, 3000, 'both votes on the second map');
-      await until(async () => /— 2/.test((await screen.evaluate(() => window.__screen?.().vote)) ?? ''), 5000, 'the count on the big screen');
-      await A.screenshot({ path: `${OUT}/vote-A.png` }); await screen.screenshot({ path: `${OUT}/vote-screen.png` });
+      const cards = page => page.evaluate(() => [...document.querySelectorAll('.ballot .card')].map(b => ({ name: b.querySelector('.name').textContent, n: b.querySelector('.n').textContent, mine: b.classList.contains('mine'), won: b.classList.contains('won') })));
+      const by = q => game.vote.questions.find(x => x.id === q).by;
+      await until(async () => (await cards(A)).length === 6, 3000, 'three games and three maps to choose from');
+      check((await A.evaluate(() => [...document.querySelectorAll('.ballot .card')].every(c => c.scrollWidth <= c.clientWidth + 1))), 'nothing sticks out of a card');
+      const choice = game.vote.questions[1].options[1];
+      await A.evaluate(() => window.__shoot.key('Digit4')); await until(() => by('map').size === 1, 2000, 'a vote by key');
+      await A.evaluate(() => window.__shoot.key('Digit5')); await B.evaluate(() => document.querySelectorAll('.ballot .card')[4].click());
+      await until(async () => { const c = await cards(A); return c[4]?.mine && !c[3].mine && c[4].n === '2'; }, 3000, 'both votes on the second map');
+      await A.evaluate(() => window.__shoot.key('Digit2')); await until(async () => (await cards(screen)).some(c => /Team Deathmatch/.test(c.name) && c.n === '1'), 5000, 'the count on the big screen');
+      await sleep(400); await A.screenshot({ path: `${OUT}/vote-A.png` }); await screen.screenshot({ path: `${OUT}/vote-screen.png` });
+      await B.evaluate(() => document.querySelectorAll('.ballot .card')[1].click()); const allIn = Date.now();
+      await until(async () => (await cards(A)).filter(c => c.won).length === 2, 6000, 'what won, soon after everybody has voted'); check(Date.now() - allIn < 5500, 'nobody waits for the clock');
+      await sleep(400); await A.screenshot({ path: `${OUT}/vote-won-A.png` }); await screen.screenshot({ path: `${OUT}/vote-won-screen.png` });
       await until(async () => (await st(A)).phase === 'lobby', 20000, 'the lobby');
-      await until(async () => (await st(A)).render.map === choice, 5000, `the elected map ${choice}`);
-      check((await st(A)).endScreenOpen, 'the result can still be read in the lobby'); await until(() => A.evaluate(() => document.querySelector('#endscreen .vote').hidden), 1500, 'the closed ballot to go away');
-      check((await admin('host', { rotation: 'off' })).ok && (await admin('config', { map: 'gulch' })).ok, 'back to the Gulch');
-      await A.evaluate(() => window.__shoot.key('Escape')); await B.evaluate(() => window.__shoot.key('Escape')); await screen.context().close();
+      await until(async () => (await st(A)).render.map === choice, 5000, `the elected map ${choice}`); check(game.cfg.mode === 'deathmatch', 'the elected game');
+      check((await st(A)).endScreenOpen, 'the result can still be read in the lobby'); await until(() => A.evaluate(() => document.querySelector('.ballot').hidden), 1500, 'the closed ballot to go away');
+      await A.evaluate(() => window.__shoot.key('Escape')); await B.evaluate(() => window.__shoot.key('Escape'));
+      // The host asks in the warm-up: the ballot comes up by itself and goes away again.
+      check((await admin('vote', {})).ok, 'a vote in the warm-up'); await until(async () => (await st(A)).endScreenOpen && (await cards(A)).length === 6, 3000, 'the ballot in the warm-up');
+      await sleep(300); await A.screenshot({ path: `${OUT}/vote-lobby-A.png` }); await screen.screenshot({ path: `${OUT}/vote-lobby-screen.png` });
+      for (const [p, k] of [[A, 'Digit1'], [A, 'Digit4'], [B, 'Digit1'], [B, 'Digit4']]) await p.evaluate(key => window.__shoot.key(key), k);
+      await until(async () => !game.vote && !(await st(A)).endScreenOpen, 9000, 'the ballot to be over'); check(game.cfg.mode === 'dynamite' && game.map.id === choice, 'back to the dynamite, on the same map');
+      check((await admin('host', { rotation: 'off', voteMode: false })).ok && (await admin('config', { map: 'gulch' })).ok, 'back to the Gulch'); check(!wrong.length, `the big screen: ${wrong.join(' / ')}`); await screen.context().close();
     }],
     ['crouch', async () => {
       // F goes down on the haunches: a lower eye, a smaller figure for the others, and a bullet at head height goes over it.

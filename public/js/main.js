@@ -21,6 +21,7 @@ import { createEndScreen, createSettings, keyRemap } from './overlays.js';
 import { createFreeCam } from './freecam.js';
 import { createLookPicker } from './lookpicker.js';
 import { createCalls } from './calls.js';
+import { createHostMenu, hostSaid } from './hostmenu.js';
 import { createTips } from './tips.js';
 import { chooseSpectateTarget, nextTarget } from './spectate.js';
 import { awayText, connectionNote, habitNote, mayChangeSides, musicFor, reconnectText, smokeLabel, swayOf, throwPreview } from './logic.js';
@@ -59,8 +60,9 @@ const audio = createAudio();
 audio.setAmbient(level.ambient);
 const music = createMusic(audio.context);
 let minimap = createMinimap($('minimap'), level);
-const endScreen = createEndScreen($('endscreen'), { touch: TOUCH, onVote: n => vote(n) });
-function vote(n) { if (S.snap?.vote?.maps[n]) { S.myVote = n; S.conn.send({ t: 'vote', n }); } }        // which map next
+const endScreen = createEndScreen($('endscreen'), { touch: TOUCH, onVote: (q, n) => S.conn.send({ t: 'vote', q, n }) });
+// For whoever plays on the server's own machine: S.host is { night } there and null for everybody else.
+const hostMenu = createHostMenu($('hostmenu'), { state: () => ({ phase: S.phase, paused: !!S.snap?.paused, voting: !!S.snap?.vote, night: !!S.host?.night }), send: what => S.conn.send({ t: 'host', do: what }) });
 const freecam = createFreeCam();
 const recoil = createRecoil(), soundArcs = createSoundArcs();
 const lookPicker = createLookPicker($('look'));
@@ -110,7 +112,7 @@ const S = {
   prevPos: null, spectateId: null, view: { yaw: 0, pitch: 0 }, lastLook: { yaw: 0, pitch: 0 }, camYaw: 0, tabDown: false, cam: [0, 0, 0], stepTimers: new Map(), flashUntil: 0, fuseTimer: 0, lastSnapAt: 0, matchWinner: null, streak: 0, lastKillAt: -1e9, pings: new Map(), rtt: {},
 };
 
-const WARMUP_TEXT = 'Warm-up – waiting for the host (B: free guns)';
+const warmupText = () => (S.host ? 'Warm-up – P: start the match, and more for the host (B: free guns)' : 'Warm-up – waiting for the host (B: free guns)');
 const BUY_ERRORS = {
   'no-money': 'Not enough money', 'slot-taken': 'You already carry one of that kind', 'already-owned': 'You already carry that',
   'not-buy-time': 'Buying is only possible during buy time and warm-up', 'not-alive': 'You are dead', 'unknown-item': 'Unknown item', 'in-duel': 'Not during a duel', 'not-bought-now': 'Only what you bought just now goes back',
@@ -187,8 +189,8 @@ function onSnap(snap) {
     if (snap.phase === 'freeze' || snap.phase === 'lobby') { renderer.clearRound(); S.pings.clear(); }
     renderer.setTimeOfDay(snap.dark ? 'night' : timeOfDay(snap.phase === 'lobby' ? 0 : snap.round));
     if (snap.dark && snap.phase === 'freeze') hud.center('Night falls – a muzzle flash gives you away', 4);
-    hud.setBaseMessage(snap.phase === 'lobby' ? WARMUP_TEXT : '');
-    if (snap.phase === 'lobby') { hud.center(WARMUP_TEXT); hud.setDeathInfo(''); }     // drop any leftover round message
+    hud.setBaseMessage(snap.phase === 'lobby' ? warmupText() : '');
+    if (snap.phase === 'lobby') { hud.center(warmupText()); hud.setDeathInfo(''); }     // drop any leftover round message
     updateTeamButton();
     if (snap.phase === 'freeze' && snap.me.shop) buyMenu.open();
     updateMusic();
@@ -223,11 +225,11 @@ async function join(name) {
   wake?.keep();
   S.typedName = name;
   const c = S.conn;
-  Object.assign(S, { id: c.id, team: c.team, name: c.name, connected: true, stopping: false, lastSnapAt: performance.now() });
+  Object.assign(S, { id: c.id, team: c.team, name: c.name, host: c.host, connected: true, stopping: false, lastSnapAt: performance.now() });
   try { localStorage.setItem('highnoon-name', name.trim() || c.name); } catch {}     // what was typed, without any "(2)"
   $('join').hidden = true; $('hud').hidden = false;
   listen(c);
-  hud.setBaseMessage(WARMUP_TEXT); updateTeamButton(); updateMusic();
+  hud.setBaseMessage(warmupText()); updateTeamButton(); updateMusic();
 }
 
 function fullScreen() { document.documentElement.requestFullscreen?.()?.then(() => screen.orientation?.lock?.('landscape')).catch(() => {}); }
@@ -242,6 +244,7 @@ function listen(c) {
     else hud.center(m.reason === 'unbalanced' ? 'Teams would be unbalanced' : 'Cannot switch teams now', 2);
   });
   c.on('buyResult', m => { if (!m.ok) hud.center(BUY_ERRORS[m.reason] ?? 'Cannot buy that', 2); });
+  c.on('hostResult', m => { S.host = { night: m.night }; const said = hostSaid(m); if (said) hud.center(said, 3); });
   c.on('bye', () => { S.stopping = true; });                     // the host is restarting the server
   c.on('close', ev => { S.connected = false; S.awaySince = c.lastMessageAt; $('netwarn').hidden = false; if (ev.code === 4000) giveUp('The host sent you away from this match.', { final: true }); else reconnect(); });
 }
@@ -249,7 +252,7 @@ const reconnector = createReconnect({
   connect: ({ signal }) => connect(S.typedName ?? S.name, lookPicker.value(), { touch: TOUCH, signal, timeoutMs: RECONNECT_TRY_MS }),
   onLost: () => { $('netwarn').classList.remove('slow'); $('netwarn').textContent = reconnectText(0, S); },
   onTry: n => { $('netwarn').textContent = reconnectText(n, S); },
-  onBack: c => { if (reloadIfOld(c)) return; S.conn = c; Object.assign(S, { id: c.id, team: c.team, name: c.name, connected: true, stopping: false, lastSnapAt: performance.now(), snap: null }); listen(c); $('netwarn').hidden = true; wake?.keep(); S.stopping = false; const away = awayText((performance.now() - S.awaySince) / 1000); if (away) hud.center(away, 3); },
+  onBack: c => { if (reloadIfOld(c)) return; S.conn = c; Object.assign(S, { id: c.id, team: c.team, name: c.name, host: c.host, connected: true, stopping: false, lastSnapAt: performance.now(), snap: null }); listen(c); $('netwarn').hidden = true; wake?.keep(); S.stopping = false; const away = awayText((performance.now() - S.awaySince) / 1000); if (away) hud.center(away, 3); },
   onGiveUp: text => { wake?.release(); $('netwarn').classList.remove('slow'); $('netwarn').hidden = false; $('netwarn').textContent = text; },
   finalText: TOUCH ? 'Connection lost – tap to rejoin' : 'Connection lost – press F5 to rejoin',
 });
@@ -267,7 +270,7 @@ addEventListener('online', comeBack);
 addEventListener('focus', comeBack);
 addEventListener('pageshow', ev => { if (ev.persisted) comeBack(); });
 
-bindKeys({ S, input, calls, endScreen, buyMenu, settings, hud, freecam, vote, requestTeamSwitch, canFly, longGun, walls: () => walls, openedAt: () => settingsOpenedAt, BUY_ERRORS });
+bindKeys({ S, input, calls, hostMenu, endScreen, buyMenu, settings, hud, freecam, requestTeamSwitch, canFly, longGun, walls: () => walls, openedAt: () => settingsOpenedAt, BUY_ERRORS });
 // Releasing the mouse with Esc opens the settings; capturing it again closes them.
 let wasLocked = false, settingsOpenedAt = 0;
 document.addEventListener('pointerlockchange', () => {
@@ -426,7 +429,7 @@ function frame(now) {
     });
     tips.update(dt, { shop: me.shop, lasso: me.lasso, phase: S.phase, alive: me.alive, team: me.team, current: me.current, hp: me.hp, whiskey: me.whiskey, carrier: !!bomb.mine, planted: bomb.state === 'planted', deadCam: S.snap.deadCam });
     for (const [id, p] of S.pings) if (performance.now() >= p.until) S.pings.delete(id);
-    if (!S.snap.vote) S.myVote = null; endScreen.vote(S.snap.vote, S.myVote);
+    hostMenu.draw(); endScreen.vote(S.snap.vote, { myId: S.id, nameOf });
     hud.setSpectating(endScreen.isOpen() ? '' : spectating);
     $('paused').hidden = !S.snap.paused;
     hud.showScoreboard(S.tabDown && !endScreen.isOpen(), S.roster.map(p => ({ ...p, ping: S.rtt[p.id] })), S.snap.score, S.team);
@@ -459,7 +462,7 @@ if (new URLSearchParams(location.search).has('debug') && ['localhost', '127.0.0.
       render: renderer.stats(), quality: chosenQuality === 'auto' ? auto.level() : chosenQuality,
       hud: Object.fromEntries([['health', 'hp'], ['money', 'money'], ['ammo', 'ammo'], ['timer', 'timer'], ['score', 'score'], ['center', 'center'], ['spectating', 'spectating'],
         ['chat', 'chat'], ['tip', 'tip'], ['streak', 'streak'], ['combo', 'combo'], ['habit', 'calm'], ['subtitle', 'subtitle'], ['whiskey', 'whiskey'], ['poster', 'poster'], ['badge', 'team-badge'], ['round', 'round'], ['objective', 'objective'], ['prompt', 'prompt'], ['death', 'deathinfo']].map(([k, id]) => [k, $(id).textContent])),
-      said: audio.said, buyMenuOpen: buyMenu.isOpen(), killFeed: hud.killFeedLines(), endScreenOpen: endScreen.isOpen(), settingsOpen: settings.isOpen(), guideOpen: calls.guideOpen(), shoutsOpen: calls.menuOpen(), music: music.state(),
+      said: audio.said, buyMenuOpen: buyMenu.isOpen(), killFeed: hud.killFeedLines(), endScreenOpen: endScreen.isOpen(), settingsOpen: settings.isOpen(), guideOpen: calls.guideOpen(), hostMenuOpen: hostMenu.isOpen(), shoutsOpen: calls.menuOpen(), music: music.state(),
     }),
     join: name => join(name), dropConnection: () => S.conn?.close(), setOverride: o => input.setOverride(o), key: code => input.press(code), feed: events => events.forEach(handleEvent),
   });

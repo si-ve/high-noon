@@ -1,7 +1,7 @@
 import { WebSocketServer } from 'ws';
 import { parseClientMessage } from '../shared/protocol.js';
 import { createEncoder } from '../shared/wire.js';
-import { isLocal } from './http.js';
+import { isLocal, mayHost } from './http.js';
 import { rewindLimit } from './lagcomp.js';
 import { QUIET_LIMIT } from '../shared/constants.js';
 
@@ -37,7 +37,7 @@ const answers = ws => new Promise(resolve => {
   try { ws.ping(); } catch { done(false); }
 });
 
-export function attachNet(webServers, game, { heartbeatMs = 5000, pingMs = 2000, quietMs = QUIET_LIMIT * 1000, record = (..._) => {}, version = () => String() } = {}) {
+export function attachNet(webServers, game, { heartbeatMs = 5000, pingMs = 2000, quietMs = QUIET_LIMIT * 1000, record = (..._) => {}, version = () => String(), host = null } = {}) {
   // Compressing against what went before makes a snapshot a few hundred bytes; the lowest levels are plenty for that.
   const wss = new WebSocketServer({ noServer: true, maxPayload: 64 * 1024, perMessageDeflate: { threshold: 200, serverMaxWindowBits: 13, zlibDeflateOptions: { level: 3, memLevel: 7 } } });
   for (const server of [webServers].flat())
@@ -97,7 +97,7 @@ export function attachNet(webServers, game, { heartbeatMs = 5000, pingMs = 2000,
       s.id = r.player.id; s.token = m.token ?? null; byId.set(s.id, ws); clearTimeout(s.timer);
       s.name = r.player.name; s.device = m.touch ? 'phone' : 'computer'; s.since = s.heardAt = performance.now();
       record(r.back ? 'rejoin' : 'join', { id: s.id, name: s.name, device: s.device });
-      sendJson(ws, { t: 'welcome', id: s.id, team: r.player.team, name: r.player.name, roundsToWin: game.cfg.roundsToWin, version: version() });
+      sendJson(ws, { t: 'welcome', id: s.id, team: r.player.team, name: r.player.name, roundsToWin: game.cfg.roundsToWin, version: version(), ...(host && mayHost(req) && { host: { night: host.night() } }) });
     };
     // The same browser is already playing: either a second window, or a connection that died without telling us.
     const rejoin = async (m, other, held) => {
@@ -129,7 +129,8 @@ export function attachNet(webServers, game, { heartbeatMs = 5000, pingMs = 2000,
         else if (m.t === 'buy') sendJson(ws, { t: 'buyResult', item: m.item, ...game.buy(s.id, m.item) });
         else if (m.t === 'unbuy') sendJson(ws, { t: 'buyResult', item: m.item, ...game.undoBuy(s.id, m.item) });
         else if (m.t === 'give') game.giveGun(s.id);
-        else if (m.t === 'vote') game.castVote(s.id, m.n);
+        else if (m.t === 'vote') game.castVote(s.id, m.q, m.n);
+        else if (m.t === 'host') { if (host && mayHost(req)) { const r = host.command(m.do); sendJson(ws, { t: 'hostResult', do: m.do, ok: r.ok, ...(r.reason && { reason: r.reason }), night: host.night() }); } }
         else if (m.t === 'fps') { const { t: _, ...f } = m; s.now = f; s.frames.push(f); if (s.frames.length > MAX_REPORTS) s.frames.shift(); }
         else if (m.t === 'ping') game.ping(s.id, m.at);
         else if (m.t === 'lasso') game.lasso(s.id);

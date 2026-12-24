@@ -2,19 +2,22 @@
 import { spotAhead } from '../../shared/marking.js';
 import { WEAPONS } from '../../shared/weapons.js';
 import { SHOUTS } from './calls.js';
-import { nextSlot } from './logic.js';
+import { ballotLines, nextSlot } from './logic.js';
 
 // S: the state of the page (main.js); openedAt(): when the settings last opened by themselves.
-export function bindKeys({ S, input, calls, endScreen, buyMenu, settings, hud, freecam, vote, requestTeamSwitch, canFly, longGun, walls, openedAt, BUY_ERRORS }) {
+export function bindKeys({ S, input, calls, hostMenu, endScreen, buyMenu, settings, hud, freecam, requestTeamSwitch, canFly, longGun, walls, openedAt, BUY_ERRORS }) {
   input.onKey((code, isDown) => {
     if (!S.connected) return false;
     if (code === 'Tab') { S.tabDown = isDown; return isDown; }
     if (!isDown) return false;
     const digit = /^Digit(\d)$/.exec(code);
+    if (digit && hostMenu.isOpen()) { hostMenu.press(Number(digit[1])); return true; }
+    if (hostMenu.isOpen() && (code === 'KeyP' || code === 'Escape')) { hostMenu.close(); return true; }
+    if (code === 'KeyP' && S.host) { hostMenu.toggle(); return true; }
     if (digit && calls.menuOpen() && Number(digit[1]) >= 1 && Number(digit[1]) <= SHOUTS.length) {
       S.conn.send({ t: 'shout', n: Number(digit[1]) }); calls.closeMenu(); return true;
     }
-    if (digit && endScreen.isOpen() && S.snap?.vote) { vote(Number(digit[1]) - 1); return true; }
+    if (digit && endScreen.isOpen() && S.snap?.vote) { const card = ballotLines(S.snap.vote, S.id).flatMap(r => r.cards).find(c => c.key === Number(digit[1])); if (card) S.conn.send({ t: 'vote', q: card.q, n: card.n }); return true; }
     if (digit && buyMenu.handleDigit(Number(digit[1]))) return true;
     // The Esc that released the mouse opened the panel; only a later one closes it.
     if (code === 'Escape' && settings.isOpen() && performance.now() - openedAt() > 250) { settings.close(); return true; }

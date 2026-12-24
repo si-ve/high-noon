@@ -258,7 +258,7 @@ There is no build step. The server puts each page's script into one small file w
 - `npm run balance` (add `-- --trials 1000`): a shooting range that fires the guns at standing targets and complains if one gun makes another pointless. Run it after changing a weapon.
 - `npm run soak -- 10`: 16 players over real connections for ten minutes; prints bandwidth, the spacing of updates, processor and memory use a minute at a time.
 - `npm run perf` (add `-- low` or `-- high` to pick the graphics chip): frame times and the arrival of server updates with 16 players. Run it before and after changing the graphics.
-- `npm run check:browser`: real Chromium pages play through the features, the big screen included; screenshots land in `test-output/` (needs `npx playwright install chromium` once). It is silent; add `-- --sound` to hear it, or `-- --only western,hosting` to run single stages (with the stages they need). On Windows it draws with the graphics chip, which is several times faster; `-- --software` draws in software instead.
+- `npm run check:browser`: real Chromium pages play through the features, the big screen included; screenshots land in `test-output/` (needs `npx playwright install chromium` once). It is silent; add `-- --sound` to hear it, or `-- --only western,hosting` to run single stages (with the stages they need). On Windows it draws with the graphics chip, which is several times faster; `-- --software` draws in software instead. On the graphics chip the stages are shared out over three runs side by side (`-- --jobs 1`: one after the other); a stage that fails there is tried once more by itself, and the last line says so.
 
 ### Art from image generators
 

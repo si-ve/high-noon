@@ -338,8 +338,7 @@ export function stages(ctx) {
     }],
     ['explosion', async () => {
       const game = ctx.game, id = (await st(A)).id;
-      check((await admin('start', {})).ok, 'start second match');
-      await until(async () => (await st(A)).phase === 'live', 10000, 'live');
+      await freshRound();
       const p = game.players.get(id);
       Object.assign(p, { x: -16, y: 0, z: 1, vx: 0, vz: 0 });
       Object.assign(game.bomb, { state: 'planted', carrier: null, x: 0, y: 0, z: -3, explodeAt: game.time + 1.2 });
@@ -373,11 +372,11 @@ export function stages(ctx) {
     ['vibe', async () => {
       const game = ctx.game, ids = { a: (await st(A)).id, b: (await st(B)).id };
       await freshRound();
+      check((await st(A)).render.hour === 'morning', 'time of day in round 1: ' + (await st(A)).render.hour);
       const bob = game.players.get(ids.b), alice = game.players.get(ids.a);
       Object.assign(alice, { x: -16, y: 0, z: 0.5, vx: 0, vz: 0 }); Object.assign(bob, { x: -12, y: 0, z: 0.5, vx: 0, vz: 0 });
-      await A.evaluate(() => window.__shoot.input({ yaw: 0.6, pitch: 0, fire: true })); await sleep(900);
+      await A.evaluate(() => window.__shoot.input({ yaw: 0.6, pitch: 0, fire: true })); await until(async () => (await st(A)).render.decals > 0, 3000, 'bullet holes on the wall');
       await A.evaluate(() => window.__shoot.input({ yaw: 0.6, pitch: 0 })); await sleep(300);
-      check((await st(A)).render.decals > 0, 'bullet holes on the wall');
       await A.screenshot({ path: `${OUT}/holes-A.png` });
       await A.evaluate(() => window.__shoot.input({ yaw: -1.5708, pitch: -0.1 })); await sleep(600);
       await A.screenshot({ path: `${OUT}/cowboy-A.png` });
@@ -385,7 +384,6 @@ export function stages(ctx) {
       await until(async () => (await st(A)).render.corpses >= 1, 2000, 'a body falls');
       await sleep(700); await A.screenshot({ path: `${OUT}/fallen-A.png` });
       await A.evaluate(() => window.__shoot.input(null));
-      check((await st(A)).render.hour === 'morning', 'time of day in round 1: ' + (await st(A)).render.hour);
     }],
     ['calls', async () => {
       const game = ctx.game, ids = { a: (await st(A)).id, b: (await st(B)).id };
@@ -570,6 +568,7 @@ export function stages(ctx) {
       const put = (p, x, z, y = 0) => Object.assign(p, { x, y, z, vx: 0, vy: 0, vz: 0, onGround: true });
       const send = o => A.evaluate(x => window.__shoot.input(x), o);
       const toward = (from, to) => ({ yaw: Math.atan2(-(to.x - from.x), -(to.z - from.z)), pitch: -0.05 });
+      await admin('stop', {}); await until(async () => (await st(A)).phase === 'lobby' && (await st(A)).me.alive, 5000, 'the warm-up');
       check(me().team !== bob().team, 'Alice and Bob are on different teams');
 
       game.train.next = game.time + 600; game.train.warned = false;                            // no pass while the first things are tried

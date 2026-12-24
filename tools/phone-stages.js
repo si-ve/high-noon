@@ -68,6 +68,7 @@ export function stages(ctx) {
       await until(async () => { const m = await me(); return Math.hypot(m.x - start.x, m.z - start.z) >= 2; }, 6000, 'walking with the stick');
       // A light push walks quietly and a hard one runs, in any direction.
       const player = ctx.game.players.get((await st(P)).id), speed = () => Math.hypot(player.vx, player.vz);
+      Object.assign(ctx.game.train, { x: null, phase: ctx.game.phase, warned: false, next: ctx.game.time + 3600 });      // it would run over whoever is measured here
       const open = () => Object.assign(player, { x: 0, y: 0, z: 0 });       // the middle of the street, nothing to bump into
       // A thumb never rests: the browser may hold a single movement back until the next one.
       const walks = (x, y, from, to, what) => until(async () => { open(); await move(1, x + Math.random(), y); return speed() > from && speed() < to; }, 4000, what);

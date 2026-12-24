@@ -162,7 +162,7 @@ test('the smoker\'s sayings: all of them before any comes again, never twice in 
   assert.equal(loading.next(n => n === 'c'), 'c'); assert.equal(loading.next(() => false), null);
 });
 
-test('smoke drifts downwind, the way fire jumps (server/blaze.js spotFor moves along [cos w, 0, sin w])', async () => {
+test('smoke drifts downwind, along [cos w, 0, sin w]', async () => {
   const { windDrift } = await import('../public/js/logic.js');
   for (const w of [0, Math.PI / 2, 2.4, -1]) {
     const [dx, dz] = windDrift(w, 1, 1);

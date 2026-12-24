@@ -6,9 +6,10 @@ import { LONG_GUNS } from '../shared/weapons.js';
 import { viewDir, yawToward } from '../shared/physics.js';
 import { inDuel } from './duel.js';
 import { gatlingOf } from './gatling.js';
+import { arena, gunGame } from './modes.js';
 
 const GIVE_PHASES = ['freeze', 'live', 'roundEnd'];
-const WARMUP_LIFE = 20;          // seconds; during a match they stay until the next round
+const WARMUP_LIFE = 20;          // seconds; in a match of rounds they stay until the next one
 
 const carried = p => LONG_GUNS.find(w => p.weapons[w]);
 const near = (p, d) => Math.hypot(p.x - d.x, p.z - d.z) <= PICKUP_RANGE && Math.abs(p.y - d.y) < 1.5;
@@ -16,18 +17,18 @@ const near = (p, d) => Math.hypot(p.x - d.x, p.z - d.z) <= PICKUP_RANGE && Math.
 // Also called when somebody dies: their long gun (with the rounds in it) falls where they are.
 export function dropGun(game, p, at = p) {
   const weapon = carried(p);
-  if (!weapon) return;
+  if (!weapon || gunGame(game)) return;                  // (in a Gun Game a gun is earned, not found)
   const id = game.nextDropId++, state = p.weapons[weapon];
   delete p.weapons[weapon]; p.bought = p.bought.filter(b => b.id !== weapon);
   if (p.current === weapon) { p.current = 'revolver'; p.reloadUntil = 0; }
   const above = p.y + 0.01, floor = above - rayWorld([at.x, above, at.z], [0, -1, 0], game.boxes, above);    // shot mid-jump: it falls
-  game.drops.set(id, { id, weapon, state, x: at.x, y: Math.max(0, Math.round(floor * 100) / 100), z: at.z, from: at === p ? null : p.id, until: game.phase === 'lobby' ? game.time + WARMUP_LIFE : Infinity });
+  game.drops.set(id, { id, weapon, state, x: at.x, y: Math.max(0, Math.round(floor * 100) / 100), z: at.z, from: at === p ? null : p.id, until: game.phase === 'lobby' || arena(game) ? game.time + WARMUP_LIFE : Infinity });
 }
 // G: the long gun goes to the comrade you look at if he has none, and otherwise lands two metres ahead.
 const GIVE_RANGE = 8, GIVE_ANGLE = 0.35, THROW_AHEAD = 2.2;
 export function giveGun(game, p) {
   const weapon = carried(p);
-  if (!weapon || !p.alive || game.paused || !GIVE_PHASES.includes(game.phase) || gatlingOf(game, p) || p.roped) return;
+  if (!weapon || gunGame(game) || !p.alive || game.paused || !GIVE_PHASES.includes(game.phase) || gatlingOf(game, p) || p.roped) return;
   const eye = game.eye(p), clear = q => { const to = [q.x - eye[0], q.y + 1.2 - eye[1], q.z - eye[2]], far = Math.hypot(...to); return rayWorld(eye, to.map(v => v / far), game.boxes, far) >= far - 0.05; };
   const off = q => { const turn = yawToward(p.x, p.z, q.x, q.z) - p.yaw; return Math.abs(Math.atan2(Math.sin(turn), Math.cos(turn))); };
   const mate = [...game.players.values()].filter(q => q !== p && q.alive && q.team === p.team && !carried(q) && !gatlingOf(game, q) && Math.hypot(q.x - p.x, q.z - p.z) <= GIVE_RANGE && off(q) < GIVE_ANGLE && clear(q))

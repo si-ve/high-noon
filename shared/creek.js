@@ -62,7 +62,7 @@ const outlaws = [], lawmen = [];
 for (const x of [-70, -66]) for (const z of [-10, -5, 5, 10]) { outlaws.push([x, 0, z]); lawmen.push([-x, 0, -z]); }
 
 for (const b of boxes) if (b.kind === 'prop' && b.max[1] <= 1.2 && Math.min(b.max[0] - b.min[0], b.max[2] - b.min[2]) <= 0.5) b.thin = true;
-boxes.water = water;                  // movement looks here (shared/physics.js), so server and browser wade alike
+Object.assign(boxes, { water });                  // movement looks here (shared/physics.js), so server and browser wade alike
 
 export const CREEK = {
   id: 'creek',

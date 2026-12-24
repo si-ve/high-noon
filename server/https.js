@@ -23,7 +23,7 @@ export function loadTls(dir) {
 export function certProblems(pem, addresses, now = new Date(), warnDays = 14) {
   let cert;
   try { cert = new X509Certificate(pem); } catch { return ['the certificate file cannot be read']; }
-  const problems = [], left = (new Date(cert.validTo) - now) / 864e5;
+  const problems = [], left = (Date.parse(cert.validTo) - now.getTime()) / 864e5;
   if (left < 0) problems.push(`the certificate expired on ${new Date(cert.validTo).toISOString().slice(0, 10)}`);
   else if (left < warnDays) problems.push(`the certificate expires in ${Math.ceil(left)} days`);
   const missing = addresses.filter(a => !cert.checkIP(a));
@@ -55,6 +55,5 @@ export function sharePort(plain, secure) {
       process.nextTick(() => socket.resume());        // right away, the bytes would be gone before TLS listens
     });
   });
-  front.closeAllConnections = () => { for (const s of sockets) s.destroy(); };
-  return front;
+  return Object.assign(front, { closeAllConnections: () => { for (const s of sockets) s.destroy(); } });
 }

@@ -3,13 +3,14 @@ import { WEAPONS } from '../../shared/weapons.js';
 import { createRenderer } from './renderer.js';
 import { createInterpolator } from './interpolation.js';
 import { qrCanvas } from './qr.js';
-import { awardText, roundText, surfaceNormal, timeOfDay, voteLines } from './logic.js';
+import { awardText, roundText, surfaceNormal, voteLines } from './logic.js';
+import { timeOfDay } from '../../shared/hours.js';
 import { createDirector } from './spectate.js';
 import { createAudio } from './audio.js';
 import { createScreenSound } from './screensound.js';
 import { materialAt } from './soundscape.js';
 import { mapById } from '../../shared/maps.js';
-import { TEAM_NAMES, TEAMS } from '../../shared/constants.js';
+import { TEAM_MARKS, TEAM_NAMES, TEAMS } from '../../shared/constants.js';
 import { createDecoder } from '../../shared/wire.js';
 
 const $ = id => document.getElementById(id);
@@ -54,7 +55,7 @@ function handle(e) {
     case 'planted': banner(`The dynamite is planted${e.name ? ` at the ${e.name}` : ''}!`); break;
     case 'defused': banner('Dynamite defused!'); break;
     case 'roundWon': banner(roundText(e.reason, e.team)); mvp = e.mvp ?? null; drawCards(); break;
-    case 'matchWon': awards = e.awards ?? []; banner(`${TEAM_NAMES[e.team].toUpperCase()} WIN THE MATCH`, 10); refresh(); break;
+    case 'matchWon': awards = e.awards ?? []; banner(e.hero ? `${e.hero.name} FINISHES THE GUN GAME – ${TEAM_NAMES[e.team].toUpperCase()} WIN` : `${TEAM_NAMES[e.team].toUpperCase()} WIN THE MATCH`, 10); refresh(); break;
     case 'showdown': banner(`SHOWDOWN: ${nameOf(e.ids[0])} vs ${nameOf(e.ids[1])}`); break;
     case 'draw': banner('DRAW!', 2); break;
     case 'wanted': banner(`WANTED: ${nameOf(e.id)} – $${e.amount}`); break;
@@ -79,7 +80,7 @@ function joinCode(url) {
 function drawCards() {
   const lobby = phase === 'lobby', end = phase === 'matchEnd';
   panel('sc-join', lobby, () => [el('h2', 'Join the game'), ...(info.urls.length ? [joinCode(info.urls[0])] : []),        // a code for localhost would lead nowhere
-    ...(info.urls.length ? info.urls : [location.origin]).map(u => el('div', u, 'url')), el('div', 'Play on a computer, or on a phone held sideways', 'hint'), el('div', `${roster.length} in town`)]);
+    ...(info.urls.length ? info.urls : [location.origin]).map(u => el('div', u, 'url')), ...(info.urls.length ? [el('div', `or, on most devices: ${info.short}`, 'hint')] : []), el('div', 'Play on a computer, or on a phone held sideways', 'hint'), el('div', `${roster.length} in town`)]);
   panel('sc-mvp', phase === 'roundEnd' && !!mvp, () => [el('h2', '★ Hand of the round'), el('div', mvp.name, 'name'), el('div', mvp.why)]);
   panel('sc-awards', end && awards.length > 0, () => [el('h2', 'Awards'), ...awards.map(a => el('div', awardText(a)))]);
   panel('sc-vote', end && !!snap?.vote, () => [el('h2', 'Which map next?'), ...voteLines(snap.vote).map(l => el('div', `${l.name} — ${l.votes}`))]);
@@ -95,13 +96,13 @@ function drawTeams() {
       row.append(el('span', `${state?.wanted ? '★ ' : ''}${p.touch ? '📱 ' : ''}${p.name}`), el('span', `${p.kills} / ${p.deaths}`));
       return row;
     });
-    const box = $(`sc-team-${team}`); box.hidden = list.length === 0; box.replaceChildren(el('b', TEAM_NAMES[team]), ...rows);
+    const box = $(`sc-team-${team}`); box.hidden = list.length === 0; box.replaceChildren(el('b', `${TEAM_MARKS[team]} ${TEAM_NAMES[team]}`), ...rows);
   }
 }
 async function refresh() {
   try {
     const get = async path => (await fetch('/api/admin/' + path)).json();
-    info = { urls: (await get('state')).urls, board: await get('leaderboard') };
+    const { urls, short } = await get('state'); info = { urls, short, board: await get('leaderboard') };
     drawCards();
   } catch { /* the server is away; the socket handler reports it */ }
 }
@@ -114,7 +115,7 @@ function onSnap(m) {
     phase = m.phase;
     if (phase === 'freeze' || phase === 'lobby') { renderer.clearRound(); mvp = null; if (phase === 'freeze') awards = []; }
     if (phase === 'lobby') { clearTimeout(bannerTimer); $('sc-banner').textContent = ''; $('sc-feed').replaceChildren(); }     // nothing left over from the match
-    renderer.setTimeOfDay(timeOfDay(phase === 'lobby' ? 0 : m.round));
+    renderer.setTimeOfDay(m.dark ? 'night' : timeOfDay(phase === 'lobby' ? 0 : m.round));
     refresh(); drawCards();
   }
   for (const e of m.ev) handle(e);

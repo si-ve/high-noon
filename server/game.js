@@ -1,4 +1,4 @@
-import { ABANDON_GRACE, BOMB_TIME, DEFUSE_TIME, FREEZE_TIME, INPUT_QUEUE_MAX, MATCH_END_TIME, MAX_INPUTS_PER_TICK, STARVED_TICKS, BOT_SKILLS, CALM_SPREAD, FAN_INTERVAL, FAN_SPREAD, PHASE_RULES, RIDE_SPREAD, PLANT_TIME, ROUND_END_TIME, ROUND_TIME, ROUNDS_TO_WIN, SILENT_USE_TICKS, START_MONEY, TICK_DT } from '../shared/constants.js';
+import { ABANDON_GRACE, BOMB_TIME, DEFUSE_TIME, FREEZE_TIME, INPUT_QUEUE_MAX, KILLS_TO_WIN, MATCH_END_TIME, MATCH_TIME, MAX_INPUTS_PER_TICK, STARVED_TICKS, BOT_SKILLS, CALM_SPREAD, FAN_INTERVAL, FAN_SPREAD, PHASE_RULES, RIDE_SPREAD, PLANT_TIME, ROUND_END_TIME, ROUND_TIME, ROUNDS_TO_WIN, SILENT_USE_TICKS, START_MONEY, TICK_DT } from '../shared/constants.js';
 import { MAP } from '../shared/map.js';
 import { MAPS } from '../shared/maps.js';
 import { eyeHeight, movePlayer, quiet } from '../shared/physics.js';
@@ -12,7 +12,7 @@ import { armCombos, atPeace, payBounties, resetCombos, tickCombos } from './comb
 import { BUTT, died, drinkPressed, hit as cigaretteHit, press as smoke, takeShortFuse, throwPressed, tickCigarettes } from './cigarette.js';
 import { calmReady, resetHabit, restHabit, shake, smoking, steady, takeCalmShot, tickHabit } from './habit.js';
 import { ember, resetBlaze, tickBlaze } from './blaze.js';
-import { computeAwards, roundMvp } from './awards.js';
+import { computeAwards, noteFeat, roundMvp, taleOf } from './awards.js';
 import { BLAST, GUNSHOT, noise } from './hearing.js';
 import { castVote } from './vote.js';
 import { newBrain, thinkBot } from './bots.js';
@@ -30,9 +30,11 @@ import { explosionDamage, fireHitscan, fireMelee, stepDynamite } from './combat.
 import { launch } from '../shared/throwing.js';
 import { clearHazards, openCloud, placeTrap, tickHazards } from './hazards.js';
 import { splitPhones } from './lobby.js';
+import { MODES } from '../shared/modes.js';
+import { arena, armArena, giveUpSafety, gunGame, mayShop, safe, scoreKill, tickArena } from './modes.js';
 import { consumeAmmo, finishReload, refillAmmo, resetLoadout, startReload, switchToSlot } from './player.js';
 import { standingBoxes } from '../shared/standing.js';
-import { addBot, addPlayer, dropPlayer, evenOutBots, kickPlayer, moveToTeam, removeBot, removePlayer, shuffleTeams, spawn, spawnAll, switchTeam, teamCounts, tickAway } from './membership.js';
+import { addBot, addPlayer, dropPlayer, balanceTeams, evenOutBots, kickPlayer, moveToTeam, removeBot, removePlayer, shuffleTeams, spawn, spawnAll, switchTeam, teamCounts, tickAway } from './membership.js';
 
 import { publicSnapshot, rosterOf, snapshotFor, spectatorSnapshot, worldSnapshot } from './views.js';
 
@@ -42,7 +44,7 @@ const ZERO_KEYS = Object.freeze({ f: false, b: false, l: false, r: false, j: fal
 
 export class Game {
   constructor({ config = {}, map = MAP, rng = Math.random } = {}) {
-    this.cfg = { roundsToWin: ROUNDS_TO_WIN, freezeTime: FREEZE_TIME, roundTime: ROUND_TIME, roundEndTime: ROUND_END_TIME, matchEndTime: MATCH_END_TIME, plantTime: PLANT_TIME, defuseTime: DEFUSE_TIME, bombTime: BOMB_TIME, deadCam: true, botSkill: 'normal', ...config };
+    this.cfg = { roundsToWin: ROUNDS_TO_WIN, freezeTime: FREEZE_TIME, roundTime: ROUND_TIME, roundEndTime: ROUND_END_TIME, matchEndTime: MATCH_END_TIME, plantTime: PLANT_TIME, defuseTime: DEFUSE_TIME, bombTime: BOMB_TIME, deadCam: true, nightRounds: true, botSkill: 'normal', mode: 'dynamite', killsToWin: KILLS_TO_WIN, matchTime: MATCH_TIME, ...config };
     this.map = map; this.rng = rng;
     this.vote = null;                                     // the election of the next map (server/vote.js)
     this.brainRandom = rng === Math.random ? Math.random : () => rng();
@@ -54,6 +56,8 @@ export class Game {
     resetCombos(this); resetBlaze(this);
     this.departed = new Map(); this.kicked = new Set(); this.paused = false;
     this.events = []; this.rosterDirty = false; this.sharedSnapshot = null;
+    this.skillByToken = null; this.kegsBackAt = 0;   // (token) => how good somebody was in earlier matches (server/index.js); when blown kegs are back in the warm-up
+    this.onDeath = null;                          // (map id, victim, killer or null, weapon) in a match
     this.onMatchEnd = null;                       // (everyone who played, winning team)
     this.emptyFor = null;                         // seconds the match has been waiting for people to come back
     this.nextPlayerId = 1; this.nextDynId = 1;
@@ -115,35 +119,44 @@ export class Game {
     return { ok: true, paused: this.paused };
   }
   setConfig(changes) {
-    if (changes?.deadCam !== undefined && typeof changes.deadCam !== 'boolean') return { ok: false, reason: 'invalid' };
+    for (const k of ['deadCam', 'nightRounds']) if (changes?.[k] !== undefined && typeof changes[k] !== 'boolean') return { ok: false, reason: 'invalid' };
     if (changes?.botSkill !== undefined && !Object.hasOwn(BOT_SKILLS, changes.botSkill)) return { ok: false, reason: 'invalid' };
-    const RANGES = { roundsToWin: [1, 30], roundTime: [30, 600], freezeTime: [3, 60], bombTime: [15, 120] };
+    const RANGES = { roundsToWin: [1, 30], roundTime: [30, 600], freezeTime: [3, 60], bombTime: [15, 120], killsToWin: [1, 200], matchTime: [60, 3600] };
     const wanted = Object.entries(RANGES).filter(([k]) => changes?.[k] !== undefined);
     if (wanted.some(([k, [lo, hi]]) => !Number.isInteger(changes[k]) || changes[k] < lo || changes[k] > hi)) return { ok: false, reason: 'invalid' };
     if (changes?.map !== undefined) {
       if (!Object.hasOwn(MAPS, changes.map)) return { ok: false, reason: 'invalid' };
       if (this.phase !== 'lobby') return { ok: false, reason: 'not-in-lobby' };
     }
+    if (changes?.mode !== undefined) {
+      if (!Object.hasOwn(MODES, changes.mode)) return { ok: false, reason: 'invalid' };
+      if (this.phase !== 'lobby' && changes.mode !== this.cfg.mode) return { ok: false, reason: 'not-in-lobby' };
+    }
     for (const [k] of wanted) this.cfg[k] = changes[k];
+    if (changes?.mode !== undefined) this.cfg.mode = changes.mode;
     if (changes?.map !== undefined) this.useMap(MAPS[changes.map]);
-    if (changes?.deadCam !== undefined) this.cfg.deadCam = changes.deadCam;
+    for (const k of ['deadCam', 'nightRounds']) if (changes?.[k] !== undefined) this.cfg[k] = changes[k];
     if (changes?.botSkill !== undefined) this.cfg.botSkill = changes.botSkill;
     return { ok: true };
   }
   moveToTeam(id, team) { return moveToTeam(this, id, team); }
   shuffleTeams() { return shuffleTeams(this); }
+  balanceTeams() { return balanceTeams(this); }
+  skillOf(p) { return p.bot ? { easy: 0.6, normal: 1, hard: 1.5 }[this.cfg.botSkill] : this.skillByToken?.(p.token) ?? 1; }        // 1: somebody nobody knows
   buy(id, item) {
     const p = this.players.get(id);
     if (!p) return { ok: false, reason: 'unknown-player' };
     p.idle = 0;
     if (inDuel(this, p)) return { ok: false, reason: 'in-duel' };        // revolver and knife, nothing else
-    return tryBuy(p, item, this.phase);
+    return tryBuy(p, item, this.shopPhase(p));
   }
   undoBuy(id, item) {
     const p = this.players.get(id);
     if (!p) return { ok: false, reason: 'unknown-player' };
-    p.idle = 0; return tryUndo(p, item, this.phase);
+    p.idle = 0; return tryUndo(p, item, this.shopPhase(p));
   }
+  // The shop keeps the hours of buy time also in the middle of a Team Deathmatch, and stays shut in a Gun Game.
+  shopPhase(p) { return this.phase === 'lobby' ? 'lobby' : mayShop(this, p) ? 'freeze' : arena(this) ? 'live' : this.phase; }
   castVote(id, n) { castVote(this, id, n); }
   giveGun(id) { const p = this.players.get(id); if (p) giveGun(this, p); }
   switchTeam(id, team) { return switchTeam(this, id, team); }
@@ -160,17 +173,17 @@ export class Game {
   snapshotFor(id) { return snapshotFor(this, id); }
   worldSnapshot() { return worldSnapshot(this); }
   // While one tick is sent to all, the part that is the same for everybody is built once. Nothing reads or changes the
-  // game in between, so the copy cannot be stale; the encoder only reads from it.
+  // game in between, so the copy cannot be stale; the encoder only reads from it. `send` gets a Map for what is already written.
   sendToAll(send) {
     this.sharedSnapshot = worldSnapshot(this);
-    try { return send(); } finally { this.sharedSnapshot = null; }
+    try { return send(new Map()); } finally { this.sharedSnapshot = null; }
   }
   applyRoundEvents(events) {
     for (const e of events) {
       if (e.type === 'matchStart' || (e.type === 'phase' && e.phase === 'lobby')) { this.departed.clear(); this.kicked.clear(); this.paused = false; this.emptyFor = null; }
       if (e.type === 'matchStart') {
         resetDuel(this);
-        for (const p of this.players.values()) { if (p.brain) p.brain.boughtRound = null; p.money = START_MONEY; p.kills = 0; p.deaths = 0; p.plants = 0; p.defuses = 0; p.headshots = 0; p.kegKills = 0; p.shots = p.shotsHit = p.rounds = 0; p.markedRound = null; p.keepLoadout = false; p.used.clear(); resetLoadout(p); resetWanted(p); resetHabit(p); }
+        for (const p of this.players.values()) { if (p.brain) p.brain.boughtRound = null; p.money = START_MONEY; p.kills = 0; p.deaths = 0; p.plants = 0; p.defuses = 0; p.headshots = 0; p.kegKills = 0; p.shots = p.shotsHit = p.rounds = 0; p.markedRound = null; p.step = 0; p.bestStreak = p.longest = 0; p.longestGun = null; p.safeUntil = p.shopUntil = 0; p.keepLoadout = false; p.used.clear(); resetLoadout(p); resetWanted(p); resetHabit(p); }
         this.rosterDirty = true;
       } else if (e.type === 'sidesSwapped') {
         resetDuel(this);
@@ -182,7 +195,9 @@ export class Game {
         resetCombos(this);                                  // nothing hisses on into the end screen
         const gone = [...this.departed].map(([token, p]) => ({ headshots: 0, token, ...p }));
         e.awards = computeAwards([...this.players.values()]);
-        try { this.onMatchEnd?.([...this.players.values()].filter(p => !p.bot).concat(gone), e.team, this.rounds.round); } catch (err) { console.error('match report failed', err); }
+        e.tales = [...this.players.values()].filter(p => !p.bot).map(taleOf);
+        if (this.rounds.hero) e.hero = this.rounds.hero;
+        try { this.onMatchEnd?.([...this.players.values()].filter(p => !p.bot).concat(gone), e.team, arena(this) ? 0 : this.rounds.round); } catch (err) { console.error('match report failed', err); }
       } else if (e.type === 'roundWon') {
         for (const p of this.players.values()) if (p.away === null) p.rounds++;       // the hall of fame counts a win by the rounds played
         e.mvp = roundMvp([...this.players.values()], e.team, e.reason);
@@ -197,7 +212,7 @@ export class Game {
         resetBomb(this); resetShowdown(this); this.blownKegs.clear(); resetCombos(this); resetBlaze(this);
         this.rosterDirty = true;
       } else if (e.type === 'phase' && e.phase === 'freeze') {
-        this.dynamites.clear(); this.drops.clear(); clearHazards(this); this.gatlings = createGatlings(this.map); this.horses = createHorses(this.map);
+        this.dynamites.clear(); this.drops.clear(); clearHazards(this); this.gatlings = gunGame(this) ? [] : createGatlings(this.map); this.horses = createHorses(this.map);
         evenOutBots(this);
         for (const p of this.players.values()) {
           if (!p.alive && !p.keepLoadout) resetLoadout(p);
@@ -205,11 +220,12 @@ export class Game {
           refillAmmo(p);
         }
         spawnAll(this);
-        assignBomb(this); resetShowdown(this); this.blownKegs.clear(); resetCombos(this); resetBlaze(this); restHabit(this);     // buy time counts as a rest
+        if (arena(this)) { resetBomb(this); armArena(this); } else assignBomb(this);
+        resetShowdown(this); this.blownKegs.clear(); resetCombos(this); resetBlaze(this); restHabit(this);     // buy time counts as a rest
         this.rosterDirty = true;
       }
       this.events.push(e);
-      if (e.type === 'phase' && e.phase === 'live') { armShowdown(this); armCombos(this); }
+      if (e.type === 'phase' && e.phase === 'live') { if (!arena(this)) armShowdown(this); armCombos(this); }
     }
   }
 
@@ -228,7 +244,7 @@ export class Game {
       return;
     }
     tickAway(this, dt);
-    if (this.phase === 'lobby') this.tickWarmup();
+    if (this.phase === 'lobby') this.tickWarmup(); else tickArena(this);
     for (const p of this.players.values()) if (p.bot) this.queueInput(p.id, thinkBot(this, p, dt));
     const rules = PHASE_RULES[this.phase];
     for (const p of this.players.values()) {
@@ -323,14 +339,14 @@ export class Game {
   fireGatling(p, gun) {
     if (this.time < p.nextFireAt || gun.rounds <= 0 || holdFire(this)) return;
     if (--gun.rounds <= 0) gun.coolUntil = this.time + GATLING.coolTime;
-    p.nextFireAt = this.time + GATLING.interval;
+    p.nextFireAt = this.time + GATLING.interval; giveUpSafety(p);
     const origin = this.eye(p);
-    const r = fireHitscan({ origin, yaw: p.yaw, pitch: p.pitch, weapon: GATLING, shooter: p, players: duelTargets(this, p, rewound(this, p.viewTime)), boxes: [...solidBoxes(this), ...horseBoxes(this, p)], rng: this.rng });
-    this.events.push({ type: 'shot', id: p.id, weapon: GATLING.id, from: origin, ends: r.ends }); noise(this, p, p, GUNSHOT);
+    const r = fireHitscan({ origin, yaw: p.yaw, pitch: p.pitch, weapon: GATLING, shooter: p, players: duelTargets(this, p, rewound(this, p.viewTime, p.rewindLimit)), boxes: [...solidBoxes(this), ...horseBoxes(this, p)], rng: this.rng });
+    this.events.push({ type: 'shot', id: p.id, weapon: GATLING.id, from: origin, ends: r.ends }); noise(this, p, p, GUNSHOT); p.flashedAt = this.time;
     for (const h of r.hits) this.applyDamage(p, this.players.get(h.targetId), h.damage, h.headshot, GATLING.id);
     shootKegs(this, p, r.ends);
   }
-  tryFire(p, { extraSpread = 0, interval } = {}) {
+  tryFire(p, { extraSpread = 0, interval = undefined } = {}) {
     let w = WEAPONS[p.current];
     if (p.lightUntil > 0 || holdFire(this)) return;                                       // lighting up: the gun is lowered
     if (this.time >= p.nextFireAt && throwPressed(this, p)) return;                      // a burning bottle in hand: away with it
@@ -343,12 +359,12 @@ export class Game {
     const calm = deadCalm ? (w.pellets > 1 ? 0.5 : 0) : smoking(this, p) ? steady(p) : this.time < (p.calmUntil ?? 0) ? CALM_SPREAD : shake(this, p), speed = Math.hypot(p.vx, p.vz);
     if (calm !== 1 && w.spread) w = { ...w, spread: w.spread * calm };
     const loose = (extraSpread + moveSpread(speed, p.onGround) + (p.riding && !w.saddle ? RIDE_SPREAD * (speed > 3.5 ? 2.5 : 1) : 0)) * calm;
-    const args = { origin: this.eye(p), yaw: p.yaw, pitch: p.pitch, weapon: w, shooter: p, players: duelTargets(this, p, rewound(this, p.viewTime)), boxes: w.kind === 'hitscan' ? [...solidBoxes(this), ...horseBoxes(this, p)] : solidBoxes(this), rng: this.rng, extraSpread: loose };
+    const args = { origin: this.eye(p), yaw: p.yaw, pitch: p.pitch, weapon: w, shooter: p, players: duelTargets(this, p, rewound(this, p.viewTime, p.rewindLimit)), boxes: w.kind === 'hitscan' ? [...solidBoxes(this), ...horseBoxes(this, p)] : solidBoxes(this), rng: this.rng, extraSpread: loose };
     if (w.kind === 'throw' || w.kind === 'trap') {
       const st = p.weapons[w.id]; if (!st || st.count <= 0) return;
       if (w.kind === 'trap' && !placeTrap(this, p, w)) return;            // only from solid ground
       st.count--; if (st.count <= 0) { delete p.weapons[w.id]; switchToSlot(p, 2); }
-      p.nextFireAt = this.time + w.interval;
+      p.nextFireAt = this.time + w.interval; giveUpSafety(p);
       if (w.kind === 'trap') return;
       const id = this.nextDynId++, short = w.effect === 'blast' ? takeShortFuse(p) : null;      // the stick of a combo is dynamite only
       this.dynamites.set(id, { id, kind: w.id, owner: p.id, team: p.team, ...launch(args.origin, p.yaw, p.pitch, w.throwSpeed), explodeAt: this.time + (short?.fuse ?? w.fuse), ...(short && { radius: short.radius, hurtsOwner: true }) });
@@ -358,11 +374,11 @@ export class Game {
     if (w.kind === 'hitscan') {
       if (!consumeAmmo(p)) { if (startReload(p, this.time)) this.events.push({ type: 'reload', id: p.id }); return; }
     }
-    p.nextFireAt = this.time + (interval ?? w.interval);
+    p.nextFireAt = this.time + (interval ?? w.interval); giveUpSafety(p);
     const k = deadCalm ? takeCalmShot(this, p) : 1;
     const r = w.kind === 'melee' ? fireMelee(args) : fireHitscan(args);
     this.events.push({ type: 'shot', id: p.id, weapon: w.id, from: args.origin, ends: r.ends, ...(deadCalm && { calm: true }) });
-    if (w.kind === 'hitscan' && !w.silent) noise(this, p, p, GUNSHOT);
+    if (w.kind === 'hitscan' && !w.silent) { noise(this, p, p, GUNSHOT); p.flashedAt = this.time; }
     if (w.kind === 'hitscan' && this.phase === 'live') { p.shots++; if (r.hits.some(h => this.players.get(h.targetId)?.team !== p.team)) p.shotsHit++; }      // for the Sharpshooter
     for (const h of r.hits) this.applyDamage(p, this.players.get(h.targetId), Math.round(h.damage * k), h.headshot, w.id);
     if (w.kind === 'hitscan') shootKegs(this, p, r.ends);
@@ -370,7 +386,7 @@ export class Game {
   }
   // attacker is null for the big explosion; `from` is where the damage came from (for the hit-direction indicator).
   applyDamage(attacker, target, damage, headshot, weaponId, from = attacker && [attacker.x, attacker.y, attacker.z]) {
-    if (!target || !target.alive) return;
+    if (!target || !target.alive || safe(this, target)) return;
     if (this.duel && inDuel(this, target) !== (!!attacker && inDuel(this, attacker))) return;     // a duel is between two
     if (attacker && atPeace(this, attacker, target)) return;                      // they smoked the peace pipe
     if (attacker && attacker.team !== target.team) attacker.roundDamage += Math.min(damage, target.hp);
@@ -385,9 +401,9 @@ export class Game {
     target.hp = 0; target.alive = false; target.deaths++;
     if (attacker) { attacker.kills++; addMoney(attacker, WEAPONS[weaponId]?.killReward ?? 300); }
     if (this.phase !== 'lobby') {
-      noteKill(this, attacker, target);
+      noteKill(this, attacker, target); scoreKill(this, attacker, target, weaponId);
       if (attacker && attacker.team !== target.team) {       // for the awards
-        attacker.roundKills++;
+        attacker.roundKills++; noteFeat(attacker, target, weaponId);
         if (headshot) attacker.headshots++;
         if (weaponId === 'keg') attacker.kegKills++;
       }
@@ -395,6 +411,7 @@ export class Game {
     this.rosterDirty = true;
     const recap = attacker?.x !== undefined && { dist: Math.round(Math.hypot(attacker.x - target.x, attacker.z - target.z)), killerHp: Math.max(0, attacker.hp) };
     this.events.push({ type: 'kill', killer: attacker?.id ?? null, victim: target.id, weapon: weaponId, headshot, ...recap });
+    if (this.phase !== 'lobby') this.onDeath?.(this.map.id, target, attacker ?? null, weaponId);
   }
   // The end of a thrown thing: a blast, or a cloud that stays.
   burst(id, d, w) {

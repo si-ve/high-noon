@@ -12,10 +12,12 @@ import { windOf } from './blaze.js';
 import { calmReady } from './habit.js';
 import { mayMark } from './teamwork.js';
 import { voteView } from './vote.js';
+import { isDark } from '../shared/hours.js';
+import { arena, gunGame, mayShop, safe, targetOf, waitToStand } from './modes.js';
 
 export const rosterOf = game => [...game.players.values()].map(p => ({
   id: p.id, name: p.name, team: p.team, kills: p.kills, deaths: p.deaths, alive: p.alive, money: p.money, plants: p.plants, defuses: p.defuses,
-  ...(p.bot && { bot: true }), ...(p.touch && { touch: true }), ...(p.away !== null && { away: true }),
+  ...(gunGame(game) && { step: p.step ?? 0 }), ...(p.bot && { bot: true }), ...(p.touch && { touch: true }), ...(p.away !== null && { away: true }),
 }));
 
 // The part that is the same for everybody.
@@ -23,12 +25,13 @@ export function worldSnapshot(game) {
   const r = game.rounds;
   return {
     t: 'snap', map: game.map.id, tick: game.tickCount, time: game.time, paused: game.paused, deadCam: game.cfg.deadCam,
-    phase: r.phase, timeLeft: Math.max(0, r.timeLeft), round: r.round, score: r.score, roundsToWin: game.cfg.roundsToWin,
+    dark: isDark({ ...game.cfg, round: r.round, phase: r.phase }),
+    phase: r.phase, timeLeft: Math.max(0, r.timeLeft), round: r.round, score: r.score, roundsToWin: game.cfg.roundsToWin, mode: game.cfg.mode, target: targetOf(game.cfg),
     players: [...game.players.values()].map(p => ({
       id: p.id, team: p.team, alive: p.alive, x: p.x, y: p.y, z: p.z, yaw: p.yaw, pitch: p.pitch, weapon: gatlingOf(game, p) ? 'gatling' : p.current,
       wanted: p.wanted, hat: p.hat, scarf: p.scarf, riding: !!p.riding,
       ...(p.alive && p.burnUntil > game.time && { burning: true }), ...(p.alive && p.smokeUntil > game.time && { smoking: true }),      // (Burning Habit)
-      ...(p.alive && p.low && { low: true }),
+      ...(p.alive && p.low && { low: true }), ...(safe(game, p) && { safe: true }),
       moving: p.alive && !p.sneaking && p.onGround && (p.vx !== 0 || p.vz !== 0),
     })),
     dyn: [...game.dynamites.values()].map(d => ({ id: d.id, x: d.x, y: d.y, z: d.z, ...(d.kind !== 'dynamite' && { kind: d.kind }) })),
@@ -52,10 +55,12 @@ export function snapshotFor(game, id) {
     ...publicSnapshot(game, me), ack: me.lastSeq,
     me: {
       id: me.id, team: me.team, alive: me.alive, hp: me.hp, money: me.money, current: me.current,
-      weapons: JSON.parse(JSON.stringify(me.weapons)), reloading: me.reloadUntil > 0,
+      weapons: game.sharedSnapshot ? me.weapons : structuredClone(me.weapons),          // (on the way out it is only read)
+      reloading: me.reloadUntil > 0,
       whiskey: me.whiskey, lasso: me.lasso, roped: !!me.roped, trapped: game.time < me.trappedUntil, riding: !!me.riding, gallop: !!me.gallop, calm: Math.max(0, (me.calmUntil ?? 0) - game.time), gatling: gun && { rounds: gun.rounds, cooling: gun.rounds <= 0 }, drinking: me.drinkUntil > 0, tipsy: Math.max(0, me.tipsyUntil - game.time),
       habit: me.habitN, lighting: me.lightUntil > 0, smoke: Math.max(0, me.smokeUntil - game.time), deadCalm: calmReady(game, me), bottle: Math.max(0, me.molotovUntil - game.time), burning: me.burnUntil > game.time,      // Burning Habit
-      bought: game.phase === 'freeze' ? me.bought.map(b => b.id) : [], mark: mayMark(game, me),
+      shop: mayShop(game, me), ...(arena(game) && { step: me.step ?? 0, standIn: waitToStand(game, me) }),
+      bought: game.phase === 'freeze' || (arena(game) && mayShop(game, me)) ? me.bought.map(b => b.id) : [], mark: mayMark(game, me),
       x: me.x, y: me.y, z: me.z, vx: me.vx, vy: me.vy, vz: me.vz, onGround: me.onGround,
     },
   };

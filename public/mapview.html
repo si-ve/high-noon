@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>High Noon – Maps from above</title>
+<link rel="stylesheet" href="/v/%VERSION%/public/css/style.css">
+<style>
+  html { height: auto; min-height: 100%; background: var(--dark); overflow: auto; } body { height: auto; padding: 20px; background: var(--dark); font-weight: normal; user-select: auto; }
+  main { background: var(--paper); color: var(--dark); border: 4px double var(--dark); padding: 14px 18px; max-width: 1500px; margin: 0 auto; }
+  h1 { margin: 0 0 8px; font-size: 24px; } h2 { font-size: 16px; margin: 16px 0 4px; } select { font: inherit; padding: 4px 8px; border: 2px solid var(--dark); }
+  .row { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; }
+  .side { display: grid; grid-template-columns: auto 340px; justify-content: start; gap: 18px; } #plan { display: block; cursor: crosshair; outline: 2px solid var(--dark); }
+  #hover { min-height: 2.6em; line-height: 1.3; } table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; } td, th { text-align: left; padding: 2px 6px; border-bottom: 1px solid #0002; } td:last-child, th:last-child { text-align: right; }
+  .key { display: flex; align-items: center; gap: 6px; margin: 3px 0; } .key i { width: 18px; height: 14px; flex: none; } #ramp { display: flex; align-items: center; gap: 6px; font-size: 14px; } #ramp i { width: 20px; height: 14px; margin-right: -4px; }
+</style>
+%PRELOAD%
+</head>
+<body><main>
+  <h1>Maps from above</h1>
+  <div class="row">
+    <label>Map <select id="map"></select></label>
+    <label>Show <select id="show"><option value="at">where people died</option><option value="from">where they were shot from</option><option value="none">only the map</option></select></label>
+    <label>Who <select id="who"><option value="all">people and bots</option><option value="people">people</option><option value="bots">bots</option></select></label>
+    <label>Side <select id="team"><option value="">both</option><option value="outlaws">Outlaws</option><option value="lawmen">Lawmen</option></select></label>
+    <label>Weapon <select id="weapon"></select></label>
+  </div>
+  <div class="side">
+    <canvas id="plan"></canvas>
+    <div>
+      <div id="hover"></div>
+      <div id="ramp"></div>
+      <h2>On the map</h2>
+      <div class="key"><i style="background:#cfc6b6"></i>low: you can shoot over it</div>
+      <div class="key"><i style="background:#aba294"></i>taller than your eyes</div>
+      <div class="key"><i style="background:#80786c"></i>wall or house</div>
+      <div class="key"><i style="border:2px dashed #80786c"></i>roof or floor overhead</div>
+      <div class="key"><i style="background:#f2c94c88"></i>seen from the point you clicked</div>
+      <div class="key">◆ Outlaws start here &nbsp; ● Lawmen start here</div>
+      <h2>Worst squares</h2><table id="worst"></table>
+      <h2>By weapon</h2><table id="weapons"></table>
+    </div>
+  </div>
+</main>
+<script type="module" src="/v/%VERSION%/public/js/mapview.js"></script>
+</body></html>

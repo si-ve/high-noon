@@ -3,6 +3,9 @@ import path from 'node:path';
 import { promisify } from 'node:util';
 import zlib from 'node:zlib';
 import { lanUrls } from './index.js';
+import { shortUrl } from './shortname.js';
+import { personaOf } from './persona.js';
+import { bundleName } from './bundle.js';
 import { moduleList } from './version.js';
 
 export const isLoopback = addr => addr === '127.0.0.1' || addr === '::1' || addr === '::ffff:127.0.0.1';
@@ -38,18 +41,22 @@ const packingFor = (req, file) => {
 };
 const MAX_ERRORS_A_MINUTE = 30;
 
-export function createHttpHandler({ game, net, board, host = null, rootDir, getPort = () => 0, secure = false, record = () => {}, version = () => '' }) {
+// The number people can say ("we play version 11"); the long one next to it changes with every file.
+const RELEASE = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version.split('.')[0];
+
+export function createHttpHandler({ game, net, board, deaths = null, host = null, rootDir, getPort = () => 0, secure = false, record = (..._) => {}, version = () => String(), bundle = null }) {
   const packed = new Map();                       // file + packing -> { tag, data: Promise<Buffer> }: each file is packed once, until it changes
   // A page gets the version into its addresses, and a list of the modules its script needs. `current`: the version last handed
   // out; only files asked for under that one are true to their address, and may be kept.
   let current = null;
   const addressOf = (v, url) => `/v/${v}${/^\/(shared|vendor)\//.test(url) ? '' : '/public'}${url}`;
-  const fillIn = (entry, v) => data => Buffer.from(data.toString('utf8').replace('%PRELOAD%', () => moduleList(rootDir, entry).map(m => `<link rel="modulepreload" href="${addressOf(v, m.url)}" data-size="${m.size}">`).join('\n')).replaceAll('%VERSION%', v));
+  const fillIn = (entry, v, whole) => data => Buffer.from((whole ? data.toString('utf8').replace(`/public${entry}"`, `/public${bundleName(entry)}"`) : data.toString('utf8')).replace('%PRELOAD%', () => (whole ? (entry === '/js/main.js' ? [] : [{ url: bundleName(entry), size: whole.length }]) : moduleList(rootDir, entry)).map(m => `<link rel="modulepreload" href="${addressOf(v, m.url)}" data-size="${m.size}">`).join('\n')).replace('%SIZE%', whole?.length ?? 0).replace('%RELEASE%', RELEASE).replaceAll('%VERSION%', v));
   async function pack(file, packing, tag, change) {
-    const key = `${packing}:${file}`, have = packed.get(key);
-    if (have?.tag === tag) return have.data;
-    const data = fs.promises.readFile(file).then(d => (change ? change(d) : d)).then(d => (packing ? PACK[packing](d) : d));
-    packed.set(key, { tag, data }); data.catch(() => packed.delete(key));
+    return packOnce(`${packing}:${file}`, tag, () => fs.promises.readFile(file).then(d => (change ? change(d) : d)).then(d => (packing ? PACK[packing](d) : d)));
+  }
+  function packOnce(key, tag, make) {
+    const have = packed.get(key); if (have?.tag === tag) return have.data;
+    const data = make(); packed.set(key, { tag, data }); data.catch(() => packed.delete(key));
     return data;
   }
   let errorsSince = 0, errorCount = 0;
@@ -94,7 +101,18 @@ export function createHttpHandler({ game, net, board, host = null, rootDir, getP
       stream.pipe(res);
     });
   };
-  const sendPage = (req, res, name, entry) => { current = version(); sendFile(req, res, path.join(pub, name), { change: fillIn(entry, current), tag: '-' + current }); };
+  const PAGES = { '/': ['index.html', '/js/main.js'], '/screen': ['screen.html', '/js/screen.js'], '/check': ['check.html', '/js/check.js'], '/maps': ['mapview.html', '/js/mapview.js'] };
+  const bundles = new Map(Object.values(PAGES).map(([, entry]) => [bundleName(entry), entry]));
+  async function sendPage(req, res, [name, entry]) {
+    const v = version(), whole = await bundle?.(entry, v); current = v;
+    sendFile(req, res, path.join(pub, name), { change: fillIn(entry, v, whole), tag: `-${v}${whole ? 'b' : ''}` });
+  }
+  async function sendBundle(req, res, entry, asked) {
+    const v = version(), whole = await bundle?.(entry, v); if (!whole) return send(res, 404, 'Not found', 'text/plain');
+    const packing = packingFor(req, entry), body = packing ? await packOnce(`${packing}:bundle:${entry}`, v, () => PACK[packing](whole)) : whole;
+    res.writeHead(200, { 'content-type': TYPES['.js'], 'cache-control': asked === v ? 'public, max-age=31536000, immutable' : 'no-cache', vary: 'accept-encoding', ...(packing && { 'content-encoding': packing }), 'content-length': body.length });
+    res.end(req.method === 'HEAD' ? undefined : body);
+  }
   const readBody = req => new Promise(resolve => {
     let n = 0; const chunks = [];
     req.on('data', c => { n += c.length; if (n > 4096) { req.destroy(); resolve(null); } else chunks.push(c); });
@@ -106,12 +124,13 @@ export function createHttpHandler({ game, net, board, host = null, rootDir, getP
     if (route === 'state' && req.method === 'GET') {
       const r = game.rounds;
       return send(res, 200, {
-        phase: r.phase, round: r.round, score: r.score, roundsToWin: game.cfg.roundsToWin, urls: lanUrls(getPort(), undefined, secure),
-        config: { map: game.map.id, roundsToWin: game.cfg.roundsToWin, roundTime: game.cfg.roundTime, freezeTime: game.cfg.freezeTime, bombTime: game.cfg.bombTime, deadCam: game.cfg.deadCam, botSkill: game.cfg.botSkill }, host: host?.settings ?? null, paused: game.paused,
-        players: [...game.players.values()].map(p => ({ id: p.id, name: p.name, team: p.team, kills: p.kills, deaths: p.deaths, money: p.money, alive: p.alive, bot: !!p.bot, touch: !!p.touch, away: p.away !== null, ping: net.pingOf?.(p.id) ?? null })),
+        phase: r.phase, round: r.round, score: r.score, roundsToWin: game.cfg.roundsToWin, urls: lanUrls(getPort(), undefined, secure), short: shortUrl(getPort(), secure),
+        config: { map: game.map.id, roundsToWin: game.cfg.roundsToWin, roundTime: game.cfg.roundTime, freezeTime: game.cfg.freezeTime, bombTime: game.cfg.bombTime, deadCam: game.cfg.deadCam, nightRounds: game.cfg.nightRounds, botSkill: game.cfg.botSkill, mode: game.cfg.mode, killsToWin: game.cfg.killsToWin, matchTime: game.cfg.matchTime }, host: host?.settings ?? null, paused: game.paused,
+        players: [...game.players.values()].map(p => ({ id: p.id, name: p.name, team: p.team, kills: p.kills, deaths: p.deaths, money: p.money, alive: p.alive, bot: !!p.bot, ...(p.bot && { kind: personaOf(p).name }), touch: !!p.touch, away: p.away !== null, ping: net.pingOf?.(p.id) ?? null })),
       });
     }
     if (route === 'leaderboard' && req.method === 'GET') return send(res, 200, board.top());
+    if (route === 'deaths' && req.method === 'GET') return send(res, 200, deaths?.of(new URL(req.url, 'http://x').searchParams.get('map')) ?? []);
     if (req.method !== 'POST') return send(res, 404, 'Not found', 'text/plain');
     const body = await readBody(req);
     if (body === null) return send(res, 400, { ok: false, reason: 'bad-request' });
@@ -122,6 +141,7 @@ export function createHttpHandler({ game, net, board, host = null, rootDir, getP
     if (route === 'host' && host) return send(res, 200, host.set(body));
     if (route === 'team') return send(res, 200, game.moveToTeam(body.id, body.team));
     if (route === 'shuffle') return send(res, 200, game.shuffleTeams());
+    if (route === 'balance') return send(res, 200, game.balanceTeams());
     if (route === 'pause') return send(res, 200, game.setPaused(body.on));
     if (route === 'bot-add') { const r = game.addBot(body.team); return send(res, 200, r.ok ? { ok: true, id: r.player.id } : r); }
     if (route === 'bot-remove') return send(res, 200, game.removeBot() ? { ok: true } : { ok: false, reason: 'no-bots' });
@@ -145,19 +165,18 @@ export function createHttpHandler({ game, net, board, host = null, rootDir, getP
     try {
       let pathname;
       try { pathname = decodeURIComponent(new URL(req.url, 'http://x').pathname); } catch { return send(res, 404, 'Not found', 'text/plain'); }
-      const isAdmin = pathname === '/admin' || pathname === '/screen' || pathname.startsWith('/api/admin/');
+      const isAdmin = pathname === '/admin' || pathname === '/screen' || pathname === '/maps' || pathname.startsWith('/api/admin/');
       if (isAdmin && !isLocal(req)) return send(res, 403, 'Admin is only available on the server machine', 'text/plain');
       const refusal = isAdmin && adminRefusal(req, pathname.startsWith('/api/admin/'));
       if (refusal) return send(res, refusal[0], refusal[1], 'text/plain');
-      if (pathname === '/') return sendPage(req, res, 'index.html', '/js/main.js');
+      if (Object.hasOwn(PAGES, pathname)) return void sendPage(req, res, PAGES[pathname]).catch(() => send(res, 500, 'error', 'text/plain'));
       if (pathname === '/api/client-error' && req.method === 'POST') return void clientError(req, res).catch(() => send(res, 500, 'error', 'text/plain'));
       if (pathname === '/admin') return sendFile(req, res, path.join(pub, 'admin.html'));
-      if (pathname === '/screen') return sendPage(req, res, 'screen.html', '/js/screen.js');
-      if (pathname === '/check') return sendPage(req, res, 'check.html', '/js/check.js');
       if (pathname === '/awake.webm' || pathname === '/icon.png' || pathname === '/icon.svg') return sendFile(req, res, path.join(pub, pathname.slice(1)));
       if (pathname === '/api/ping') { res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }); return void res.end('{"ok":true}'); }      // for /check to time
       if (pathname.startsWith('/api/admin/')) return void admin(req, res, pathname.slice('/api/admin/'.length)).catch(() => send(res, 500, 'error', 'text/plain'));
       const [, asked, rest] = /^\/v\/([0-9a-f]+)(?:\/public)?(\/.*)$/.exec(pathname) ?? [null, null, pathname];      // /v/<version>/public/js/main.js
+      if (bundles.has(rest)) return void sendBundle(req, res, bundles.get(rest), asked).catch(() => send(res, 500, 'error', 'text/plain'));
       for (const [prefix, dir] of mounts) {
         if (!rest.startsWith(prefix)) continue;
         const file = path.resolve(dir, '.' + path.sep + rest.slice(prefix.length));

@@ -1,6 +1,8 @@
 // What a server event does on this device: the sounds, the lines of text and the effects. `ctx` is what main.js holds
 // (the pieces of the page, `S` the game state, and `level` / `walls` of the map in play, which change with the map).
 import { SHOUTS } from './calls.js';
+import { modeStart, stepText } from './modes.js';
+import { LADDER, isArena } from '../../shared/modes.js';
 import { deathRecap, hitAngle, roundText, streakText, subtitleOf, surfaceNormal, voicePitch } from './logic.js';
 import { LINE_ENGLISH, TEXTS } from './sayings.js';
 import { announce, materialAt, nearMiss } from './soundscape.js';
@@ -11,7 +13,7 @@ import { HORSE_SMOKE_LINE, SMOKE_LINE } from '../../shared/constants.js';
 import { WEAPONS } from '../../shared/weapons.js';
 
 export function createEventHandler(ctx) {
-  const { renderer, input, predictor, hud, audio, endScreen, recoil, calls, S, nameOf, weaponName, dist, heard, soundAt, announcerView, updateMusic, aiming } = ctx;
+  const { renderer, input, predictor, hud, audio, endScreen, recoil, calls, killcam, S, nameOf, weaponName, dist, heard, soundAt, hearFrom, announcerView, updateMusic, aiming } = ctx;
   // The smoker's words for the subtitles, when they are close enough to be heard.
   const HEARD = 25;
   const captions = (who, distance) => (name, at, seconds) => {
@@ -34,7 +36,6 @@ export function createEventHandler(ctx) {
         calls.line(e.id === S.id ? 'You' : nameOf(e.id), `🚬 ${SMOKE_LINE}`); renderer.say(e.id, SMOKE_LINE); renderer.smoke(e.id, e.id === S.id); soundAt(e.id, (distance, place) => audio.smoke(SMOKE_LINE, { low: e.low, distance, place, pitch: voicePitch(e.id), onSay: captions(e.id === S.id ? 'You' : nameOf(e.id), distance) }));
         break;
       case 'combo': hud.combo(COMBO_LINES[e.combo]); break;
-      case 'puff': break;                                          // the other side's cigarette: the snapshot shows it in his mouth, smoking
       case 'cough': renderer.cough(e.id, COUGH_LINE); soundAt(e.id, audio.cough); break;
       case 'lighting': if (e.id !== S.id) renderer.say(e.id, '🚬'); soundAt(e.id, audio.match); break;
       case 'molotov': if (e.id === S.id) hud.center('A burning bottle! Throw it before it bursts', 2); soundAt(e.id, audio.flame); break;
@@ -45,7 +46,7 @@ export function createEventHandler(ctx) {
       case 'reveal': renderer.reveal(e.id, e.seconds); break;
       case 'flash': S.flashUntil = performance.now() + e.seconds * 1000; break;
       case 'phase':
-        if (e.phase === 'freeze') { hud.center(S.team === 'outlaws' ? 'Buy time! Then plant the dynamite' : `Buy time! Then guard ${siteNames(ctx.level)}`, 4); hud.setDeathInfo(''); endScreen.hide(); }
+        if (e.phase === 'freeze') { hud.center(modeStart(S.snap?.mode, S.team === 'outlaws' ? 'Buy time! Then plant the dynamite' : `Buy time! Then guard ${siteNames(ctx.level)}`), 4); hud.setDeathInfo(''); endScreen.hide(); }
         else if (e.phase === 'live') { hud.center('Draw!', 1.5); audio.roundStart(); }
         break;
       case 'roundWon':
@@ -53,12 +54,13 @@ export function createEventHandler(ctx) {
         audio.roundEnd(e.team === S.team); break;
       case 'matchWon':
         S.matchWinner = e.team; hud.center('', 0);
-        endScreen.show(e.team, S.snap.score, S.roster, S.id, e.awards); input.unlock(); updateMusic(); break;
+        endScreen.show(e.team, S.snap.score, S.roster, S.id, e.awards, { mode: S.snap.mode, hero: e.hero, tales: e.tales }); input.unlock(); updateMusic(); break;
       case 'planted': hud.center(`The dynamite is planted${e.name ? ` at the ${e.name}` : ''}!`, 3); audio.planted(); S.fuseTimer = 1; break;
       case 'defused': hud.center('Dynamite defused!', 3); audio.defused(); break;
       case 'bombExplode': renderer.bigExplosion(e.pos); audio.bigExplosion(); break;
       case 'shot': {
         const mine = e.id === S.id;
+        if (e.weapon !== 'knife' && !WEAPONS[e.weapon]?.silent) killcam?.shot(performance.now(), e);
         const first = e.ends[0] ?? e.from, len = Math.hypot(first[0] - e.from[0], first[1] - e.from[1], first[2] - e.from[2]) || 1;
         let from = e.from;
         const gatling = e.weapon === 'gatling';
@@ -80,6 +82,7 @@ export function createEventHandler(ctx) {
           if (i < 3 && material) audio.impact(material, dist(end), heard(end));   // a few pellets are enough to hear
         });
         audio.shot(e.weapon, mine ? 0 : dist(e.from), mine ? undefined : heard(e.from));
+        if (e.weapon !== 'knife' && !WEAPONS[e.weapon]?.silent) hearFrom('shot', e.from, e.id);
         if (!mine && e.weapon !== 'knife' && !unseen && S.snap?.me.alive) {
           const close = e.ends.map(end => nearMiss(e.from, end, S.cam)).find(Boolean);
           if (close) audio.whiz(heard(close.point));
@@ -113,14 +116,16 @@ export function createEventHandler(ctx) {
         const killer = e.killer === null ? '' : nameOf(e.killer);
         hud.addKill(`${killer} [${weaponName(e.weapon)}] ${nameOf(e.victim)}${e.headshot ? ' ✶' : ''}`.trim());
         if (e.victim === S.id) {
+          if (ctx.wantsKillcam?.()) killcam?.died(performance.now(), e.killer, S.id);
           const recap = deathRecap(e, e.killer === null ? null : killer, weaponName(e.weapon));
           if (S.phase === 'lobby') hud.center(`${recap} – back in the fight!`, 3);
-          else { hud.center('You are dead – next round soon', 3); hud.setDeathInfo(recap); }
+          else { hud.center(isArena(S.snap.mode) ? 'You are dead – back in a moment' : 'You are dead – next round soon', isArena(S.snap.mode) ? 2 : 3); hud.setDeathInfo(recap); }
         }
         break;
       }
       case 'showdown':
         hud.center(e.ids.includes(S.id) ? 'SHOWDOWN! Hold your fire…' : `SHOWDOWN: ${nameOf(e.ids[0])} vs ${nameOf(e.ids[1])}`, 3); audio.bell(); break;
+      case 'gunstep': { const text = stepText(e, S.id); if (text) hud.center(text, 1.8); if (e.id !== S.id && e.step === LADDER.length - 1) hud.addKill(`🔪 ${nameOf(e.id)} is down to the knife`); break; }
       case 'draw': hud.center('DRAW!', 1.5); audio.whistle(); break;
       case 'autostart': hud.center(`The match starts in ${e.seconds} s`, 1.3); break;
       case 'sidesSwapped': hud.center('Half-time: the sides are swapped and the money is reset', 5); break;
@@ -134,6 +139,7 @@ export function createEventHandler(ctx) {
         break;
       case 'pickup': if (e.id === S.id) audio.reload(); break;
       case 'trainWhistle': {
+        if (!ctx.level.train) break;                                                             // the host changed the map while it whistled
         const mouth = [-e.dir * (ctx.level.train.span?.[1] ?? 40), 2, ctx.level.train.z];       // where it comes out of the rock
         audio.steam(dist(mouth), heard(mouth));
         const from = e.dir > 0 ? 'west' : 'east';                                                  // it runs east when it comes out of the west rock

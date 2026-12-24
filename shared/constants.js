@@ -22,6 +22,8 @@ export const ROUND_TIME = 120;
 export const ROUND_END_TIME = 5;
 export const MATCH_END_TIME = 10;
 export const ROUNDS_TO_WIN = 8;
+export const KILLS_TO_WIN = 40;       // Team Deathmatch
+export const MATCH_TIME = 600;        // Team Deathmatch and Gun Game: one long fight
 
 export const START_MONEY = 800;
 export const MAX_MONEY = 16000;
@@ -63,6 +65,7 @@ export const STARVED_TICKS = 3;                  // ticks without any input befo
 
 export const TEAMS = ['outlaws', 'lawmen'];
 export const TEAM_NAMES = { outlaws: 'Outlaws', lawmen: 'Lawmen' };
+export const TEAM_MARKS = { outlaws: '◆', lawmen: '●' };      // so that nobody has to tell the sides apart by colour alone
 
 export const PHASE_RULES = {
   lobby: { move: true, fire: true, buy: true },      // warm-up
@@ -89,8 +92,8 @@ export const KEG_RADIUS = 5;
 export const LASSO_RANGE = 12;
 export const LASSO_TIME = 0.8;     // seconds of being dragged
 export const DUEL_RANGE = 20;      // how far a challenge carries
-export const HATS = 3;
-export const SCARF_COLORS = ['#c0392b', '#2e86c1', '#27ae60', '#f1c40f', '#8e44ad'];
+export const HATS = 6;
+export const SCARF_COLORS = ['#c0392b', '#2e86c1', '#27ae60', '#f1c40f', '#8e44ad', '#f4efe2', '#1d1d22', '#e67e22'];
 
 export const AWAY_GRACE = 15;          // seconds a cowboy stays standing in the round after his connection dropped
 export const ABANDON_GRACE = 90;       // seconds a match waits when every person has dropped out

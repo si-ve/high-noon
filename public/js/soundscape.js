@@ -1,5 +1,6 @@
 // Where a sound comes from and what it is. Pure: audio.js turns the answers into noise.
-import { TEAM_NAMES } from '../../shared/constants.js';
+import { SNEAK_FACTOR, TEAM_NAMES, WADE_FACTOR, WALK_SPEED } from '../../shared/constants.js';
+import { inWater } from '../../shared/physics.js';
 
 const HEAR_WHIZ = 1.5;       // metres
 const HURT = 35;             // health below which the heart is heard
@@ -20,11 +21,13 @@ export function nearMiss(from, end, head) {
   const point = [0, 1, 2].map(i => from[i] + d[i] * t), distance = Math.hypot(...point.map((v, i) => v - head[i]));
   return distance < HEAR_WHIZ ? { point, distance } : null;
 }
+// Whether somebody going this fast (m/s) makes a noise: not while sneaking. In the water everything is slower.
+export const stepsHeard = (speed, wet) => speed > WALK_SPEED * (1 + SNEAK_FACTOR) / 2 * (wet ? WADE_FACTOR : 1);
 const touches = (p, b) => [0, 1, 2].every(i => p[i] >= b.min[i] - 0.05 && p[i] <= b.max[i] + 0.05);
 export function materialAt(point, boxes) {
   const box = boxes.find(b => touches(point, b));
   if (box) return box.kind === 'keg' || box.kind === 'metal' ? 'metal' : box.kind === 'rock' ? 'stone' : 'wood';
-  return point[1] <= 0.06 ? 'sand' : null;
+  return point[1] > 0.06 ? null : inWater(boxes.water, point[0], point[2]) ? 'water' : 'sand';
 }
 // What the announcer says about an event, or null. view: { team, myId, phase, teams: Map(id → team), alive: Set(id) }.
 export function announce(e, view) {

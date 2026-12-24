@@ -1,12 +1,13 @@
 // Who is in the game: joining, bots, leaving, kicking, and putting somebody on their spawn point. Game keeps a thin method
 // of each name, which calls these with itself.
-import { AWAY_GRACE, CARRIER_IDLE, MAX_HP, TEAMS } from '../shared/constants.js';
+import { AWAY_GRACE, CARRIER_IDLE, HATS, MAX_HP, SCARF_COLORS, TEAMS } from '../shared/constants.js';
 import { overlapsAny, playerAabb, yawToward } from '../shared/physics.js';
 import { floorUnder } from '../shared/throwing.js';
 import { resetRound } from './combos.js';
 import { cork, resetCigarette } from './cigarette.js';
 import { QUIT_EVERY } from './habit.js';
 import { BOT_NAMES, newBrain } from './bots.js';
+import { choosePersona } from './persona.js';
 import { resetDrink } from './whiskey.js';
 import { assignBomb, dropIfCarrier } from './bomb.js';
 import { canEven, canSwitch, isFull, pickTeam, sanitizeName, uniqueName } from './lobby.js';
@@ -14,7 +15,7 @@ import { endDuelFor } from './duel.js';
 import { createPlayer, resetLoadout } from './player.js';
 import { stopMatch as roundsStop } from './rounds.js';
 
-export function teamCounts(game, only = () => true) {
+export function teamCounts(game, only = _p => true) {
     const c = { outlaws: 0, lawmen: 0 };
     for (const p of game.players.values()) if (only(p)) c[p.team]++;
     return c;
@@ -43,7 +44,7 @@ export function addPlayer(game, name, token, look, { touch = false } = {}) {
     const p = createPlayer(game.nextPlayerId++, uniqueName(before?.name ?? sanitizeName(name), taken), before?.team ?? pickTeam(game.teamCounts(), game.teamCounts(p => p.touch), touch, game.teamCounts(p => !p.bot)));
     resetLoadout(p);
     p.token = token;
-    p.hat = look?.hat ?? p.id % 3; p.scarf = look?.scarf ?? p.id % 5;
+    p.hat = look?.hat ?? p.id % HATS; p.scarf = look?.scarf ?? p.id % SCARF_COLORS.length;
     if (before) {                           // back after a dropped connection: same money, score and, for survivors, guns
       game.departed.delete(token);
       const { name: _, team: __, weapons, current, ...kept } = before;
@@ -65,12 +66,13 @@ export function addBot(game, team) {
     const taken = [...game.players.values()].map(p => p.name);
     const name = BOT_NAMES.map(n => `${n} (bot)`).find(n => !taken.includes(n)) ?? uniqueName('Bot', taken);
     const waiting = game.emptyFor;
-    const r = game.addPlayer(name, undefined, { hat: game.nextPlayerId % 3, scarf: game.nextPlayerId % 5 });
+    const r = game.addPlayer(name, undefined, { hat: game.nextPlayerId % HATS, scarf: game.nextPlayerId % SCARF_COLORS.length });
     if (!r.ok) return r;
     game.emptyFor = waiting;                // a bot does not count as somebody coming back
     r.player.name = name; r.player.bot = true; r.player.brain = newBrain();
     r.player.placed = TEAMS.includes(team);                  // the host wants it on this side
     if (TEAMS.includes(team) && team !== r.player.team) { r.player.team = team; if (r.player.alive) game.spawn(r.player); }
+    r.player.persona = choosePersona(game, r.player.team);
     return r;
 }
 
@@ -105,8 +107,8 @@ export function removePlayer(game, id) {
     if (!leaving) return;
     dropIfCarrier(game, leaving);
     if (leaving.token && game.phase !== 'lobby') {
-      const { name, team, money, kills, deaths, plants, defuses, headshots, kegKills, shots, shotsHit, rounds, whiskey, lasso, used, weapons, current, alive, habitN, quitAt, wanted, streak, bountyBonus } = leaving;
-      game.departed.set(leaving.token, { name, team, money, kills, deaths, plants, defuses, headshots, kegKills, shots, shotsHit, rounds, used, habitN, quitAt, wanted, streak, bountyBonus, ...(alive && { weapons, current, whiskey, lasso }) });
+      const { name, team, money, kills, deaths, plants, defuses, headshots, kegKills, shots, shotsHit, rounds, whiskey, lasso, used, weapons, current, alive, habitN, quitAt, wanted, streak, bountyBonus, step, bestStreak, longest, longestGun } = leaving;
+      game.departed.set(leaving.token, { name, team, money, kills, deaths, plants, defuses, headshots, kegKills, shots, shotsHit, rounds, used, habitN, quitAt, wanted, streak, bountyBonus, step, bestStreak, longest, longestGun, ...(alive && { weapons, current, whiskey, lasso }) });
     }
     game.players.delete(id);
     game.rosterDirty = true;
@@ -160,6 +162,36 @@ export function shuffleTeams(game) {
     spawnAll(game);
     game.rosterDirty = true;
     return { ok: true };
+}
+
+// By what the hall of fame knows of everybody: the best first, each to the side that has fewer of their kind (phones, other
+// people, bots), else to the one that is weaker so far.
+export function balanceTeams(game) {
+    if (game.phase !== 'lobby') return { ok: false, reason: 'not-in-lobby' };
+    const strength = { outlaws: 0, lawmen: 0 }, count = { outlaws: 0, lawmen: 0 };
+    for (const kind of [p => p.touch && !p.bot, p => !p.touch && !p.bot, p => p.bot]) {
+      const own = { outlaws: 0, lawmen: 0 };
+      for (const p of [...game.players.values()].filter(kind).sort((a, b) => game.skillOf(b) - game.skillOf(a))) {
+        const [team] = [...TEAMS].sort((a, b) => own[a] - own[b] || count[a] - count[b] || strength[a] - strength[b]);
+        endDuelFor(game, p); p.team = team; p.chose = !p.bot; p.placed = false; own[team]++; count[team]++; strength[team] += game.skillOf(p);
+      }
+    }
+    evenOut(game, strength);
+    spawnAll(game); game.rosterDirty = true;
+    return { ok: true };
+}
+// One at a time was only a good start: swap two of a kind as long as that brings the sides closer.
+function evenOut(game, strength) {
+    const kind = p => (p.bot ? 'bot' : p.touch ? 'phone' : 'desk');
+    for (let i = 0; i < 20; i++) {
+      const gap = strength.outlaws - strength.lawmen, side = team => [...game.players.values()].filter(p => p.team === team); let best = null, left = Math.abs(gap) - 0.05;
+      for (const a of side('outlaws')) for (const b of side('lawmen')) {
+        const after = Math.abs(gap - 2 * (game.skillOf(a) - game.skillOf(b)));
+        if (kind(a) === kind(b) && after < left) { left = after; best = [a, b]; }
+      }
+      if (!best) return;
+      const [a, b] = best, moved = game.skillOf(a) - game.skillOf(b); a.team = 'lawmen'; b.team = 'outlaws'; strength.outlaws -= moved; strength.lawmen += moved;
+    }
 }
 
 // In the warm-up, and in buy time to the smaller side (nobody should have to play out a match of two against four).

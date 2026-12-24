@@ -2,7 +2,7 @@
 
 A Counter-Strike-1.6-style team shooter in a western town, for team events. One laptop runs the game server; everyone else joins in the browser over the Wi-Fi. Nothing to install for players.
 
-- Two teams: **Outlaws** vs **Lawmen**, 3D first-person, three low-poly maps: the town "Dusty Gulch", the diggings "Devil's Mine" and the large "Nugget Creek".
+- Two teams: **Outlaws** vs **Lawmen**, 3D first-person, four low-poly maps: the town "Dusty Gulch", the diggings "Devil's Mine", the large "Nugget Creek" and the small mission town "San Perdido".
 - Outlaws try to blow up one of the dynamite sites (in town: the Bank or the Depot, both on the railway), Lawmen try to stop them. CS-style money and buy menu, up to 16 players.
 - Western extras: showdowns, duels, wanted posters, whiskey, powder kegs, fanning the hammer, a lasso, horses to ride, a steam train and Gatling guns. Bots fill empty seats, and a big screen shows the match to the room.
 
@@ -11,11 +11,11 @@ A Counter-Strike-1.6-style team shooter in a western town, for team events. One 
 For the day itself there is a one-page [host checklist](docs/host-checklist.md).
 
 1. Install [Node.js](https://nodejs.org) 20 or newer (24 is tested).
-2. Start the server from this folder. The first start (and the first after an update that changed the libraries) downloads them, so it needs internet; eslint and Playwright, which only the tests use, come with it.
+2. Start the server from this folder. The first start (and the first after an update that changed the libraries) downloads them, so it needs internet; eslint, TypeScript and Playwright, which only the tests use, come with it.
    - **Windows:** double-click `start-server.bat`.
    - **Mac:** double-click `start-server.command`.
    - **Linux:** run `./start-server.sh` in a terminal.
-3. The console prints the join addresses, for example:
+3. The console prints the join addresses. Most devices also find the game at the short address `http://highnoon.local:3000` (the numbers always work; some guest networks and older Androids do not know such names). For example:
 
    ```
    High Noon server running. Players join at:
@@ -80,7 +80,7 @@ Hold the phone **sideways**. The layout follows what PUBG Mobile players know:
 - **Fair teams:** the players on phones are spread evenly over both teams (and marked 📱 on the scoreboard), unless they pick a side themselves.
 - **Full screen:** see above. Android does it by itself, an iPhone needs Share → Add to Home Screen.
 - **Screen lock:** the game asks the phone to stay awake (over plain HTTP with a silent video, since browsers allow the proper way only over HTTPS; not every phone honours it). If it locked anyway, unlock it: the game reconnects by itself.
-- No tilt aiming yet: browsers only allow it over HTTPS (see below).
+- No tilt aiming: browsers only allow it over HTTPS (see below).
 
 ## HTTPS (optional)
 
@@ -135,6 +135,8 @@ Dead players spectate their teammates until the next round; click to switch the 
 
 **Slow connection?** The scoreboard shows everybody's ping, and a note appears when yours stays above 250 ms.
 
+**Kill cam:** a moment after you die you see your last two seconds through the eyes of whoever got you. A click ends it. It can be turned off in the settings, and it is off when the host does not let dead players fly around.
+
 ## Admin page (host only)
 
 Open `http://localhost:3000/admin` **on the host machine**. Other devices get an error. From there you can:
@@ -142,10 +144,12 @@ Open `http://localhost:3000/admin` **on the host machine**. Other devices get an
 - start, stop, pause and resume the match,
 - pick a match length (**Quick**, **Standard**, **Long**) or set rounds to win, round time, buy time and the dynamite fuse,
 - choose whether dead players may fly around (turn it off if people in one room call out what they see),
-- choose the map (lobby only): **Dusty Gulch**, **Devil's Mine** or **Nugget Creek**,
+- choose the game: **Dynamite** (rounds), **Team Deathmatch** (the side with the kills first, you stand up again) or **Gun Game** (every kill gives you the next gun of the ladder),
+- choose whether every fourth round is dark (lanterns and muzzle flashes are what gives people away then),
+- choose the map (lobby only): **Dusty Gulch**, **Devil's Mine**, **Nugget Creek** (large, for many) or **San Perdido** (small, for four to eight),
 - scan the QR code of the join address with a phone,
 - add and remove bots and set how good they are (easy, normal, hard),
-- shuffle the teams or move a single player to the other team (lobby only),
+- shuffle the teams, even them out by how well people play (**Balance teams**, from the kills and deaths of this match or the hall of fame) or move a single player to the other team (lobby only),
 - let the evening run by itself: start when enough people are there (10 seconds' warning), fill each side with bots up to a number, and change the map after each match, in order, at random or **by vote** (three maps on the result screen, one vote per person), from the maps you tick, each with its own rounds to win,
 - see all players with their ping and kick someone,
 - see the all-time list and reset it.
@@ -158,7 +162,7 @@ Open `http://localhost:3000/screen` on the host machine and put it on a projecto
 
 ## Bots
 
-**Add bot** on the admin page puts a computer player on the smaller team (their names end in "bot"). They walk, shoot what they see, buy guns they can afford (and sometimes a lasso or something to throw), cannot see through smoke, hear shots, steps and hissing dynamite and go and look, sometimes crouch to shoot, walk out of fire, fetch horses for long ways, go round by different routes, plant and defuse. A person joining a full game takes a bot's place, bots hold their fire in the warm-up, and they carry the dynamite only if no person can. The hard ones aim for the head at close range.
+**Add bot** on the admin page puts a computer player on the smaller team (their names end in "bot"). They walk, shoot what they see, buy guns they can afford (and sometimes a lasso or something to throw), cannot see through smoke, hear shots, steps and hissing dynamite and go and look, sometimes crouch to shoot, walk out of fire, fetch horses for long ways, go round by different routes, plant and defuse. A person joining a full game takes a bot's place, bots hold their fire in the warm-up, and they carry the dynamite only if no person can. The hard ones aim for the head at close range. Each has a character, shown on the admin page: rusher, careful, flanker, sneak or gunhand.
 
 ## Rules
 
@@ -198,6 +202,7 @@ Open `http://localhost:3000/screen` on the host machine and put it on a projecto
   - **Whiskey and fire:** smoking, the whiskey key makes a **burning bottle**: throw it (fire) within 3 s or it bursts in your hand. Tipsy, lighting up breathes fire: 25 and alight to whoever is in front within 3 m, and one time in three you catch fire too. Lighting up also burns through a lasso and shortens the fuse of the dynamite in your hand.
   - **Bots smoke too:** every other bot is a heavy smoker (lights up whenever it is not fighting and fights with burning bottles), the others are careful (only the free ones, and a Smoke Pot onto fire nearby).
 - **Nugget Creek:** twice as long and twice as wide as the town, two forts with a Gatling each, a creek you can wade (slowly) or cross on three bridges, and the claim to fight for on the island.
+- **San Perdido:** the small map (56 × 60 m): a mission town with the Church (indoors) and the Market (outdoors) as sites, the Plaza with its bell tower between them, and a flat roof in each half that you climb over crates from the middle lane. No train, no Gatling, one horse a side.
 - **Hearing:** shots and steps come from their side, bullets whizz past, wood, sand and stone sound different, an announcer calls the big moments, and when you are badly hurt your heart pounds.
 
 ### Match end
@@ -247,15 +252,19 @@ With something to throw in your hand, a dotted line shows where it flies and a r
 
 ## Development
 
-- `npm test`: a lint for names that do not exist, are declared twice or are left unused (cached, so repeats are quick), then the unit and integration tests; the few that start real processes run last, one at a time.
+There is no build step. The server puts each page's script into one small file when it starts and after every change (`server/bundle.js`); names stay readable. To debug the separate files instead, start it with the environment variable `SEPARATE_FILES=1`.
+
+- `npm test`: a lint for names that do not exist, are declared twice or are left unused (cached, so repeats are quick), a type check (TypeScript reads the plain JavaScript; `tsconfig.json` for the server, `tsconfig.browser.json` for the browser, nothing is compiled), then the unit and integration tests; the few that start real processes run last, one at a time.
 - `npm run test:changed`: only what your changes can affect. It looks at the files that differ from where the branch left `main` (plus new files), picks the unit tests that import them, the smoke match for server or shared code, and the browser stages that exercise them, and prints that plan first. A file no rule knows runs everything. `-- --wip` looks only at what is not committed yet, `-- --since <commit>` at another starting point, `-- --dry-run` prints the plan without running it. The rules are in `tools/test-rules.js`.
 - `npm run test:all`: everything: `npm test`, then the smoke match, then the browser check. Run it before pushing.
 - `npm run smoke`: headless 6-bot full match against a real server.
 - `npm run map:report -- gulch`: how a map measures against the guidelines in `docs/map-design-guidelines.md` (path lengths, ways into the sites, longest lines of sight). `npm run map:balance -- gulch 300` plays that many rounds of bots against bots and prints the win rate and where the dynamite goes; a fair map stays between 35 % and 65 % for each side.
+- `http://localhost:3000/maps` (host only, also linked on the admin page): every map from above. Click a point to see what is in sight from there; the violet squares are where people died in matches on this machine (`data/deaths.jsonl`, without names). `npm run map:balance -- gulch 100 4 --deaths` adds the deaths of 100 rounds of bots.
+- `npm run shots -- --compare main`: the same tour through every map with this version and another one, side by side in `test-output/compare/index.html`, the biggest change first. A picture in which nothing changed differs by up to 0.1 %.
 - `npm run balance` (add `-- --trials 1000`): a shooting range that fires the guns at standing targets and complains if one gun makes another pointless. Run it after changing a weapon.
 - `npm run soak -- 10`: 16 players over real connections for ten minutes; prints bandwidth, the spacing of updates, processor and memory use a minute at a time.
 - `npm run perf` (add `-- low` or `-- high` to pick the graphics chip): frame times and the arrival of server updates with 16 players. Run it before and after changing the graphics.
-- `npm run check:browser`: real Chromium pages play through the features, the big screen included; screenshots land in `test-output/` (needs `npx playwright install chromium` once). It is silent; add `-- --sound` to hear it, or `-- --only western,hosting` to run single stages (with the stages they need). On Windows it draws with the graphics chip, which is several times faster; `-- --software` draws in software instead.
+- `npm run check:browser`: real Chromium pages play through the features, the big screen included; screenshots land in `test-output/` (needs `npx playwright install chromium` once). It is silent; add `-- --sound` to hear it, or `-- --only western,hosting` to run single stages (with the stages they need). On Windows it draws with the graphics chip, which is several times faster; `-- --software` draws in software instead. On the graphics chip the stages are shared out over three runs side by side (`-- --jobs 1`: one after the other); a stage that fails there is tried once more by itself, and the last line says so.
 
 ### Art from image generators
 
@@ -288,4 +297,4 @@ The game draws everything in the browser; pictures are an optional extra on top 
 
 ## Known limitations
 
-Lag compensation reaches back 0.3 s at most, no crouching, decorations (porches, cacti, horses) can be walked through (rideable horses stop bullets, not people), phones play landscape only and without tilt aiming, the big screen has no sound.
+Lag compensation reaches back 0.3 s at most, decorations (porches, cacti, horses) can be walked through (rideable horses stop bullets, not people), phones play landscape only and without tilt aiming, somebody with a doctored browser could see enemies through walls (every position is sent to everybody).

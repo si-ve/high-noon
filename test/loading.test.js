@@ -10,9 +10,16 @@ import { createReconnect } from '../public/js/reconnect.js';
 import { awayText, reconnectText } from '../public/js/logic.js';
 import { waitFor } from './wait.js';
 
-const srv = await startServer({ port: 0, host: '127.0.0.1', log: () => {} }); after(() => srv.close());
+const srv = await startServer({ port: 0, host: '127.0.0.1', bundled: false, log: () => {} }); after(() => srv.close());
 const base = `http://127.0.0.1:${srv.port}`;
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'highnoon-load-')); after(() => fs.rmSync(dir, { recursive: true, force: true }));
+
+test('the join screen says which version this is, and the changelog begins with it', async () => {
+  const page = await (await fetch(base + '/')).text(), [, release, build] = /id="version">Version (\d+) &middot; ([0-9a-f]{12})</.exec(page) ?? [];
+  const { version } = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+  assert.equal(release, version.split('.')[0]); assert.ok(page.includes(`name="version" content="${build}"`));
+  assert.match(fs.readFileSync(new URL('../CHANGELOG.md', import.meta.url), 'utf8'), new RegExp(`^# Changelog\\s[^#]*## Version ${release}\\b`));
+});
 
 test('the page asks for every module at once, each under an address that may be kept for good', async () => {
   const page = await (await fetch(base + '/')).text(), version = /name="version" content="([0-9a-f]+)"/.exec(page)[1];

@@ -35,10 +35,10 @@ test('last one standing: flash and a long steady hand, once a match', () => {
   assert.deepEqual(popups(game, a), []);
 });
 
-test('enemies get puffs, not the line', () => {
+test('only the own side is told that somebody lights up; the others see the cigarette in the snapshot', () => {
   const { game, a, b } = liveGame(); light(game, a);
-  const heard = p => visibleTo(game.events, p.id, p.team).filter(e => e.type === 'smoke' || e.type === 'puff').map(e => e.type);
-  assert.deepEqual(heard(b), ['puff']);
+  const heard = p => visibleTo(game.events, p.id, p.team).filter(e => ['smoke', 'puff'].includes(e.type)).map(e => e.type);
+  assert.deepEqual(heard(b), []);
   assert.deepEqual(heard(a), ['smoke']);
 });
 

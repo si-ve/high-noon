@@ -1,7 +1,8 @@
 import { test } from 'node:test'; import assert from 'node:assert/strict';
 import { newGame } from './helpers.js';
 import { parseClientMessage } from '../shared/protocol.js';
-import { surfaceNormal, streakText, timeOfDay } from '../public/js/logic.js';
+import { surfaceNormal, streakText } from '../public/js/logic.js';
+import { timeOfDay } from '../shared/hours.js';
 
 test('a chosen hat and bandana travel with the player; nonsense is ignored', () => {
   const m = parseClientMessage(JSON.stringify({ t: 'join', name: 'x', look: { hat: 2, scarf: 4 } }));

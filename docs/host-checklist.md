@@ -18,15 +18,17 @@
 ## 15 minutes before
 
 - [ ] Start the server. Open `http://localhost:3000/admin` (only works on the host laptop).
-- [ ] Guests scan the QR code on the big screen or on the admin page, or type the address the server printed.
+- [ ] Guests scan the QR code on the big screen or on the admin page, or type the address the server printed. `http://highnoon.local:3000` is easier to say out loud and works on most devices; the numbers work on all.
 - [ ] Unsure about a device? Open the address with `/check` behind it: it says whether it is ready.
 - [ ] Phones are held sideways. iPhone: Share → Add to Home Screen gives full screen. That icon keeps the laptop's address, so add it on the Wi-Fi you play on.
+- [ ] Every phone, once (most drops come from these): screen timeout **10 minutes or more**, battery saver **off**, and when Android says the Wi-Fi has no internet, tap **stay connected** (and "don't ask again").
+- [ ] After an update of the game: everybody loads the page again once. A page that is still open does it by itself when it reconnects.
 - [ ] Everybody rides in and tries the warm-up: **B** (phone: 🛒) gives free guns, **H** (phone: ?) explains.
 
 ## Running a match (admin page)
 
-1. Pick the map and the length (**Quick**, **Standard**, **Long**).
-2. **Shuffle teams** if old hands sit together. Add bots until the teams are full enough.
+1. Pick the game (**Dynamite**, **Team Deathmatch**, **Gun Game**), the map and the length (**Quick**, **Standard**, **Long**). San Perdido is for four to eight people, Nugget Creek for many.
+2. **Shuffle teams** if old hands sit together, or **Balance teams** once a match has shown who is good. Add bots until the teams are full enough.
 3. **Start match**. **Pause** for the pizza. **Stop match** goes back to the warm-up.
 4. After the match the big screen shows the awards; start the next one when the room is ready.
 
@@ -38,6 +40,8 @@
 | One device cannot | Open `/check` on it. Try another browser. |
 | It stutters for one player | Settings (**O** or ⚙): Graphics **Low**, frame rate limit 30. Charger in. |
 | It stutters for everybody | Host on charger? Close programs on the host. Move closer to the router. |
+| A phone drops out again and again | Screen timeout, battery saver, and the "no internet" question of Android (see above). Then mobile data off, and closer to the router. `data/connections.log` says when and why each connection ended. |
+| Somebody cannot tell the sides apart, or cannot read the text | Settings: **Team colours** orange and blue, **Text size** large. Without headphones: **Show where shots and footsteps come from** (on by default on phones). |
 | A player dropped out | They open the address again with the same browser and keep team, money and score. |
 | The server window was closed | Start it again; players reload. A running match is lost. |
 | Port 3000 is taken | By an old High Noon server: the start script offers to restart it. By another program: see *Troubleshooting* in the README. |

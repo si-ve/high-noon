@@ -2,6 +2,7 @@ import { WebSocketServer } from 'ws';
 import { parseClientMessage } from '../shared/protocol.js';
 import { createEncoder } from '../shared/wire.js';
 import { isLocal } from './http.js';
+import { rewindLimit } from './lagcomp.js';
 
 const JOIN_TIMEOUT_MS = 10000;
 const MAX_BUFFERED = 256 * 1024;
@@ -30,7 +31,7 @@ const answers = ws => new Promise(resolve => {
   try { ws.ping(); } catch { done(false); }
 });
 
-export function attachNet(webServers, game, { heartbeatMs = 5000, pingMs = 2000, record = () => {}, version = () => '' } = {}) {
+export function attachNet(webServers, game, { heartbeatMs = 5000, pingMs = 2000, record = (..._) => {}, version = () => String() } = {}) {
   // Compressing against what went before makes a snapshot a few hundred bytes; the lowest levels are plenty for that.
   const wss = new WebSocketServer({ noServer: true, maxPayload: 64 * 1024, perMessageDeflate: { threshold: 200, serverMaxWindowBits: 13, zlibDeflateOptions: { level: 3, memLevel: 7 } } });
   for (const server of [webServers].flat())
@@ -65,7 +66,10 @@ export function attachNet(webServers, game, { heartbeatMs = 5000, pingMs = 2000,
     ws.on('pong', data => {
       ws.missed = 0;
       const took = data?.length ? performance.now() - Number(data.toString()) : NaN;
-      if (took >= 0) s.rtt = s.rtt === null ? took : s.rtt * 0.6 + took * 0.4;
+      if (!(took >= 0)) return;
+      s.varies = s.rtt === null ? 0 : (s.varies ?? 0) * 0.7 + Math.abs(took - s.rtt) * 0.3;
+      s.rtt = s.rtt === null ? took : s.rtt * 0.6 + took * 0.4;
+      const p = game.players.get(s.id); if (p) p.rewindLimit = rewindLimit(s.rtt, s.varies);
     });
     const s = { id: null, name: null, since: 0, heardAt: 0, rtt: null, token: null, joining: false, watching: false, encode: createEncoder(), timer: setTimeout(() => { if (s.id === null && !s.watching) ws.close(); }, JOIN_TIMEOUT_MS) };
     sessions.set(ws, s);
@@ -136,12 +140,12 @@ export function attachNet(webServers, game, { heartbeatMs = 5000, pingMs = 2000,
           const roster = { t: 'roster', players: game.roster() };
           for (const [ws, s] of sessions) if (s.id !== null || s.watching) sendJson(ws, roster);
         }
-        game.sendToAll(() => { for (const [ws, s] of sessions) {
+        game.sendToAll(ready => { for (const [ws, s] of sessions) {
           if (s.id === null && !s.watching) continue;
           const events = carryEvents(s, ev, ws.bufferedAmount > MAX_BUFFERED);
           if (!events) continue;
           const snap = s.watching ? game.spectatorSnapshot() : game.snapshotFor(s.id);
-          if (snap) { snap.ev = visibleTo(events, snap.me?.id, snap.me?.team); sendJson(ws, s.encode(snap)); }
+          if (snap) { snap.ev = visibleTo(events, snap.me?.id, snap.me?.team); if (ws.readyState === 1) ws.send(s.encode.text(snap, ready)); }
         } });
       } catch (err) { console.error('broadcast error', err); }
     },

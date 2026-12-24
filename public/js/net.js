@@ -12,7 +12,7 @@ const JOIN_WAIT_MS = 8000;
 
 // `signal`: the caller may stop the try (a phone that just woke up wants a fresh one). `timeoutMs`: how long to wait for the
 // welcome; a try to a server on the same Wi-Fi that takes longer than a few seconds is not going to work.
-export function connect(name, look, { touch = false, signal, timeoutMs = JOIN_WAIT_MS } = {}) {
+export function connect(name, look, { touch = false, signal = undefined, timeoutMs = JOIN_WAIT_MS } = {}) {
   return new Promise((resolve, reject) => {
     const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}`);
     const handlers = new Map(), decode = createDecoder();

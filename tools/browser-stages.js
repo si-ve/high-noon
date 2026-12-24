@@ -19,6 +19,7 @@ export function stages(ctx) {
       // Cheap enough for an ordinary laptop: few draw calls, and no per-pixel cost for a crowd of lights. Each painted surface
       // is one baked mesh, drawn twice with shadows, which is why the limit is 110 and not 80.
       check(a.render.drawCalls <= 110, 'draw calls: ' + a.render.drawCalls);
+      check(a.render.shadowCalls <= 70, 'draw calls for the shadows: ' + a.render.shadowCalls);
       check(a.render.pointLights <= 1, 'point lights: ' + a.render.pointLights);
     }],
     ['reconnect', async () => {
@@ -65,9 +66,11 @@ export function stages(ctx) {
       const going = page.goto(`${ctx.url}/?debug=1&quality=low`, { waitUntil: 'commit' }); let b = null;
       await until(async () => { b = await button(); if (b?.off) seen.add(b.text); return b && !b.off; }, 20000, 'the button to be ready');
       await going; check([...seen].some(t => /^Loading… [1-9]\d? %$/.test(t)), 'the button should count: ' + [...seen].join(', ')); check(b.text === 'Ride in', b.text);
+      const scripts = () => page.evaluate(() => performance.getEntriesByType('resource').filter(r => /\.js$/.test(r.name)).map(r => ({ name: r.name, sent: r.transferSize > 0 })));
+      const first = await scripts(); check(first.filter(r => r.sent).length === 1 && /main\.bundle\.js$/.test(first[0].name), 'the game comes over the network once, as one file: ' + JSON.stringify(first));
       await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 }); await page.reload(); await until(async () => (await button())?.off === false, 20000, 'ready again');
-      const fetched = await page.evaluate(() => performance.getEntriesByType('resource').filter(r => /\.(js|css)$/.test(r.name) && r.transferSize > 0).map(r => r.name)), three = await page.evaluate(() => performance.getEntriesByType('resource').filter(r => /three\.core/.test(r.name)).length);
-      check(fetched.length === 0, `fetched again: ${fetched.slice(0, 3)}`); check(three === 1, `three.js loaded ${three} times`);
+      const fetched = await page.evaluate(() => performance.getEntriesByType('resource').filter(r => /\.(js|css)$/.test(r.name) && r.transferSize > 0).map(r => r.name));
+      check(fetched.length === 0, `fetched again: ${fetched.slice(0, 3)}`);
       await context.close();
       // The host stops the server: the page says so.
       const said = await A.evaluate(() => new Promise(resolve => { const bar = document.getElementById('netwarn'), all = [], o = new MutationObserver(() => { all.push(bar.textContent); if (/try 1/.test(bar.textContent)) { o.disconnect(); resolve(all); } }); o.observe(bar, { childList: true, characterData: true, subtree: true }); window.__shoot.dropConnection(); setTimeout(() => resolve(all), 5000); }));
@@ -190,7 +193,10 @@ export function stages(ctx) {
       check(victim.alive && killer.alive, 'both must be alive before the staged kill');
       game.applyDamage(killer, victim, 999, false, 'revolver');
       await until(async () => (await st(A)).me.alive === false, 2000, 'A dead');
-      await until(async () => /Spectating Bob/.test((await st(A)).hud.spectating ?? ''), 3000, 'A to spectate Bob');
+      // First how it happened, seen from Bob: Alice still stands there. Then the ordinary view of whoever is watched.
+      await until(async () => /How Bob got you/.test((await st(A)).hud.spectating ?? ''), 2000, 'the kill cam'); await sleep(300);
+      check((await st(A)).render.remotePlayers === 1, 'the kill cam shows the one who fell'); await A.screenshot({ path: `${OUT}/killcam-A.png` });
+      await until(async () => /Spectating Bob/.test((await st(A)).hud.spectating ?? ''), 6000, 'A to spectate Bob');
       const d = await st(A);
       check(/Spectating Bob/.test(d.hud.spectating ?? ''), 'A should spectate Bob, got: ' + d.hud.spectating);
       check(d.render.remotePlayers === 0, 'the watched player must not be drawn in front of the camera, visible models: ' + d.render.remotePlayers);
@@ -283,6 +289,45 @@ export function stages(ctx) {
       check(await A.evaluate(() => !!document.getElementById('set-calm') && document.querySelector('[data-act]') === null || document.querySelector('[data-act]').getAttribute('aria-label') !== ''), 'the calm option exists and touch buttons are named');
       await A.evaluate(() => window.__shoot.key('KeyO'));
     }],
+    ['readable', async () => {
+      // For eyes and ears that need help: colours for the colour-blind, larger text that stays on the screen, arcs for sounds.
+      const game = ctx.game, a = (await st(A)).id, b = (await st(B)).id; await freshRound();
+      Object.assign(game.players.get(a), { x: -20, y: 0, z: 0, vx: 0, vz: 0 }); Object.assign(game.players.get(b), { x: -15, y: 0, z: 0, vx: 0, vz: 0 });
+      const set = (id, value) => A.evaluate(([i, v]) => { const e = document.getElementById(i); if (e.type === 'checkbox') e.checked = v; else e.value = v; e.dispatchEvent(new Event('change', { bubbles: true })); }, [id, value]);
+      await A.evaluate(() => window.__shoot.input({ yaw: -1.5708, pitch: -0.08 })); await set('set-arcs', true); await set('set-colors', 'safe'); await set('set-textSize', '1.4');
+      const shoot = z => A.evaluate(([id, at]) => window.__shoot.feed([{ type: 'shot', id, weapon: 'revolver', from: [-20, 1.6, at], ends: [[-20, 1.6, at + 1]] }]), [b, z]);
+      await shoot(12); await shoot(-12);
+      await until(() => A.evaluate(() => document.querySelectorAll('#heard .shot').length === 2), 1000, 'an arc for each of two shots'); await A.screenshot({ path: `${OUT}/readable-A.png` });
+      const off = await A.evaluate(() => [...document.querySelectorAll('#hud > *')].filter(e => e.getClientRects().length && e.textContent.trim()).filter(e => { const r = e.getBoundingClientRect(); return r.left < -1 || r.top < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1; }).map(e => e.id));
+      check(!off.length, 'larger text hangs off the screen: ' + off.join(', '));
+      await until(async () => A.evaluate(() => !document.querySelector('#heard path')), 3000, 'the arcs fade');
+      await A.evaluate(() => window.__shoot.key('KeyO')); await sleep(300); await A.screenshot({ path: `${OUT}/readable-settings-A.png` });
+      const box = await A.evaluate(() => { const r = document.getElementById('settings').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }); check(box, 'the settings fit the screen with the largest text');
+      await set('set-arcs', false); await set('set-colors', 'usual'); await set('set-textSize', '1'); await A.evaluate(() => window.__shoot.key('KeyO')); await A.evaluate(() => window.__shoot.input(null));
+    }],
+    ['modes', async () => {
+      // Team Deathmatch and Gun Game from the host page to the end screen.
+      const game = ctx.game, a = (await st(A)).id, b = (await st(B)).id, text = (page, id) => page.evaluate(i => document.getElementById(i).textContent, id);
+      const before = { killsToWin: game.cfg.killsToWin, matchTime: game.cfg.matchTime, matchEndTime: game.cfg.matchEndTime }; game.cfg.matchEndTime = 8;
+      const strike = weapon => { const p = game.players.get(b); p.safeUntil = 0; game.applyDamage(game.players.get(a), p, 999, false, weapon); };
+      await admin('stop', {}); const H = await A.context().newPage(); await H.goto(`${ctx.url}/admin`);
+      await H.selectOption('#mode', 'deathmatch'); await until(async () => (await admin('state')).config.mode === 'deathmatch', 3000, 'the mode chosen on the host page');
+      await until(() => H.evaluate(() => !document.getElementById('killsToWin').closest('label').hidden && document.getElementById('roundsToWin').closest('label').hidden), 3000, 'only the numbers this mode uses');
+      check((await admin('config', { killsToWin: 2 })).ok, 'kills to win'); await H.screenshot({ path: `${OUT}/modes-admin.png` });
+      await freshRound(); check(/Team Deathmatch . first to 2 kills/.test(await text(A, 'round')), 'the line under the score: ' + await text(A, 'round'));
+      strike('revolver'); await until(async () => !(await st(B)).me.alive, 2000, 'B down'); await until(async () => (await st(B)).me.alive, 5000, 'B back on their feet');
+      await B.evaluate(() => window.__shoot.key('KeyB')); await until(() => B.evaluate(() => !document.getElementById('buymenu').hidden), 2000, 'the shop after standing up'); await B.screenshot({ path: `${OUT}/modes-shop-B.png` });
+      await A.screenshot({ path: `${OUT}/modes-deathmatch-A.png` });
+      strike('revolver'); await until(async () => (await st(A)).endScreenOpen, 4000, 'the end screen'); check(/2 kills, 0 deaths.*Best streak: 2/.test(await text(A, 'endscreen')), 'my own summary: ' + await text(A, 'endscreen')); await A.screenshot({ path: `${OUT}/modes-end-A.png` });
+      await admin('stop', {}); check((await admin('config', { mode: 'gungame' })).ok, 'Gun Game');
+      await freshRound(); check((await st(A)).me.current === 'rifle' && /gun 1 of 11: Rifle/.test(await text(A, 'round')), 'the first gun: ' + await text(A, 'round'));
+      await A.evaluate(() => window.__shoot.key('KeyB')); check(await A.evaluate(() => document.getElementById('buymenu').hidden), 'nothing is sold');
+      strike('rifle'); await until(async () => (await st(A)).me.current === 'evans', 3000, 'the next gun'); await A.screenshot({ path: `${OUT}/modes-gungame-A.png` });
+      game.players.get(a).step = 10; await until(async () => (await st(A)).me.current === 'knife' && (await st(B)).me.alive, 6000, 'the knife');
+      strike('knife'); await until(async () => (await st(B)).endScreenOpen, 4000, 'the end of the Gun Game'); check(/finished the Gun Game/.test(await text(B, 'endscreen')), 'who finished it');
+      await H.close(); await admin('stop', {}); check((await admin('config', { mode: 'dynamite' })).ok, 'and back to rounds'); Object.assign(game.cfg, before);
+      for (const page of [A, B]) await page.evaluate(() => window.__shoot.key('Enter'));
+    }],
     ['hidden-tab', async () => {
       // Shots and explosions keep arriving while the tab is in the background and nothing is drawn.
       await sleep(1000);
@@ -293,8 +338,7 @@ export function stages(ctx) {
     }],
     ['explosion', async () => {
       const game = ctx.game, id = (await st(A)).id;
-      check((await admin('start', {})).ok, 'start second match');
-      await until(async () => (await st(A)).phase === 'live', 10000, 'live');
+      await freshRound();
       const p = game.players.get(id);
       Object.assign(p, { x: -16, y: 0, z: 1, vx: 0, vz: 0 });
       Object.assign(game.bomb, { state: 'planted', carrier: null, x: 0, y: 0, z: -3, explodeAt: game.time + 1.2 });
@@ -328,11 +372,11 @@ export function stages(ctx) {
     ['vibe', async () => {
       const game = ctx.game, ids = { a: (await st(A)).id, b: (await st(B)).id };
       await freshRound();
+      check((await st(A)).render.hour === 'morning', 'time of day in round 1: ' + (await st(A)).render.hour);
       const bob = game.players.get(ids.b), alice = game.players.get(ids.a);
       Object.assign(alice, { x: -16, y: 0, z: 0.5, vx: 0, vz: 0 }); Object.assign(bob, { x: -12, y: 0, z: 0.5, vx: 0, vz: 0 });
-      await A.evaluate(() => window.__shoot.input({ yaw: 0.6, pitch: 0, fire: true })); await sleep(900);
+      await A.evaluate(() => window.__shoot.input({ yaw: 0.6, pitch: 0, fire: true })); await until(async () => (await st(A)).render.decals > 0, 3000, 'bullet holes on the wall');
       await A.evaluate(() => window.__shoot.input({ yaw: 0.6, pitch: 0 })); await sleep(300);
-      check((await st(A)).render.decals > 0, 'bullet holes on the wall');
       await A.screenshot({ path: `${OUT}/holes-A.png` });
       await A.evaluate(() => window.__shoot.input({ yaw: -1.5708, pitch: -0.1 })); await sleep(600);
       await A.screenshot({ path: `${OUT}/cowboy-A.png` });
@@ -340,7 +384,6 @@ export function stages(ctx) {
       await until(async () => (await st(A)).render.corpses >= 1, 2000, 'a body falls');
       await sleep(700); await A.screenshot({ path: `${OUT}/fallen-A.png` });
       await A.evaluate(() => window.__shoot.input(null));
-      check((await st(A)).render.hour === 'morning', 'time of day in round 1: ' + (await st(A)).render.hour);
     }],
     ['calls', async () => {
       const game = ctx.game, ids = { a: (await st(A)).id, b: (await st(B)).id };
@@ -405,10 +448,23 @@ export function stages(ctx) {
       // The evening by itself: what is set here is what the server uses, and the page shows it back.
       await H.fill('#autoStart', '9'); await H.press('#autoStart', 'Enter'); await H.selectOption('#rotation', 'order'); await H.click('[data-map=gulch2]'); await H.fill('[data-rounds=creek]', '4'); await H.press('[data-rounds=creek]', 'Enter');
       const host = async () => (await admin('state')).host;
-      await until(async () => { const h = await host(); return h.autoStart === 9 && h.rotation === 'order' && h.rounds.creek === 4 && h.playlist.join() === 'gulch,mine,creek'; }, 4000, 'the settings to arrive');
+      await until(async () => { const h = await host(); return h.autoStart === 9 && h.rotation === 'order' && h.rounds.creek === 4 && h.playlist.join() === 'gulch,mine,creek,mission'; }, 4000, 'the settings to arrive');
       await until(async () => /3\. Nugget Creek/.test(await H.textContent('#playlist')), 3000, 'the list in its order'); await H.screenshot({ path: `${OUT}/admin.png`, fullPage: true });
       check((await admin('host', { autoStart: 0, rotation: 'off', rounds: {} })).ok, 'and off again');
       await H.close();
+    }],
+    ['map-viewer', async () => {
+      // Maps from above: every map draws, a click shows what is in sight, and deaths of this match are counted in their square.
+      const game = ctx.game, V = await A.context().newPage(), wrong = []; V.on('pageerror', e => wrong.push(e.message));
+      const fallen = (x, z, bot) => ({ team: 'outlaws', x, y: 0, z, bot }); for (let i = 0; i < 5; i++) game.onDeath('mission', fallen(0.5, 0.5, i > 2), fallen(9, 9), i ? 'rifle' : 'knife');
+      await V.goto(`${ctx.url}/maps#mission`); await until(async () => /^5 deaths/.test(await V.textContent('#ramp')), 5000, 'the deaths on the map');
+      await V.selectOption('#who', 'bots'); check(/^2 deaths/.test(await V.textContent('#ramp')), 'only the bots'); await V.selectOption('#who', 'all');
+      const r = await V.locator('#plan').boundingBox(), at = (x, z) => [r.x + (x + 28) / 56 * r.width, r.y + (z + 30) / 60 * r.height], size = await V.evaluate(() => document.querySelector('#map').options.length);
+      await V.mouse.click(...at(-13, 2.5)); await V.mouse.move(...at(0.8, 0.8)); const said = await V.textContent('#hover');
+      check(/ m from the point/.test(said) && /5 deaths here: rifle 4, knife 1/.test(said), `what the pointer says: ${said}`);
+      await V.screenshot({ path: `${OUT}/maps.png`, fullPage: true });
+      for (let i = 0; i < size; i++) { await V.selectOption('#map', { index: i }); await sleep(150); }
+      check(!wrong.length, wrong.join(' / ')); await V.close();
     }],
     ['map-vote', async () => {
       // The players elect the next map on the end screen: by number key or by a click, and the big screen shows the count.
@@ -525,6 +581,7 @@ export function stages(ctx) {
       const put = (p, x, z, y = 0) => Object.assign(p, { x, y, z, vx: 0, vy: 0, vz: 0, onGround: true });
       const send = o => A.evaluate(x => window.__shoot.input(x), o);
       const toward = (from, to) => ({ yaw: Math.atan2(-(to.x - from.x), -(to.z - from.z)), pitch: -0.05 });
+      await admin('stop', {}); await until(async () => (await st(A)).phase === 'lobby' && (await st(A)).me.alive, 5000, 'the warm-up');
       check(me().team !== bob().team, 'Alice and Bob are on different teams');
 
       game.train.next = game.time + 600; game.train.warned = false;                            // no pass while the first things are tried
@@ -590,7 +647,7 @@ export function stages(ctx) {
       await A.evaluate(() => document.querySelector('.buy-rifle').click());
       await until(async () => (await st(A)).hud.money === '$5000' && !pa().weapons.rifle, 2000, 'the rifle is back in the shop, the money too');
       await sleep(100); await A.evaluate(() => document.querySelector('.buy-rifle').click());
-      await until(async () => pa().weapons.rifle, 2000, 'bought again'); await key('KeyB');
+      await until(async () => !!(await st(A)).me.weapons.rifle, 2000, 'bought again, and the page knows it'); await key('KeyB');
       await key('KeyG'); await until(async () => (await st(A)).render.drops === 1 && !pa().weapons.rifle, 3000, 'the rifle on the ground');
       await key('KeyG'); check(/no long gun/.test((await st(A)).hud.center), 'nothing left to give: ' + (await st(A)).hud.center);
       game.rounds.timeLeft = 0.01; await until(async () => (await st(A)).phase === 'live', 4000, 'live');
@@ -654,6 +711,7 @@ export function stages(ctx) {
       await until(async () => (await st(A)).hud.combo === '', 6000, 'the pop-up goes away');
       Object.assign(p, { smokeUntil: 0 });
       await until(async () => (await st(B)).render.cigarettes === 0, 2000, 'the cigarette is gone once it is out');
+      await A.evaluate(() => window.__shoot.input(null));
     }],
   ];
 }

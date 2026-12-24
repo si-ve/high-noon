@@ -1,5 +1,6 @@
 import { test } from 'node:test'; import assert from 'node:assert/strict';
 import { buildDecor } from '../public/js/decor.js';
+import { buildMissionDecor } from '../public/js/decor-mission.js';
 import { lampsOf } from '../public/js/merge.js';
 import { MAPS } from '../shared/maps.js';
 import * as THREE from 'three';
@@ -11,11 +12,12 @@ globalThis.document = { createElement: () => ({ getContext: () => pen(), width: 
 
 test('a lamp has one halo: the renderer gives it, the set dressing adds none of its own', () => {
   for (const map of Object.values(MAPS)) {
-    const decor = buildDecor(map), points = [];
+    const decor = (map.id === 'mission' ? buildMissionDecor : buildDecor)(map), points = [];
     decor.traverse(o => { if (o.isPoints) points.push(o); });
     assert.equal(points.length, 0, `${map.id}: ${points.length} extra sprite sets`);
   }
   assert.ok(lampsOf(buildDecor(MAPS.gulch)).length >= 4, 'the street lanterns still count as lamps');
+  assert.ok(lampsOf(buildMissionDecor(MAPS.mission)).length >= 12, 'San Perdido has lanterns for its dark rounds');
 });
 
 test('a scenery horse far from the eye is drawn from fewer triangles', () => {

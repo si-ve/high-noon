@@ -7,6 +7,9 @@ into usage limit."
 (worktree `.worktrees/mobile`). Pushed and merged to `main` with approval: v6, then the mobile version with the
 items ticked on 2026-12-14. Later work stays local until the user says so.
 
+**Where this stands (checked against the code on 2026-12-24):** open are 2 (the test with real phones), 14 (frame rate), 8, 18, 5 and
+25. Newer ideas are in `docs/improvements-2026-12-19.md`; what was built when is in `CHANGELOG.md`.
+
 ## Before this list
 - [x] v6: full browser check, perf, screenshots; pushed, pull request #1, `main` fast-forwarded to it
 - [x] Mobile controls built
@@ -22,30 +25,30 @@ items ticked on 2026-12-14. Later work stays local until the user says so.
 - [x] 6 Balance teams by device (`touch` on join, phones split evenly, mark them on the scoreboard)
 - [x] 27 `/check` page: 3D, frame rate, ping, sound button, green/red verdict
 - [x] 28 `docs/host-checklist.md`, one printable page
-- [ ] 2 Real-device checklist in the README (the test itself needs people with an iPhone and an Android)
+- [ ] 2 Real-device checklist: it is written (`docs/device-checklist.md`), but nobody has walked through it yet; that needs people with an iPhone and an Android
 
 ## 2. Then
-- [ ] 4 Footsteps and shots shown as arcs round the crosshair (on by default for touch)
-- [ ] 3 Analog joystick: `move: [x, z]` in the input message and shared physics
-- [ ] 13 Reconnect on its own for 10 s with the saved token; interpolation delay follows jitter
-- [ ] 14 Admin page shows each player's ping and frame rate
-- [ ] 7 "Balance by skill" (kill/death, this match or hall of fame; 1-2-2-1)
+- [x] 4 Footsteps and shots shown as arcs round the crosshair (on by default for touch) → `soundarcs`, a setting (#37)
+- [x] 3 Analog joystick: `move: [x, z]` in the input message and shared physics (#34)
+- [x] 13 Reconnect on its own for 10 s with the saved token; interpolation delay follows jitter
+- [ ] 14 Admin page shows each player's ping (done) and frame rate (open)
+- [x] 7 "Balance by skill" (kill/death, this match or hall of fame; 1-2-2-1): "Balance teams" on the host page (#40)
 - [ ] 8 Practice range: targets, a 60-second checklist, standing bots
-- [ ] 23 GitHub Action (`npm test`, smoke) and `CONTRIBUTING.md`
-- [ ] 26 Match presets (quick, standard, long) with expected duration
-- [ ] 29 Server version on join, page reloads on mismatch; `CHANGELOG.md`
-- [ ] 17 Coarse cowboys beyond 25 m
+- [ ] ~~23 GitHub Action (`npm test`, smoke) and `CONTRIBUTING.md`~~ dropped: no CI available, all checks run locally
+- [x] 26 Match presets (quick, standard, long) with expected duration
+- [x] 29 Server version on join, page reloads on mismatch; `CHANGELOG.md`: "Version 11" and a build code at the bottom of the join screen, `CHANGELOG.md` (#77)
+- [x] 17 Coarse cowboys beyond 25 m
 - [ ] 18 Team-coloured hat band and rim light at a distance
-- [ ] 24 Split `main.js` (events, view, ambient sounds) and `renderer.js`
+- [x] 24 Split `main.js` (events, view, ambient sounds) and `renderer.js`: also `viewmodel.js` (#87)
 
 ## 3. Later
 - [ ] 5 Free-look button, button layout editor, vibration
-- [ ] 9 Crouching
-- [ ] 10 Kill cam
-- [ ] 19 Sound on the big screen
-- [ ] 20 Shape-based team markers, subtitles, text size
+- [x] 9 Crouching (#32)
+- [x] 10 Kill cam (#33)
+- [x] 19 Sound on the big screen (#86)
+- [x] 20 Shape-based team markers, subtitles, text size
 - [ ] 25 `npm run shots -- --compare main`
-- [ ] 30 HTTPS mode (first find out whether tilt and wake lock then work on real phones)
+- [x] 30 HTTPS mode (first find out whether tilt and wake lock then work on real phones): `npm run cert`, opt-in
 
 ## Notes
 - 12: at the socket, 99 % of updates arrive within 36.5 ms (old loop: 62 ms), 16 players. `npm run perf` reads 38-44 ms, which includes the browser's own frame timing, so its 40 ms target is met only in some runs. The waiting out costs about 25 % of one core instead of 18 %.

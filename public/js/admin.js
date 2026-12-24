@@ -4,7 +4,8 @@ import { qrCanvas } from './qr.js';
 const REASONS = { 'server-full': 'The town is full.', 'no-bots': 'There are no bots to remove.', 'not-in-lobby': 'Only possible in the lobby (stop the match first).', 'no-players': 'No players have joined yet.', invalid: 'Value out of range.' };
 const msg = r => { $('msg').textContent = r.ok ? '' : (REASONS[r.reason] ?? 'Failed: ' + r.reason); };
 const hostSet = changes => post('host', changes).then(r => { msg(r); refresh(); });
-const FIELDS = ['roundsToWin', 'roundTime', 'freezeTime', 'bombTime'];
+const FIELDS = ['roundsToWin', 'roundTime', 'freezeTime', 'bombTime', 'killsToWin', 'matchTime'];
+const USED_BY = { dynamite: ['roundsToWin', 'roundTime', 'freezeTime', 'bombTime'], deathmatch: ['killsToWin', 'matchTime', 'freezeTime'], gungame: ['matchTime'] };
 const TEAM = { outlaws: 'Outlaws', lawmen: 'Lawmen' };
 let editing = false, paused = false;
 const PRESETS = {
@@ -41,18 +42,21 @@ async function refresh() {
   try {
     const s = await (await fetch('/api/admin/state')).json();
     $('status').textContent = `Phase: ${s.phase} · Round ${s.round} · Outlaws ${s.score.outlaws} – ${s.score.lawmen} Lawmen`;
-    $('urls').textContent = 'Players join at: ' + (s.urls.length ? s.urls.join('  or  ') : 'http://localhost:' + location.port);
+    $('urls').textContent = 'Players join at: ' + (s.urls.length ? s.urls.join('  or  ') : 'http://localhost:' + location.port) + (s.urls.length ? `  or, on most devices:  ${s.short}` : '');
     showCode(s.urls[0] ?? '');                          // a code for localhost would lead nowhere
     if (!editing) for (const f of FIELDS) $(f).value = s.config[f];
-    $('deadCam').checked = s.config.deadCam;
+    $('deadCam').checked = s.config.deadCam; $('nightRounds').checked = s.config.nightRounds;
     if (document.activeElement !== $('botSkill')) $('botSkill').value = s.config.botSkill;
     if (document.activeElement !== $('map')) $('map').value = s.config.map;
     showHosting(s.host);
-    $('map').disabled = s.phase !== 'lobby';
+    if (document.activeElement !== $('mode')) $('mode').value = s.config.mode;
+    $('map').disabled = $('mode').disabled = s.phase !== 'lobby';
+    for (const f of FIELDS) $(f).closest('label').hidden = !USED_BY[s.config.mode].includes(f);
+    for (const p of document.querySelectorAll('.lengths')) p.hidden = s.config.mode !== 'dynamite';
     paused = s.paused; $('pause').textContent = paused ? 'Resume' : 'Pause';
     $('players').replaceChildren(...s.players.map(p => {
       const tr = document.createElement('tr');
-      for (const v of [(p.touch ? '📱 ' : '') + p.name + (p.away ? ' (reconnecting…)' : ''), TEAM[p.team], p.kills, p.deaths, '$' + p.money, p.alive ? 'yes' : 'no', p.ping === null ? '–' : `${p.ping} ms`]) { const td = document.createElement('td'); td.textContent = v; tr.append(td); }
+      for (const v of [(p.touch ? '📱 ' : '') + p.name + (p.kind ? ` · ${p.kind}` : '') + (p.away ? ' (reconnecting…)' : ''), TEAM[p.team], p.kills, p.deaths, '$' + p.money, p.alive ? 'yes' : 'no', p.ping === null ? '–' : `${p.ping} ms`]) { const td = document.createElement('td'); td.textContent = v; tr.append(td); }
       const other = p.team === 'outlaws' ? 'lawmen' : 'outlaws';
       const td = document.createElement('td');
       if (s.phase === 'lobby') td.append(button(`→ ${TEAM[other]}`, 'kick', () => post('team', { id: p.id, team: other }).then(r => { msg(r); refresh(); })), ' ');
@@ -71,9 +75,11 @@ $('pause').onclick = () => post('pause', { on: !paused }).then(r => { msg(r); re
 for (const id of ['autoStart', 'botFill']) $(id).onchange = () => { hostSet({ [id]: Number($(id).value) }); $(id).blur(); };
 $('rotation').onchange = () => { hostSet({ rotation: $('rotation').value }); $('rotation').blur(); };
 $('map').onchange = () => { post('config', { map: $('map').value }).then(r => { msg(r); refresh(); }); $('map').blur(); };
+$('mode').onchange = () => { post('config', { mode: $('mode').value }).then(r => { msg(r); refresh(); }); $('mode').blur(); };
 $('botSkill').onchange = () => post('config', { botSkill: $('botSkill').value }).then(r => { msg(r); refresh(); });
-$('deadCam').onchange = () => post('config', { deadCam: $('deadCam').checked }).then(r => { msg(r); refresh(); });
+for (const k of ['deadCam', 'nightRounds']) $(k).onchange = () => post('config', { [k]: $(k).checked }).then(r => { msg(r); refresh(); });
 for (const b of document.querySelectorAll('[data-preset]')) b.onclick = () => post('config', PRESETS[b.dataset.preset]).then(r => { msg(r); editing = false; refresh(); });
+$('balance').onclick = () => post('balance').then(r => { msg(r); refresh(); });
 $('shuffle').onclick = () => post('shuffle').then(r => { msg(r); refresh(); });
 $('save').onclick = () => post('config', Object.fromEntries(FIELDS.map(f => [f, Number($(f).value)]))).then(r => { msg(r); editing = false; refresh(); });
 $('reset-board').onclick = () => { if (confirm('Delete the all-time list?')) post('leaderboard-reset').then(refresh); };

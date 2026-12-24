@@ -3,15 +3,22 @@
 // He fits the hit boxes: nothing of the head above HEAD_BOTTOM is wider than HEAD_HALF_WIDTH.
 import * as THREE from 'three';
 import { bakeParts, part } from './merge.js';
-import { ball, bone, turned } from './shapes.js';
+import { ball, bone, coarsely, sidesOf, turned } from './shapes.js';
 import { LOW_DROP, SCARF_COLORS } from '../../shared/constants.js';
 import { WEAPONS } from '../../shared/weapons.js';
 
 export const TEAM_LOOK = {
-  outlaws: { body: '#c0392b', vest: '#3a2418', hat: '#1b1612', legs: '#2f241d', tag: '#ff9a8a' },
-  lawmen: { body: '#3b7bd8', vest: '#6b4a2a', hat: '#e0bd7c', legs: '#2b3648', tag: '#9cc4ff' },
+  outlaws: { body: '#c0392b', vest: '#3a2418', hat: '#1b1612', legs: '#2f241d', tag: '#ff9a8a', band: '#ff5240' },
+  lawmen: { body: '#3b7bd8', vest: '#6b4a2a', hat: '#e0bd7c', legs: '#2b3648', tag: '#9cc4ff', band: '#2f7dff' },
 };
-export const HAT_NAMES = ['Stetson', 'Bowler', 'Sombrero'];
+// Orange and blue differ for every kind of colour blindness; red and blue in the dust do not (Okabe and Ito's pair).
+const USUAL = structuredClone(TEAM_LOOK), SAFE = { outlaws: { body: '#e69f00', tag: '#ffc65c', band: '#ffa91f' }, lawmen: { body: '#0a5fb4', tag: '#8cc8ff', band: '#2f9bff' } };
+let palette = 'usual';
+export function teamColors(safe) {
+  palette = safe ? 'safe' : 'usual';
+  for (const team of Object.keys(TEAM_LOOK)) { Object.assign(TEAM_LOOK[team], USUAL[team], safe && SAFE[team]); for (const m of Object.values(sides[team])) m.userData.rim.value.set(TEAM_LOOK[team].band); }
+}
+export const HAT_NAMES = ['Stetson', 'Bowler', 'Sombrero', 'Top hat', 'Gambler', 'Coonskin'];
 const HIP = 0.8, KNEE = 0.43, LEG_X = 0.11, SKIN = '#e8b88c', HAIR = '#4a2c16', LEATHER = '#24160c', BRASS = '#d4af37';
 
 const box = (w, h, d, color, x, y, z) => part(new THREE.BoxGeometry(w, h, d), color, x, y, z);
@@ -64,7 +71,7 @@ function armParts(look, pose) {
       ...bone(h, [h[0] - Math.sign(h[0] || 1) * 0.02, h[1] + 0.05, h[2] - 0.03], 0.022, 0.015, SKIN, 6)];  // thumb
   });
 }
-const tubeZ = (r, length, color, x, y, z) => { const m = part(new THREE.CylinderGeometry(r, r, length, 8), color, x, y, z); m.rotation.x = Math.PI / 2; return m; };
+const tubeZ = (r, length, color, x, y, z) => { const m = part(new THREE.CylinderGeometry(r, r, length, sidesOf(8)), color, x, y, z); m.rotation.x = Math.PI / 2; return m; };
 const tubeX = (r, length, color, x, y, z) => { const m = part(new THREE.CylinderGeometry(r, r, length, 8), color, x, y, z); m.rotation.z = Math.PI / 2; return m; };
 const tilted = (m, rx) => { m.rotation.x = rx; return m; };
 const STEEL = '#3b3d42', BLUED = '#2b2e36', WOOD = '#7a4a25', GRAIN = '#946033';
@@ -130,18 +137,28 @@ export function setHeld(group, weapon) {
   const id = manning || HELD[weapon] ? weapon : 'revolver', d = group.userData, pose = manning || WEAPONS[id]?.slot === 1 || id === 'bow' ? 'two' : id === 'colts' ? 'twin' : 'one';
   if (d.weapon === id) return;
   for (const name of ['arms', 'held']) group.getObjectByName(name)?.removeFromParent();
-  const arms = baked(`arms-${d.team}-${pose}`, () => armParts(TEAM_LOOK[d.team] ?? TEAM_LOOK.outlaws, pose)); arms.name = 'arms';
-  d.upper.add(arms); d.weapon = id;
-  if (manning) return;
-  const held = baked(`held-${id}`, HELD[id]); held.name = 'held';
-  d.upper.add(held);
+  const arms = baked(`arms-${palette}-${d.team}-${pose}`, () => armParts(TEAM_LOOK[d.team] ?? TEAM_LOOK.outlaws, pose), sideOf(d.team).solid); arms.name = 'arms';
+  d.upper.add(arms); d.weapon = id; d.casts = false;             // the new arms throw no shadow yet (renderer.js)
+  if (!manning) { const held = baked(`held-${id}`, HELD[id]); held.name = 'held'; d.upper.add(held); }
+  if (d.far) { d.far = false; setFar(group, true); }
 }
-function hatParts(style, color) {
-  const band = '#5a1a12';
+// From some way off a cowboy is drawn with a fraction of the triangles; nobody can tell at that size.
+export function setFar(group, on) {
+  const d = group.userData; if (!!d.far === on) return;
+  d.far = on;
+  group.traverse(o => { if (!o.userData.far || o === group) return; o.userData.near ??= o.geometry; o.geometry = on ? o.userData.far() : o.userData.near; });
+}
+function hatParts(style, color, band) {
   // Brim and crown turned in one piece, then the band around it.
   const crown = (profile, r, y, around = 20) => [turned(profile, color, { around }), turned([[r, y], [r * 0.98, y + 0.05]], band, { around })];
   if (style === 1) return crown([[0.14, 1.75], [0.25, 1.76], [0.27, 1.79], [0.245, 1.79], [0.17, 1.775], [0.168, 1.86], [0.14, 1.93], [0.08, 1.965], [0.001, 1.975]], 0.175, 1.78);
   if (style === 2) return crown([[0.14, 1.75], [0.45, 1.745], [0.55, 1.8], [0.52, 1.8], [0.4, 1.775], [0.17, 1.78], [0.11, 1.95], [0.075, 2.05], [0.001, 2.065]], 0.175, 1.79, 24);
+  if (style === 3) return crown([[0.14, 1.75], [0.25, 1.755], [0.275, 1.785], [0.25, 1.785], [0.165, 1.775], [0.158, 1.95], [0.172, 2.1], [0.16, 2.112], [0.001, 2.112]], 0.169, 1.79);
+  if (style === 4) return crown([[0.14, 1.75], [0.36, 1.752], [0.365, 1.766], [0.35, 1.772], [0.18, 1.775], [0.172, 1.9], [0.16, 1.915], [0.1, 1.9], [0.001, 1.9]], 0.18, 1.79);
+  if (style === 5) {                                     // a fur cap with a ringed tail down the neck
+    const fur = '#7d6247', dark = '#2f241a', tail = [0, 1, 2, 3, 4].map(i => ball(0.052 - i * 0.004, i % 2 ? dark : fur, 0.03, 1.74 - i * 0.062, 0.19 + i * 0.012, 1, 0.85, 1, 8, 6));
+    return [...crown([[0.14, 1.72], [0.18, 1.73], [0.188, 1.8], [0.165, 1.88], [0.1, 1.93], [0.001, 1.945]], 0.19, 1.765).map((p, i) => (i ? p : turned([[0.14, 1.72], [0.18, 1.73], [0.188, 1.8], [0.165, 1.88], [0.1, 1.93], [0.001, 1.945]], fur, { around: 20 }))), ...tail];
+  }
   const parts = crown([[0.14, 1.75], [0.34, 1.76], [0.37, 1.81], [0.345, 1.815], [0.29, 1.785], [0.175, 1.78], [0.165, 1.91], [0.13, 1.955], [0.07, 1.935], [0.001, 1.93]], 0.178, 1.79);
   parts[0].scale.set(1, 1, 1.06);
   return parts;
@@ -159,8 +176,8 @@ function legParts(look) {
   ]);
 }
 // The leg geometry with each point tied to a thigh or a shin (and both around the knee).
-function skinned(look) {
-  const geo = bakeParts(legParts(look)), pos = geo.attributes.position, index = [], weight = [];
+function skinned(look, pick = parts => parts) {
+  const geo = bakeParts(pick(legParts(look))), pos = geo.attributes.position, index = [], weight = [];
   for (let i = 0; i < pos.count; i++) {
     const left = pos.getX(i) < 0, lower = THREE.MathUtils.clamp((KNEE + 0.06 - pos.getY(i)) / 0.12, 0, 1);
     index.push(left ? 1 : 3, left ? 2 : 4, 0, 0); weight.push(1 - lower, lower, 0, 0);
@@ -172,16 +189,31 @@ function skinned(look) {
 
 const cache = new Map();
 const material = new THREE.MeshLambertMaterial({ vertexColors: true });
-const legMaterial = new THREE.MeshLambertMaterial({ vertexColors: true });      // sharing one would rebuild the shader all the time
+// People have a faint rim in the colour of their side, which grows with the distance: up close the clothes say enough, at 40 m a
+// cowboy is a dozen pixels. One material a side for the solid parts and one for the legs (sharing those would rebuild the shader all the time).
+function withRim(shader) {
+  shader.uniforms.rim = this.userData.rim;
+  shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 rim;')
+    .replace('#include <opaque_fragment>', `float rimEdge = pow(1.0 - saturate(dot(normalize(normal), normalize(vViewPosition))), 2.5);
+  outgoingLight += rim * rimEdge * mix(0.06, 0.55, smoothstep(10.0, 45.0, length(vViewPosition)));\n#include <opaque_fragment>`);
+}
+const rimMaterial = color => Object.assign(new THREE.MeshLambertMaterial({ vertexColors: true, userData: { rim: { value: new THREE.Color(color) } } }), { onBeforeCompile: withRim });
+const sides = Object.fromEntries(Object.entries(TEAM_LOOK).map(([team, look]) => [team, { solid: rimMaterial(look.band), legs: rimMaterial(look.band) }]));
+const sideOf = team => sides[team] ?? sides.outlaws;
 const cached = (key, make) => { if (!cache.has(key)) cache.set(key, make()); return cache.get(key); };
-function baked(key, build) {
-  const mesh = new THREE.Mesh(cached(key, () => bakeParts(build())), material);
+// The same shape for far away: fewer sides, and without what is too small to be seen there (a trigger, an eyebrow).
+const TINY = 0.045;
+const far = parts => parts.filter(m => { m.geometry.computeBoundingBox(); const s = m.geometry.boundingBox.getSize(new THREE.Vector3()).multiply(m.scale).toArray().sort((a, b) => b - a); return s[0] > 0.2 || s[1] > TINY; });
+function baked(key, build, look = material) {
+  const mesh = new THREE.Mesh(cached(key, () => bakeParts(build())), look);
+  mesh.userData.far = () => cached(`${key}-far`, () => bakeParts(far(coarsely(build))));
   mesh.userData.shared = true;                              // geometry and material are reused by everyone
   return mesh;
 }
 function makeLegs(team, look) {
-  const mesh = new THREE.SkinnedMesh(cached(`legs-${team}`, () => skinned(look)), legMaterial);
+  const mesh = new THREE.SkinnedMesh(cached(`legs-${palette}-${team}`, () => skinned(look)), sideOf(team).legs);
   mesh.name = 'legs'; mesh.userData.shared = true;
+  mesh.userData.far = () => cached(`legs-${palette}-${team}-far`, () => coarsely(() => skinned(look, far)));
   const make = (name, x, y, parent) => { const b = new THREE.Bone(); b.name = name; b.position.set(x, y, 0); parent?.add(b); return b; };
   const root = make('root', 0, 0), bones = [root];
   for (const [side, x] of [['left', -LEG_X], ['right', LEG_X]]) {
@@ -197,7 +229,7 @@ function makeLegs(team, look) {
 // Only the hat (it flies off a dead cowboy), without building a whole cowboy and its skeleton just to take it apart.
 export function makeHat(team, hat = 0) {
   const look = TEAM_LOOK[team] ?? TEAM_LOOK.outlaws;
-  return baked(`hat-${team}-${hat}`, () => hatParts(hat, look.hat));
+  return baked(`hat-${palette}-${team}-${hat}`, () => hatParts(hat, look.hat, look.band), sideOf(team).solid);
 }
 
 // The cigarette in the right corner of the mouth, under the moustache, a little down and outward. Made the first time he
@@ -215,7 +247,7 @@ export function mouthCigarette(model) {
 }
 export function makeCowboy(team, hat = 0, scarf = 0, weapon = 'revolver') {
   const look = TEAM_LOOK[team] ?? TEAM_LOOK.outlaws, group = new THREE.Group(), upper = new THREE.Group();
-  const body = baked(`body-${team}-${scarf}`, () => bodyParts(team, look, SCARF_COLORS[scarf])); body.name = 'body';
+  const body = baked(`body-${palette}-${team}-${scarf}`, () => bodyParts(team, look, SCARF_COLORS[scarf]), sideOf(team).solid); body.name = 'body';
   const hatMesh = makeHat(team, hat);
   const legs = makeLegs(team, look);
   upper.add(body, hatMesh); group.add(upper, legs);
@@ -229,7 +261,7 @@ export const freeCowboy = model => model.getObjectByName('legs')?.skeleton.dispo
 // Builds every look once while the page loads. In the middle of a fight that could cost a frame.
 export function prepareCowboys() {
   for (const team of Object.keys(TEAM_LOOK)) for (let i = 0; i < Math.max(SCARF_COLORS.length, HAT_NAMES.length, Object.keys(HELD).length); i++)
-    makeCowboy(team, i % HAT_NAMES.length, i % SCARF_COLORS.length, Object.keys(HELD)[i % Object.keys(HELD).length]);
+    setFar(makeCowboy(team, i % HAT_NAMES.length, i % SCARF_COLORS.length, Object.keys(HELD)[i % Object.keys(HELD).length]), true);
 }
 export const builtShapes = () => cache.size;
 

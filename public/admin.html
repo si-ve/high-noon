@@ -8,6 +8,7 @@
   button { background: var(--red); color: var(--paper); cursor: pointer; } button.kick { padding: 2px 8px; }
   table { width: 100%; border-collapse: collapse; } th, td { text-align: left; padding: 4px 8px; border-bottom: 1px solid #0003; }
   .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; } #msg { color: var(--red); min-height: 1.3em; }
+  [hidden] { display: none !important; }
   #join-qr { margin: 12px 0 0; text-align: center; } #join-qr canvas { max-width: 100%; border: 2px solid var(--dark); } #join-qr:empty { display: none; }
 </style></head>
 <body>
@@ -16,14 +17,16 @@
   <figure id="join-qr"></figure>
   <div class="row" style="margin-top:10px">
     <button id="start">Start match</button><button id="stop">Stop match</button>
-    <button id="shuffle">Shuffle teams</button>
+    <button id="shuffle">Shuffle teams</button><button id="balance" title="By kills and deaths in the hall of fame">Balance teams</button>
     <button id="pause">Pause</button>
     <button id="bot-add">Add bot</button><button id="bot-remove">Remove bot</button>
   </div>
   <div class="row" style="margin-top:10px">
-    <label>Map <select id="map"><option value="gulch">Dusty Gulch (town)</option><option value="gulch2">Dusty Gulch V2 (town)</option><option value="mine">Devil's Mine</option><option value="creek">Nugget Creek (large)</option></select></label>
-    <span>Match length:</span><button data-preset="quick">Quick</button><button data-preset="standard">Standard</button><button data-preset="long">Long</button>
+    <label>Game <select id="mode"><option value="dynamite">Dynamite (rounds)</option><option value="deathmatch">Team Deathmatch</option><option value="gungame">Gun Game</option></select></label>
+    <label>Map <select id="map"><option value="gulch">Dusty Gulch (town)</option><option value="gulch2">Dusty Gulch V2 (town)</option><option value="mine">Devil's Mine</option><option value="creek">Nugget Creek (large)</option><option value="mission">San Perdido (small)</option></select></label>
+    <span class="lengths">Match length: <button data-preset="quick">Quick</button> <button data-preset="standard">Standard</button> <button data-preset="long">Long</button></span>
     <label><input id="deadCam" type="checkbox"> Dead players may fly around</label>
+    <label><input id="nightRounds" type="checkbox"> Every fourth round is dark</label>
     <label>Bots <select id="botSkill"><option value="easy">easy</option><option value="normal">normal</option><option value="hard">hard</option></select></label>
   </div>
   <div class="row" style="margin-top:10px">
@@ -31,6 +34,8 @@
     <label>Round time (s) <input id="roundTime" type="number" min="30" max="600" style="width:80px"></label>
     <label>Buy time (s) <input id="freezeTime" type="number" min="3" max="60" style="width:70px"></label>
     <label>Fuse (s) <input id="bombTime" type="number" min="15" max="120" style="width:70px"></label>
+    <label>Kills to win <input id="killsToWin" type="number" min="1" max="200" style="width:70px"></label>
+    <label>Match time (s) <input id="matchTime" type="number" min="60" max="3600" style="width:80px"></label>
     <button id="save">Save</button>
   </div><div id="msg"></div>
 </div>
@@ -50,7 +55,7 @@
 </div>
 <div class="panel"><h2>Hall of fame</h2>
   <table><thead><tr><th>Name</th><th>Matches</th><th>Wins</th><th>K</th><th>D</th><th>Headshots</th></tr></thead><tbody id="board"></tbody></table>
-  <div class="row" style="margin-top:10px"><button id="reset-board">Reset the list</button><a href="/screen" target="_blank">Open the big screen</a></div>
+  <div class="row" style="margin-top:10px"><button id="reset-board">Reset the list</button><a href="/screen" target="_blank">Open the big screen</a><a href="/maps" target="_blank">Maps from above</a></div>
 </div>
 <script type="module" src="/js/admin.js"></script>
 </body></html>

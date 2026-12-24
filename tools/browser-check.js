@@ -1,8 +1,11 @@
-// End-to-end browser check: starts a server, drives two real Chromium pages, saves screenshots to test-output/.
+// End-to-end browser check: starts a server, drives two real Chromium pages, saves screenshots to test-output/. The stages are shared
+// out over three such runs side by side (--jobs 1: all in one, one after the other).
+import { spawn } from 'node:child_process';
 import fs from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { startServer } from '../server/index.js';
-import { renderArgs, selectStages } from './browser-options.js';
+import { forgivable, renderArgs, leftOver, selectStages, splitStages } from './browser-options.js';
 
 const OUT = 'test-output';
 fs.mkdirSync(OUT, { recursive: true });
@@ -29,7 +32,35 @@ const st = page => page.evaluate(() => new Promise(resolve => {
 // (with the stages they need). The graphics chip draws on Windows; --software (or CHECK_RENDER=software) draws in software.
 const SOUND = process.argv.includes('--sound');
 const SOFTWARE = process.argv.includes('--software') || process.env.CHECK_RENDER === 'software';
-const only = process.argv.find((a, i) => process.argv[i - 1] === '--only')?.split(',');
+const arg = name => process.argv.find((a, i) => process.argv[i - 1] === '--' + name);
+const only = arg('only')?.split(',');
+const stageLists = async ctx => { const lists = []; for (const mod of ['./browser-stages.js', './phone-stages.js']) lists.push(...(await import(mod)).stages(ctx)); return lists; };
+
+// Several runs side by side, each a process with a server and a browser of its own. How long a stage took is remembered, to share them out evenly.
+const TIMES = 'node_modules/.cache/browser-times.json', JOBS = Number(arg('jobs') ?? (SOFTWARE || process.platform !== 'win32' ? 1 : 3));
+// Three browsers at once are a load; on a busy machine a page can even lose its connection. What fails is therefore tried once more by itself.
+async function sideBySide(groups, seconds) {
+  const run = (names, label) => new Promise(resolve => {
+    const done = []; let failed = null, crashed = false;
+    const child = spawn(process.execPath, [fileURLToPath(import.meta.url), '--jobs', '1', '--only', names.join(','), ...(SOUND ? ['--sound'] : []), ...(SOFTWARE ? ['--software'] : [])], { stdio: ['ignore', 'pipe', 'inherit'] });
+    let text = '';
+    child.stdout.setEncoding('utf8').on('data', part => {
+      text += part; const lines = text.split('\n'); text = lines.pop();
+      for (const line of lines) { const [, name, took] = /stage ok: (\S+) \(([\d.]+) s\)/.exec(line) ?? []; if (name) { seconds[name] = Number(took); done.push(name); } failed ??= /BROWSER FAIL: ([\w-]+):/.exec(line)?.[1] ?? null; if (/BROWSER FAIL/.test(line) && !forgivable(line)) crashed = true; console.log(`${label} ${line.trimEnd()}`); }
+    });
+    child.on('close', code => resolve({ ok: code === 0, names, left: leftOver(names, done, failed), failed, ...(crashed && { lost: `${failed} (an error in a page)` }) }));
+  });
+  const results = await Promise.all(groups.map((names, n) => run(names, n + 1))), again = [];
+  for (const r of results.filter(r => !r.ok && !('lost' in r))) { console.log(`once more, alone: ${r.left.join(', ')}`); const second = await run(r.left, 'alone'); if (second.ok) again.push(r.failed); else r.lost = `${second.failed ?? 'a run that did not start'} (twice)`; }
+  try { fs.mkdirSync('node_modules/.cache', { recursive: true }); fs.writeFileSync(TIMES, JSON.stringify(seconds)); } catch {}
+  const lost = results.filter(r => 'lost' in r);
+  console.log(lost.length ? `BROWSER FAIL: ${lost.map(r => r.lost).join(', ')}` : `BROWSER PASS (${groups.length} runs side by side${again.length ? `; only when alone: ${again.join(', ')}` : ''})`); return lost.length ? 1 : 0;
+}
+if (JOBS > 1) {
+  let seconds = {}; try { seconds = JSON.parse(fs.readFileSync(TIMES, 'utf8')); } catch {}
+  const groups = splitStages(selectStages([['join'], ...await stageLists({})], only), JOBS, seconds);
+  if (groups.length > 1) process.exit(await sideBySide(groups, seconds));
+}
 
 const srv = await startServer({ port: 0, host: '127.0.0.1', log: () => {}, config: { freezeTime: 3, roundTime: 60, roundsToWin: 2 } });
 const url = `http://127.0.0.1:${srv.port}`;
@@ -59,6 +90,7 @@ async function newPhone(name, path = '/?debug=1&quality=medium', options = {}) {
   page.on('console', m => { if (m.type() === 'error') errors.push(`${name} console: ${m.text()}`); });
   page.on('pageerror', e => errors.push(`${name} pageerror: ${e.message}`));
   await page.goto(url + path, { timeout: 90000 });        // the pages opened before are drawing in software
+  if (path.startsWith('/?') || path === '/') await page.waitForSelector('#join-btn:enabled', { timeout: 90000 });      // the game is fetched after the page has loaded
   return page;
 }
 
@@ -82,12 +114,9 @@ try {
     check(await A.evaluate(() => document.activeElement?.id !== 'team-switch'), 'the clicked team button keeps the focus');
   }]);
 
-  // later tasks append stages here
-  for (const mod of ['./browser-stages.js', './phone-stages.js']) {
-    try { const m = await import(mod); stages.push(...m.stages(ctx)); } catch (e) { if (e.code !== 'ERR_MODULE_NOT_FOUND') throw e; }
-  }
+  stages.push(...await stageLists(ctx));
   for (const [name, fn] of selectStages(stages, only)) {
-    stage = name; await fn(); console.log('  stage ok:', name);
+    const began = Date.now(); stage = name; await fn(); console.log('  stage ok:', name, `(${((Date.now() - began) / 1000).toFixed(1)} s)`);
   }
   stage = 'console-errors';
   check(errors.length === 0, errors.join(' | '));

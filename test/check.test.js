@@ -31,7 +31,7 @@ test('the page is served to everybody on the network, and there is something to 
   const srv = await startServer({ port: 0, host: '127.0.0.1', log: () => {} });
   try {
     const page = await fetch(`http://127.0.0.1:${srv.port}/check`);
-    assert.equal(page.status, 200); assert.match(await page.text(), /js\/check\.js/);
+    assert.equal(page.status, 200); assert.match(await page.text(), /js\/check\.(bundle\.)?js/);
     const ping = await fetch(`http://127.0.0.1:${srv.port}/api/ping`);
     assert.equal(ping.status, 200); assert.equal(ping.headers.get('cache-control'), 'no-store');
   } finally { await srv.close(); }

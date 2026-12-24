@@ -26,7 +26,7 @@ export function textPlane(text, width, height) {
 }
 
 // A painted sign on a wall. `face` is the way the wall looks: +x, -x, +z or -z.
-function wallSign(g, name, width, x, y, z, face) {
+export function wallSign(g, name, width, x, y, z, face) {
   const sign = textPlane(name, width, width * 0.22);
   sign.position.set(x, y, z); sign.rotation.y = { '+z': 0, '-z': Math.PI, '+x': Math.PI / 2, '-x': -Math.PI / 2 }[face]; g.add(sign);
 }
@@ -46,7 +46,7 @@ function railway(g, { z, halfWidth, span: [x0, x1] }) {
   }
 }
 
-function cactus(g, x, z, s = 1) {
+export function cactus(g, x, z, s = 1) {
   const c = '#4f7a3a';
   const stem = (r, length, sx, sy, turn = 0) => {
     const m = new THREE.Mesh(new THREE.CapsuleGeometry(r * s, length * s, 4, 10), mat(c));
@@ -62,7 +62,7 @@ const SKY_VERTEX = `
 varying vec3 vDir;
 void main() { vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
 const SKY_FRAGMENT = `
-uniform vec3 top, mid, low, sunDir, sunColor; uniform float time, clouds;
+uniform vec3 top, mid, low, sunDir, sunColor; uniform float time, clouds, cloudLight;
 varying vec3 vDir;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float noise(vec2 p) {
@@ -79,7 +79,7 @@ void main() {
     float n = noise(p) * 0.55 + noise(p * 2.1 + 7.0) * 0.3 + noise(p * 4.3 + 3.0) * 0.15;
     float cover = smoothstep(0.62 - clouds * 0.2, 0.86 - clouds * 0.2, n) * smoothstep(0.03, 0.22, d.y);
     vec3 lit = mix(mid, vec3(1.0), 0.6) + sunColor * 0.2 * pow(s, 3.0);
-    c = mix(c, lit, cover * 0.7);
+    c = mix(c, lit * cloudLight, cover * 0.7);
   }
   gl_FragColor = vec4(c, 1.0);
   #include <tonemapping_fragment>
@@ -103,10 +103,38 @@ export function sunDisc() {
   sun.name = 'sun'; sun.position.set(120, 110, 200); sun.lookAt(0, 0, 0); return sun;
 }
 export function sky() {
-  const uniforms = { top: { value: new THREE.Color() }, mid: { value: new THREE.Color() }, low: { value: new THREE.Color() }, sunDir: { value: new THREE.Vector3() }, sunColor: { value: new THREE.Color() }, time: { value: 0 }, clouds: { value: 0.5 } };
+  const uniforms = { top: { value: new THREE.Color() }, mid: { value: new THREE.Color() }, low: { value: new THREE.Color() }, sunDir: { value: new THREE.Vector3() }, sunColor: { value: new THREE.Color() }, time: { value: 0 }, clouds: { value: 0.5 }, cloudLight: { value: 1 } };
   const mesh = new THREE.Mesh(new THREE.SphereGeometry(300, 24, 16), new THREE.ShaderMaterial({ uniforms, vertexShader: SKY_VERTEX, fragmentShader: SKY_FRAGMENT, side: THREE.BackSide, depthWrite: false }));
   paintSky(mesh, '#5f93c9', '#f2c48c', '#e8b27a', [120, 110, 200], '#fff3c4');
   mesh.name = 'sky'; return mesh;
+}
+
+// A lantern on a short chain (it glows; no real light, for the cost).
+export function lantern(g, x, y, z) {
+  box(g, 0.05, 0.6, 0.05, '#222222', x, y + 0.45, z);
+  box(g, 0.34, 0.34, 0.34, '#ffd27a', x, y, z, { emissive: '#ffb23c', emissiveIntensity: 1 });
+}
+// Plant sites: painted rings.
+export function rings(g, map) {
+  for (const site of map.sites ?? (map.site ? [map.site] : [])) {
+    const ring = new THREE.Mesh(new THREE.RingGeometry(site.radius - 0.25, site.radius, 64), new THREE.MeshBasicMaterial({ color: '#b3262a', transparent: true, opacity: 0.75 }));
+    ring.rotation.x = -Math.PI / 2; ring.position.set(site.x, 0.02, site.z); g.add(ring);
+  }
+}
+// Wagons (the 2.2 m plank boxes): four wheels, one at each end of each long side. Wheels are only for the eye, a hand's width outside the box.
+export function wagonWheels(g, map) {
+  for (const b of map.boxes) {
+    if (b.kind !== 'prop' || b.color !== '#7a5a3a' || b.max[1] !== 2.2) continue;
+    const w = b.max[0] - b.min[0], d = b.max[2] - b.min[2], alongX = w >= d, len = alongX ? w : d, cx = (b.min[0] + b.max[0]) / 2, cz = (b.min[2] + b.max[2]) / 2, R = 0.62;
+    for (const along of [-0.3, 0.3]) for (const side of [-1, 1]) {
+      const wheel = new THREE.Mesh(new THREE.CylinderGeometry(R, R, 0.14, 14), mat('#2e2118')), hub = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.2, 8), mat('#c9a227'));
+      for (const m of [wheel, hub]) {
+        m.userData.wheel = m === wheel;
+        if (alongX) { m.rotation.x = Math.PI / 2; m.position.set(cx + along * len, R, cz + side * (d / 2 + 0.07)); } else { m.rotation.z = Math.PI / 2; m.position.set(cx + side * (w / 2 + 0.07), R, cz + along * len); }
+        g.add(m);
+      }
+    }
+  }
 }
 
 export function buildDecor(map) {
@@ -122,27 +150,10 @@ export function buildDecor(map) {
     wallSign(g, 'BANK', 3.4, -19, 3.0, m * 8.03, m < 0 ? '-z' : '+z');
     box(g, 4.6, 0.3, 0.3, '#4a2b17', 19, 2.75, m * 7.7); wallSign(g, 'DEPOT', 3.4, 19, 3.35, m * 7.7 + (m < 0 ? -0.17 : 0.17), m < 0 ? '-z' : '+z');   // the lintel over the gate
   }
-  // Wagons (the 2.2 m plank boxes): four wheels, one at each end of each long side. Wheels are only for the eye, a hand's width outside the box.
-  for (const b of map.boxes) {
-    if (b.kind !== 'prop' || b.color !== '#7a5a3a' || b.max[1] !== 2.2) continue;
-    const w = b.max[0] - b.min[0], d = b.max[2] - b.min[2], alongX = w >= d, len = alongX ? w : d, cx = (b.min[0] + b.max[0]) / 2, cz = (b.min[2] + b.max[2]) / 2, R = 0.62;
-    for (const along of [-0.3, 0.3]) for (const side of [-1, 1]) {
-      const wheel = new THREE.Mesh(new THREE.CylinderGeometry(R, R, 0.14, 14), mat('#2e2118')), hub = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.2, 8), mat('#c9a227'));
-      for (const m of [wheel, hub]) {
-        m.userData.wheel = m === wheel;
-        if (alongX) { m.rotation.x = Math.PI / 2; m.position.set(cx + along * len, R, cz + side * (d / 2 + 0.07)); } else { m.rotation.z = Math.PI / 2; m.position.set(cx + side * (w / 2 + 0.07), R, cz + along * len); }
-        g.add(m);
-      }
-    }
-  }
+  wagonWheels(g, map);
   for (const at of map.signals ?? []) box(g, 0.9, 0.9, 0.9, '#15171b', at.x, at.y + 0.45, at.z);     // the lamp housings (the lenses are the renderer's, they change colour)
 
-  // Lanterns in every enterable room (they glow; no real light, for the cost)
-  for (const r of map.interiors ?? []) {
-    const x = (r.min[0] + r.max[0]) / 2, z = (r.min[2] + r.max[2]) / 2;
-    box(g, 0.05, 0.6, 0.05, '#222222', x, 3.2, z);
-    box(g, 0.34, 0.34, 0.34, '#ffd27a', x, 2.75, z, { emissive: '#ffb23c', emissiveIntensity: 1 });
-  }
+  for (const r of map.interiors ?? []) lantern(g, (r.min[0] + r.max[0]) / 2, 2.75, (r.min[2] + r.max[2]) / 2);       // in every enterable room
   if (map.train) railway(g, map.train);
 
   // Pebbles (deterministic; the wheel ruts are painted on the ground)
@@ -154,10 +165,6 @@ export function buildDecor(map) {
   box(g, 0.5, 14, 0.5, '#4a2b17', -12, 7, -37);
   for (let k = 0; k < 4; k++) { const blade = box(g, 0.5, 4.2, 0.1, '#d9cfba', -12, 14, -36.6); blade.rotation.z = k * Math.PI / 4; }
 
-  // Plant sites: painted rings
-  for (const site of map.sites ?? (map.site ? [map.site] : [])) {
-    const ring = new THREE.Mesh(new THREE.RingGeometry(site.radius - 0.25, site.radius, 64), new THREE.MeshBasicMaterial({ color: '#b3262a', transparent: true, opacity: 0.75 }));
-    ring.rotation.x = -Math.PI / 2; ring.position.set(site.x, 0.02, site.z); g.add(ring);
-  }
+  rings(g, map);
   return g;
 }

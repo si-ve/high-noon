@@ -64,7 +64,8 @@ Hold the phone **sideways**. The layout follows what PUBG Mobile players know:
 |---|---|
 | Left thumb | joystick, in any direction and as fast as you push: a light push walks without a sound, a full push runs, dragging far up and letting go keeps running until you touch it again |
 | Swipe anywhere else | look around |
-| 🔥 (big, right; a second one on the left) | shoot; drag it to follow a target while shooting |
+| (nothing) | the gun fires by itself while the crosshair is on an enemy you can see |
+| 🔥 (big, right; a second one on the left) | shoot yourself, and throw; drag it to follow a target while shooting |
 | 🎯 | sights on / off |
 | ⤒ ⤓ ↻ | jump, crouch (on / off), reload |
 | 🤝 | give your long gun to the teammate you look at, or throw it down |
@@ -72,14 +73,15 @@ Hold the phone **sideways**. The layout follows what PUBG Mobile players know:
 | The button with a word (PLANT, DEFUSE, RIDE, TAKE, MAN, ...) | what E does; hold it to plant or defuse |
 | Bottom bar | tap a weapon to switch |
 | 🛒 🚬 ➰ 🥃 | shop, smoke, lasso, whiskey |
-| ☰ ? ⚙ | scores, guide, settings (look speed, button size, aim assist: off, mid or high) |
+| ☰ | scores, guide and settings (look speed, button size, aim assist, firing by itself); tap it again to close them |
 | ⚔ 🕊 | duel (warm-up), free camera (when dead; the joystick flies) |
 
+- **Firing by itself** helps because the thumb that aims cannot press the trigger as well. It never turns your view, does not see through smoke or walls, holds back where your gun would mostly miss, and leaves throwing, the knife, the Gatling, duels and showdowns to you. Settings switches it off.
 - **Aim assist** slows the view a little while the crosshair is on an enemy you can see. It never turns for you. Settings has three levels: off, mid (the view turns at under half speed while the crosshair is on an enemy) and high (about a fifth of the speed, and the zone that catches an enemy is twice as wide).
 - **Is my device up to it?** Open the address with `/check` behind it (also linked on the join screen): it measures 3D, the frame rate and the way to the host, and plays a shot so you hear whether sound works.
 - **Fair teams:** the players on phones are spread evenly over both teams (and marked 📱 on the scoreboard), unless they pick a side themselves.
 - **Full screen:** see above. Android does it by itself, an iPhone needs Share → Add to Home Screen.
-- **Screen lock:** the game asks the phone to stay awake (over plain HTTP with a silent video, since browsers allow the proper way only over HTTPS; not every phone honours it). If it locked anyway, unlock it: the game reconnects by itself.
+- **Screen lock:** the game asks the phone to stay awake (over plain HTTP with a silent video, since browsers allow the proper way only over HTTPS; not every phone honours it). If it locked anyway, unlock it: the game reconnects by itself. A phone that says nothing for 30 seconds counts as asleep (💤 on the scoreboard): nobody can shoot it, a bot may take its place, and it is back when somebody looks at it.
 - No tilt aiming: browsers only allow it over HTTPS (see below).
 
 ## HTTPS (optional)
@@ -121,6 +123,8 @@ Browsers keep some things for secure pages (tilt, microphone, offline storage, W
 | M | switch team: in the lobby, and in buy time if the other side is two people short or has a bot to swap with |
 | F8 | switch the HUD style (western / minimal) |
 | F9 | show or hide the frame rate (top right) |
+| P | host the evening from inside the game (only in the browser on the server's own machine) |
+| 1–6 | on the ballot after a match: vote for a game and a map |
 | O or Esc | settings: mouse sensitivity, effects and music volume, announcer, English subtitles for the German smoker, graphics (Auto, High, Medium or Low), a frame rate limit, glow and film colours (off unless you want it; costs speed), frame rate, HUD style, and your own keys (Esc also releases the mouse) |
 
 Dead players spectate their teammates until the next round; click to switch the watched player, or press F to fly. First-time players get short tips on screen, once per browser.
@@ -148,11 +152,13 @@ Open `http://localhost:3000/admin` **on the host machine**. Other devices get an
 - scan the QR code of the join address with a phone,
 - add and remove bots and set how good they are (easy, normal, hard),
 - shuffle the teams, even them out by how well people play (**Balance teams**, from the kills and deaths of this match or the hall of fame) or move a single player to the other team (lobby only),
-- let the evening run by itself: start when enough people are there (10 seconds' warning), fill each side with bots up to a number, and change the map after each match, in order, at random or **by vote** (three maps on the result screen, one vote per person), from the maps you tick, each with its own rounds to win,
-- see all players with their ping and kick someone,
+- let the evening run by itself: start when enough people are there (10 seconds' warning), fill each side with bots up to a number, even out the sides before each match, and change the map after each match, in order, at random or **by vote** (three maps on the result screen, one vote per person), from the maps you tick, each with its own rounds to win. The players can vote on the game as well. **Game night** switches all of it on with one click, **Let everybody vote now** asks in the warm-up,
+- see all players with their ping and how smoothly the game runs on their device (frames per second and the worst moment), and kick someone,
 - see the all-time list and reset it.
 
-The settings are remembered in `data/settings.json` for the next start. **Somebody keeps dropping out?** `data/connections.log` has a line for every join, drop (with the reason and the last ping) and error a player's browser reported. It holds player names and stays on the host.
+**Playing yourself?** In the game, on the server's own machine, **P** opens a small host menu: start or stop, pause, next map, vote, even out the teams, game night. No need to leave for the admin page.
+
+The settings are remembered in `data/settings.json` for the next start. **Somebody keeps dropping out?** `data/connections.log` has a line for every join, drop (with the reason and the last ping) and error a player's browser reported, for every match (when, where, which game, how many people) and for how smoothly each device ran. It holds player names and stays on the host.
 
 ## Big screen (host only)
 
@@ -241,7 +247,7 @@ With something to throw in your hand, a dotted line shows where it flies and a r
 
 ## Troubleshooting the Wi-Fi
 
-- **A laptop or phone stutters:** with graphics on **Auto** it lowers itself after a few seconds. To force it, press **O** (phone: ⚙) and choose **Low**, or limit the frame rate to 30.
+- **A laptop or phone stutters:** with graphics on **Auto** it lowers itself after a few seconds. To force it, press **O** (phone: ☰, Settings) and choose **Low**, or limit the frame rate to 30.
 - **Windows Firewall:** when Node.js asks for network access on first start, allow it for **Private networks**. If you missed the prompt, allow "Node.js JavaScript Runtime" for Private networks in Windows Defender Firewall settings.
 - Set the Wi-Fi network profile on the host laptop to **Private** (Settings → Network → your Wi-Fi → Network profile type).
 - **Guest Wi-Fi** networks often isolate devices from each other, so players cannot reach the host. Use the normal company network or turn on the host laptop's mobile hotspot.

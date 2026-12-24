@@ -24,7 +24,7 @@ Write down: phone, system version, browser, date, version of the game (bottom of
 - [ ] Put the phone down for 2 minutes during a match, without touching it. The screen stays on and the player stays in.
 - [ ] The same while dead, and in buy time.
 - [ ] Lock the phone for 5 s and unlock: back in the round, same cowboy, same health.
-- [ ] Lock it for 60 s: back with team, money and score.
+- [ ] Lock it for 60 s: after 30 s the scoreboard shows 💤 and nobody can shoot it. Unlocked it is back with team, money and score.
 - [ ] Switch to another app and back. Take a phone call.
 - [ ] Walk out of the Wi-Fi and back in. *Reconnecting… (try n)* counts, then it is back by itself.
 - [ ] Restart the server: *The server is restarting*, then back in.
@@ -32,6 +32,9 @@ Write down: phone, system version, browser, date, version of the game (bottom of
 ## Playing
 
 - [ ] Walk, look and shoot at the same time (three fingers). Drag the fire button to follow a target.
+- [ ] Put the crosshair on an enemy without touching 🔥: it fires after a short moment, and stops when the crosshair leaves. Does it feel like help, or like somebody else is playing?
+- [ ] ☰ opens Scores, Guide and Settings; each is easy to hit, and ☰ closes it again.
+- [ ] The vote after a match: every card is easy to hit.
 - [ ] A light push of the stick is silent, a full one runs.
 - [ ] No button lies under the notch, the rounded corners or the home bar.
 - [ ] Swiping never scrolls, zooms, selects text or goes back a page.

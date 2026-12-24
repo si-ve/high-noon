@@ -79,6 +79,8 @@ canvas#game { position: fixed; inset: 0; width: 100%; height: 100%; display: blo
 #endscreen { left: 50%; top: 50%; transform: translate(-50%, -50%); background: #1b0f08ee; border: 4px double var(--tan); padding: 18px 30px; text-align: center; min-width: 560px; max-height: 80vh; overflow: auto; z-index: 4; }
 #endscreen h2 { margin: 0 0 4px; font-size: 34px; letter-spacing: 2px; }
 #endscreen h2.outlaws { color: #ff8a7a; } #endscreen h2.lawmen { color: #9cc4ff; }
+#hud.replay #tip { visibility: hidden; }
+#hud.replay::after { content: ''; position: absolute; inset: 0; pointer-events: none; box-shadow: inset 0 0 0 100vmax #3a220a2e, inset 0 0 160px #000c; }
 #endscreen .tale { font-size: 17px; margin: 6px 0; }
 #endscreen .hero { font-size: 20px; margin: 6px 0; }
 #endscreen .awards { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 18px; color: #ffe36b; font-size: 16px; margin: 10px 0; } #endscreen .awards .me { text-decoration: underline; }

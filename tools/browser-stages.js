@@ -190,7 +190,10 @@ export function stages(ctx) {
       check(victim.alive && killer.alive, 'both must be alive before the staged kill');
       game.applyDamage(killer, victim, 999, false, 'revolver');
       await until(async () => (await st(A)).me.alive === false, 2000, 'A dead');
-      await until(async () => /Spectating Bob/.test((await st(A)).hud.spectating ?? ''), 3000, 'A to spectate Bob');
+      // First how it happened, seen from Bob: Alice still stands there. Then the ordinary view of whoever is watched.
+      await until(async () => /How Bob got you/.test((await st(A)).hud.spectating ?? ''), 2000, 'the kill cam'); await sleep(300);
+      check((await st(A)).render.remotePlayers === 1, 'the kill cam shows the one who fell'); await A.screenshot({ path: `${OUT}/killcam-A.png` });
+      await until(async () => /Spectating Bob/.test((await st(A)).hud.spectating ?? ''), 6000, 'A to spectate Bob');
       const d = await st(A);
       check(/Spectating Bob/.test(d.hud.spectating ?? ''), 'A should spectate Bob, got: ' + d.hud.spectating);
       check(d.render.remotePlayers === 0, 'the watched player must not be drawn in front of the camera, visible models: ' + d.render.remotePlayers);

@@ -13,7 +13,7 @@ import { HORSE_SMOKE_LINE, SMOKE_LINE } from '../../shared/constants.js';
 import { WEAPONS } from '../../shared/weapons.js';
 
 export function createEventHandler(ctx) {
-  const { renderer, input, predictor, hud, audio, endScreen, recoil, calls, S, nameOf, weaponName, dist, heard, soundAt, hearFrom, announcerView, updateMusic, aiming } = ctx;
+  const { renderer, input, predictor, hud, audio, endScreen, recoil, calls, killcam, S, nameOf, weaponName, dist, heard, soundAt, hearFrom, announcerView, updateMusic, aiming } = ctx;
   // The smoker's words for the subtitles, when they are close enough to be heard.
   const HEARD = 25;
   const captions = (who, distance) => (name, at, seconds) => {
@@ -61,6 +61,7 @@ export function createEventHandler(ctx) {
       case 'bombExplode': renderer.bigExplosion(e.pos); audio.bigExplosion(); break;
       case 'shot': {
         const mine = e.id === S.id;
+        if (e.weapon !== 'knife' && !WEAPONS[e.weapon]?.silent) killcam?.shot(performance.now(), e);
         const first = e.ends[0] ?? e.from, len = Math.hypot(first[0] - e.from[0], first[1] - e.from[1], first[2] - e.from[2]) || 1;
         let from = e.from;
         const gatling = e.weapon === 'gatling';
@@ -116,6 +117,7 @@ export function createEventHandler(ctx) {
         const killer = e.killer === null ? '' : nameOf(e.killer);
         hud.addKill(`${killer} [${weaponName(e.weapon)}] ${nameOf(e.victim)}${e.headshot ? ' ✶' : ''}`.trim());
         if (e.victim === S.id) {
+          if (ctx.wantsKillcam?.()) killcam?.died(performance.now(), e.killer, S.id);
           const recap = deathRecap(e, e.killer === null ? null : killer, weaponName(e.weapon));
           if (S.phase === 'lobby') hud.center(`${recap} – back in the fight!`, 3);
           else { hud.center(isArena(S.snap.mode) ? 'You are dead – back in a moment' : 'You are dead – next round soon', isArena(S.snap.mode) ? 2 : 3); hud.setDeathInfo(recap); }

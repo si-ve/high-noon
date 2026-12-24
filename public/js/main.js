@@ -31,6 +31,7 @@ import { locate, lowHealth } from './soundscape.js';
 import { createSoundArcs } from './soundarcs.js';
 import { mapById } from '../../shared/maps.js';
 import { exactInput, packInput } from '../../shared/input.js';
+import { createKillcam } from './killcam.js';
 import { modeGoal, modeObjective } from './modes.js';
 import { EYE_HEIGHT, HORSE_SEAT, LOW_DROP, PHASE_RULES, TICK_DT, WALK_SPEED } from '../../shared/constants.js';
 import { eyeHeight } from '../../shared/physics.js';
@@ -158,9 +159,15 @@ function aiming() {
 }
 const canFly = () => !!S.snap && !S.snap.me.alive && S.phase !== 'lobby' && S.snap.deadCam;
 
+const killcam = createKillcam();
+function replayShot(e) {
+  const first = e.ends[0] ?? e.from, far = Math.hypot(...[0, 1, 2].map(i => first[i] - e.from[i])) || 1, muzzle = [0, 1, 2].map(i => e.from[i] + (first[i] - e.from[i]) / far * 0.7 - (i === 1 ? 0.25 : 0));
+  renderer.flashAt(muzzle, WEAPONS[e.weapon]?.smoke); for (const end of e.ends) renderer.tracer(muzzle, end);
+}
 // Made on the first event, when everything it needs exists.
 let handleEvent = e => {
-  handleEvent = createEventHandler({ renderer, input, predictor, hud, audio, endScreen, recoil, calls, S, nameOf, weaponName, dist, heard, soundAt, hearFrom, announcerView, updateMusic, aiming,
+  handleEvent = createEventHandler({ renderer, input, predictor, hud, audio, endScreen, recoil, calls, killcam, S, nameOf, weaponName, dist, heard, soundAt, hearFrom, announcerView, updateMusic, aiming,
+    wantsKillcam: () => settings.values().killcam && S.snap?.deadCam && (S.phase === 'live' || S.phase === 'roundEnd'),
     subtitle: (text, seconds) => { if (settings.values().subtitles) hud.subtitle(text, seconds); },
     get level() { return level; }, get walls() { return walls; } });
   handleEvent(e);
@@ -324,7 +331,7 @@ document.addEventListener('pointerlockchange', () => {
   if (input.locked()) settings.close(); else if (wasLocked && S.connected && !endScreen.isOpen() && !buyMenu.isOpen() && !S.relock) { settings.open(); settingsOpenedAt = performance.now(); }
   wasLocked = input.locked();
 });
-const spectateNext = () => { if (S.snap && !S.snap.me.alive && S.phase !== 'lobby') S.spectateId = nextTarget(S.snap.players, S.team, S.id, S.spectateId); };
+const spectateNext = () => { if (killcam.on()) { killcam.stop(); return; } if (S.snap && !S.snap.me.alive && S.phase !== 'lobby') S.spectateId = nextTarget(S.snap.players, S.team, S.id, S.spectateId); };
 $('game').addEventListener('click', spectateNext);
 // Aim assist on a phone: the view slows on an enemy in the crosshair.
 let frames = 0, frictionAt = { frame: -1, value: 1 };      // a swipe can send several moves a frame: one answer per frame is enough
@@ -422,12 +429,21 @@ function frame(now) {
     const note = connectionNote({ silentMs: now - S.lastSnapAt, ping: S.rtt[S.id] }), bar = $('netwarn');
     bar.hidden = !note; if (note) { bar.classList.toggle('slow', note.slow); if (bar.textContent !== note.text) bar.textContent = note.text; }
   }
-  const others = interp.sample(now);
+  let others = interp.sample(now);
   const me = S.snap?.me;
   if (freecam.on && !canFly()) freecam.stop();
-  const watching = me && !me.alive && S.phase !== 'lobby' && !freecam.on ? chooseSpectateTarget(S.snap.players, S.team, S.id, S.spectateId) : null;
-  S.spectateId = watching;
-  renderer.syncPlayers(others, S.id, watching, { myTeam: S.team, nameOf });
+  // How you died, from the other side (killcam.js). Not where the host lets the dead see nothing but their own side.
+  if (me) {
+    const mine = S.snap.players.find(p => p.id === S.id), all = new Map(others); if (mine) all.set(S.id, me.alive ? { ...mine, ...{ x: predictor.body.x, y: predictor.body.y, z: predictor.body.z }, ...input.look() } : mine);
+    killcam.note(now, all);
+    if (me.alive || freecam.on || S.phase === 'lobby' || S.phase === 'freeze' || S.phase === 'matchEnd') killcam.stop();
+  }
+  const replay = killcam.view(now);
+  if (replay) { others = replay.players; for (const s of replay.shots) replayShot(s); }
+  if (!!replay !== !!S.replaying) { S.replaying = !!replay; renderer.jumpCut(); $('hud').classList.toggle('replay', S.replaying); }
+  const watching = replay ? replay.killer : me && !me.alive && S.phase !== 'lobby' && !freecam.on ? chooseSpectateTarget(S.snap.players, S.team, S.id, S.spectateId) : null;
+  if (!replay) S.spectateId = watching;
+  renderer.syncPlayers(others, replay ? null : S.id, watching, { myTeam: S.team, nameOf });
   renderer.setGatlings(S.snap?.gatlings, id => (id === S.id ? input.look() : others.get(id)));
   chug(dt);
   renderer.setBomb(S.snap?.bomb);
@@ -460,7 +476,7 @@ function frame(now) {
     if (freecam.on && canFly()) {
       const look = input.look(); S.cam = freecam.move(input.moveKeys(), look.yaw, look.pitch, dt);
       renderer.setCamera(S.cam[0], S.cam[1], S.cam[2], look.yaw, look.pitch); S.camYaw = look.yaw; S.view = look; spectating = 'Free camera – F to follow your team again';
-    } else if (t) { const ey = t.y + eyeHeight(t); S.cam = [t.x, ey, t.z]; S.camYaw = t.yaw; S.view = t; renderer.setCamera(t.x, ey, t.z, t.yaw, t.pitch); spectating = `Spectating ${nameOf(watching)} – click for next${S.snap.deadCam && S.phase !== 'lobby' ? ', F to fly' : ''}`; }
+    } else if (t) { const ey = t.y + eyeHeight(t); S.cam = [t.x, ey, t.z]; S.camYaw = t.yaw; S.view = t; renderer.setCamera(t.x, ey, t.z, t.yaw, t.pitch); spectating = replay ? `How ${nameOf(watching)} got you – ${TOUCH ? 'tap' : 'click'} to skip` : `Spectating ${nameOf(watching)} – click for next${S.snap.deadCam && S.phase !== 'lobby' ? ', F to fly' : ''}`; }
     else {
       const o = level.overview; S.cam = o.pos; S.view = o; renderer.setCamera(o.pos[0], o.pos[1], o.pos[2], o.yaw, o.pitch);
       if (me && S.phase !== 'lobby') spectating = me.standIn == null ? 'Waiting for the next round' : 'Back in a moment…';

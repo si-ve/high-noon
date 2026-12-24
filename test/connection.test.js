@@ -46,6 +46,15 @@ test('the ping is measured and told to everybody, and to the host', async () => 
   assert.ok(row('Slow').ping >= 100 && row('Slow').ping < 400, `slow: ${row('Slow').ping}`); assert.ok(row('Fast').ping < 100);
   fast.ws.close(); slow.ws.close(); await waitFor(() => srv.game.players.size === 0);
 });
+test('how smoothly it runs on a device reaches the host page, and the log when the match is over or the device is gone (F2)', async () => {
+  const a = await join('Flo'), b = await join('Sam'), row = async n => JSON.parse((await get('/api/admin/state')).body).players.find(p => p.name === n), say = (fps, low) => a.ws.send(JSON.stringify({ t: 'fps', fps, low, quality: 'medium' }));
+  assert.equal((await row('Flo')).frames, null, 'nothing known yet'); say(9, 2); await waitFor(async () => (await row('Flo')).frames !== null);
+  srv.game.startMatch(); await waitFor(() => srv.game.phase === 'live'); for (const [f, l] of [[50, 30], [20, 10], [52, 28]]) say(f, l); await waitFor(async () => (await row('Flo')).frames.fps === 52, { what: 'the newest number' });
+  assert.deepEqual((await row('Flo')).frames, { fps: 52, low: 28, quality: 'medium' });
+  srv.game.stopMatch(); await waitFor(() => lines().some(l => l.includes(` frames id=${a.welcome.id} name="Flo" device=phone fps=50 low=28 worst=20 quality=medium`)), { what: 'the line of the match, without the warm-up' });
+  assert.equal(lines().some(l => l.includes(` frames id=${b.welcome.id}`)), false, 'nobody guesses for the others'); const i = lines().findLastIndex(l => / match-start /.test(l)); assert.ok(i >= 0 && lines().slice(i).some(l => /match-end map=\w+ mode=dynamite winner=nobody/.test(l)));
+  say(33, 12); await waitFor(async () => (await row('Flo')).frames.fps === 33); a.ws.close(); await waitFor(() => lines().some(l => l.includes(` drop id=${a.welcome.id}`) && l.includes('fps=33')), { what: 'the drop line' }); b.ws.close(); await waitFor(() => srv.game.players.size === 0);
+});
 test('the version is the same in the page and in the welcome, and changes with any file the browser loads', async () => {
   const page = (await get('/')).body.toString(), v = /<meta name="version" content="([0-9a-f]{8,})">/.exec(page)?.[1]; assert.ok(v, 'the page says its version');
   const a = await join('Vera'); assert.equal(a.welcome.version, v); a.ws.close();

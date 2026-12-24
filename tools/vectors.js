@@ -33,7 +33,14 @@ export function evening(events) {
   for (const e of events) { if (!nights.length || e.at - nights.at(-1).at(-1).at > NIGHT) nights.push([]); nights.at(-1).push(e); }
   return nights.map(list => {
     const joins = list.filter(e => e.event === 'join'), lost = list.filter(e => e.event === 'drop' && LOST.has(e.code)), on = device => joins.filter(e => e.device === device).length;
-    return { day: new Date(list[0].at).toISOString().slice(0, 10), minutes: Math.round((list.at(-1).at - list[0].at) / 60000), phones: on('phone'), computers: on('computer'), lost: lost.length, lostPhones: lost.filter(e => e.device === 'phone').length,
+    // What was played (server/matchlog.js). A match without an end was cut off with the server.
+    const matches = [], guest = joins[0]?.at;
+    for (const e of list) {
+      if (e.event === 'match-start') matches.push({ at: e.at, map: e.map, mode: e.mode, people: e.phones + e.computers, minutes: 0, finished: false });
+      else if (e.event === 'match-end' && matches.length) Object.assign(matches.at(-1), { minutes: Math.round(e.after / 60), finished: e.winner !== 'nobody' });
+    }
+    const frames = Object.fromEntries(['phone', 'computer'].flatMap(device => { const own = list.filter(e => e.event === 'frames' && e.device === device); return own.length ? [[device, { fps: middle(own.map(e => e.fps)), low: middle(own.map(e => e.low)), devices: new Set(own.map(e => e.id)).size }]] : []; }));
+    return { matches, frames, firstMatch: matches.length && guest ? Math.round((matches[0].at - guest) / 60000) : null, asleep: list.filter(e => e.event === 'asleep').length, day: new Date(list[0].at).toISOString().slice(0, 10), minutes: Math.round((list.at(-1).at - list[0].at) / 60000), phones: on('phone'), computers: on('computer'), lost: lost.length, lostPhones: lost.filter(e => e.device === 'phone').length,
       quiet: list.filter(e => e.event === 'drop').map(e => e.silent ?? 0).filter(s => s >= 10), back: list.filter(e => e.event === 'rejoin').length, kicked: list.filter(e => e.event === 'kick').length, errors: list.filter(e => e.event === 'browser-error').length };
   });
 }
@@ -52,16 +59,17 @@ const lines = file => fs.readFileSync(path.join(ROOT, file), 'utf8').split('\n')
 const kB = dir => Math.round(fs.readdirSync(path.join(ROOT, dir), { recursive: true, withFileTypes: true }).filter(f => f.isFile()).reduce((n, f) => n + fs.statSync(path.join(f.parentPath, f.name)).size, 0) / 1024);
 
 export function report({ log, board, deaths, played = [] }) {
-  const events = parseLog(log), nights = evening(events), last = nights.at(-1);
+  const events = parseLog(log), nights = evening(events), last = nights.at(-1), all = nights.flatMap(n => n.matches), smooth = last?.frames ?? {};
+  const tally = (list, of) => count(list, of).map(([what, n]) => `${what} ${n}`).join(', '), pace = f => (f ? `${f.fps} (slow moments ${f.low})` : '-');
   const areas = {
     'A Gunfight': [...gunfight(deaths), `headshots: ${pct(sum(board, 'headshots'), sum(board, 'kills'))} of ${sum(board, 'kills')} kills`],
-    'B Rules and modes': ['which modes and maps get played is not written down anywhere'],
+    'B Rules and modes': all.length ? [`${all.length} matches: ${tally(all, m => m.map)}; ${tally(all, m => m.mode)}; ${all.filter(m => !m.finished).length} stopped early`] : ['no matches written down yet'],
     'C Maps': Object.keys(MAPS).map(id => `${id}: ${deaths.filter(d => d.map === id).length} deaths written down (${deaths.filter(d => d.map === id && d.bot).length} of bots)`),
     'D Bots': played.length ? played : ['not measured: npm run vectors -- --play 60'],
-    'E Phones': [`people on the last night: ${last ? `phones ${last.phones}, computers ${last.computers}` : '-'}`, ...devices(events, board)],
+    'E Phones': [`people on the last night: ${last ? `phones ${last.phones}, computers ${last.computers}` : '-'}`, ...devices(events, board), `frames a second on the last night: phones ${pace(smooth.phone)}, computers ${pace(smooth.computer)}`],
     'F Connection and speed': nights.length ? nights.slice(-3).map(n => `${n.day}: ${n.minutes} min, connections lost ${n.lost} (phones ${n.lostPhones}), came back ${n.back}, errors in browsers ${n.errors}, silent before they went (s): ${n.quiet.join(', ') || 'none'}`) : ['no connections written down yet'],
     'G Look and sound': [`pictures ${kB('public/art')} kB, sounds ${kB('public/sounds')} kB; no number says how it looks`],
-    'H Game night': [`nights in the log: ${nights.length}; kicked on the last one: ${last?.kicked ?? '-'}`, `hall of fame: ${board.length} people, ${board.filter(e => e.matches > 1).length} of them for more than one match`],
+    'H Game night': [`last night: ${last?.matches.length ? `first match after ${last.firstMatch} min, ${sum(last.matches, 'minutes')} of ${last.minutes} min played` : 'no matches written down'}`, `nights in the log: ${nights.length}; kicked on the last one: ${last?.kicked ?? '-'}`, `hall of fame: ${board.length} people, ${board.filter(e => e.matches > 1).length} of them for more than one match`],
     'I Clean code': [['server', 'server'], ['page', 'public/js'], ['shared', 'shared'], ['tests', 'test']].map(([name, dir]) => {
       const all = files(dir, /\.js$/).map(f => [f, lines(f)]).sort((a, b) => b[1] - a[1]);
       return `${name}: ${all.length} files, ${all.reduce((n, [, l]) => n + l, 0)} lines; longest ${all.slice(0, 3).map(([f, l]) => `${path.posix.basename(f)} ${l}`).join(', ')}`;

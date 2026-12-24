@@ -1,5 +1,6 @@
 const $ = id => document.getElementById(id);
 const post = (path, body) => fetch('/api/admin/' + path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body ?? {}) }).then(r => r.json());
+import { framesText } from './logic.js';
 import { qrCanvas } from './qr.js';
 const REASONS = { 'server-full': 'The town is full.', 'no-bots': 'There are no bots to remove.', 'not-in-lobby': 'Only possible in the lobby (stop the match first).', 'no-players': 'No players have joined yet.', invalid: 'Value out of range.' };
 const msg = r => { $('msg').textContent = r.ok ? '' : (REASONS[r.reason] ?? 'Failed: ' + r.reason); };
@@ -56,7 +57,7 @@ async function refresh() {
     paused = s.paused; $('pause').textContent = paused ? 'Resume' : 'Pause';
     $('players').replaceChildren(...s.players.map(p => {
       const tr = document.createElement('tr');
-      for (const v of [(p.touch ? '📱 ' : '') + p.name + (p.kind ? ` · ${p.kind}` : '') + (p.away ? ' (reconnecting…)' : p.asleep ? ' (asleep: the page is not open in front)' : ''), TEAM[p.team], p.kills, p.deaths, '$' + p.money, p.alive ? 'yes' : 'no', p.ping === null ? '–' : `${p.ping} ms`]) { const td = document.createElement('td'); td.textContent = v; tr.append(td); }
+      for (const v of [(p.touch ? '📱 ' : '') + p.name + (p.kind ? ` · ${p.kind}` : '') + (p.away ? ' (reconnecting…)' : p.asleep ? ' (asleep: the page is not open in front)' : ''), TEAM[p.team], p.kills, p.deaths, '$' + p.money, p.alive ? 'yes' : 'no', p.ping === null ? '–' : `${p.ping} ms`, framesText(p.frames)]) { const td = document.createElement('td'); td.textContent = v; tr.append(td); }
       const other = p.team === 'outlaws' ? 'lawmen' : 'outlaws';
       const td = document.createElement('td');
       if (s.phase === 'lobby') td.append(button(`→ ${TEAM[other]}`, 'kick', () => post('team', { id: p.id, team: other }).then(r => { msg(r); refresh(); })), ' ');

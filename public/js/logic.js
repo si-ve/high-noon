@@ -132,6 +132,9 @@ export function reconnectText(tries, { stopping = false } = {}) {
   if (stopping) return `The server is restarting – back in a moment${tries ? ` (try ${tries})` : ''}`;
   return tries ? `Reconnecting… (try ${tries})` : 'Connection lost – trying to get back…';
 }
+// How smoothly it runs on somebody's device (public/js/framerate.js), for the host; below this a fight is hard to follow.
+const CHOPPY = { fps: 28, low: 15 };
+export const framesText = f => (f ? `${f.fps < CHOPPY.fps || f.low < CHOPPY.low ? '⚠ ' : ''}${f.fps} / ${f.low}${f.quality === 'low' ? ' (low graphics)' : ''}` : '–');
 // A name on the scoreboard and in the admin page, with what the others should know about it.
 export const scoreName = p => `${p.asleep ? '💤 ' : p.alive ? '' : '☠ '}${p.touch ? '📱 ' : ''}${p.name}${p.away ? ' (reconnecting…)' : p.asleep ? ' (asleep)' : ''}`;
 // For somebody whose page had gone quiet and is back; `comesBack`: a fight in which the dead stand up again.

@@ -6,6 +6,7 @@ import { createReconnect, outdated, stalled, RECONNECT_TRY_MS } from './reconnec
 import { createWakeKeeper } from './wakelock.js';
 import { installReporter } from './report.js';
 import { createRenderer } from './renderer.js';
+import { createFrameReport } from './framerate.js';
 import { LEVELS, createAutoQuality, createPacer, createResolution, preset } from './quality.js';
 import { createStepper } from './stepper.js';
 import { createInterpolator } from './interpolation.js';
@@ -325,12 +326,13 @@ function countFrame(now) {
   fpsFrames = 0; fpsSince = now;
 }
 
-const pacer = createPacer();
+const pacer = createPacer(), smoothness = createFrameReport();
 function frame(now) {
   frames++;
   requestAnimationFrame(frame);
   if (!pacer.due(now, fpsCap)) return;
   countFrame(now);
+  const told = smoothness.frame(now - last, now); if (told && S.connected && !document.hidden) S.conn.send({ t: 'fps', ...told, quality: chosenQuality === 'auto' ? auto.level() : chosenQuality });      // (for the host)
   if (chosenQuality === 'auto' && S.connected && !document.hidden) {
     // First fewer pixels, which hardly show in a fight; only when that is used up, the simpler picture.
     if (sharpness.frame(now - last, now)) applyGraphics(settings.values());

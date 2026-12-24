@@ -139,6 +139,7 @@ export function createEventHandler(ctx) {
         break;
       case 'pickup': if (e.id === S.id) audio.reload(); break;
       case 'trainWhistle': {
+        if (!ctx.level.train) break;                                                             // the host changed the map while it whistled
         const mouth = [-e.dir * (ctx.level.train.span?.[1] ?? 40), 2, ctx.level.train.z];       // where it comes out of the rock
         audio.steam(dist(mouth), heard(mouth));
         const from = e.dir > 0 ? 'west' : 'east';                                                  // it runs east when it comes out of the west rock

@@ -26,27 +26,35 @@ const player = ([id, bits, x, y, z, yaw, pitch, weapon, hat, scarf]) => ({
 });
 
 // Copies into `out` the entries of `from` that differ from what was last sent. Gone counts as null.
-function changes(from, sent, places, out) {
+// `ready` holds what was already written this tick (the same object goes to everybody): value -> its JSON.
+function changes(from, sent, places, out, ready) {
   for (const [key, value] of Object.entries(from)) {
-    const v = round(value ?? null, places), text = JSON.stringify(v);
+    const shared = ready && value !== null && typeof value === 'object';
+    let text = shared ? ready.get(value) : undefined;
+    if (text === undefined) { text = JSON.stringify(round(value ?? null, places)); if (shared) ready.set(value, text); }
     if (sent.get(key) === text) continue;
-    sent.set(key, text); out[key] = v;
+    sent.set(key, text); out.push([key, text]);
   }
   return out;
 }
+const object = parts => `{${parts.map(([key, text]) => `"${key}":${text}`).join()}}`;
 
 export function createEncoder() {
   const top = new Map(), mine = new Map();           // key -> the JSON last sent for it
-  return snap => {
+  // The message as text, put together from what is already written. `ready`: a Map that lives for one tick and is handed to
+  // every connection, so that the world is rounded and written once and not sixteen times.
+  const text = (snap, ready) => {
     const { t, players, me, ev, ...rest } = snap;
-    const out = changes(rest, top, 1000, { t, P: players.map(row) });
+    let rows = ready?.get(players); if (rows === undefined) { rows = JSON.stringify(players.map(row)); ready?.set(players, rows); }
+    const out = changes(rest, top, 1000, [['t', JSON.stringify(t)], ['P', rows]], ready);
     if (me) {
-      const changed = changes(me, mine, 10000, {});  // finer: the client predicts its own movement from these
-      if (Object.keys(changed).length) out.me = changed;
+      const changed = changes(me, mine, 10000, []);  // finer: the client predicts its own movement from these
+      if (changed.length) out.push(['me', object(changed)]);
     }
-    if (ev?.length) out.ev = round(ev, 1000);
-    return out;
+    if (ev?.length) out.push(['ev', JSON.stringify(round(ev, 1000))]);
+    return object(out);
   };
+  return Object.assign(snap => JSON.parse(text(snap)), { text });
 }
 
 // What did not change is the same object as in the snapshot before (a copy of it all, 30 times a second, made phones stutter), so

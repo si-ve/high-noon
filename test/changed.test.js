@@ -92,7 +92,7 @@ test('a deleted source file selects everything; a deleted test file selects noth
   assert.deepEqual([old.fast, old.slow, old.lint, old.stages], [[], [], [], []]);
 });
 test('a file with a row runs only its browser stages, unless another changed file has none', () => {
-  assert.deepEqual(plan(['public/js/admin.js'], env()).stages, ['admin-page']);
+  assert.deepEqual(plan(['public/js/admin.js'], env()).stages, ['admin-page', 'modes']);
   assert.equal(plan(['public/js/admin.js', 'public/js/hud.js'], env()).stages, 'all');
   const combos = plan(['server/combos.js'], env());
   assert.deepEqual(combos.stages, ['combos']);

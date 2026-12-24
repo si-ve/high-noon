@@ -3,7 +3,7 @@ import { buildDecor } from './decor.js';
 import { bakeParts, bakeStatic, lampsOf, lightWalls, part, shadeBases } from './merge.js';
 import { art } from './art.js';
 import { surfaceOf } from './surfaces.js';
-import { CIGARETTE_MOUTH, droppedGun, freeCowboy, mouthCigarette, makeCowboy, makeHat, prepareCowboys, setHeld, TEAM_LOOK, teamColors, walk } from './cowboy.js';
+import { CIGARETTE_MOUTH, droppedGun, freeCowboy, mouthCigarette, makeCowboy, makeHat, prepareCowboys, setFar, setHeld, TEAM_LOOK, teamColors, walk } from './cowboy.js';
 import { buildGround } from './ground.js';
 import { createAmbience } from './ambience.js';
 import { buildMineDecor } from './decor-mine.js';
@@ -21,6 +21,7 @@ import { canvasTexture, createSigns, dispose } from './sprites.js';
 import { TRAIN_CHIMNEY, buildGatling, buildLamp, buildTrain } from './frontier.js';
 import { flinchLean, impactLook, puffPath } from './logic.js';
 
+const FAR_FROM = 28;                                     // metres; from here cowboys are drawn simpler (cowboy.js)
 const MAX_EFFECTS = 180;
 const box = (w, h, d, color) => new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshLambertMaterial({ color }));
 const UNIT_BOX = new THREE.BoxGeometry(1, 1, 1), LOOP = new THREE.TorusGeometry(0.45, 0.025, 6, 16);
@@ -393,6 +394,8 @@ export function createRenderer(canvas) {
       }
       m.visible = p.alive && id !== watchedId && !(p.safe && clock * 8 % 1 < 0.35);      // flickering: just stood up, cannot be hurt yet
         // never draw the player whose eyes we are looking through
+      const away = Math.hypot(p.x - camera.position.x, p.z - camera.position.z) * camera.fov / 75;         // through a scope they are nearer
+      setFar(m, away > (m.userData.far ? FAR_FROM - 3 : FAR_FROM));
       m.position.set(p.x, p.y + (p.riding ? HORSE_SEAT : 0), p.z); m.rotation.y = p.yaw;
       if (p.burning && m.visible) ablaze.push({ id, x: p.x, y: m.position.y, z: p.z });
       if (p.smoking || m.userData.cigarette) mouthCigarette(m).visible = !!p.smoking && m.visible;

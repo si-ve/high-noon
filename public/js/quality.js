@@ -49,3 +49,36 @@ export function createPacer() {
     },
   };
 }
+
+const SCALES = [1, 0.9, 0.8, 0.7, 0.6], QUICK = 1200, CALM = 8000, PATIENCE = 120000, HELD = 6000;
+// How sharp the picture is, as a share of what the preset draws: a little less as soon as a fight makes the frames slow, and back
+// when it is over. This is tried before anything is taken out of the picture. Nobody can tell from a steady 60 how much room there
+// is above, so a step up is a try; when one does not hold, the next waits twice as long.
+export function createResolution() {
+  let at = 0, cap = 0, times = [], since = null, smooth = null, wait = CALM, raisedAt = -Infinity, from = null;
+  const settle = now => { times = []; since = now; smooth = now; };
+  return {
+    scale: () => SCALES[at],
+    spent: () => at === SCALES.length - 1,
+    reset() { at = 0; times = []; since = smooth = null; wait = CALM; },
+    setCap(limit) { cap = limit; times = []; since = smooth = null; },
+    // Fed every drawn frame; returns the new scale when it changes.
+    frame(ms, now) {
+      from ??= now + LOADING / 2;
+      if (now < from) return null;
+      since ??= now; smooth ??= now;
+      if (ms > STALL) { settle(now); return null; }
+      times.push(ms);
+      if (now - since < QUICK) return null;
+      const middle = times.sort((a, b) => a - b)[times.length >> 1], usual = cap ? 1000 / cap : 1000 / 60; times = []; since = now;
+      if (middle > usual * 1.15) {
+        smooth = now;
+        if (at === SCALES.length - 1) return null;
+        if (now - raisedAt < HELD) wait = Math.min(PATIENCE, wait * 2);
+        return SCALES[++at];
+      }
+      if (at === 0 || now - smooth < wait) return null;
+      smooth = raisedAt = now; return SCALES[--at];
+    },
+  };
+}

@@ -1,3 +1,4 @@
+import { unpackInput } from './input.js';
 import { BUYABLE } from './weapons.js';
 import { HATS, MAX_MESSAGE_BYTES, PITCH_LIMIT, SCARF_COLORS, SHOUT_COUNT, TEAMS } from './constants.js';
 
@@ -13,14 +14,15 @@ const validLook = l => !!l && typeof l === 'object' && index(l.hat, HATS) && ind
 // How far a stick is pushed: both numbers or neither.
 const share = v => Math.max(-1, Math.min(1, v));
 const stick = k => (Number.isFinite(k.x) && Number.isFinite(k.y) ? { x: share(k.x), y: share(k.y) } : null);
-const wrapYaw = y => { const t = 2 * Math.PI; let r = ((y % t) + t) % t; if (r > Math.PI) r -= t; return r; };
+const wrapYaw = y => { if (Math.abs(y) <= Math.PI) return y; const t = 2 * Math.PI; let r = ((y % t) + t) % t; if (r > Math.PI) r -= t; return r; };
 
 export function parseClientMessage(raw) {
   try {
     const size = typeof raw === 'string' ? Buffer.byteLength(raw) : raw.length;
     if (size > MAX_MESSAGE_BYTES) return null;
-    const m = JSON.parse(typeof raw === 'string' ? raw : raw.toString('utf8'));
-    if (!m || typeof m !== 'object' || Array.isArray(m)) return null;
+    let m = JSON.parse(typeof raw === 'string' ? raw : raw.toString('utf8'));
+    if (Array.isArray(m)) m = unpackInput(m);                     // the short form of an input
+    if (!m || typeof m !== 'object') return null;
     switch (m.t) {
       case MSG.JOIN: return { t: 'join', name: typeof m.name === 'string' ? m.name : '', ...(typeof m.token === 'string' && /^[A-Za-z0-9-]{8,64}$/.test(m.token) && { token: m.token }), ...(validLook(m.look) && { look: { hat: m.look.hat, scarf: m.look.scarf } }), ...(m.touch === true && { touch: true }) };
       case MSG.BUY: return BUYABLE.includes(m.item) ? { t: 'buy', item: m.item } : null;

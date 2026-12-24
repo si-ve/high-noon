@@ -53,7 +53,8 @@ export function snapshotFor(game, id) {
     ...publicSnapshot(game, me), ack: me.lastSeq,
     me: {
       id: me.id, team: me.team, alive: me.alive, hp: me.hp, money: me.money, current: me.current,
-      weapons: JSON.parse(JSON.stringify(me.weapons)), reloading: me.reloadUntil > 0,
+      weapons: game.sharedSnapshot ? me.weapons : structuredClone(me.weapons),          // (on the way out it is only read)
+      reloading: me.reloadUntil > 0,
       whiskey: me.whiskey, lasso: me.lasso, roped: !!me.roped, trapped: game.time < me.trappedUntil, riding: !!me.riding, gallop: !!me.gallop, calm: Math.max(0, (me.calmUntil ?? 0) - game.time), gatling: gun && { rounds: gun.rounds, cooling: gun.rounds <= 0 }, drinking: me.drinkUntil > 0, tipsy: Math.max(0, me.tipsyUntil - game.time),
       habit: me.habitN, lighting: me.lightUntil > 0, smoke: Math.max(0, me.smokeUntil - game.time), deadCalm: calmReady(game, me), bottle: Math.max(0, me.molotovUntil - game.time), burning: me.burnUntil > game.time,      // Burning Habit
       shop: mayShop(game, me), ...(arena(game) && { step: me.step ?? 0, standIn: waitToStand(game, me) }),

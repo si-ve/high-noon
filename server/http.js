@@ -3,6 +3,7 @@ import path from 'node:path';
 import { promisify } from 'node:util';
 import zlib from 'node:zlib';
 import { lanUrls } from './index.js';
+import { personaOf } from './persona.js';
 import { moduleList } from './version.js';
 
 export const isLoopback = addr => addr === '127.0.0.1' || addr === '::1' || addr === '::ffff:127.0.0.1';
@@ -108,7 +109,7 @@ export function createHttpHandler({ game, net, board, host = null, rootDir, getP
       return send(res, 200, {
         phase: r.phase, round: r.round, score: r.score, roundsToWin: game.cfg.roundsToWin, urls: lanUrls(getPort(), undefined, secure),
         config: { map: game.map.id, roundsToWin: game.cfg.roundsToWin, roundTime: game.cfg.roundTime, freezeTime: game.cfg.freezeTime, bombTime: game.cfg.bombTime, deadCam: game.cfg.deadCam, botSkill: game.cfg.botSkill, mode: game.cfg.mode, killsToWin: game.cfg.killsToWin, matchTime: game.cfg.matchTime }, host: host?.settings ?? null, paused: game.paused,
-        players: [...game.players.values()].map(p => ({ id: p.id, name: p.name, team: p.team, kills: p.kills, deaths: p.deaths, money: p.money, alive: p.alive, bot: !!p.bot, touch: !!p.touch, away: p.away !== null, ping: net.pingOf?.(p.id) ?? null })),
+        players: [...game.players.values()].map(p => ({ id: p.id, name: p.name, team: p.team, kills: p.kills, deaths: p.deaths, money: p.money, alive: p.alive, bot: !!p.bot, ...(p.bot && { kind: personaOf(p).name }), touch: !!p.touch, away: p.away !== null, ping: net.pingOf?.(p.id) ?? null })),
       });
     }
     if (route === 'leaderboard' && req.method === 'GET') return send(res, 200, board.top());

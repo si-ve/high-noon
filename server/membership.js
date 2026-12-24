@@ -7,6 +7,7 @@ import { resetRound } from './combos.js';
 import { cork, resetCigarette } from './cigarette.js';
 import { QUIT_EVERY } from './habit.js';
 import { BOT_NAMES, newBrain } from './bots.js';
+import { choosePersona } from './persona.js';
 import { resetDrink } from './whiskey.js';
 import { assignBomb, dropIfCarrier } from './bomb.js';
 import { canEven, canSwitch, isFull, pickTeam, sanitizeName, uniqueName } from './lobby.js';
@@ -71,6 +72,7 @@ export function addBot(game, team) {
     r.player.name = name; r.player.bot = true; r.player.brain = newBrain();
     r.player.placed = TEAMS.includes(team);                  // the host wants it on this side
     if (TEAMS.includes(team) && team !== r.player.team) { r.player.team = team; if (r.player.alive) game.spawn(r.player); }
+    r.player.persona = choosePersona(game, r.player.team);
     return r;
 }
 

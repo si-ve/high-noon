@@ -290,8 +290,8 @@ export function stages(ctx) {
       const set = (id, value) => A.evaluate(([i, v]) => { const e = document.getElementById(i); if (e.type === 'checkbox') e.checked = v; else e.value = v; e.dispatchEvent(new Event('change', { bubbles: true })); }, [id, value]);
       await A.evaluate(() => window.__shoot.input({ yaw: -1.5708, pitch: -0.08 })); await set('set-arcs', true); await set('set-colors', 'safe'); await set('set-textSize', '1.4');
       const shoot = z => A.evaluate(([id, at]) => window.__shoot.feed([{ type: 'shot', id, weapon: 'revolver', from: [-20, 1.6, at], ends: [[-20, 1.6, at + 1]] }]), [b, z]);
-      await shoot(12); await shoot(-12); await sleep(150);
-      check(await A.evaluate(() => document.querySelectorAll('#heard .shot').length) === 2, 'an arc for each of two shots'); await A.screenshot({ path: `${OUT}/readable-A.png` });
+      await shoot(12); await shoot(-12);
+      await until(() => A.evaluate(() => document.querySelectorAll('#heard .shot').length === 2), 1000, 'an arc for each of two shots'); await A.screenshot({ path: `${OUT}/readable-A.png` });
       const off = await A.evaluate(() => [...document.querySelectorAll('#hud > *')].filter(e => e.getClientRects().length && e.textContent.trim()).filter(e => { const r = e.getBoundingClientRect(); return r.left < -1 || r.top < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1; }).map(e => e.id));
       check(!off.length, 'larger text hangs off the screen: ' + off.join(', '));
       await until(async () => A.evaluate(() => !document.querySelector('#heard path')), 3000, 'the arcs fade');

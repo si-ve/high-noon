@@ -11,6 +11,7 @@ import { solidBoxes, trainDue } from './train.js';
 import { smoked } from './hazards.js';
 import { holdFire } from './showdown.js';
 import { arena, mayShop } from './modes.js';
+import { personaOf } from './persona.js';
 import { alarm, farNoise, hissing, listen } from './hearing.js';
 
 export const BOT_NAMES = ['Billy', 'Jesse', 'Calamity', 'Doc', 'Wyatt', 'Annie', 'Butch', 'Sundance', 'Belle', 'Hank', 'Clem', 'Rosie', 'Dusty', 'Slim', 'Tex', 'Mae'];
@@ -26,6 +27,7 @@ const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const HORSE_NEAR = 14, RIDE_WORTH = 16, MOUNT_AT = 1.5;                    // a horse this close is worth fetching for a trip this long
 const HEAD_RANGE = 22, CHEST = 1.15, HEAD = 1.62;                          // a hard bot tries for the head this near
 const CROUCH_FROM = 14, CROUCH_ODDS = 0.35;                                // from here on some shoot crouched
+const PUSH_FROM = 20;                                                       // farther off a rusher stands still to shoot, like everybody
 const drop = p => (p.low && !p.riding ? LOW_DROP : 0);
 const seat = p => (p.riding ? HORSE_SEAT : 0);
 const lobPitch = d => 0.12 + d * 0.012;                                    // how much higher to throw to land at distance d
@@ -161,7 +163,7 @@ function walk(game, p, cmd, nav, to) {
 function aim(game, p, cmd, enemy, dt, busy) {
   const brain = p.brain, rng = game.brainRandom, d = flat(p, enemy);
   const skill = BOT_SKILLS[game.cfg.botSkill] ?? BOT_SKILLS.normal;
-  if (brain.target !== enemy.id) { brain.target = enemy.id; brain.reactAt = game.time + (0.35 + rng() * 0.35) * skill.react; brain.errAt = 0; brain.crouch = d > CROUCH_FROM && !p.riding && rng() < CROUCH_ODDS; }
+  if (brain.target !== enemy.id) { brain.target = enemy.id; brain.reactAt = game.time + (0.35 + rng() * 0.35) * skill.react; brain.errAt = 0; brain.crouch = d > CROUCH_FROM && !p.riding && rng() < CROUCH_ODDS * personaOf(p).crouch; }
   if (game.time >= brain.errAt) { const miss = 0.045 * (1 + d / 60) * skill.miss; brain.errYaw = (rng() - 0.5) * miss; brain.errPitch = (rng() - 0.5) * miss; brain.errAt = game.time + 0.35; brain.high = !!skill.head && d <= HEAD_RANGE && rng() < skill.head;
     brain.clearLow = brain.crouch && visible(game, p, enemy, [p.x, p.y + EYE_HEIGHT - LOW_DROP, p.z]); }          // not behind something it could not see over
   const want = yawToward(p.x, p.z, enemy.x, enemy.z) + brain.errYaw;
@@ -169,6 +171,9 @@ function aim(game, p, cmd, enemy, dt, busy) {
   cmd.yaw = p.yaw + Math.max(-max, Math.min(max, turn));
   cmd.keys.c = !!brain.crouch && !!brain.clearLow && d > CROUCH_FROM && !p.riding && p.molotovUntil <= 0;
   cmd.pitch = Math.atan2(enemy.y + seat(enemy) + (brain.high ? HEAD : CHEST) - drop(enemy) - (p.y + eyeHeight({ riding: p.riding, low: cmd.keys.c })), d) + brain.errPitch;
+  const kind = personaOf(p);                                                             // at them, or away from them, while shooting
+  if (!busy && !p.riding && Math.abs(turn) < 0.5) { if (d > kind.push && kind.push && d < PUSH_FROM) cmd.keys.f = true; else if (d < kind.near) cmd.keys.b = true; }
+  if (cmd.keys.f || cmd.keys.b) { cmd.keys.c = false; cmd.keys.walk = true; }             // slowly: whoever runs shoots wide
   if (WEAPONS[p.current]?.scope && WEAPONS[p.current].settle) cmd.aim = true;            // useless from the hip
   const w = WEAPONS[p.current], ready = game.time >= brain.reactAt && Math.abs(turn) < 0.12 && game.time >= brain.shotAt;
   if (p.molotovUntil > 0) { if (ready && d >= BOTTLE_MIN && d <= BOTTLE_MAX) { cmd.pitch += lobPitch(d); cmd.fire = true; brain.shotAt = game.time + 1.2; } return; }     // away with the burning bottle
@@ -203,7 +208,7 @@ function flank(game, p, nav, to) {
   const brain = p.brain, round = game.rounds.round;
   if (brain.laneRound !== round || brain.laneLife !== (arena(game) ? p.deaths : 0)) {
     brain.laneRound = round; brain.laneLife = arena(game) ? p.deaths : 0; brain.vias = [];
-    const r = game.brainRandom(), side = r < 0.34 ? -1 : r < 0.67 ? 0 : 1, size = game.map.size;
+    const r = game.brainRandom(), ways = personaOf(p).lanes, side = ways === 'middle' ? 0 : ways === 'round' ? (r < 0.5 ? -1 : 1) : r < 0.34 ? -1 : r < 0.67 ? 0 : 1, size = game.map.size;
     const lane = side !== 0 && game.map.lanes?.[side < 0 ? 0 : 1];
     if (lane !== undefined && lane !== false) {                            // a map that names its ways round: over that bridge
       const cx = game.map.creek?.bend(lane) ?? 0, own = Math.sign(p.x) || 1, vias = [[cx + own * 22, lane], [cx, lane], [cx - own * 14, lane]];
@@ -232,7 +237,7 @@ function chooseWeapon(p, cmd) {
 function shop(game, p) {
   const long = () => LONG_GUNS.some(id => p.weapons[id]), pick = list => list[Math.floor(game.brainRandom() * list.length)];
   if (!long()) {
-    const mood = game.brainRandom(), wishes = mood < 0.1 ? ['buffalo', 'rifle'] : mood > 0.75 ? ['evans', 'rifle'] : ['rifle'];
+    const mood = game.brainRandom(), own = personaOf(p).guns, wishes = own && mood >= 0.1 && mood < 0.8 ? own : mood < 0.1 ? ['buffalo', 'rifle'] : mood > 0.75 ? ['evans', 'rifle'] : ['rifle'];
     [...wishes, 'shotgun', 'carbine'].some(id => game.buy(p.id, id).ok);
   }
   if (!long()) game.buy(p.id, pick(SIDEARMS));
@@ -305,9 +310,9 @@ function think(game, p, dt) {
   const goal = objective(game, p, nav), bomb = game.bomb;
   const busy = bomb.carrier === p.id || (bomb.state === 'planted' && p.team === 'lawmen');    // on a mission
   if (enemy?.alive) {
-    brain.memory = { x: enemy.x, z: enemy.z, until: game.time + 5 };
+    brain.memory = { x: enemy.x, z: enemy.z, until: game.time + personaOf(p).chase };
     const d = flat(p, enemy), throwing = arena(game) && p.current === 'knife' && LOBBED.some(id => p.weapons[id]) && game.time >= brain.shotAt - 0.3;      // a Gun Game's dynamite: from a distance
-    const fight = d <= (busy ? BUSY_RANGE : Math.max(FIGHT_RANGE[p.current] ?? 0, throwing ? 17 : 0));
+    const fight = d <= (busy ? BUSY_RANGE : Math.max((FIGHT_RANGE[p.current] ?? 0) * personaOf(p).reach, throwing ? 17 : 0));
     if (fight) { aim(game, p, cmd, enemy, dt, busy); return cmd; }
     brain.target = null;
   } else {
@@ -334,6 +339,8 @@ function think(game, p, dt) {
   const far = !cmd.keys.f && !enemy && !cmd.use && farNoise(game, p);
   if (far) { const turn = turnTo(p.yaw, yawToward(p.x, p.z, far.x, far.z)), most = TURN_RATE * dt; cmd.yaw = p.yaw + Math.max(-most, Math.min(most, turn)); }       // standing still: look that way
   if (cmd.keys.f && fireAt(game, p.x - Math.sin(cmd.yaw), p.z - Math.cos(cmd.yaw))) cmd.keys.f = false;      // and wait rather than walk in
+  const quarry = personaOf(p).sneaks && !p.riding && !busy && brain.memory && game.time < brain.memory.until && flat(p, brain.memory) < personaOf(p).sneaks;
+  if (cmd.keys.f && quarry) cmd.keys.walk = true;          // no sound on the last steps
   setTrap(game, p, cmd);                                   // only reached while not fighting
   const gun = p.weapons[p.current];
   if (gun && gun.reserve > 0 && gun.mag < (WEAPONS[p.current].mag ?? 0) / 2 && !goal.hold) cmd.reload = true;

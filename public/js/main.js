@@ -6,7 +6,7 @@ import { createReconnect, outdated, stalled, RECONNECT_TRY_MS } from './reconnec
 import { createWakeKeeper } from './wakelock.js';
 import { installReporter } from './report.js';
 import { createRenderer } from './renderer.js';
-import { LEVELS, createAutoQuality, createPacer, preset } from './quality.js';
+import { LEVELS, createAutoQuality, createPacer, createResolution, preset } from './quality.js';
 import { createStepper } from './stepper.js';
 import { createInterpolator } from './interpolation.js';
 import { createInput } from './input.js';
@@ -30,6 +30,7 @@ import { prompts } from './prompts.js';
 import { locate, lowHealth } from './soundscape.js';
 import { createSoundArcs } from './soundarcs.js';
 import { mapById } from '../../shared/maps.js';
+import { exactInput, packInput } from '../../shared/input.js';
 import { modeGoal, modeObjective } from './modes.js';
 import { EYE_HEIGHT, HORSE_SEAT, LOW_DROP, PHASE_RULES, TICK_DT, WALK_SPEED } from '../../shared/constants.js';
 import { eyeHeight } from '../../shared/physics.js';
@@ -75,15 +76,15 @@ const buyMenu = createBuyMenu($('buymenu'), {
 // (that is only for a player who picks it).
 let qualityFromUrl = new URLSearchParams(location.search).get('quality'), savedQuality = null;    // ?quality=high: for measuring and testing
 const newAuto = () => createAutoQuality(TOUCH ? 'medium' : 'high');
-let auto = newAuto(), chosenQuality = null, fpsCap = 0;
+let auto = newAuto(), chosenQuality = null, fpsCap = 0; const sharpness = createResolution();
 function applyGraphics(v) {
   savedQuality ??= v.quality;
   if (v.quality !== savedQuality || !LEVELS.includes(qualityFromUrl)) qualityFromUrl = null;      // the menu has the last word
   const chosen = qualityFromUrl ?? v.quality;
-  if (chosen !== chosenQuality) { chosenQuality = chosen; auto = newAuto(); }
-  if (v.fpsCap !== fpsCap) { fpsCap = v.fpsCap; auto.setCap(fpsCap); }
+  if (chosen !== chosenQuality) { chosenQuality = chosen; auto = newAuto(); sharpness.reset(); }
+  if (v.fpsCap !== fpsCap) { fpsCap = v.fpsCap; auto.setCap(fpsCap); sharpness.setCap(fpsCap); }
   const p = preset(chosen === 'auto' ? auto.level() : chosen, { touch: TOUCH, dpr: window.devicePixelRatio || 1 });
-  renderer.setResolution(p.ratio); renderer.setFancy(p.fancy); renderer.setPainted(p.art); renderer.setPost(p.post && v.post); renderer.setFireDetail(p.fire);
+  renderer.setResolution(p.ratio * sharpness.scale()); renderer.setFancy(p.fancy); renderer.setPainted(p.art); renderer.setPost(p.post && v.post); renderer.setFireDetail(p.fire);
 }
 let hudFromUrl = new URLSearchParams(location.search).get('hud');
 const settings = createSettings($('settings'), {
@@ -357,8 +358,8 @@ let last = performance.now(), seq = 0;
 function step() {
   const b = predictor.body; S.prevPos = { x: b.x, y: b.y, z: b.z };
   if (!S.snap.me.alive || S.snap.me.riding) input.stand();
-  const cmd = { seq: ++seq, ...input.sample(), aim: aiming(), at: interp.renderTime(performance.now()) };
-  S.conn.send({ t: 'input', ...cmd });
+  const cmd = exactInput({ seq: ++seq, ...input.sample(), aim: aiming(), at: interp.renderTime(performance.now()) });
+  S.conn.send(packInput(cmd));
   if (S.snap.me.alive) predictor.apply(cmd, { boxes: walls, canMove: canMove() });
 }
 
@@ -410,8 +411,10 @@ function frame(now) {
   if (!pacer.due(now, fpsCap)) return;
   countFrame(now);
   if (chosenQuality === 'auto' && S.connected && !document.hidden) {
-    const lower = auto.frame(now - last, now);
-    if (lower) { applyGraphics(settings.values()); hud.center(`Graphics lowered to ${lower} to keep it smooth (see settings)`, 3); }
+    // First fewer pixels, which hardly show in a fight; only when that is used up, the simpler picture.
+    if (sharpness.frame(now - last, now)) applyGraphics(settings.values());
+    const lower = sharpness.spent() ? auto.frame(now - last, now) : null;
+    if (lower) { sharpness.reset(); applyGraphics(settings.values()); hud.center(`Graphics lowered to ${lower} to keep it smooth (see settings)`, 3); }
   }
   const dt = Math.min(0.1, (now - last) / 1000); last = now;
   const between = advance();

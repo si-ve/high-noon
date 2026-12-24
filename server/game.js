@@ -171,10 +171,10 @@ export class Game {
   snapshotFor(id) { return snapshotFor(this, id); }
   worldSnapshot() { return worldSnapshot(this); }
   // While one tick is sent to all, the part that is the same for everybody is built once. Nothing reads or changes the
-  // game in between, so the copy cannot be stale; the encoder only reads from it.
+  // game in between, so the copy cannot be stale; the encoder only reads from it. `send` gets a Map for what is already written.
   sendToAll(send) {
     this.sharedSnapshot = worldSnapshot(this);
-    try { return send(); } finally { this.sharedSnapshot = null; }
+    try { return send(new Map()); } finally { this.sharedSnapshot = null; }
   }
   applyRoundEvents(events) {
     for (const e of events) {
@@ -339,7 +339,7 @@ export class Game {
     if (--gun.rounds <= 0) gun.coolUntil = this.time + GATLING.coolTime;
     p.nextFireAt = this.time + GATLING.interval; giveUpSafety(p);
     const origin = this.eye(p);
-    const r = fireHitscan({ origin, yaw: p.yaw, pitch: p.pitch, weapon: GATLING, shooter: p, players: duelTargets(this, p, rewound(this, p.viewTime)), boxes: [...solidBoxes(this), ...horseBoxes(this, p)], rng: this.rng });
+    const r = fireHitscan({ origin, yaw: p.yaw, pitch: p.pitch, weapon: GATLING, shooter: p, players: duelTargets(this, p, rewound(this, p.viewTime, p.rewindLimit)), boxes: [...solidBoxes(this), ...horseBoxes(this, p)], rng: this.rng });
     this.events.push({ type: 'shot', id: p.id, weapon: GATLING.id, from: origin, ends: r.ends }); noise(this, p, p, GUNSHOT);
     for (const h of r.hits) this.applyDamage(p, this.players.get(h.targetId), h.damage, h.headshot, GATLING.id);
     shootKegs(this, p, r.ends);
@@ -357,7 +357,7 @@ export class Game {
     const calm = deadCalm ? (w.pellets > 1 ? 0.5 : 0) : smoking(this, p) ? steady(p) : this.time < (p.calmUntil ?? 0) ? CALM_SPREAD : shake(this, p), speed = Math.hypot(p.vx, p.vz);
     if (calm !== 1 && w.spread) w = { ...w, spread: w.spread * calm };
     const loose = (extraSpread + moveSpread(speed, p.onGround) + (p.riding && !w.saddle ? RIDE_SPREAD * (speed > 3.5 ? 2.5 : 1) : 0)) * calm;
-    const args = { origin: this.eye(p), yaw: p.yaw, pitch: p.pitch, weapon: w, shooter: p, players: duelTargets(this, p, rewound(this, p.viewTime)), boxes: w.kind === 'hitscan' ? [...solidBoxes(this), ...horseBoxes(this, p)] : solidBoxes(this), rng: this.rng, extraSpread: loose };
+    const args = { origin: this.eye(p), yaw: p.yaw, pitch: p.pitch, weapon: w, shooter: p, players: duelTargets(this, p, rewound(this, p.viewTime, p.rewindLimit)), boxes: w.kind === 'hitscan' ? [...solidBoxes(this), ...horseBoxes(this, p)] : solidBoxes(this), rng: this.rng, extraSpread: loose };
     if (w.kind === 'throw' || w.kind === 'trap') {
       const st = p.weapons[w.id]; if (!st || st.count <= 0) return;
       if (w.kind === 'trap' && !placeTrap(this, p, w)) return;            // only from solid ground

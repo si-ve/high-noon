@@ -157,7 +157,7 @@ export function spawnAll(game) {
 export function spawn(game, p, spot) {
     if (p.asleep) return;
     const s = spot ?? spawnPoint(game, p);
-    Object.assign(p, { nextPingAt: 0, nextShoutAt: 0, calmUntil: 0, trampledUntil: 0, trappedUntil: 0, aimedSince: null, blocked: 0, riding: false, low: false, x: s[0], y: s[1], z: s[2], vx: 0, vy: 0, vz: 0, onGround: true, alive: true, hp: MAX_HP, pitch: 0, nextFireAt: 0, reloadUntil: 0, using: false, sneaking: false, fanning: false, roped: null, history: [] });
+    Object.assign(p, { calmUntil: 0, trampledUntil: 0, trappedUntil: 0, aimedSince: null, blocked: 0, riding: false, low: false, x: s[0], y: s[1], z: s[2], vx: 0, vy: 0, vz: 0, onGround: true, alive: true, hp: MAX_HP, pitch: 0, nextFireAt: 0, reloadUntil: 0, using: false, sneaking: false, fanning: false, roped: null, history: [] });
     cork(p); resetDrink(p); resetRound(p); resetCigarette(p);           // (the habit stays: server/habit.js)
     p.yaw = yawToward(s[0], s[2], 0, 0);
     p.inputQueue.length = 0;

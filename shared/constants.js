@@ -99,11 +99,6 @@ export const AWAY_GRACE = 15;          // seconds a cowboy stays standing in the
 export const QUIET_LIMIT = 30;          // seconds a connected page may say nothing (a locked phone, another tab in front) before its cowboy falls asleep
 export const ABANDON_GRACE = 90;       // seconds a match waits when every person has dropped out
 
-// team calls
-export const PING_INTERVAL = 1.5;
-export const PING_RANGE = 90;
-export const SHOUT_INTERVAL = 2;
-export const SHOUT_COUNT = 4;
 export const SMOKE_LINE = 'Erstma ene roochen';
 export const HORSE_SMOKE_LINE = 'Gaul muss auch erstma ene roochen';   // Z next to a horse: the horse has one instead
 

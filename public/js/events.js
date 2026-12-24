@@ -1,6 +1,5 @@
 // What a server event does on this device: the sounds, the lines of text and the effects. `ctx` is what main.js holds
 // (the pieces of the page, `S` the game state, and `level` / `walls` of the map in play, which change with the map).
-import { SHOUTS } from './calls.js';
 import { modeStart, stepText } from './modes.js';
 import { LADDER, isArena } from '../../shared/modes.js';
 import { deathRecap, hitAngle, roundText, streakText, subtitleOf, surfaceNormal, voicePitch, wakeText } from './logic.js';
@@ -26,12 +25,6 @@ export function createEventHandler(ctx) {
     switch (e.type) {
       case 'matchStart': endScreen.hide(); break;
       case 'awake': hud.center(wakeText({ playing: e.playing, comesBack: isArena(S.snap?.mode) }), 3); break;
-      case 'ping': S.pings.set(e.id, { pos: e.pos, until: performance.now() + 5000 }); renderer.ping(e.id, e.pos); audio.ping(); if (e.dead) calls.line(e.id === S.id ? 'You' : nameOf(e.id), '☠ marks a spot from the grave'); break;
-      case 'shout': {
-        const text = SHOUTS[e.n - 1];
-        calls.line(e.id === S.id ? 'You' : nameOf(e.id), text); renderer.say(e.id, text); audio.shout(e.n);
-        break;
-      }
       case 'smoke':
         if (e.horse !== undefined) { calls.line('Gaul', `🚬 ${HORSE_SMOKE_LINE}`); renderer.horseSmoke(e.horse, HORSE_SMOKE_LINE); soundAt(e.id, (distance, place) => { audio.match(distance, place); audio.smoke(HORSE_SMOKE_LINE, { horse: true, distance, place, onSay: captions('Gaul', distance) }); }); break; }
         calls.line(e.id === S.id ? 'You' : nameOf(e.id), `🚬 ${SMOKE_LINE}`); renderer.say(e.id, SMOKE_LINE); renderer.smoke(e.id, e.id === S.id); soundAt(e.id, (distance, place) => audio.smoke(SMOKE_LINE, { low: e.low, distance, place, pitch: voicePitch(e.id), onSay: captions(e.id === S.id ? 'You' : nameOf(e.id), distance) }));

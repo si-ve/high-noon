@@ -106,24 +106,8 @@ test('the round’s result carries him, and the next round counts from nought', 
   advance(game, 0.2); assert.equal(a.roundKills, 0);
 });
 
-// ---- #43 ----
-test('the dead have one mark a round, where they look, for their own side', () => {
-  const { game, a, c } = liveGame();
-  game.applyDamage(null, a, 500, false, 'bomb'); game.drainEvents();
-  assert.equal(game.snapshotFor(a.id).me.mark, true);
-  game.ping(a.id); assert.equal(game.drainEvents().length, 0, 'without a place there is nothing to mark');
-  game.ping(a.id, [500, 0, 0]); assert.equal(game.drainEvents().length, 0, 'not off the map');
-  game.ping(a.id, [5, 1, -8]);
-  const [e] = game.drainEvents(); assert.deepEqual([e.type, e.only, e.id, e.dead, e.pos], ['ping', a.team, a.id, true, [5, 1, -8]]);
-  assert.equal(game.snapshotFor(a.id).me.mark, false);
-  advance(game, 2); game.drainEvents(); game.ping(a.id, [5, 1, -8]); assert.equal(game.drainEvents().length, 0, 'once');
-  game.ping(c.id, [9, 9, 9]); const [mine] = game.drainEvents();
-  if (mine) assert.notDeepEqual(mine.pos, [9, 9, 9], 'the living mark what they look at, whatever the message says');
-});
 test('the messages for all this', () => {
   const parse = o => parseClientMessage(JSON.stringify(o));
-  assert.deepEqual(parse({ t: 'ping', at: [1, 2, 3] }), { t: 'ping', at: [1, 2, 3] });
-  assert.deepEqual(parse({ t: 'ping', at: [1, 'x', 3] }), { t: 'ping' }); assert.deepEqual(parse({ t: 'ping' }), { t: 'ping' });
   assert.deepEqual(parse({ t: 'unbuy', item: 'rifle' }), { t: 'unbuy', item: 'rifle' }); assert.equal(parse({ t: 'unbuy', item: 'horse' }), null);
   assert.deepEqual(parse({ t: 'give' }), { t: 'give' });
   assert.ok(WEAPONS.rifle);

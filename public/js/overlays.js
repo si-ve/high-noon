@@ -45,8 +45,8 @@ const DEFAULTS = { sensitivity: 1, sfx: 0.8, music: 0.5, quality: 'auto', fpsCap
 // What can be put on another key: [action, label, the key it has by default].
 export const ACTIONS = [
   ['forward', 'Forward', 'KeyW'], ['back', 'Back', 'KeyS'], ['left', 'Left', 'KeyA'], ['right', 'Right', 'KeyD'], ['jump', 'Jump', 'Space'], ['sneak', 'Sneak', 'ShiftLeft'], ['crouch', 'Crouch / fly', 'KeyF'],
-  ['use', 'Use / ride', 'KeyE'], ['aim', 'Aim', 'KeyC'], ['reload', 'Reload', 'KeyR'], ['drink', 'Whiskey', 'KeyQ'], ['buy', 'Buy', 'KeyB'], ['mark', 'Mark', 'KeyT'],
-  ['smoke', 'Smoke', 'KeyZ'], ['shout', 'Shout', 'KeyV'], ['lasso', 'Lasso', 'KeyX'], ['duel', 'Duel / give gun', 'KeyG'], ['guide', 'Guide', 'KeyH'], ['team', 'Switch team', 'KeyM'],
+  ['use', 'Use / ride', 'KeyE'], ['aim', 'Aim', 'KeyC'], ['reload', 'Reload', 'KeyR'], ['drink', 'Whiskey', 'KeyQ'], ['buy', 'Buy', 'KeyB'],
+  ['smoke', 'Smoke', 'KeyZ'], ['lasso', 'Lasso', 'KeyX'], ['duel', 'Duel / give gun', 'KeyG'], ['guide', 'Guide', 'KeyH'], ['team', 'Switch team', 'KeyM'],
 ];
 const keyName = code => code.replace(/^Key|^Digit/, '').replace('ShiftLeft', 'Shift').replace('ShiftRight', 'Shift (right)').replace('ControlLeft', 'Ctrl').replace('AltLeft', 'Alt').replace(/^Arrow/, '');
 // The game only knows the default keys. This says which default key a pressed key stands for (a key given away means nothing).

@@ -33,7 +33,7 @@ export function createMinimap(canvas, map) {
   }
 
   return {
-    draw({ me, myYaw, myId, myTeam, others, bomb, kegs = [], rival = null, pings = [], train = null, horses = [], enemies = false, wind = null, safeColors = false }) {
+    draw({ me, myYaw, myId, myTeam, others, bomb, kegs = [], rival = null, train = null, horses = [], enemies = false, wind = null, safeColors = false }) {
       g.clearRect(0, 0, canvas.width, canvas.height); g.drawImage(base, 0, 0);
       if (train && map.train) { g.fillStyle = '#111111'; g.fillRect(px(train.x - map.train.length / 2), pz(map.train.z - map.train.halfWidth), map.train.length * scale, map.train.halfWidth * 2 * scale); }
       kegBoxes.forEach((k, i) => { g.fillStyle = kegs.includes(i) ? '#33221a' : '#d2452f'; g.fillRect(px(k.min[0]), pz(k.min[2]), 4, 4); });
@@ -49,8 +49,6 @@ export function createMinimap(canvas, map) {
         const on = bomb.state !== 'planted' || Math.floor(performance.now() / 300) % 2 === 0;
         g.fillStyle = on ? '#ffe36b' : '#c0262a'; g.fillRect(px(bomb.x) - 4, pz(bomb.z) - 4, 8, 8);
       }
-      const pulse = 4 + (performance.now() / 120) % 5;
-      for (const { pos } of pings) { g.strokeStyle = '#ffe36b'; g.lineWidth = 2; g.beginPath(); g.arc(px(pos[0]), pz(pos[2]), pulse, 0, Math.PI * 2); g.stroke(); }
       if (wind !== null) {                                                  // the vane: where fire and smoke go
         const x = canvas.width - 15, y = 15, { tip, tail } = vane(wind, x, y, 9);
         g.fillStyle = 'rgba(20,10,4,0.75)'; g.beginPath(); g.arc(x, y, 12.5, 0, Math.PI * 2); g.fill();

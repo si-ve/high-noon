@@ -9,7 +9,6 @@ import { DYING, SIGHS, createAudio } from '../public/js/audio.js';
 import { createHazardView } from '../public/js/hazardview.js';
 import { makeCowboy, walk } from '../public/js/cowboy.js';
 import { LEVELS, preset } from '../public/js/quality.js';
-import { spotAhead } from '../shared/marking.js';
 
 test('a hit cowboy is pushed away from where it came from, and stands straight again a moment later', () => {
   const at = { x: 0, z: 0 }, yaw = 0;                                   // looks along -z
@@ -77,10 +76,4 @@ test('the subtitle comes with the saying that is really played', () => {
     assert.ok(SIGHS.includes(heard[1][0])); assert.ok(heard[1][1] > 2, 'after the line and the drag'); assert.equal(heard[1][2], 2);
     const horse = []; audio.smoke('x', { horse: true, onSay: name => horse.push(name) }); assert.deepEqual(horse, ['smoke-horse']);
   });
-});
-test('a mark goes on the first thing in the line of sight, and nowhere in the sky', () => {
-  const box = { min: [-1, 0, -6], max: [1, 3, -5] };
-  assert.deepEqual(spotAhead([0, 1.6, 0], 0, 0, [box]).map(v => Math.round(v * 10) / 10), [0, 1.6, -5]);
-  assert.equal(spotAhead([0, 1.6, 0], 0, 0.5, []), null);
-  assert.ok(Math.abs(spotAhead([0, 10, 0], 0, -1, [])[1]) < 1e-6, 'the ground');
 });

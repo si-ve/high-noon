@@ -1,11 +1,9 @@
-// The keys of the game, apart from walking and shooting (input.js): shop, shouts, marks, duel, settings, and the wheel.
-import { spotAhead } from '../../shared/marking.js';
+// The keys of the game, apart from walking and shooting (input.js): shop, duel, settings, and the wheel.
 import { WEAPONS } from '../../shared/weapons.js';
-import { SHOUTS } from './calls.js';
 import { ballotLines, nextSlot } from './logic.js';
 
 // S: the state of the page (main.js); openedAt(): when the settings last opened by themselves.
-export function bindKeys({ S, input, calls, hostMenu, endScreen, buyMenu, settings, hud, freecam, requestTeamSwitch, canFly, longGun, walls, openedAt, BUY_ERRORS }) {
+export function bindKeys({ S, input, calls, hostMenu, endScreen, buyMenu, settings, hud, freecam, requestTeamSwitch, canFly, longGun, openedAt, BUY_ERRORS }) {
   input.onKey((code, isDown) => {
     if (!S.connected) return false;
     if (code === 'Tab') { S.tabDown = isDown; return isDown; }
@@ -14,26 +12,16 @@ export function bindKeys({ S, input, calls, hostMenu, endScreen, buyMenu, settin
     if (digit && hostMenu.isOpen()) { hostMenu.press(Number(digit[1])); return true; }
     if (hostMenu.isOpen() && (code === 'KeyP' || code === 'Escape')) { hostMenu.close(); return true; }
     if (code === 'KeyP' && S.host) { hostMenu.toggle(); return true; }
-    if (digit && calls.menuOpen() && Number(digit[1]) >= 1 && Number(digit[1]) <= SHOUTS.length) {
-      S.conn.send({ t: 'shout', n: Number(digit[1]) }); calls.closeMenu(); return true;
-    }
     if (digit && endScreen.isOpen() && S.snap?.vote) { const card = ballotLines(S.snap.vote, S.id).flatMap(r => r.cards).find(c => c.key === Number(digit[1])); if (card) S.conn.send({ t: 'vote', q: card.q, n: card.n }); return true; }
     if (digit && buyMenu.handleDigit(Number(digit[1]))) return true;
     // The Esc that released the mouse opened the panel; only a later one closes it.
     if (code === 'Escape' && settings.isOpen() && performance.now() - openedAt() > 250) { settings.close(); return true; }
     if (code === 'Escape' && buyMenu.isOpen()) { buyMenu.close(); return true; }
     if (code === 'Escape' && calls.guideOpen()) { calls.closeGuide(); return true; }
-    if (code === 'Escape' && calls.menuOpen()) { calls.closeMenu(); return true; }
     if (endScreen.isOpen() && (code === 'Enter' || code === 'Escape' || code === 'Space')) { endScreen.hide(); return true; }
     if (code === 'KeyM') { requestTeamSwitch(); return true; }
     // KeyY as well: on a German keyboard the key labelled Z sits there.
     if (code === 'KeyZ' || code === 'KeyY') { if (S.snap?.me.alive) S.conn.send({ t: 'smoke' }); return true; }
-    if (code === 'KeyT' || code === 'MouseMiddle') {
-      if (S.snap?.me.alive) S.conn.send({ t: 'ping' });
-      else if (S.snap?.me.mark) { const at = spotAhead(S.cam, S.view.yaw, S.view.pitch, walls()); if (at) S.conn.send({ t: 'ping', at }); }      // the dead: one a round, where they look
-      return true;
-    }
-    if (code === 'KeyV') { if (S.snap?.me.alive) calls.toggleMenu(); return true; }
     if (code === 'KeyH') { calls.toggleGuide(); return true; }
     if (code === 'F9') { settings.set('fps', !settings.values().fps); return true; }
     if (code === 'F8') { const next = hud.nextStyle(); settings.set('hud', next); hud.center(`HUD: ${next}`, 1.5); return true; }

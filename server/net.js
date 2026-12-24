@@ -132,10 +132,8 @@ export function attachNet(webServers, game, { heartbeatMs = 5000, pingMs = 2000,
         else if (m.t === 'vote') game.castVote(s.id, m.q, m.n);
         else if (m.t === 'host') { if (host && mayHost(req)) { const r = host.command(m.do); sendJson(ws, { t: 'hostResult', do: m.do, ok: r.ok, ...(r.reason && { reason: r.reason }), night: host.night() }); } }
         else if (m.t === 'fps') { const { t: _, ...f } = m; s.now = f; s.frames.push(f); if (s.frames.length > MAX_REPORTS) s.frames.shift(); }
-        else if (m.t === 'ping') game.ping(s.id, m.at);
         else if (m.t === 'lasso') game.lasso(s.id);
         else if (m.t === 'duel') game.challenge(s.id);
-        else if (m.t === 'shout') game.shout(s.id, m.n);
         else if (m.t === 'smoke') game.smoke(s.id);
         else if (m.t === 'team') {
           const r = game.switchTeam(s.id, m.team);

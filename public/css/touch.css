@@ -48,12 +48,10 @@ body.touch #touch { display: block; inset: 0; --s: var(--touch-scale, 1); }
 #touch .btn-settings { right: calc(env(safe-area-inset-right) + 10px); }
 #touch .btn-scores { right: calc(env(safe-area-inset-right) + 50px); }
 #touch .btn-help { right: calc(env(safe-area-inset-right) + 90px); }
-#touch .btn-shout, #touch .btn-mark, #touch .btn-smoke, #touch .btn-lasso, #touch .btn-whiskey { top: 46px; width: 38px; height: 38px; font-size: 17px; }
-#touch .btn-shout { right: calc(env(safe-area-inset-right) + 10px); }
-#touch .btn-mark { right: calc(env(safe-area-inset-right) + 54px); }
-#touch .btn-smoke { right: calc(env(safe-area-inset-right) + 98px); }
-#touch .btn-lasso { right: calc(env(safe-area-inset-right) + 142px); }
-#touch .btn-whiskey { right: calc(env(safe-area-inset-right) + 186px); }
+#touch .btn-smoke, #touch .btn-lasso, #touch .btn-whiskey { top: 46px; width: 38px; height: 38px; font-size: 17px; }
+#touch .btn-smoke { right: calc(env(safe-area-inset-right) + 10px); }
+#touch .btn-lasso { right: calc(env(safe-area-inset-right) + 54px); }
+#touch .btn-whiskey { right: calc(env(safe-area-inset-right) + 98px); }
 #touch .btn-shop { left: calc(env(safe-area-inset-left) + 140px); top: 8px; }
 #touch .btn-duel, #touch .btn-fly { left: calc(env(safe-area-inset-left) + 140px); top: 54px; }
 
@@ -107,7 +105,7 @@ body.touch #hud:has(#combo div) #tip { visibility: hidden; }     /* a combo pop-
 body.touch #hud #poster { top: 86px; right: auto; left: calc(env(safe-area-inset-left) + 8px); width: 150px; transform: scale(.7); transform-origin: left top; }
 
 /* windows: tappable, and scrolling inside themselves */
-body.touch #hud :is(#buymenu, #shouts, #scoreboard, #settings, #endscreen, #guide, #netwarn) { pointer-events: auto; touch-action: pan-y; }
+body.touch #hud :is(#buymenu, #scoreboard, #settings, #endscreen, #guide, #netwarn) { pointer-events: auto; touch-action: pan-y; }
 body.touch #hud #buymenu { width: 98vw; max-height: 96vh; padding: 6px 8px; }
 body.touch #hud #buymenu .heading { font-size: 14px; letter-spacing: 2px; } body.touch #hud #buymenu .purse { font-size: 12px; }
 body.touch #hud #buymenu .shelves { gap: 4px; margin-top: 4px; }
@@ -116,8 +114,6 @@ body.touch #hud #buymenu .item { margin-top: 3px; padding: 4px 4px; }
 body.touch #hud #buymenu .head { font-size: 11px; flex-wrap: wrap; gap: 0 4px; } body.touch #hud #buymenu .price { font-size: 11px; }
 body.touch #hud #buymenu :is(.key, .blurb, .bars, .hint, .cost) { display: none; }
 body.touch #hud #buymenu .foot { justify-content: flex-end; margin-top: 4px; }
-body.touch #hud #shouts { left: 50%; top: 50%; transform: translate(-50%, -50%); font-size: 16px; white-space: nowrap; }
-body.touch #hud #shouts div { padding: 6px 18px; }
 body.touch #hud #settings { min-width: 0; width: min(420px, 92vw); max-height: 94vh; padding: 10px 16px; font-size: 14px; }
 body.touch #hud #scoreboard { min-width: 0; width: min(520px, 92vw); max-height: 90vh; overflow-y: auto; font-size: 12px; padding: 8px 12px; }
 body.touch #hud #endscreen { min-width: 0; width: min(560px, 94vw); max-height: 92vh; font-size: 13px; padding: 8px 14px; }
@@ -144,12 +140,11 @@ body.touch #hud #netwarn.slow { font-size: 12px; }
   #touch .btn-fire2 { top: 40%; }
 
   #touch .btn-settings, #touch .btn-scores, #touch .btn-help { top: 4px; width: 32px; height: 32px; }
-  #touch .btn-shout, #touch .btn-mark, #touch .btn-smoke, #touch .btn-lasso, #touch .btn-whiskey { top: 40px; width: 32px; height: 32px; font-size: 15px; }
+  #touch .btn-smoke, #touch .btn-lasso, #touch .btn-whiskey { top: 40px; width: 32px; height: 32px; font-size: 15px; }
   #touch .btn-settings { right: calc(env(safe-area-inset-right) + 10px); }
-  #touch .btn-scores, #touch .btn-mark { right: calc(env(safe-area-inset-right) + 46px); }
-  #touch .btn-help, #touch .btn-smoke { right: calc(env(safe-area-inset-right) + 82px); }
-  #touch .btn-lasso { right: calc(env(safe-area-inset-right) + 118px); }
-  #touch .btn-whiskey { right: calc(env(safe-area-inset-right) + 154px); }
+  #touch .btn-smoke { right: calc(env(safe-area-inset-right) + 10px); }
+  #touch .btn-scores, #touch .btn-lasso { right: calc(env(safe-area-inset-right) + 46px); }
+  #touch .btn-help, #touch .btn-whiskey { right: calc(env(safe-area-inset-right) + 82px); }
   #touch .btn-shop { left: calc(env(safe-area-inset-left) + 112px); top: 6px; }
   #touch .btn-duel, #touch .btn-fly { left: calc(env(safe-area-inset-left) + 112px); top: 46px; }
 

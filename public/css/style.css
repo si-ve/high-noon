@@ -162,7 +162,6 @@ canvas#game.showdown { filter: sepia(.55) contrast(1.12); }
 #tip { left: 50%; bottom: 74px; transform: translateX(-50%); max-width: 520px; text-align: center; background: #f4e4bcf0; color: var(--dark); border: 2px solid var(--dark); padding: 6px 16px; font-size: 16px; }
 #hostmenu { left: 50%; top: 18%; transform: translateX(-50%); background: #1b0f08f2; border: 4px double var(--tan); padding: 10px 22px 12px; color: var(--paper); font-size: 18px; line-height: 1.7; white-space: pre; z-index: 6; pointer-events: auto; }
 #hostmenu h3 { margin: 0 0 4px; color: var(--tan); } #hostmenu .hint { font-size: 13px; opacity: .8; } #hostmenu div:not(.hint) { cursor: pointer; }
-#shouts { left: 20px; top: 45%; background: #1b0f08ee; border: 2px solid var(--tan); padding: 8px 16px; color: var(--paper); line-height: 1.6; white-space: pre; }
 #guide { left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(1000px, 96vw); max-height: 92vh; overflow: hidden; background: #f4e4bcfa; color: var(--dark); border: 6px double var(--dark); padding: 14px 24px; z-index: 5; }
 #guide, #tip { text-shadow: none; }
 #guide h3 { margin: 0 0 10px; text-align: center; }
@@ -173,7 +172,7 @@ canvas#game.showdown { filter: sepia(.55) contrast(1.12); }
 /* The HUD, tidied: one kind of panel everywhere, the same margins on every edge, sizes that follow the window. */
 :root { --panel: rgba(24, 14, 8, .78); --edge: rgba(200, 161, 101, .6); --gold: #ffd27a; --gap: 18px; }
 #hud { font-variant-numeric: tabular-nums; text-shadow: 0 1px 2px #000c; }
-#timer, #score, #team-badge, #scoreboard, #buymenu, #endscreen, #settings, #weapons div, #killfeed div, #spectating, #team-switch, #hp, #ammo, #money, #shouts {
+#timer, #score, #team-badge, #scoreboard, #buymenu, #endscreen, #settings, #weapons div, #killfeed div, #spectating, #team-switch, #hp, #ammo, #money {
   background: var(--panel); border: 1px solid var(--edge); border-radius: 6px; box-shadow: 0 2px 10px #0007; }
 
 /* top middle: score, clock, round */
@@ -203,7 +202,6 @@ canvas#game.showdown { filter: sepia(.55) contrast(1.12); }
 #team-badge.lawmen { border-color: var(--edge); border-left-color: #4f8fe8; color: #b9d5ff; }
 #chat { left: var(--gap); bottom: 122px; font-size: 15px; }
 #chat .line { background: var(--panel); border-left: 3px solid var(--gold); border-radius: 0 4px 4px 0; padding: 3px 12px; }
-#shouts { left: var(--gap); }
 
 /* bottom right: what you carry */
 #money { right: var(--gap); bottom: var(--gap); min-width: 150px; text-align: right; font-size: 20px; padding: 2px 16px; color: #a8e685; }
@@ -263,7 +261,7 @@ body:not(.touch) #hud.shopping #team-switch { z-index: 6; }   /* in front of the
 /* ---- HUD look 1: western. Paper tags, a wooden sign for the score, a pocket watch for the clock. ---- */
 #hud.western { --ink: #3a2212; --stamp: #8b1e1e; font-family: Copperplate, 'Copperplate Gothic Bold', 'Copperplate Gothic Light', Rockwell, 'Roboto Slab', Georgia, serif; text-shadow: none; }
 #hud.western :is(#round, #objective, #center, #prompt, #reloading, #deathinfo, #streak, #help, #whiskey) { text-shadow: 0 2px 3px #000, 0 0 9px #000c; }
-#hud.western :is(#hp, #ammo, #timer, #weapons div, #killfeed div, #spectating, #chat .line, #shouts, #team-switch) {
+#hud.western :is(#hp, #ammo, #timer, #weapons div, #killfeed div, #spectating, #chat .line, #team-switch) {
   background: radial-gradient(ellipse at center, #f2e3ba 35%, #d8bd84 100%); color: var(--ink); border: 2px solid var(--ink); border-radius: 2px;
   box-shadow: 0 3px 0 #0007, inset 0 0 0 2px #ecd9aa, inset 0 0 0 3px #3a221255; }
 #hud.western #score { top: 12px; padding: 8px 34px; font-size: 17px; letter-spacing: 3px; color: #f6d98a; text-shadow: 0 2px 0 #000b; border: 2px solid #24140a; border-radius: 3px;
@@ -378,7 +376,7 @@ body:not(.touch) #hud.shopping #team-switch { z-index: 6; }   /* in front of the
 
 /* Text size, from the settings. Zoom grows a tag together with its distance from the edge, so the stacks in the corners stay stacks;
    what is measured by the window is divided by it again. */
-#hud > :is(#timer, #score, #round, #objective, #center, #prompt, #reloading, #deathinfo, #streak, #combo, #calm, #subtitle, #hp, #ammo, #cylinder, #money, #weapons, #whiskey, #team-badge, #team-switch, #chat, #shouts, #tip, #killfeed,
+#hud > :is(#timer, #score, #round, #objective, #center, #prompt, #reloading, #deathinfo, #streak, #combo, #calm, #subtitle, #hp, #ammo, #cylinder, #money, #weapons, #whiskey, #team-badge, #team-switch, #chat, #tip, #killfeed,
   #spectating, #help, #netwarn, #scoreboard, #endscreen, #settings, #buymenu, #guide) { zoom: var(--text, 1); }
 #center { max-width: calc(86vw / var(--text, 1)); }
 #subtitle { max-width: min(640px, 70vw / var(--text, 1)); }

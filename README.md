@@ -71,7 +71,7 @@ Hold the phone **sideways**. The layout follows what PUBG Mobile players know:
 | 💥 (revolver) | fan the hammer |
 | The button with a word (PLANT, DEFUSE, RIDE, TAKE, MAN, ...) | what E does; hold it to plant or defuse |
 | Bottom bar | tap a weapon to switch |
-| 🛒 📍 📢 🚬 ➰ 🥃 | shop, mark, shout, smoke, lasso, whiskey |
+| 🛒 🚬 ➰ 🥃 | shop, smoke, lasso, whiskey |
 | ☰ ? ⚙ | scores, guide, settings (look speed, button size, aim assist: off, mid or high) |
 | ⚔ 🕊 | duel (warm-up), free camera (when dead; the joystick flies) |
 
@@ -114,9 +114,7 @@ Browsers keep some things for secure pages (tilt, microphone, offline storage, W
 | 1–4 | weapon slots (1 long gun, 2 sidearm, 3 knife, 4 throwable or trap) |
 | Q | drink your whiskey |
 | B | the store (freeze time and warm-up): press the number of a shelf, then of the thing on it, or click it; 0 goes back or closes. Choose something you just bought again to undo it: you get the full price back |
-| T or middle click | mark a spot for your team; when dead, once a round |
 | Z | smoke a cigarette; again: flick it (see Western features) |
-| V, then 1–4 | shout: Cover me! / Follow me! / Enemy here! / Yee-haw! |
 | F | fly around while dead |
 | H | guide card with the western features |
 | Tab (hold) | scoreboard |
@@ -286,7 +284,6 @@ The game draws everything in the browser; pictures are an optional extra on top 
 - [ ] Menu music plays and is silent during the fight.
 - [ ] The match ends and everyone returns to the lobby.
 - [ ] Kicking a player works.
-- [ ] Pings and shouts reach your own team only.
 - [ ] Bots can be added, play, and be removed.
 - [ ] The big screen runs on the projector.
 - [ ] Sound plays.

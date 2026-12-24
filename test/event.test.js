@@ -119,12 +119,14 @@ test('the big screen watches without playing and never learns who carries the dy
     await sleep(200);
     assert.equal(srv.game.players.size, 1, 'the screen is not a player');
     srv.game.startMatch(); await sleep(200);
-    player.ws.send(JSON.stringify({ t: 'shout', n: 1 })); await sleep(200);
+    const [solo] = srv.game.players.values();
+    srv.game.events.push({ type: 'smoke', only: solo.team, id: solo.id }); await sleep(200);
+    assert.ok(player.snaps().some(s => s.ev.some(e => e.type === 'smoke')), 'the team hears it');
     const snap = screen.snaps().at(-1);
     assert.equal(snap.phase, 'freeze'); assert.equal(snap.me, undefined); assert.equal(snap.players.length, 1);
     assert.equal(snap.bomb.carrier, null); assert.equal(snap.bomb.x, undefined);
     assert.ok(screen.msgs.some(m => m.t === 'roster' && m.players.some(p => p.name === 'Solo')));
-    assert.ok(!screen.snaps().some(s => s.ev.some(e => e.type === 'shout')), 'team calls stay with the team');
+    assert.ok(!screen.snaps().some(s => s.ev.some(e => e.type === 'smoke')), 'what is for one team stays with it');
     const late = await open({ t: 'watch' }); await sleep(100);
     assert.ok(late.msgs.some(m => m.t === 'roster' && m.players.length === 1), 'a screen opened later knows the names');
   } finally { await srv.close(); }

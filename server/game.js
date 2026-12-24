@@ -7,7 +7,6 @@ import { recordPositions, rewound } from './lagcomp.js';
 import { blastKegs, shootKegs } from './kegs.js';
 import { armShowdown, createShowdown, holdFire, resetShowdown, rewardShowdown, tickShowdown } from './showdown.js';
 import { noteKill, resetWanted } from './wanted.js';
-import { ping, shout } from './teamwork.js';
 import { armCombos, atPeace, payBounties, resetCombos, tickCombos } from './combos.js';
 import { BUTT, died, drinkPressed, hit as cigaretteHit, press as smoke, takeShortFuse, throwPressed, tickCigarettes } from './cigarette.js';
 import { calmReady, resetHabit, restHabit, shake, smoking, steady, takeCalmShot, tickHabit } from './habit.js';
@@ -164,10 +163,8 @@ export class Game {
   castVote(id, question, n) { castVote(this, id, question, n); }
   giveGun(id) { const p = this.players.get(id); if (p) giveGun(this, p); }
   switchTeam(id, team) { return switchTeam(this, id, team); }
-  ping(id, at) { ping(this, id, at); }
   lasso(id) { const p = this.players.get(id); if (p) throwLasso(this, p); }
   challenge(id) { const p = this.players.get(id); if (p) challenge(this, p); }
-  shout(id, n) { shout(this, id, n); }
   smoke(id) { const p = this.players.get(id); if (p) smoke(this, p); }
   drainEvents() { const e = this.events; this.events = []; return e; }
   roster() { this.rosterDirty = false; return rosterOf(this); }
@@ -187,7 +184,7 @@ export class Game {
       if (e.type === 'matchStart' || (e.type === 'phase' && e.phase === 'lobby')) { this.departed.clear(); this.kicked.clear(); this.paused = false; this.emptyFor = null; }
       if (e.type === 'matchStart') {
         resetDuel(this);
-        for (const p of this.players.values()) { if (p.brain) p.brain.boughtRound = null; p.money = START_MONEY; p.kills = 0; p.deaths = 0; p.plants = 0; p.defuses = 0; p.headshots = 0; p.kegKills = 0; p.shots = p.shotsHit = p.rounds = 0; p.markedRound = null; p.step = 0; p.bestStreak = p.longest = 0; p.longestGun = null; p.safeUntil = p.shopUntil = 0; p.keepLoadout = false; p.used.clear(); resetLoadout(p); resetWanted(p); resetHabit(p); }
+        for (const p of this.players.values()) { if (p.brain) p.brain.boughtRound = null; p.money = START_MONEY; p.kills = 0; p.deaths = 0; p.plants = 0; p.defuses = 0; p.headshots = 0; p.kegKills = 0; p.shots = p.shotsHit = p.rounds = 0; p.step = 0; p.bestStreak = p.longest = 0; p.longestGun = null; p.safeUntil = p.shopUntil = 0; p.keepLoadout = false; p.used.clear(); resetLoadout(p); resetWanted(p); resetHabit(p); }
         this.rosterDirty = true;
       } else if (e.type === 'sidesSwapped') {
         resetDuel(this);

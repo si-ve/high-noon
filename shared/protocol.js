@@ -1,9 +1,9 @@
 import { unpackInput } from './input.js';
 import { BUYABLE } from './weapons.js';
-import { HATS, MAX_MESSAGE_BYTES, PITCH_LIMIT, SCARF_COLORS, SHOUT_COUNT, TEAMS } from './constants.js';
+import { HATS, MAX_MESSAGE_BYTES, PITCH_LIMIT, SCARF_COLORS, TEAMS } from './constants.js';
 
 export const MSG = {
-  JOIN: 'join', INPUT: 'input', BUY: 'buy', UNBUY: 'unbuy', GIVE: 'give', TEAM: 'team', PING: 'ping', SHOUT: 'shout', SMOKE: 'smoke', WATCH: 'watch',
+  JOIN: 'join', INPUT: 'input', BUY: 'buy', UNBUY: 'unbuy', GIVE: 'give', TEAM: 'team', SMOKE: 'smoke', WATCH: 'watch',
   LASSO: 'lasso', DUEL: 'duel', VOTE: 'vote', FPS: 'fps', HOST: 'host',
   WELCOME: 'welcome', REJECT: 'reject', SNAP: 'snap', ROSTER: 'roster', BUY_RESULT: 'buyResult', TEAM_RESULT: 'teamResult',
 };
@@ -31,7 +31,6 @@ export function parseClientMessage(raw) {
       case MSG.TEAM: return TEAMS.includes(m.team) ? { t: 'team', team: m.team } : null;
       case MSG.UNBUY: return BUYABLE.includes(m.item) ? { t: 'unbuy', item: m.item } : null;
       case MSG.GIVE: return { t: 'give' };
-      case MSG.PING: return { t: 'ping', ...(Array.isArray(m.at) && m.at.length === 3 && m.at.every(Number.isFinite) && { at: m.at }) };       // (at: from the dead)
       case MSG.SMOKE: return { t: 'smoke' };
       case MSG.LASSO: return { t: 'lasso' };
       case MSG.DUEL: return { t: 'duel' };
@@ -39,7 +38,6 @@ export function parseClientMessage(raw) {
       case MSG.HOST: return HOST_COMMANDS.includes(m.do) ? { t: 'host', do: m.do } : null;        // only from the server's own machine (server/net.js)
       case MSG.FPS: return index(m.fps, 1000) && index(m.low, 1000) && ['low', 'medium', 'high'].includes(m.quality) ? { t: 'fps', fps: m.fps, low: m.low, quality: m.quality } : null;      // how smoothly it runs there
       case MSG.WATCH: return { t: 'watch' };
-      case MSG.SHOUT: return Number.isInteger(m.n) && m.n >= 1 && m.n <= SHOUT_COUNT ? { t: 'shout', n: m.n } : null;
       case MSG.INPUT: {
         if (!Number.isInteger(m.seq) || m.seq < 0) return null;
         if (typeof m.yaw !== 'number' || typeof m.pitch !== 'number' || !Number.isFinite(m.yaw) || !Number.isFinite(m.pitch)) return null;

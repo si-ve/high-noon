@@ -9,7 +9,7 @@ import { createAudio } from './audio.js';
 import { createScreenSound } from './screensound.js';
 import { materialAt } from './soundscape.js';
 import { mapById } from '../../shared/maps.js';
-import { TEAM_NAMES, TEAMS } from '../../shared/constants.js';
+import { TEAM_MARKS, TEAM_NAMES, TEAMS } from '../../shared/constants.js';
 import { createDecoder } from '../../shared/wire.js';
 
 const $ = id => document.getElementById(id);
@@ -95,7 +95,7 @@ function drawTeams() {
       row.append(el('span', `${state?.wanted ? '★ ' : ''}${p.touch ? '📱 ' : ''}${p.name}`), el('span', `${p.kills} / ${p.deaths}`));
       return row;
     });
-    const box = $(`sc-team-${team}`); box.hidden = list.length === 0; box.replaceChildren(el('b', TEAM_NAMES[team]), ...rows);
+    const box = $(`sc-team-${team}`); box.hidden = list.length === 0; box.replaceChildren(el('b', `${TEAM_MARKS[team]} ${TEAM_NAMES[team]}`), ...rows);
   }
 }
 async function refresh() {

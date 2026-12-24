@@ -28,6 +28,7 @@ import { aimFriction, assistLevel, isTouchMode, needsHomeScreen, touchText } fro
 import { createTouchControls } from './touch-controls.js';
 import { prompts } from './prompts.js';
 import { locate, lowHealth } from './soundscape.js';
+import { createSoundArcs } from './soundarcs.js';
 import { mapById } from '../../shared/maps.js';
 import { EYE_HEIGHT, HORSE_SEAT, LOW_DROP, PHASE_RULES, TICK_DT, WALK_SPEED } from '../../shared/constants.js';
 import { eyeHeight } from '../../shared/physics.js';
@@ -55,7 +56,7 @@ let minimap = createMinimap($('minimap'), level);
 const endScreen = createEndScreen($('endscreen'), { touch: TOUCH, onVote: n => vote(n) });
 function vote(n) { if (S.snap?.vote?.maps[n]) { S.myVote = n; S.conn.send({ t: 'vote', n }); } }        // which map next
 const freecam = createFreeCam();
-const recoil = createRecoil();
+const recoil = createRecoil(), soundArcs = createSoundArcs();
 const lookPicker = createLookPicker($('look'));
 const calls = createCalls({ menu: $('shouts'), chat: $('chat'), guide: $('guide'), touch: TOUCH, onPick: n => input.press(`Digit${n}`) });
 const tips = createTips($('tip'), { touch: TOUCH });
@@ -91,6 +92,7 @@ const settings = createSettings($('settings'), {
     input.setSensitivity(v.sensitivity); audio.setVolume(v.sfx); audio.setAnnouncer(v.announcer); music.setVolume(v.music); applyGraphics(v);
     input.setBindings(keyRemap(v.keys)); $('fps').hidden = !v.fps;
     renderer.setFov(v.fov); renderer.setCalm(v.calm);
+    renderer.setTeamColors(v.colors === 'safe'); document.body.classList.toggle('safe-colors', v.colors === 'safe'); $('hud').style.setProperty('--text', v.textSize);
     hud.setStyle(hudFromUrl ?? v.hud); hudFromUrl = null;                 // the address picks the look once; after that the settings do
   },
   onResume: () => input.lock(),
@@ -117,6 +119,11 @@ function soundAt(id, play) {
   if (id === S.id) { play(0); return; }
   const p = S.snap?.players.find(q => q.id === id);
   if (p) play(dist([p.x, p.y + 1.6, p.z]), heard([p.x, p.y + 1.6, p.z]));
+}
+// An arc on the side a sound of the other side comes from (your own side is on the map already).
+function hearFrom(kind, pos, id) {
+  if (!settings.values().arcs || !S.snap?.me.alive || S.snap.players.find(p => p.id === id)?.team === S.team) return;
+  soundArcs.note(kind, pos, performance.now(), S.cam);
 }
 function useMap(id) {
   if (id === level.id) return;
@@ -151,7 +158,7 @@ const canFly = () => !!S.snap && !S.snap.me.alive && S.phase !== 'lobby' && S.sn
 
 // Made on the first event, when everything it needs exists.
 let handleEvent = e => {
-  handleEvent = createEventHandler({ renderer, input, predictor, hud, audio, endScreen, recoil, calls, S, nameOf, weaponName, dist, heard, soundAt, announcerView, updateMusic, aiming,
+  handleEvent = createEventHandler({ renderer, input, predictor, hud, audio, endScreen, recoil, calls, S, nameOf, weaponName, dist, heard, soundAt, hearFrom, announcerView, updateMusic, aiming,
     subtitle: (text, seconds) => { if (settings.values().subtitles) hud.subtitle(text, seconds); },
     get level() { return level; }, get walls() { return walls; } });
   handleEvent(e);
@@ -370,7 +377,7 @@ function playAmbientSounds(dt, me, others, bomb) {
     const left = (S.stepTimers.get(id) ?? 0) - dt;
     if (left <= 0) {
       const who = id === S.id ? predictor.body : others.get(id);
-      audio.footstep(d, indoors(who), id === S.id ? undefined : heard([who.x, who.y, who.z])); if (id === S.id && !mounted(id)) audio.spur();
+      audio.footstep(d, indoors(who), id === S.id ? undefined : heard([who.x, who.y, who.z])); if (id === S.id) { if (!mounted(id)) audio.spur(); } else hearFrom('step', [who.x, who.y, who.z], id);
       S.stepTimers.set(id, mounted(id) ? (S.hoof = !S.hoof) ? 0.11 : 0.24 : 0.4);            // hooves: da-dum, da-dum
     } else S.stepTimers.set(id, left);
   }
@@ -474,7 +481,7 @@ function frame(now) {
       score: S.snap.score, reloading: me.reloading, zoomed, progress: me.alive ? bomb.progress : 0, objective: here.objective, prompt: here.prompt,
       whiskey: me.whiskey, lasso: me.lasso, drinking: me.drinking,
     });
-    hud.fade(dt);
+    hud.fade(dt); hud.heard(me.alive ? soundArcs.view(now, S.camYaw, S.cam) : []);
     controls?.update({
       alive: me.alive, use: here.use, current: me.current, lasso: me.lasso, whiskey: me.whiskey, lobby: S.phase === 'lobby', smoke: smokeLabel(me), bottle: me.bottle > 0,
       shop: me.alive && (S.phase === 'lobby' || S.phase === 'freeze'), canFly: canFly(), aiming: input.aimKey(), scores: S.tabDown, mark: me.mark, longGun: longGun(me),
@@ -486,7 +493,7 @@ function frame(now) {
     $('paused').hidden = !S.snap.paused;
     hud.showScoreboard(S.tabDown && !endScreen.isOpen(), S.roster.map(p => ({ ...p, ping: S.rtt[p.id] })), S.snap.score, S.team);
     const duel = S.snap.showdown?.ids;
-    minimap.draw({ wind: S.snap.wind ?? null, train: S.snap.train, me: { ...predictor.body, alive: me.alive }, myYaw: input.look().yaw, myId: S.id, myTeam: S.team, others, bomb, kegs: S.snap.kegs, pings: [...S.pings.values()], horses: (S.snap.horses ?? []).filter(h => h.by === null), enemies: performance.now() < S.flashUntil, rival: duel?.includes(S.id) ? duel.find(id => id !== S.id) : null });
+    minimap.draw({ safeColors: settings.values().colors === 'safe', wind: S.snap.wind ?? null, train: S.snap.train, me: { ...predictor.body, alive: me.alive }, myYaw: input.look().yaw, myId: S.id, myTeam: S.team, others, bomb, kegs: S.snap.kegs, pings: [...S.pings.values()], horses: (S.snap.horses ?? []).filter(h => h.by === null), enemies: performance.now() < S.flashUntil, rival: duel?.includes(S.id) ? duel.find(id => id !== S.id) : null });
   }
   $('smokescreen').style.opacity = renderer.smokeAt(S.cam ?? [0, 0, 0]) * 0.96;
   renderer.render(dt);

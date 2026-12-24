@@ -3,10 +3,10 @@
 import * as THREE from 'three';
 import { createBillboards } from './billboards.js';
 import { TEAM_LOOK } from './cowboy.js';
-import { windDrift } from './logic.js';
+import { turnToward, windDrift } from './logic.js';
 import { fireRadius } from '../../shared/fire.js';
 
-const DOTS = 90, FADE_IN = 0.6, FADE_OUT = 1;
+const DOTS = 90, FADE_IN = 0.6, FADE_OUT = 1, WIND_TURN = 1;      // radians a second
 const LANDING = '#a3281c', AIRBURST = '#d9972b';      // the helper's ring: wanted-poster red, or brass gold when the throw goes off in the air
 const SMOKE_PUFFS = 130, FIRE_FLAMES = 90, FIRE_SOOT = 8, BODY_FLAMES = 34, BODIES = 16;
 const lambert = color => new THREE.MeshLambertMaterial({ color });
@@ -50,7 +50,7 @@ export function createHazardView(scene) {
   // Flames are solid so that they show in bright daylight, with a glow laid over them.
   const smoke = createBillboards(SMOKE_PUFFS * 10), flames = createBillboards(FIRE_FLAMES * 16 + BODY_FLAMES * BODIES), glow = createBillboards(FIRE_FLAMES * 16 + BODY_FLAMES * BODIES, { additive: true });     // fire spreads on wood: up to 16 patches in full
   smoke.mesh.renderOrder = 6; flames.mesh.renderOrder = 7; glow.mesh.renderOrder = 8; scene.add(smoke.mesh, flames.mesh, glow.mesh);
-  let clock = 0, wind = 0, burning = [];
+  let clock = 0, wind = null, blowsTo = 0, burning = [];
   // The share of flames that is drawn. Fewer are drawn larger, so that a fire covers the same ground; smoke, which people hide
   // in, is thinned out less, and at the lowest share the glow over the flames is left out.
   let share = 1;
@@ -95,6 +95,7 @@ export function createHazardView(scene) {
   const strength = c => Math.max(0, Math.min(1, (clock - c.born) / FADE_IN, c.gone === null ? 1 : 1 - (clock - c.gone) / FADE_OUT));
 
   function update(time) {
+    wind = wind === null ? blowsTo : turnToward(wind, blowsTo, WIND_TURN * Math.max(0, time - clock));       // standing smoke swings round, it does not jump
     clock = time;
     smoke.begin(); flames.begin(); glow.begin();
     const inFire = Math.ceil(FIRE_FLAMES * share), bigger = share ** -0.35, glowing = share >= 0.5, bodyFlames = Math.ceil(BODY_FLAMES * (0.4 + 0.6 * share));
@@ -159,8 +160,8 @@ export function createHazardView(scene) {
     ringMaterial.color.set(preview.airburst ? AIRBURST : LANDING);
   }
   function clear() { burning = []; syncThrown([]); syncTraps([]); for (const [id, c] of clouds) remove(id, c); for (const cloud of [smoke, flames, glow]) { cloud.begin(); cloud.end(); } }
-  const stats = () => ({ fires: [...clouds.values()].filter(c => c.kind === 'fire').map(c => c.r), thrown: thrown.size, traps: traps.size, smoke: smoke.count, flames: flames.count, glow: glow.count, burning: burning.length, dots: dots.count, ring: ring.visible ? ring.scale.x : 0 });
-  const setWind = angle => { wind = angle; };
+  const stats = () => ({ wind, fires: [...clouds.values()].filter(c => c.kind === 'fire').map(c => c.r), thrown: thrown.size, traps: traps.size, smoke: smoke.count, flames: flames.count, glow: glow.count, burning: burning.length, dots: dots.count, ring: ring.visible ? ring.scale.x : 0 });
+  const setWind = angle => { blowsTo = angle; };
   const setBurning = list => { burning = list; };      // [{ id, x, y, z }], every frame
   return { setDetail, setBurning, syncThrown, syncTraps, syncClouds, update, smokeAt, setPreview, setWind, clear, stats };
 }

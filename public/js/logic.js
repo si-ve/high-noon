@@ -105,6 +105,14 @@ export function smokeLabel(me) {
 // How far smoke has drifted with the round's wind (radians, downwind along [cos, 0, sin] as fire jumps) after the share `f`
 // of its life, `strength` metres at the end: [dx, dz].
 export const windDrift = (angle, f, strength) => [Math.cos(angle) * strength * f, Math.sin(angle) * strength * f];
+// The way of one puff of smoke from `from`: share of its life -> place. It rises, strays a little, and goes with the wind of the
+// moment it was made: when the wind turns, only new smoke goes the new way.
+export const puffPath = ([x, y, z], { stray = 0, rise, blow, wind }) => f => { const [wx, wz] = windDrift(wind, f, blow); return [x + stray * f + wx, y + f * rise, z + stray * f + wz]; };
+// An angle turned towards another by at most `step`, the short way round.
+export function turnToward(from, to, step) {
+  const d = Math.atan2(Math.sin(to - from), Math.cos(to - from));
+  return Math.abs(d) <= step ? to : from + Math.sign(d) * step;
+}
 // How bright the ember of your own cigarette is: 1 while it burns, a flicker between 2.2 and 3 once the Dead Calm shot is ready.
 export const emberGlow = (flare, t) => (flare ? 2.6 + 0.4 * Math.sin(t * 18) : 1);
 // One voice per gunfighter: Christoph a little lower or higher by player number (playback rate), the same every time.

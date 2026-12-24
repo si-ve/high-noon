@@ -4,12 +4,12 @@ import { FAST, TEST_MAP, advance, liveGame, place } from './helpers.js';
 import { Game } from '../server/game.js';
 import { breath, drinkPressed, lightNow, press, throwPressed } from '../server/cigarette.js';
 import { calmReady, price, restHabit, shake, steady, takeCalmShot } from '../server/habit.js';
-import { CAP, ember, ignite, setAlight } from '../server/blaze.js';
+import { CAP, SPREAD_ODDS, ember, ignite, setAlight, spotFor, windFactor } from '../server/blaze.js';
 import { HABIT_NAMES, habitLevel } from '../shared/constants.js';
 import { smokerOf } from '../server/bots.js';
 import { cloudsView } from '../server/hazards.js';
 import { fireRadius } from '../shared/fire.js';
-import { habitNote, smokeLabel, swayOf } from '../public/js/logic.js';
+import { habitNote, smokeLabel, swayOf, windDrift } from '../public/js/logic.js';
 
 // A wooden deck east of the middle (planks burn), a pond to the west, a keg on the deck.
 const DECK = { min: [2, -0.1, -3], max: [20, 0, 3], color: '#888888', kind: 'cover' };
@@ -183,6 +183,20 @@ test('fire on wood grows and spreads with the wind, never upwind', () => {
   const up = onDeck(); up.game.blaze.wind = 0; up.game.rng = () => (i++ % 3 === 0 ? 0.5 : 0);  // jumps west: against the wind
   ignite(up.game, [10, 0, 0], up.a); advance(up.game, 3);
   assert.equal(fires(up.game).length, 1);
+});
+
+test('whichever way the wind blows, the spots fire jumps to lie on that side, where the smoke goes too', () => {
+  const floor = { min: [-20, -0.1, -20], max: [20, 0, 20], color: '#888888', kind: 'cover' };
+  const game = { boxes: [floor], map: { boxes: [floor] }, blaze: { wind: 0 } };           // open planks all round, no wall in the way
+  for (const wind of [0, 1, Math.PI / 2, 2.5, -2]) {
+    game.blaze.wind = wind; let x = 0, z = 0;
+    for (let i = 0; i < 360; i++) {
+      const angle = i * Math.PI / 180, spot = spotFor(game, [0, 0, 0], angle, 2.5), odds = SPREAD_ODDS * windFactor(game, angle);
+      assert.ok(spot, `planks everywhere, ${i} degrees`); x += spot[0] * odds; z += spot[2] * odds;
+    }
+    const [sx, sz] = windDrift(wind, 1, 1), far = Math.hypot(x, z);
+    assert.ok(far > 1 && Math.abs(x / far - sx) < 0.01 && Math.abs(z / far - sz) < 0.01, `wind ${wind}: fire goes ${x / far}, ${z / far}, smoke ${sx}, ${sz}`);
+  }
 });
 
 test('charred wood does not burn twice, and at most 24 patches burn', () => {

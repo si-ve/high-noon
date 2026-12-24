@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parseImports, reachingTests, plan, everythingPlan, unitPlan, steps, describe, parseZ, pickBase } from '../tools/changed.js';
-import { STAGE_ROWS } from '../tools/test-rules.js';
+import { NETWORK_TESTS, STAGE_ROWS } from '../tools/test-rules.js';
+import fs from 'node:fs';
 import { stages as mainStages } from '../tools/browser-stages.js';
 import { stages as phoneStages } from '../tools/phone-stages.js';
 
@@ -135,16 +136,21 @@ test('git output separated by NUL is split without losing names with spaces', ()
 });
 
 const labels = list => list.map(s => s.label);
-test('everything is five steps in order: lint, unit, slow unit, smoke, browser', () => {
+test('everything is six steps in order: lint, unit, network, slow unit, smoke, browser', () => {
   const list = steps(everythingPlan(tests), {});
-  assert.deepEqual(labels(list), ['lint', 'unit', 'unit-slow', 'smoke', 'browser']);
-  const [lint, , slow, , browser] = list;
+  assert.deepEqual(labels(list), ['lint', 'unit', 'unit-network', 'unit-slow', 'smoke', 'browser']);
+  const [lint, unit, network, slow, , browser] = list;
+  assert.ok(network.args.includes('test/server.test.js') && !unit.args.includes('test/server.test.js'));
   assert.ok(lint.args.includes('--cache') && lint.args.at(-1) === '.');
   assert.ok(slow.args.includes('--test-concurrency=1'));
   assert.ok(!browser.args.includes('--only'));
 });
 test('the unit plan has no smoke match and no browser', () => {
-  assert.deepEqual(labels(steps(unitPlan(tests), {})), ['lint', 'unit', 'unit-slow']);
+  assert.deepEqual(labels(steps(unitPlan(tests), {})), ['lint', 'unit', 'unit-network', 'unit-slow']);
+});
+test('every test that opens real connections is on the list of those that must not fight over the processor', () => {
+  const dir = new URL('.', import.meta.url), opens = fs.readdirSync(dir).filter(f => f.endsWith('.test.js') && f !== 'changed.test.js' && /startServer\(|new WebSocket\(/.test(fs.readFileSync(new URL(f, dir), 'utf8')));
+  assert.deepEqual(opens.map(f => `test/${f}`).filter(f => !NETWORK_TESTS.includes(f) && !/startup|stop-old/.test(f)), []);
 });
 test('chosen stages become --only, and --software is passed on', () => {
   const p = { ...unitPlan(tests), lint: [], fast: [], slow: [], stages: ['admin-page', 'calls'] };

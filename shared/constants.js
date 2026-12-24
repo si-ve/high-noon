@@ -63,6 +63,7 @@ export const STARVED_TICKS = 3;                  // ticks without any input befo
 
 export const TEAMS = ['outlaws', 'lawmen'];
 export const TEAM_NAMES = { outlaws: 'Outlaws', lawmen: 'Lawmen' };
+export const TEAM_MARKS = { outlaws: '◆', lawmen: '●' };      // so that nobody has to tell the sides apart by colour alone
 
 export const PHASE_RULES = {
   lobby: { move: true, fire: true, buy: true },      // warm-up

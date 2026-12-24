@@ -3,7 +3,7 @@ import { buildDecor } from './decor.js';
 import { bakeParts, bakeStatic, lampsOf, lightWalls, part, shadeBases } from './merge.js';
 import { art } from './art.js';
 import { surfaceOf } from './surfaces.js';
-import { CIGARETTE_MOUTH, droppedGun, freeCowboy, mouthCigarette, makeCowboy, makeHat, prepareCowboys, setHeld, TEAM_LOOK, walk } from './cowboy.js';
+import { CIGARETTE_MOUTH, droppedGun, freeCowboy, mouthCigarette, makeCowboy, makeHat, prepareCowboys, setHeld, TEAM_LOOK, teamColors, walk } from './cowboy.js';
 import { buildGround } from './ground.js';
 import { createAmbience } from './ambience.js';
 import { buildMineDecor } from './decor-mine.js';
@@ -12,14 +12,14 @@ import { createDecals } from './decals.js';
 import { makeViewModels } from './viewmodel.js';
 import { createViewLayer } from './viewlayer.js';
 import { CIGARETTE_TIP, HORSE_COATS, animateHorse, makeHorse, setHorseDetail } from './horse.js';
-import { HORSE_SEAT, LASSO_TIME, LOW_DROP } from '../../shared/constants.js';
+import { HORSE_SEAT, LASSO_TIME, LOW_DROP, TEAM_MARKS } from '../../shared/constants.js';
 import { createBillboards, puff } from './billboards.js';
 import { createHazardView } from './hazardview.js';
 import { rayWorld } from '../../shared/raycast.js';
 import { createFilm } from './film.js';
 import { canvasTexture, createSigns, dispose } from './sprites.js';
 import { TRAIN_CHIMNEY, buildGatling, buildLamp, buildTrain } from './frontier.js';
-import { flinchLean, impactLook, windDrift } from './logic.js';
+import { flinchLean, impactLook, puffPath } from './logic.js';
 
 const MAX_EFFECTS = 180;
 const box = (w, h, d, color) => new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshLambertMaterial({ color }));
@@ -105,7 +105,7 @@ const flashTexture = () => canvasTexture(64, 64, g => {
 function nameTag(name, color) {
   const map = canvasTexture(256, 64, g => {
     g.font = 'bold 34px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.lineWidth = 7; g.strokeStyle = '#000'; g.strokeText(name, 128, 32); g.fillStyle = color; g.fillText(name, 128, 32);
+    g.lineWidth = 7; g.strokeStyle = '#000'; g.strokeText(name, 128, 32, 246); g.fillStyle = color; g.fillText(name, 128, 32, 246);
   });
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, toneMapped: false })); s.scale.set(1.7, 0.425, 1); s.position.y = 2.3; return s;
 }
@@ -207,8 +207,7 @@ export function createRenderer(canvas) {
   const smokers = new Map();
   let wind = 0;                                   // the round's wind (snapshot): smoke drifts with it, so it can be read
   const setWind = angle => { wind = angle ?? 0; hazards.setWind(wind); };
-  // Where a puff is after the share `f` of its life: up, a little jitter, and downwind.
-  const driftPuff = (o, from, jitter, f, rise, blow) => { const [wx, wz] = windDrift(wind, f, blow); o.position.set(from[0] + jitter * f + wx, from[1] + f * rise, from[2] + jitter * f + wz); };
+  const drifting = (from, rise, blow) => puffPath(from, { stray: (Math.random() - 0.5) * 0.3, rise, blow, wind });
   function smoke(id, own) { if (own) smokers.set(id, { own, until: clock + 4, next: clock }); }
   function puffSmokers() {
     for (const [id, s] of smokers) {
@@ -217,10 +216,10 @@ export function createRenderer(canvas) {
       if (clock < s.next) continue;
       s.next = clock + 0.22; camera.updateMatrixWorld();
       const at = s.own ? new THREE.Vector3(0.12, -0.2, -0.7).applyMatrix4(camera.matrixWorld) : model.position.clone().add(new THREE.Vector3(0, 1.62 - LOW_DROP * (model.userData.down ?? 0), 0));
-      const from = [at.x, at.y, at.z], drift = (Math.random() - 0.5) * 0.3, puff = sphere(from, '#e2ddd2', 0.5);
+      const from = [at.x, at.y, at.z], way = drifting(from, 0.7, s.own ? 0.35 : 0.9), puff = sphere(from, '#e2ddd2', 0.5);
       const size = s.own ? 0.35 : 1;      // your own puffs are right in front of your eyes
       puff.scale.setScalar(0.05 * size);
-      addEffect(puff, 1.6, (o, f) => { driftPuff(o, from, drift, f, 0.7, s.own ? 0.35 : 0.9); o.scale.setScalar((0.05 + f * 0.2) * size); o.material.opacity = 0.6 * (1 - f); });
+      addEffect(puff, 1.6, (o, f) => { o.position.set(...way(f)); o.scale.setScalar((0.05 + f * 0.2) * size); o.material.opacity = 0.6 * (1 - f); });
     }
   }
 
@@ -280,9 +279,9 @@ export function createRenderer(canvas) {
       const lit = clock < (d.smokeUntil ?? 0); d.cigarette.visible = lit;
       if (lit && clock >= d.nextPuff) {                    // the cigarette in its mouth smokes by itself
         d.nextPuff = clock + 0.28; h.updateMatrixWorld(true);
-        const at = d.rig.localToWorld(new THREE.Vector3(...CIGARETTE_TIP)), from = [at.x, at.y, at.z], drift = (Math.random() - 0.5) * 0.3, puff = sphere(from, '#e2ddd2', 0.5);
+        const at = d.rig.localToWorld(new THREE.Vector3(...CIGARETTE_TIP)), from = [at.x, at.y, at.z], way = drifting(from, 0.8, 0.9), puff = sphere(from, '#e2ddd2', 0.5);
         puff.scale.setScalar(0.04);
-        addEffect(puff, 1.8, (o, f) => { driftPuff(o, from, drift, f, 0.8, 0.9); o.scale.setScalar(0.04 + f * 0.22); o.material.opacity = 0.6 * (1 - f); });
+        addEffect(puff, 1.8, (o, f) => { o.position.set(...way(f)); o.scale.setScalar(0.04 + f * 0.22); o.material.opacity = 0.6 * (1 - f); });
       }
     });
   }
@@ -383,7 +382,7 @@ export function createRenderer(canvas) {
       if (m.userData.label !== label) {
         if (m.userData.tag) { m.remove(m.userData.tag); dispose(m.userData.tag); m.userData.tag = null; }
         if (label) {
-          m.userData.tag = nameTag(label, TEAM_LOOK[p.team].tag); m.add(m.userData.tag);
+          m.userData.tag = nameTag(`${TEAM_MARKS[p.team]} ${label}`, TEAM_LOOK[p.team].tag); m.add(m.userData.tag);
           if (allTags) { m.userData.tag.material.sizeAttenuation = false; m.userData.tag.material.depthTest = false; m.userData.tag.scale.set(0.15, 0.0375, 1); }   // readable across a room
         }
         m.userData.label = label;
@@ -398,9 +397,9 @@ export function createRenderer(canvas) {
       if (p.smoking || m.userData.cigarette) mouthCigarette(m).visible = !!p.smoking && m.visible;
       if (m.userData.cigarette?.visible && clock >= (m.userData.nextPuff ?? 0)) {                  // it smokes by itself while it burns
         m.userData.nextPuff = clock + (fancy ? 0.5 : 0.8); m.updateMatrixWorld(true);
-        const at = m.userData.upper.localToWorld(new THREE.Vector3(...CIGARETTE_MOUTH)), from = [at.x, at.y, at.z], drift = (Math.random() - 0.5) * 0.3, puff = sphere(from, '#e2ddd2', 0.5);
+        const at = m.userData.upper.localToWorld(new THREE.Vector3(...CIGARETTE_MOUTH)), from = [at.x, at.y, at.z], way = drifting(from, 0.75, 0.9), puff = sphere(from, '#e2ddd2', 0.5);
         puff.scale.setScalar(0.04);
-        addEffect(puff, 1.6, (o, f) => { driftPuff(o, from, drift, f, 0.75, 0.9); o.scale.setScalar(0.04 + f * 0.2); o.material.opacity = 0.55 * (1 - f); });
+        addEffect(puff, 1.6, (o, f) => { o.position.set(...way(f)); o.scale.setScalar(0.04 + f * 0.2); o.material.opacity = 0.55 * (1 - f); });
       }
     }
     hazards.setBurning(ablaze);
@@ -487,7 +486,14 @@ export function createRenderer(canvas) {
   }
   const setViewModel = id => view.setWeapon(id);
   const setViewState = state => view.setState(state);
-  const setSleeve = team => view.setSleeve((TEAM_LOOK[team] ?? TEAM_LOOK.outlaws).body);
+  let sleeve = null, safeColors = false;
+  const setSleeve = team => { sleeve = team; view.setSleeve((TEAM_LOOK[team] ?? TEAM_LOOK.outlaws).body); };
+  // The colour-blind palette: everybody is dressed again with the next snapshot.
+  function setTeamColors(safe) {
+    if (safe === safeColors) return;
+    safeColors = safe; teamColors(safe); setSleeve(sleeve); hazards.syncTraps([]);
+    for (const [id, m] of players) { scene.remove(m); dispose(m); players.delete(id); }
+  }
   const setZoom = fov => { zoom = fov; };      // null: normal view
   const setSway = amount => { sway = calm ? 0 : amount; };     // tipsy from whiskey
   // Shadows and wood grain cost some speed: the settings can switch them off.
@@ -636,5 +642,5 @@ export function createRenderer(canvas) {
     nameTags: [...players.values()].filter(m => m.visible && m.userData.tag).length, bombVisible: bomb.visible, fov: camera.fov, stars: [...players.values()].filter(m => m.visible && m.userData.star).length, blownKegs: kegs.filter(k => k.geometry === kegBlown).length,
     map: mapId, drops: drops.size, train: !!trainModel?.visible, gatlings: guns.length, drawCalls: renderer.info.render.calls, triangles: renderer.info.render.triangles, holding: view.weapon, viewCigarette: view.cigarette, ...signs.counts(), wind, smokers: smokers.size, cigarettes: [...players.values()].filter(m => m.visible && m.userData.cigarette?.visible).length, decals: decals.count, corpses: corpses.length, hour: ambience?.hour, pointLights: countPointLights(),
   });
-  return { flinch, setFireDetail: hazards.setDetail, smoke, reveal, cough, flame, hiss, buildMap, setPainted, setTrain, setSignal, setHorses, horseSmoke, noteReload, setPost: film.set, setResolution, horses: () => horses, setGatlings, setWind, gatlingShot, lasso, syncPlayers, syncDynamites: hazards.syncThrown, syncClouds: hazards.syncClouds, syncTraps: hazards.syncTraps, setPreview: hazards.setPreview, smokeAt: hazards.smokeAt, syncDrops, setBomb, setCamera, setViewModel, setViewState, setSleeve, setFancy, setZoom, setSway, setFov, setCalm, setKegs, setTimeOfDay, bulletHole, noteHeadshot, clearRound, ping, say, shake, tracer, muzzleFlash, flashAt, explosion, bigExplosion, render, resize, stats };
+  return { flinch, setTeamColors, setFireDetail: hazards.setDetail, smoke, reveal, cough, flame, hiss, buildMap, setPainted, setTrain, setSignal, setHorses, horseSmoke, noteReload, setPost: film.set, setResolution, horses: () => horses, setGatlings, setWind, gatlingShot, lasso, syncPlayers, syncDynamites: hazards.syncThrown, syncClouds: hazards.syncClouds, syncTraps: hazards.syncTraps, setPreview: hazards.setPreview, smokeAt: hazards.smokeAt, syncDrops, setBomb, setCamera, setViewModel, setViewState, setSleeve, setFancy, setZoom, setSway, setFov, setCalm, setKegs, setTimeOfDay, bulletHole, noteHeadshot, clearRound, ping, say, shake, tracer, muzzleFlash, flashAt, explosion, bigExplosion, render, resize, stats };
 }

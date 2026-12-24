@@ -38,7 +38,7 @@ export function createEndScreen(root, { touch = false, onVote = () => {} } = {})
   return api;
 }
 
-const DEFAULTS = { sensitivity: 1, sfx: 0.8, music: 0.5, quality: 'auto', fpsCap: 0, post: false, announcer: true, subtitles: true, fps: true, hud: 'western', keys: {}, touchSens: 1, touchSize: 1, assist: 'mid', fov: 75, calm: typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches };
+const DEFAULTS = { sensitivity: 1, sfx: 0.8, music: 0.5, quality: 'auto', fpsCap: 0, post: false, announcer: true, subtitles: true, fps: true, hud: 'western', keys: {}, touchSens: 1, touchSize: 1, assist: 'mid', arcs: null, colors: 'usual', textSize: 1, fov: 75, calm: typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches };
 // What can be put on another key: [action, label, the key it has by default].
 export const ACTIONS = [
   ['forward', 'Forward', 'KeyW'], ['back', 'Back', 'KeyS'], ['left', 'Left', 'KeyA'], ['right', 'Right', 'KeyD'], ['jump', 'Jump', 'Space'], ['sneak', 'Sneak', 'ShiftLeft'], ['crouch', 'Crouch / fly', 'KeyF'],
@@ -67,7 +67,8 @@ export function createSettings(root, { onChange, onResume, touch = false }) {
   }
   const controls = {};
   values.assist = assistLevel(values.assist);          // an old file has true or false
-  for (const [key, label] of [['post', 'Glow and film colours (slower, High only)'], ['calm', 'Calm view (no screen shake or sway)'], ['announcer', 'Announcer voice'], ['subtitles', 'Subtitles for what smokers say (with English)'], ['fps', touch ? 'Show frame rate' : 'Show frame rate (F9)']]) {
+  values.arcs ??= touch;                                 // a phone has one speaker
+  for (const [key, label] of [['post', 'Glow and film colours (slower, High only)'], ['calm', 'Calm view (no screen shake or sway)'], ['announcer', 'Announcer voice'], ['arcs', 'Show where shots and footsteps come from'], ['subtitles', 'Subtitles for what smokers say (with English)'], ['fps', touch ? 'Show frame rate' : 'Show frame rate (F9)']]) {
     const row = el('label', label, 'check'), input = el('input');
     input.type = 'checkbox'; input.checked = values[key]; input.id = 'set-' + key; input.tabIndex = -1;
     input.addEventListener('change', () => { values[key] = input.checked; save(); onChange(values); input.blur(); });
@@ -77,6 +78,8 @@ export function createSettings(root, { onChange, onResume, touch = false }) {
     ...(touch ? [['assist', 'Aim assist', [['off', 'Off'], ['mid', 'Mid (slows the view on an enemy)'], ['high', 'High (slows it a lot, and catches a wider zone)']]]] : []),
     ['quality', 'Graphics', [['auto', 'Auto (eases off to medium if it stutters)'], ['high', 'High'], ['medium', 'Medium'], ['low', 'Low']]],
     ['fpsCap', 'Frame rate limit', [[0, 'none'], [60, '60'], [30, '30 (saves battery)']]],
+    ['colors', 'Team colours', [['usual', 'Red and blue'], ['safe', 'Orange and blue (colour-blind safe)']]],
+    ['textSize', 'Text size', touch ? [[1, 'normal'], [1.15, 'large'], [1.3, 'very large']] : [[0.85, 'small'], [1, 'normal'], [1.2, 'large'], [1.4, 'very large']]],
     ['hud', touch ? 'HUD style' : 'HUD style (F8)', [['western', 'western'], ['minimal', 'minimal']]],
   ]) {
     const row = el('label', label), select = el('select'); select.id = 'set-' + key; select.tabIndex = -1;

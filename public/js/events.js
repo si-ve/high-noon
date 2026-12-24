@@ -11,7 +11,7 @@ import { HORSE_SMOKE_LINE, SMOKE_LINE } from '../../shared/constants.js';
 import { WEAPONS } from '../../shared/weapons.js';
 
 export function createEventHandler(ctx) {
-  const { renderer, input, predictor, hud, audio, endScreen, recoil, calls, S, nameOf, weaponName, dist, heard, soundAt, announcerView, updateMusic, aiming } = ctx;
+  const { renderer, input, predictor, hud, audio, endScreen, recoil, calls, S, nameOf, weaponName, dist, heard, soundAt, hearFrom, announcerView, updateMusic, aiming } = ctx;
   // The smoker's words for the subtitles, when they are close enough to be heard.
   const HEARD = 25;
   const captions = (who, distance) => (name, at, seconds) => {
@@ -80,6 +80,7 @@ export function createEventHandler(ctx) {
           if (i < 3 && material) audio.impact(material, dist(end), heard(end));   // a few pellets are enough to hear
         });
         audio.shot(e.weapon, mine ? 0 : dist(e.from), mine ? undefined : heard(e.from));
+        if (e.weapon !== 'knife' && !WEAPONS[e.weapon]?.silent) hearFrom('shot', e.from, e.id);
         if (!mine && e.weapon !== 'knife' && !unseen && S.snap?.me.alive) {
           const close = e.ends.map(end => nearMiss(e.from, end, S.cam)).find(Boolean);
           if (close) audio.whiz(heard(close.point));

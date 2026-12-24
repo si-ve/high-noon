@@ -1,4 +1,4 @@
-import { TEAM_NAMES } from '../../shared/constants.js';
+import { TEAM_MARKS, TEAM_NAMES } from '../../shared/constants.js';
 import { WEAPONS } from '../../shared/weapons.js';
 import { ammoStyle } from './logic.js';
 
@@ -62,7 +62,7 @@ export function createHud({ say = text => text } = {}) {
       $('timer').classList.toggle('fuse', v.fuse !== null);
       set('score', `${TEAM_NAMES.outlaws} ${v.score.outlaws} – ${v.score.lawmen} ${TEAM_NAMES.lawmen}`);
       set('round', v.phase === 'lobby' ? `First to ${v.roundsToWin} rounds` : `Round ${v.round} · first to ${v.roundsToWin}`);
-      set('team-badge', `You ride with the ${TEAM_NAMES[v.team].toUpperCase()}`);
+      set('team-badge', `${TEAM_MARKS[v.team]} You ride with the ${TEAM_NAMES[v.team].toUpperCase()}`);
       $('team-badge').className = v.team;
       weaponBar(v);
       cylinder(v);
@@ -86,6 +86,13 @@ export function createHud({ say = text => text } = {}) {
     damaged(amount, angle) {
       damageAmount = Math.min(0.9, damageAmount + 0.3 + amount / 100);
       if (angle !== null) { dirAmount = 1.4; $('hitdir').style.transform = `rotate(${angle}rad)`; }
+    },
+    // Where something was heard (soundarcs.js): one arc each round the crosshair, thick for shots and thin for boots.
+    heard(arcs) {
+      const root = $('heard'); if (!arcs.length && !root.childElementCount) return;
+      while (root.childElementCount > arcs.length) root.lastChild.remove();
+      while (root.childElementCount < arcs.length) { const p = document.createElementNS('http://www.w3.org/2000/svg', 'path'); p.setAttribute('d', 'M-26 -86 A90 90 0 0 1 26 -86'); root.append(p); }
+      arcs.forEach((a, i) => { const p = root.children[i]; p.setAttribute('class', a.kind); p.setAttribute('transform', `rotate(${(a.angle * 180 / Math.PI).toFixed(1)})`); p.style.opacity = a.opacity.toFixed(2); });
     },
     setDeathInfo(text) { set('deathinfo', text); },
     // A skull over the crosshair for your kill, with a shout for a streak.
@@ -145,7 +152,7 @@ export function createHud({ say = text => text } = {}) {
       shownBoard = signature; el.replaceChildren();
       for (const team of ['outlaws', 'lawmen']) {
         const sec = document.createElement('div'); sec.className = team;
-        const h = document.createElement('h3'); h.textContent = `${TEAM_NAMES[team]} – ${score[team]}`; sec.append(h);
+        const h = document.createElement('h3'); h.textContent = `${TEAM_MARKS[team]} ${TEAM_NAMES[team]} – ${score[team]}`; sec.append(h);
         const t = document.createElement('table');
         t.innerHTML = '<tr><th>Name</th><th>Kills</th><th>Deaths</th><th>Ping</th><th>Money</th></tr>';
         for (const p of roster.filter(r => r.team === team).sort((a, b) => b.kills - a.kills)) {

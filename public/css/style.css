@@ -258,7 +258,7 @@ body:not(.touch) #hud.shopping #team-switch { z-index: 6; }   /* in front of the
 #hud.western #objective { top: 180px; font-size: 16px; }
 #hud.western:has(#timer:empty) #round { top: 58px; }
 #hud.western:has(#timer:empty) #objective { top: 80px; }
-#hud.western #center { top: 34%; font-size: clamp(18px, 2.3vw, 30px); letter-spacing: 2px; text-transform: uppercase; color: #ffe9b0; }
+#hud.western #center { top: max(34%, 212px); font-size: clamp(18px, 2.3vw, 30px); letter-spacing: 2px; text-transform: uppercase; color: #ffe9b0; }
 #hud.western #minimap { border: 3px solid #24140a; border-radius: 2px; box-shadow: 0 0 0 4px #5b3a22, 0 0 0 6px #24140a, 0 8px 14px #0009; margin: 6px; }
 #hud.western #hp { font-size: 34px; color: var(--stamp); transform: rotate(-2deg); transform-origin: left bottom; padding: 4px 18px 14px; }
 #hud.western #hp::after { background: linear-gradient(to right, currentColor calc(var(--hp, 100) * 1%), #3a221240 0); }
@@ -349,3 +349,29 @@ body:not(.touch) #hud.shopping #team-switch { z-index: 6; }   /* in front of the
 #subtitle { left: 50%; bottom: 148px; transform: translateX(-50%); width: max-content; max-width: min(640px, 70vw); text-align: center; background: #000a; color: #fff; padding: 3px 12px; border-radius: 3px; font-size: 16px; }
 #subtitle[hidden] { display: none; }
 #buymenu .item.fresh { opacity: 1; } #buymenu .item.fresh .price { font-weight: bold; }
+
+/* Where shots and boots are heard (soundarcs.js). */
+#heard { left: 50%; top: 50%; width: min(300px, 62vh); height: min(300px, 62vh); transform: translate(-50%, -50%); overflow: visible; }
+#heard path { fill: none; stroke-linecap: round; filter: drop-shadow(0 0 2px #000); }
+#heard .shot { stroke: #ffb02a; stroke-width: 6; }
+#heard .step { stroke: #fff3d6; stroke-width: 3; stroke-dasharray: 7 7; }
+
+/* Text size, from the settings. Zoom grows a tag together with its distance from the edge, so the stacks in the corners stay stacks;
+   what is measured by the window is divided by it again. */
+#hud > :is(#timer, #score, #round, #objective, #center, #prompt, #reloading, #deathinfo, #streak, #combo, #calm, #subtitle, #hp, #ammo, #cylinder, #money, #weapons, #whiskey, #team-badge, #team-switch, #chat, #shouts, #tip, #killfeed,
+  #spectating, #help, #netwarn, #scoreboard, #endscreen, #settings, #buymenu, #guide) { zoom: var(--text, 1); }
+#center { max-width: calc(86vw / var(--text, 1)); }
+#subtitle { max-width: min(640px, 70vw / var(--text, 1)); }
+#help { max-width: calc(96vw / var(--text, 1)); }
+#endscreen { max-height: calc(80vh / var(--text, 1)); }
+#settings { max-height: calc(92vh / var(--text, 1)); }
+#buymenu { width: min(1080px, 96vw / var(--text, 1)); max-height: calc(94vh / var(--text, 1)); }
+#guide { width: min(1000px, 96vw / var(--text, 1)); max-height: calc(92vh / var(--text, 1)); overflow-y: auto; }
+
+/* Team colours for the colour-blind: orange and blue, as on the cowboys (cowboy.js teamColors). */
+body.safe-colors #hud :is(#scoreboard .outlaws h3, #endscreen h2.outlaws) { color: #ffb02e; }
+body.safe-colors #hud :is(#scoreboard .lawmen h3, #endscreen h2.lawmen) { color: #5ab4ff; }
+body.safe-colors #hud.western :is(#scoreboard .outlaws h3, #endscreen h2.outlaws) { color: #8a5200; }
+body.safe-colors #hud.western :is(#scoreboard .lawmen h3, #endscreen h2.lawmen) { color: #0a4f96; }
+body.safe-colors #hud #team-badge#team-badge.outlaws { background: #e69f00; color: #1b0f08; text-shadow: none; }
+body.safe-colors #hud #team-badge#team-badge.lawmen { background: #0a5fb4; color: #fff; }

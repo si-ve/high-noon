@@ -1,7 +1,13 @@
 import { sitesOf } from '../../shared/sites.js';
 import { vane } from './logic.js';
 // Top-down radar: walls, plant site, me, teammates and (if known) the dynamite. Enemies only for a moment, after a Last Smoke.
-const DOT = { outlaws: '#ff6b5a', lawmen: '#6aa8ff' };
+const DOT = { usual: { outlaws: '#ff6b5a', lawmen: '#6aa8ff' }, safe: { outlaws: '#ffb02e', lawmen: '#5ab4ff' } };
+// Outlaws are diamonds and Lawmen are round, as in TEAM_MARKS.
+function person(g, team, x, y, r) {
+  g.beginPath();
+  if (team === 'outlaws') { g.moveTo(x, y - r * 1.35); g.lineTo(x + r * 1.35, y); g.lineTo(x, y + r * 1.35); g.lineTo(x - r * 1.35, y); g.closePath(); } else g.arc(x, y, r, 0, Math.PI * 2);
+  g.fill();
+}
 
 export function createMinimap(canvas, map) {
   const { minX, maxX, minZ, maxZ } = map.size;
@@ -27,7 +33,7 @@ export function createMinimap(canvas, map) {
   }
 
   return {
-    draw({ me, myYaw, myId, myTeam, others, bomb, kegs = [], rival = null, pings = [], train = null, horses = [], enemies = false, wind = null }) {
+    draw({ me, myYaw, myId, myTeam, others, bomb, kegs = [], rival = null, pings = [], train = null, horses = [], enemies = false, wind = null, safeColors = false }) {
       g.clearRect(0, 0, canvas.width, canvas.height); g.drawImage(base, 0, 0);
       if (train && map.train) { g.fillStyle = '#111111'; g.fillRect(px(train.x - map.train.length / 2), pz(map.train.z - map.train.halfWidth), map.train.length * scale, map.train.halfWidth * 2 * scale); }
       kegBoxes.forEach((k, i) => { g.fillStyle = kegs.includes(i) ? '#33221a' : '#d2452f'; g.fillRect(px(k.min[0]), pz(k.min[2]), 4, 4); });
@@ -36,7 +42,7 @@ export function createMinimap(canvas, map) {
       if (foe?.alive) { g.fillStyle = '#ff3b2f'; g.beginPath(); g.arc(px(foe.x), pz(foe.z), 4, 0, Math.PI * 2); g.fill(); }
       for (const [id, p] of others) {
         if (id === myId || (p.team !== myTeam && !enemies) || !p.alive) continue;
-        g.fillStyle = DOT[p.team]; g.beginPath(); g.arc(px(p.x), pz(p.z), 3, 0, Math.PI * 2); g.fill();
+        g.fillStyle = DOT[safeColors ? 'safe' : 'usual'][p.team]; person(g, p.team, px(p.x), pz(p.z), 3);
         if (bomb?.carrier === id) { g.strokeStyle = '#ffe36b'; g.lineWidth = 2; g.beginPath(); g.arc(px(p.x), pz(p.z), 5.5, 0, Math.PI * 2); g.stroke(); }
       }
       if (bomb && bomb.x !== undefined && (bomb.state === 'planted' || bomb.state === 'dropped')) {

@@ -160,6 +160,14 @@ export function stages(ctx) {
         hint.hidden = false; tip.replaceWith(hint);
       });
       const bad = [];
+      // First with the largest text, then as usual.
+      const text = v => P.evaluate(x => { const e = document.getElementById('set-textSize'); e.value = x; e.dispatchEvent(new Event('change', { bubbles: true })); }, v);
+      await text('1.3');
+      for (const [name, width, height, notch, home] of PHONES) {
+        await cdpSize(width, height, notch, home); const found = await layout(notch); if (found.length) bad.push(`${name}, large text: ${found.join(', ')}`);
+        await P.screenshot({ path: `${OUT}/phone-large-${width}x${height}.png` });
+      }
+      await text('1');
       for (const [name, width, height, notch, home] of PHONES) {
         await cdpSize(width, height, notch, home);
         const found = await layout(notch);

@@ -3,7 +3,7 @@
 // fast and slow are unit test files, stages is a list of browser stage names or 'all'.
 import fs from 'node:fs';
 import path from 'node:path';
-import { ALL_STAGES_PATHS, EXTRA_LINKS, IGNORED, RUN_ALL, SLOW_TESTS, SMOKE_PATHS, STAGE_ROWS } from './test-rules.js';
+import { ALL_STAGES_PATHS, EXTRA_LINKS, IGNORED, NETWORK_TESTS, RUN_ALL, SLOW_TESTS, SMOKE_PATHS, STAGE_ROWS } from './test-rules.js';
 
 const IS_TEST = /^test\/.*\.test\.js$/;
 const STATIC = /\b(?:import|export)\s+(?:[^'"()]*?\sfrom\s+)?['"](\.{1,2}\/[^'"]+)['"]/g;
@@ -73,7 +73,9 @@ export function steps(p, { software = false } = {}) {
   const eslint = ['node_modules/eslint/bin/eslint.js', '--cache', '--cache-location', 'node_modules/.cache/eslint/'];
   if (p.lint === null) list.push({ label: 'lint', args: [...eslint, '.'] });
   else if (p.lint.length) list.push({ label: 'lint', args: [...eslint, ...p.lint] });
-  if (p.fast.length) list.push({ label: 'unit', args: ['--test', ...p.fast] });
+  const [network, fast] = [true, false].map(on => p.fast.filter(t => NETWORK_TESTS.includes(t) === on));
+  if (fast.length) list.push({ label: 'unit', args: ['--test', ...fast] });
+  if (network.length) list.push({ label: 'unit-network', args: ['--test', '--test-concurrency=3', ...network] });
   if (p.slow.length) list.push({ label: 'unit-slow', args: ['--test', '--test-concurrency=1', ...p.slow] });
   if (p.smoke) list.push({ label: 'smoke', args: ['tools/smoke.js'] });
   if (p.stages === 'all' || p.stages.length) {

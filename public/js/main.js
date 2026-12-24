@@ -27,14 +27,14 @@ import { createRecoil } from './recoil.js';
 import { aimFriction, assistLevel, isTouchMode, needsHomeScreen, touchText } from './touch.js';
 import { createTouchControls } from './touch-controls.js';
 import { prompts } from './prompts.js';
-import { locate, lowHealth } from './soundscape.js';
+import { locate, lowHealth, stepsHeard } from './soundscape.js';
 import { createSoundArcs } from './soundarcs.js';
 import { mapById } from '../../shared/maps.js';
 import { exactInput, packInput } from '../../shared/input.js';
 import { createKillcam } from './killcam.js';
 import { modeGoal, modeObjective } from './modes.js';
 import { EYE_HEIGHT, HORSE_SEAT, LOW_DROP, PHASE_RULES, TICK_DT, WALK_SPEED } from '../../shared/constants.js';
-import { eyeHeight } from '../../shared/physics.js';
+import { eyeHeight, inWater } from '../../shared/physics.js';
 import { LONG_GUNS, moveSpread, WEAPONS } from '../../shared/weapons.js';
 import { spotAhead } from '../../shared/marking.js';
 
@@ -383,12 +383,15 @@ function playAmbientSounds(dt, me, others, bomb) {
   const walkers = [...others].filter(([id, q]) => id !== S.id && q.alive && q.moving).map(([id, q]) => [id, dist([q.x, q.y + 1, q.z])]);
   const b = predictor.body, speed = Math.hypot(b.vx, b.vz);
   const mounted = id => (id === S.id ? me.riding : others.get(id)?.riding);
-  if (me.alive && b.onGround && speed > 3.5) walkers.push([S.id, 0]);      // sneaking is silent
+  const wading = who => who.y < 0.3 && inWater(level.boxes.water, who.x, who.z);
+  if (me.alive && b.onGround && stepsHeard(speed, wading(b))) walkers.push([S.id, 0]);      // sneaking is silent
   for (const [id, d] of walkers) {
     const left = (S.stepTimers.get(id) ?? 0) - dt;
     if (left <= 0) {
       const who = id === S.id ? predictor.body : others.get(id);
-      audio.footstep(d, indoors(who), id === S.id ? undefined : heard([who.x, who.y, who.z])); if (id === S.id) { if (!mounted(id)) audio.spur(); } else hearFrom('step', [who.x, who.y, who.z], id);
+      const place = id === S.id ? undefined : heard([who.x, who.y, who.z]);
+      if (wading(who)) { audio.splash(d, place); renderer.splash(who.x, who.z, mounted(id) ? 1.6 : 1); } else audio.footstep(d, indoors(who), place);
+      if (id === S.id) { if (!mounted(id)) audio.spur(); } else hearFrom('step', [who.x, who.y, who.z], id);
       S.stepTimers.set(id, mounted(id) ? (S.hoof = !S.hoof) ? 0.11 : 0.24 : 0.4);            // hooves: da-dum, da-dum
     } else S.stepTimers.set(id, left);
   }

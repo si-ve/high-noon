@@ -201,6 +201,7 @@ export function createAudio() {
       else if (material === 'metal') { [1870, 2790, 4120].forEach((freq, i) => tone({ freq, dur: 0.4 - i * 0.08, gain: (0.3 - i * 0.07) * v, out })); }
       else if (material === 'stone') { burst({ dur: 0.02, type: 'highpass', f0: 3200, gain: 0.8 * v, out }); tone({ freq: 2900, freq2: 900, dur: 0.22, gain: 0.18 * v, delay: 0.02, out }); }
       else if (material === 'sand') burst({ dur: 0.1, f0: 650, f1: 160, gain: 0.6 * v, out });
+      else if (material === 'water') { burst({ dur: 0.2, type: 'bandpass', f0: 1900, f1: 380, q: 0.8, gain: 0.9 * v, out }); burst({ dur: 0.08, type: 'highpass', f0: 3000, gain: 0.2 * v, delay: 0.09, out }); }
     }),
     // Call every frame with 0 (fine) … 1 (nearly dead): a heartbeat, and the rest of the world goes dull.
     heartbeat: safe((dt, intensity) => {
@@ -270,6 +271,11 @@ export function createAudio() {
       const out = from(place);
       burst({ dur: 0.08, f0: wooden ? 1100 : 520, f1: wooden ? 300 : 180, gain: 0.3 * attenuate(distance), out });
       if (wooden) tone({ freq: 140, freq2: 90, dur: 0.07, gain: 0.22 * attenuate(distance), wave: 'triangle', out });
+    }),
+    splash: safe((distance = 0, place) => {                // a step in the creek
+      const v = attenuate(distance), out = from(place);
+      burst({ dur: 0.16, type: 'bandpass', f0: 1500, f1: 420, q: 0.8, gain: 0.5 * v, out });
+      for (const delay of [0.07, 0.13]) burst({ dur: 0.05, type: 'highpass', f0: 3200, gain: 0.1 * v, delay: delay + Math.random() * 0.03, out });
     }),
     spur: safe(() => { tone({ freq: 4700, dur: 0.07, gain: 0.035, delay: 0.03 }); tone({ freq: 6100, dur: 0.05, gain: 0.025, delay: 0.06 }); }),
     ping: safe(() => { tone({ freq: 880, dur: 0.1, gain: 0.3, wave: 'triangle' }); tone({ freq: 1320, dur: 0.18, gain: 0.25, wave: 'triangle', delay: 0.09 }); }),

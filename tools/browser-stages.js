@@ -65,9 +65,11 @@ export function stages(ctx) {
       const going = page.goto(`${ctx.url}/?debug=1&quality=low`, { waitUntil: 'commit' }); let b = null;
       await until(async () => { b = await button(); if (b?.off) seen.add(b.text); return b && !b.off; }, 20000, 'the button to be ready');
       await going; check([...seen].some(t => /^Loading… [1-9]\d? %$/.test(t)), 'the button should count: ' + [...seen].join(', ')); check(b.text === 'Ride in', b.text);
+      const scripts = () => page.evaluate(() => performance.getEntriesByType('resource').filter(r => /\.js$/.test(r.name)).map(r => ({ name: r.name, sent: r.transferSize > 0 })));
+      const first = await scripts(); check(first.filter(r => r.sent).length === 1 && /main\.bundle\.js$/.test(first[0].name), 'the game comes over the network once, as one file: ' + JSON.stringify(first));
       await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 }); await page.reload(); await until(async () => (await button())?.off === false, 20000, 'ready again');
-      const fetched = await page.evaluate(() => performance.getEntriesByType('resource').filter(r => /\.(js|css)$/.test(r.name) && r.transferSize > 0).map(r => r.name)), three = await page.evaluate(() => performance.getEntriesByType('resource').filter(r => /three\.core/.test(r.name)).length);
-      check(fetched.length === 0, `fetched again: ${fetched.slice(0, 3)}`); check(three === 1, `three.js loaded ${three} times`);
+      const fetched = await page.evaluate(() => performance.getEntriesByType('resource').filter(r => /\.(js|css)$/.test(r.name) && r.transferSize > 0).map(r => r.name));
+      check(fetched.length === 0, `fetched again: ${fetched.slice(0, 3)}`);
       await context.close();
       // The host stops the server: the page says so.
       const said = await A.evaluate(() => new Promise(resolve => { const bar = document.getElementById('netwarn'), all = [], o = new MutationObserver(() => { all.push(bar.textContent); if (/try 1/.test(bar.textContent)) { o.disconnect(); resolve(all); } }); o.observe(bar, { childList: true, characterData: true, subtree: true }); window.__shoot.dropConnection(); setTimeout(() => resolve(all), 5000); }));

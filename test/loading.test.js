@@ -10,7 +10,7 @@ import { createReconnect } from '../public/js/reconnect.js';
 import { awayText, reconnectText } from '../public/js/logic.js';
 import { waitFor } from './wait.js';
 
-const srv = await startServer({ port: 0, host: '127.0.0.1', log: () => {} }); after(() => srv.close());
+const srv = await startServer({ port: 0, host: '127.0.0.1', bundled: false, log: () => {} }); after(() => srv.close());
 const base = `http://127.0.0.1:${srv.port}`;
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'highnoon-load-')); after(() => fs.rmSync(dir, { recursive: true, force: true }));
 

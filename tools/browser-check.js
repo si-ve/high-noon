@@ -59,6 +59,7 @@ async function newPhone(name, path = '/?debug=1&quality=medium', options = {}) {
   page.on('console', m => { if (m.type() === 'error') errors.push(`${name} console: ${m.text()}`); });
   page.on('pageerror', e => errors.push(`${name} pageerror: ${e.message}`));
   await page.goto(url + path, { timeout: 90000 });        // the pages opened before are drawing in software
+  if (path.startsWith('/?') || path === '/') await page.waitForSelector('#join-btn:enabled', { timeout: 90000 });      // the game is fetched after the page has loaded
   return page;
 }
 

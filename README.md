@@ -247,6 +247,8 @@ With something to throw in your hand, a dotted line shows where it flies and a r
 
 ## Development
 
+There is no build step. The server puts each page's script into one small file when it starts and after every change (`server/bundle.js`); names stay readable. To debug the separate files instead, start it with the environment variable `SEPARATE_FILES=1`.
+
 - `npm test`: a lint for names that do not exist, are declared twice or are left unused (cached, so repeats are quick), then the unit and integration tests; the few that start real processes run last, one at a time.
 - `npm run test:changed`: only what your changes can affect. It looks at the files that differ from where the branch left `main` (plus new files), picks the unit tests that import them, the smoke match for server or shared code, and the browser stages that exercise them, and prints that plan first. A file no rule knows runs everything. `-- --wip` looks only at what is not committed yet, `-- --since <commit>` at another starting point, `-- --dry-run` prints the plan without running it. The rules are in `tools/test-rules.js`.
 - `npm run test:all`: everything: `npm test`, then the smoke match, then the browser check. Run it before pushing.

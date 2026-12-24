@@ -30,6 +30,15 @@
     var b = document.getElementById('join-btn'); if (!b || !b.disabled) return;
     say('Could not load the game – try again', 0); b.disabled = false; b.onclick = function () { location.reload(); };
   }, true);
+  // The game itself. As one file of `size` bytes it is fetched first, so that the button can count along, and then run from the
+  // browser's cache; size 0: separate files, which the preloads above count.
+  window.loadGame = function (src, size) {
+    var run = function () { var s = document.createElement('script'); s.type = 'module'; s.id = 'main'; s.src = src; document.body.appendChild(s); };
+    if (!size) return run();
+    var x = new XMLHttpRequest(); x.open('GET', src); x.onloadend = run;
+    x.onprogress = function (e) { var part = Math.min(99, Math.round(e.loaded / size * 100)); say('Loading… ' + part + ' %', part); };
+    x.send();
+  };
 })();
 </script>
 %PRELOAD%
@@ -109,6 +118,6 @@
   <div id="help">E use &middot; B buy &middot; C aim &middot; T mark &middot; Z smoke &middot; V shout &middot; H guide &middot; O settings</div>
 </div>
 
-<script type="module" id="main" src="/v/%VERSION%/public/js/main.js"></script>
+<script>loadGame("/v/%VERSION%/public/js/main.js", %SIZE%);</script>
 </body>
 </html>

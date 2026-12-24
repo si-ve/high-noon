@@ -5,6 +5,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { DEFAULT_PORT, TICK_DT } from '../shared/constants.js';
 import { Game } from './game.js';
+import { createBundler } from './bundle.js';
 import { answerShortName, shortUrl } from './shortname.js';
 import { createHttpHandler } from './http.js';
 import { certProblems, loadTls, redirectPlain, sharePort } from './https.js';
@@ -28,15 +29,15 @@ export function lanUrls(port, interfaces = os.networkInterfaces(), secure = fals
   return found.sort((a, b) => a.rank - b.rank).map(f => f.url);
 }
 
-export async function startServer({ port = DEFAULT_PORT, host = '0.0.0.0', config, heartbeatMs, pingMs, leaderboardFile = null, connectionLog = null, settingsFile = null, tls = null, log = console.log } = {}) {
+export async function startServer({ port = DEFAULT_PORT, host = '0.0.0.0', config, heartbeatMs, pingMs, leaderboardFile = null, connectionLog = null, settingsFile = null, tls = null, bundled = true, log = console.log } = {}) {
   const game = new Game({ config });
   const board = createLeaderboard(leaderboardFile);      // tests keep it in memory
   const hosting = createHost(game, { file: settingsFile });
   game.skillByToken = token => board.skill(token);
   game.onMatchEnd = (players, winner, rounds) => board.record(players, winner, rounds);
-  const record = createConnLog(connectionLog), version = createVersion(ROOT);
+  const record = createConnLog(connectionLog), version = createVersion(ROOT), bundle = bundled ? createBundler(ROOT) : null;
   let net, boundPort = port;
-  const handler = createHttpHandler({ game, board, host: hosting, net: { kick: id => net.kick(id), pingOf: id => net.pingOf(id) }, record, version, rootDir: ROOT, getPort: () => boundPort, secure: !!tls });
+  const handler = createHttpHandler({ game, board, host: hosting, net: { kick: id => net.kick(id), pingOf: id => net.pingOf(id) }, record, version, bundle, rootDir: ROOT, getPort: () => boundPort, secure: !!tls });
   // With a certificate there are two web servers behind the one port that is listened on.
   const webs = tls ? [http.createServer(redirectPlain(handler)), https.createServer(tls, handler)] : [http.createServer(handler)];
   const server = tls ? sharePort(...webs) : webs[0];
@@ -67,7 +68,7 @@ export function onStopSignal(proc, shutdown) {
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const port = Number(process.env.PORT) || DEFAULT_PORT;
   const tls = loadTls(path.join(ROOT, 'data', 'tls'));
-  Promise.resolve().then(() => startServer({ port, leaderboardFile: path.join(ROOT, 'data', 'leaderboard.json'), connectionLog: path.join(ROOT, 'data', 'connections.log'), settingsFile: path.join(ROOT, 'data', 'settings.json'), tls, log: () => {} })).then(s => {
+  Promise.resolve().then(() => startServer({ port, leaderboardFile: path.join(ROOT, 'data', 'leaderboard.json'), connectionLog: path.join(ROOT, 'data', 'connections.log'), settingsFile: path.join(ROOT, 'data', 'settings.json'), bundled: !process.env.SEPARATE_FILES, tls, log: () => {} })).then(s => {
     onStopSignal(process, s.shutdown);
     console.log(`High Noon server running${s.secure ? ' with HTTPS' : ''}. Players join at:`);
     const urls = lanUrls(s.port, undefined, s.secure);

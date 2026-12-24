@@ -27,8 +27,8 @@
 
 ## Running a match (admin page)
 
-1. Pick the map and the length (**Quick**, **Standard**, **Long**).
-2. **Shuffle teams** if old hands sit together. Add bots until the teams are full enough.
+1. Pick the game (**Dynamite**, **Team Deathmatch**, **Gun Game**), the map and the length (**Quick**, **Standard**, **Long**). San Perdido is for four to eight people, Nugget Creek for many.
+2. **Shuffle teams** if old hands sit together, or **Balance teams** once a match has shown who is good. Add bots until the teams are full enough.
 3. **Start match**. **Pause** for the pizza. **Stop match** goes back to the warm-up.
 4. After the match the big screen shows the awards; start the next one when the room is ready.
 

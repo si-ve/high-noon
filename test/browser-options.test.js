@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { renderArgs, selectStages, splitStages, leftOver } from '../tools/browser-options.js';
+import { forgivable, renderArgs, selectStages, splitStages, leftOver } from '../tools/browser-options.js';
 import { stages as mainStages } from '../tools/browser-stages.js';
 import { stages as phoneStages } from '../tools/phone-stages.js';
 
@@ -59,4 +59,8 @@ test('a run that failed beside others is repeated by itself from the stage that 
   assert.deepEqual(leftOver(['a', 'b', 'c'], ['a'], 'b'), ['b', 'c']);
   assert.deepEqual(leftOver(['a', 'b', 'c'], ['a', 'b', 'c'], 'console-errors'), ['a', 'b', 'c']);
   assert.deepEqual(leftOver(['a', 'b'], [], null), ['a', 'b'], 'the browser did not even start');
+});
+test('a second try is for what the load can cause, not for an error in the page', () => {
+  assert.equal(forgivable('BROWSER FAIL: readable: 48 of 50 frames'), true);
+  assert.equal(forgivable("BROWSER FAIL: console-errors: A pageerror: Cannot read properties of undefined (reading 'span')"), false);
 });

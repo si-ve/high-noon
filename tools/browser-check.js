@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { startServer } from '../server/index.js';
-import { renderArgs, leftOver, selectStages, splitStages } from './browser-options.js';
+import { forgivable, renderArgs, leftOver, selectStages, splitStages } from './browser-options.js';
 
 const OUT = 'test-output';
 fs.mkdirSync(OUT, { recursive: true });
@@ -41,20 +41,20 @@ const TIMES = 'node_modules/.cache/browser-times.json', JOBS = Number(arg('jobs'
 // Three browsers at once are a load; on a busy machine a page can even lose its connection. What fails is therefore tried once more by itself.
 async function sideBySide(groups, seconds) {
   const run = (names, label) => new Promise(resolve => {
-    const done = []; let failed = null;
+    const done = []; let failed = null, crashed = false;
     const child = spawn(process.execPath, [fileURLToPath(import.meta.url), '--jobs', '1', '--only', names.join(','), ...(SOUND ? ['--sound'] : []), ...(SOFTWARE ? ['--software'] : [])], { stdio: ['ignore', 'pipe', 'inherit'] });
     let text = '';
     child.stdout.setEncoding('utf8').on('data', part => {
       text += part; const lines = text.split('\n'); text = lines.pop();
-      for (const line of lines) { const [, name, took] = /stage ok: (\S+) \(([\d.]+) s\)/.exec(line) ?? []; if (name) { seconds[name] = Number(took); done.push(name); } failed ??= /BROWSER FAIL: ([\w-]+):/.exec(line)?.[1] ?? null; console.log(`${label} ${line.trimEnd()}`); }
+      for (const line of lines) { const [, name, took] = /stage ok: (\S+) \(([\d.]+) s\)/.exec(line) ?? []; if (name) { seconds[name] = Number(took); done.push(name); } failed ??= /BROWSER FAIL: ([\w-]+):/.exec(line)?.[1] ?? null; if (/BROWSER FAIL/.test(line) && !forgivable(line)) crashed = true; console.log(`${label} ${line.trimEnd()}`); }
     });
-    child.on('close', code => resolve({ ok: code === 0, names, left: leftOver(names, done, failed), failed }));
+    child.on('close', code => resolve({ ok: code === 0, names, left: leftOver(names, done, failed), failed, ...(crashed && { lost: `${failed} (an error in a page)` }) }));
   });
   const results = await Promise.all(groups.map((names, n) => run(names, n + 1))), again = [];
-  for (const r of results.filter(r => !r.ok)) { console.log(`once more, alone: ${r.left.join(', ')}`); const second = await run(r.left, 'alone'); if (second.ok) again.push(r.failed); else r.lost = second.failed; }
+  for (const r of results.filter(r => !r.ok && !('lost' in r))) { console.log(`once more, alone: ${r.left.join(', ')}`); const second = await run(r.left, 'alone'); if (second.ok) again.push(r.failed); else r.lost = `${second.failed ?? 'a run that did not start'} (twice)`; }
   try { fs.mkdirSync('node_modules/.cache', { recursive: true }); fs.writeFileSync(TIMES, JSON.stringify(seconds)); } catch {}
   const lost = results.filter(r => 'lost' in r);
-  console.log(lost.length ? `BROWSER FAIL: ${lost.map(r => r.lost ?? 'a run that did not start').join(', ')} (twice)` : `BROWSER PASS (${groups.length} runs side by side${again.length ? `; only when alone: ${again.join(', ')}` : ''})`); return lost.length ? 1 : 0;
+  console.log(lost.length ? `BROWSER FAIL: ${lost.map(r => r.lost).join(', ')}` : `BROWSER PASS (${groups.length} runs side by side${again.length ? `; only when alone: ${again.join(', ')}` : ''})`); return lost.length ? 1 : 0;
 }
 if (JOBS > 1) {
   let seconds = {}; try { seconds = JSON.parse(fs.readFileSync(TIMES, 'utf8')); } catch {}

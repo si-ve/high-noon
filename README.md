@@ -80,7 +80,7 @@ Hold the phone **sideways**. The layout follows what PUBG Mobile players know:
 - **Fair teams:** the players on phones are spread evenly over both teams (and marked 📱 on the scoreboard), unless they pick a side themselves.
 - **Full screen:** see above. Android does it by itself, an iPhone needs Share → Add to Home Screen.
 - **Screen lock:** the game asks the phone to stay awake (over plain HTTP with a silent video, since browsers allow the proper way only over HTTPS; not every phone honours it). If it locked anyway, unlock it: the game reconnects by itself.
-- No tilt aiming yet: browsers only allow it over HTTPS (see below).
+- No tilt aiming: browsers only allow it over HTTPS (see below).
 
 ## HTTPS (optional)
 
@@ -135,6 +135,8 @@ Dead players spectate their teammates until the next round; click to switch the 
 
 **Slow connection?** The scoreboard shows everybody's ping, and a note appears when yours stays above 250 ms.
 
+**Kill cam:** a moment after you die you see your last two seconds through the eyes of whoever got you. A click ends it. It can be turned off in the settings, and it is off when the host does not let dead players fly around.
+
 ## Admin page (host only)
 
 Open `http://localhost:3000/admin` **on the host machine**. Other devices get an error. From there you can:
@@ -142,10 +144,12 @@ Open `http://localhost:3000/admin` **on the host machine**. Other devices get an
 - start, stop, pause and resume the match,
 - pick a match length (**Quick**, **Standard**, **Long**) or set rounds to win, round time, buy time and the dynamite fuse,
 - choose whether dead players may fly around (turn it off if people in one room call out what they see),
+- choose the game: **Dynamite** (rounds), **Team Deathmatch** (the side with the kills first, you stand up again) or **Gun Game** (every kill gives you the next gun of the ladder),
+- choose whether every fourth round is dark (lanterns and muzzle flashes are what gives people away then),
 - choose the map (lobby only): **Dusty Gulch**, **Devil's Mine**, **Nugget Creek** (large, for many) or **San Perdido** (small, for four to eight),
 - scan the QR code of the join address with a phone,
 - add and remove bots and set how good they are (easy, normal, hard),
-- shuffle the teams or move a single player to the other team (lobby only),
+- shuffle the teams, even them out by how well people play (**Balance teams**, from the kills and deaths of this match or the hall of fame) or move a single player to the other team (lobby only),
 - let the evening run by itself: start when enough people are there (10 seconds' warning), fill each side with bots up to a number, and change the map after each match, in order, at random or **by vote** (three maps on the result screen, one vote per person), from the maps you tick, each with its own rounds to win,
 - see all players with their ping and kick someone,
 - see the all-time list and reset it.
@@ -158,7 +162,7 @@ Open `http://localhost:3000/screen` on the host machine and put it on a projecto
 
 ## Bots
 
-**Add bot** on the admin page puts a computer player on the smaller team (their names end in "bot"). They walk, shoot what they see, buy guns they can afford (and sometimes a lasso or something to throw), cannot see through smoke, hear shots, steps and hissing dynamite and go and look, sometimes crouch to shoot, walk out of fire, fetch horses for long ways, go round by different routes, plant and defuse. A person joining a full game takes a bot's place, bots hold their fire in the warm-up, and they carry the dynamite only if no person can. The hard ones aim for the head at close range.
+**Add bot** on the admin page puts a computer player on the smaller team (their names end in "bot"). They walk, shoot what they see, buy guns they can afford (and sometimes a lasso or something to throw), cannot see through smoke, hear shots, steps and hissing dynamite and go and look, sometimes crouch to shoot, walk out of fire, fetch horses for long ways, go round by different routes, plant and defuse. A person joining a full game takes a bot's place, bots hold their fire in the warm-up, and they carry the dynamite only if no person can. The hard ones aim for the head at close range. Each has a character, shown on the admin page: rusher, careful, flanker, sneak or gunhand.
 
 ## Rules
 
@@ -293,4 +297,4 @@ The game draws everything in the browser; pictures are an optional extra on top 
 
 ## Known limitations
 
-Lag compensation reaches back 0.3 s at most, no crouching, decorations (porches, cacti, horses) can be walked through (rideable horses stop bullets, not people), phones play landscape only and without tilt aiming, the big screen has no sound.
+Lag compensation reaches back 0.3 s at most, decorations (porches, cacti, horses) can be walked through (rideable horses stop bullets, not people), phones play landscape only and without tilt aiming, somebody with a doctored browser could see enemies through walls (every position is sent to everybody).

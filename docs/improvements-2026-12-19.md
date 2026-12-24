@@ -13,6 +13,15 @@ service. The texts below describe the state before this work.
 62, 67, 70, 71, 72, 83, 86, 97, and the smoking habit that stopped wearing off after buy time (not in the list).
 **Dropped:** 76, there is no CI/CD available; all checks run locally. **35** already existed (three levels of aim assist).
 
+**Done (2026-12-24, branch `feature/next-list`):** 6, 8, 11, 12, 13, 15, 20, 31, 33, 37, 40, 41 (Team Deathmatch and Gun Game), 44 (San
+Perdido), 47, 48, 50, 52, 54, 55, 56, 58, 59, 60, 73, 74, 75, 77, 78, 80 (CC0 recordings), 84, 87, 88, 89, 90, 91, 93, 94, 95, 96, 99.
+**Left out on purpose:** 38, 45, 85, 92 (not wanted); 82 and with it 81 (the voice); 49 (54 does it better: going back up and down
+was found worse than staying); 19 (a home-made certificate warns every guest, so HTTPS stays a choice) and 36, which needs it;
+10 (the kill cam shows the killer's last seconds from what your own browser was sent, and hiding enemies would take that away;
+it would also mean writing the snapshot once per player instead of once for all).
+**Seen on the way, still open:** bots attack worse than they defend (24 to 41 % of rounds won by the Outlaws, aim 35 to 65 %),
+and on San Perdido they hardly ever use the church side.
+
 ## Start here: the ten that matter most for a game night
 
 | # | What | Why first |

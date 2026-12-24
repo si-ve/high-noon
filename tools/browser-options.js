@@ -41,5 +41,7 @@ export function splitStages(stages, jobs, seconds = {}) {
   for (const names of [...new Set(chain.values())].sort((a, b) => cost(b) - cost(a))) runs.reduce((least, r) => (cost(r) < cost(least) ? r : least)).push(...names);
   return runs.filter(r => r.length).map(r => r.sort((a, b) => order.indexOf(a) - order.indexOf(b)));
 }
+// A page that threw an error is a fault, however rarely it happens: a second try would only hide it. Everything else may be the load.
+export const forgivable = line => !/\bpageerror\b/.test(line);
 // What of a run is still to be shown to work after it failed: the stage that failed and those behind it.
 export const leftOver = (names, done, failed) => (names.includes(failed) ? names.filter(n => !done.includes(n)) : names);

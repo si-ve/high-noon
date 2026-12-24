@@ -178,7 +178,14 @@ body.touch #hud:has(#subtitle:not([hidden])) #tip { visibility: hidden; }     /*
 
 /* Larger text on a phone: only what has room to grow. The tags round the thumbs stay as they are. */
 body.touch #hud > :is(#timer, #score, #round, #objective, #hp, #ammo, #money, #weapons, #team-badge, #team-switch, #calm, #tip, #buymenu) { zoom: 1; }
-body.touch #hud #center { max-width: calc(56vw / var(--text, 1)); }
+body.touch #hud #center { max-width: calc(56vw / var(--text, 1)); line-height: 1.1; }
+/* on a low screen it hangs beside the team's badge, which ends about 170px from the safe edge: leave that much free on both sides */
+@media (min-height: 311px) and (max-height: 340px) and (min-width: 701px) {
+  body.touch #hud #center { top: 33%; font-size: 13px; }
+  body.touch #hud #round#round#round { display: none; }          /* as on the lowest screens: the goal takes its place */
+  body.touch #hud #objective#objective#objective { top: 80px; }
+}
+@media (max-height: 340px) { body.touch #hud #center { max-width: calc((100vw - 2 * (env(safe-area-inset-left) + 176px)) / var(--text, 1)); } }
 body.touch #hud :is(#deathinfo, #spectating) { max-width: calc(60vw / var(--text, 1)); }
 body.touch #hud #subtitle { max-width: calc(46vw / var(--text, 1)); bottom: calc(100px / var(--text, 1)); }
 body.touch #hud #chat { left: calc((env(safe-area-inset-left) + 90px) / var(--text, 1)); top: calc(128px / var(--text, 1)); max-width: calc(30vw / var(--text, 1)); }

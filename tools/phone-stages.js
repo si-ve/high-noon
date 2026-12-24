@@ -161,17 +161,19 @@ export function stages(ctx) {
         hint.hidden = false; tip.replaceWith(hint);
       });
       const bad = [];
+      // The game may put another line in the middle at any time: the longest one goes in right before each measuring.
+      const measure = async notch => { await P.evaluate(() => { document.getElementById('center').textContent = 'Warm-up – waiting for the host (🛒 free guns)'; }); return layout(notch); };
       // First with the largest text, then as usual.
       const text = v => P.evaluate(x => { const e = document.getElementById('set-textSize'); e.value = x; e.dispatchEvent(new Event('change', { bubbles: true })); }, v);
       await text('1.3');
       for (const [name, width, height, notch, home] of PHONES) {
-        await cdpSize(width, height, notch, home); const found = await layout(notch); if (found.length) bad.push(`${name}, large text: ${found.join(', ')}`);
+        await cdpSize(width, height, notch, home); const found = await measure(notch); if (found.length) bad.push(`${name}, large text: ${found.join(', ')}`);
         await P.screenshot({ path: `${OUT}/phone-large-${width}x${height}.png` });
       }
       await text('1');
       for (const [name, width, height, notch, home] of PHONES) {
         await cdpSize(width, height, notch, home);
-        const found = await layout(notch);
+        const found = await measure(notch);
         if (found.length) bad.push(`${name}: ${found.join(', ')}`);
         await P.screenshot({ path: `${OUT}/phone-${width}x${height}.png` });
       }

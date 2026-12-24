@@ -32,7 +32,7 @@ export const TOUCH_TIPS = {
 const WHEN = [
   ['dead', c => c.phase === 'live' && !c.alive && c.deadCam],
   ['welcome', c => c.phase === 'lobby'],
-  ['shop', c => c.phase === 'freeze'],
+  ['shop', c => c.phase === 'freeze' && c.shop !== false],
   ['carry', c => c.phase === 'live' && c.alive && c.carrier],
   ['defuse', c => c.phase === 'live' && c.alive && c.planted && c.team === 'lawmen'],
   ['whiskey', c => c.phase === 'live' && c.alive && c.whiskey > 0 && c.hp < 100],

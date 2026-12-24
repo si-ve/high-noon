@@ -31,7 +31,8 @@ export async function startServer({ port = DEFAULT_PORT, host = '0.0.0.0', confi
   const game = new Game({ config });
   const board = createLeaderboard(leaderboardFile);      // tests keep it in memory
   const hosting = createHost(game, { file: settingsFile });
-  game.onMatchEnd = (players, winner) => board.record(players, winner);
+  game.skillByToken = token => board.skill(token);
+  game.onMatchEnd = (players, winner, rounds) => board.record(players, winner, rounds);
   const record = createConnLog(connectionLog), version = createVersion(ROOT);
   let net, boundPort = port;
   const handler = createHttpHandler({ game, board, host: hosting, net: { kick: id => net.kick(id), pingOf: id => net.pingOf(id) }, record, version, rootDir: ROOT, getPort: () => boundPort, secure: !!tls });

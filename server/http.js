@@ -107,7 +107,7 @@ export function createHttpHandler({ game, net, board, host = null, rootDir, getP
       const r = game.rounds;
       return send(res, 200, {
         phase: r.phase, round: r.round, score: r.score, roundsToWin: game.cfg.roundsToWin, urls: lanUrls(getPort(), undefined, secure),
-        config: { map: game.map.id, roundsToWin: game.cfg.roundsToWin, roundTime: game.cfg.roundTime, freezeTime: game.cfg.freezeTime, bombTime: game.cfg.bombTime, deadCam: game.cfg.deadCam, botSkill: game.cfg.botSkill }, host: host?.settings ?? null, paused: game.paused,
+        config: { map: game.map.id, roundsToWin: game.cfg.roundsToWin, roundTime: game.cfg.roundTime, freezeTime: game.cfg.freezeTime, bombTime: game.cfg.bombTime, deadCam: game.cfg.deadCam, botSkill: game.cfg.botSkill, mode: game.cfg.mode, killsToWin: game.cfg.killsToWin, matchTime: game.cfg.matchTime }, host: host?.settings ?? null, paused: game.paused,
         players: [...game.players.values()].map(p => ({ id: p.id, name: p.name, team: p.team, kills: p.kills, deaths: p.deaths, money: p.money, alive: p.alive, bot: !!p.bot, touch: !!p.touch, away: p.away !== null, ping: net.pingOf?.(p.id) ?? null })),
       });
     }
@@ -122,6 +122,7 @@ export function createHttpHandler({ game, net, board, host = null, rootDir, getP
     if (route === 'host' && host) return send(res, 200, host.set(body));
     if (route === 'team') return send(res, 200, game.moveToTeam(body.id, body.team));
     if (route === 'shuffle') return send(res, 200, game.shuffleTeams());
+    if (route === 'balance') return send(res, 200, game.balanceTeams());
     if (route === 'pause') return send(res, 200, game.setPaused(body.on));
     if (route === 'bot-add') { const r = game.addBot(body.team); return send(res, 200, r.ok ? { ok: true, id: r.player.id } : r); }
     if (route === 'bot-remove') return send(res, 200, game.removeBot() ? { ok: true } : { ok: false, reason: 'no-bots' });

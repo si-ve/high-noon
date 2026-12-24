@@ -299,6 +299,29 @@ export function stages(ctx) {
       const box = await A.evaluate(() => { const r = document.getElementById('settings').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }); check(box, 'the settings fit the screen with the largest text');
       await set('set-arcs', false); await set('set-colors', 'usual'); await set('set-textSize', '1'); await A.evaluate(() => window.__shoot.key('KeyO')); await A.evaluate(() => window.__shoot.input(null));
     }],
+    ['modes', async () => {
+      // Team Deathmatch and Gun Game from the host page to the end screen.
+      const game = ctx.game, a = (await st(A)).id, b = (await st(B)).id, text = (page, id) => page.evaluate(i => document.getElementById(i).textContent, id);
+      const before = { killsToWin: game.cfg.killsToWin, matchTime: game.cfg.matchTime, matchEndTime: game.cfg.matchEndTime }; game.cfg.matchEndTime = 8;
+      const strike = weapon => { const p = game.players.get(b); p.safeUntil = 0; game.applyDamage(game.players.get(a), p, 999, false, weapon); };
+      await admin('stop', {}); const H = await A.context().newPage(); await H.goto(`${ctx.url}/admin`);
+      await H.selectOption('#mode', 'deathmatch'); await until(async () => (await admin('state')).config.mode === 'deathmatch', 3000, 'the mode chosen on the host page');
+      await until(() => H.evaluate(() => !document.getElementById('killsToWin').closest('label').hidden && document.getElementById('roundsToWin').closest('label').hidden), 3000, 'only the numbers this mode uses');
+      check((await admin('config', { killsToWin: 2 })).ok, 'kills to win'); await H.screenshot({ path: `${OUT}/modes-admin.png` });
+      await freshRound(); check(/Team Deathmatch . first to 2 kills/.test(await text(A, 'round')), 'the line under the score: ' + await text(A, 'round'));
+      strike('revolver'); await until(async () => !(await st(B)).me.alive, 2000, 'B down'); await until(async () => (await st(B)).me.alive, 5000, 'B back on their feet');
+      await B.evaluate(() => window.__shoot.key('KeyB')); await until(() => B.evaluate(() => !document.getElementById('buymenu').hidden), 2000, 'the shop after standing up'); await B.screenshot({ path: `${OUT}/modes-shop-B.png` });
+      await A.screenshot({ path: `${OUT}/modes-deathmatch-A.png` });
+      strike('revolver'); await until(async () => (await st(A)).endScreenOpen, 4000, 'the end screen'); check(/2 kills, 0 deaths.*Best streak: 2/.test(await text(A, 'endscreen')), 'my own summary: ' + await text(A, 'endscreen')); await A.screenshot({ path: `${OUT}/modes-end-A.png` });
+      await admin('stop', {}); check((await admin('config', { mode: 'gungame' })).ok, 'Gun Game');
+      await freshRound(); check((await st(A)).me.current === 'rifle' && /gun 1 of 11: Rifle/.test(await text(A, 'round')), 'the first gun: ' + await text(A, 'round'));
+      await A.evaluate(() => window.__shoot.key('KeyB')); check(await A.evaluate(() => document.getElementById('buymenu').hidden), 'nothing is sold');
+      strike('rifle'); await until(async () => (await st(A)).me.current === 'evans', 3000, 'the next gun'); await A.screenshot({ path: `${OUT}/modes-gungame-A.png` });
+      game.players.get(a).step = 10; await until(async () => (await st(A)).me.current === 'knife' && (await st(B)).me.alive, 6000, 'the knife');
+      strike('knife'); await until(async () => (await st(B)).endScreenOpen, 4000, 'the end of the Gun Game'); check(/finished the Gun Game/.test(await text(B, 'endscreen')), 'who finished it');
+      await H.close(); await admin('stop', {}); check((await admin('config', { mode: 'dynamite' })).ok, 'and back to rounds'); Object.assign(game.cfg, before);
+      for (const page of [A, B]) await page.evaluate(() => window.__shoot.key('Enter'));
+    }],
     ['hidden-tab', async () => {
       // Shots and explosions keep arriving while the tab is in the background and nothing is drawn.
       await sleep(1000);

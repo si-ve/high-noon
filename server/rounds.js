@@ -1,3 +1,5 @@
+import { LADDER, isArena } from '../shared/modes.js';
+
 export function createRoundState(cfg) {
   return { phase: 'lobby', timeLeft: 0, round: 0, score: { outlaws: 0, lawmen: 0 }, lossStreak: { outlaws: 0, lawmen: 0 }, contested: false, lastWinner: null, swapped: false, cfg };
 }
@@ -11,9 +13,17 @@ function swapSides(s) {
 const phaseEv = s => ({ type: 'phase', phase: s.phase, round: s.round });
 function enter(s, phase, time) { s.phase = phase; s.timeLeft = time; }
 
+const SHORT_FREEZE = 5, OVERTIME = 120;           // nobody shops before a Gun Game; a tie nobody breaks goes to the Lawmen, who hold the town
+// One long fight (server/modes.js): the first side at the target has it, or whoever is ahead when the time is up.
+function tickArena(s, target) {
+  const { outlaws, lawmen } = s.score, ahead = outlaws === lawmen ? null : outlaws > lawmen ? 'outlaws' : 'lawmen';
+  if (!(ahead && Math.max(outlaws, lawmen) >= target) && !(s.timeLeft <= 0 && (ahead || s.timeLeft <= -OVERTIME))) return [];
+  enter(s, 'matchEnd', s.cfg.matchEndTime); return [{ type: 'matchWon', team: ahead ?? 'lawmen' }, phaseEv(s)];
+}
+
 export function startMatch(s) {
-  s.score = { outlaws: 0, lawmen: 0 }; s.lossStreak = { outlaws: 0, lawmen: 0 }; s.round = 1; s.lastWinner = null; s.swapped = false;
-  enter(s, 'freeze', s.cfg.freezeTime);
+  s.score = { outlaws: 0, lawmen: 0 }; s.lossStreak = { outlaws: 0, lawmen: 0 }; s.round = 1; s.lastWinner = null; s.swapped = false; s.hero = null;
+  enter(s, 'freeze', s.cfg.mode === 'gungame' ? Math.min(SHORT_FREEZE, s.cfg.freezeTime) : s.cfg.freezeTime);
   return [{ type: 'matchStart' }, phaseEv(s)];
 }
 // The lobby starts from nil; the end screen before it still shows how the match ended.
@@ -33,8 +43,9 @@ export function tickRound(s, dt, alive, objective = 'none') {
     case 'freeze':
       if (s.timeLeft > 0) return [];
       s.contested = alive.outlaws > 0 && alive.lawmen > 0;
-      enter(s, 'live', s.cfg.roundTime); return [phaseEv(s)];
+      enter(s, 'live', isArena(s.cfg.mode) ? s.cfg.matchTime : s.cfg.roundTime); return [phaseEv(s)];
     case 'live':
+      if (isArena(s.cfg.mode)) return tickArena(s, s.cfg.mode === 'gungame' ? LADDER.length : s.cfg.killsToWin);
       if (objective === 'exploded') return win(s, 'outlaws', 'explosion');
       if (objective === 'defused') return win(s, 'lawmen', 'defused');
       if (objective === 'planted') return s.contested && alive.lawmen === 0 ? win(s, 'outlaws', 'elimination') : [];

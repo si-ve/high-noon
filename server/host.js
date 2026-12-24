@@ -5,6 +5,7 @@ import path from 'node:path';
 import { MAPS } from '../shared/maps.js';
 import { MAX_PLAYERS, TEAMS } from '../shared/constants.js';
 import { closeVote, openVote } from './vote.js';
+import { arena } from './modes.js';
 
 export const AUTO_START_DELAY = 10;                    // seconds between "enough people" and the start
 const FILL_EVERY = 0.5;                                // one bot comes or goes at a time
@@ -17,7 +18,7 @@ const VALID = {
   autoStart: v => whole(v, 0, MAX_PLAYERS),            // this many people; 0: the host starts
   botFill: v => whole(v, 0, MAX_PLAYERS / 2),          // players a side, filled up with bots; 0: off
 };
-const REMEMBERED = ['roundTime', 'freezeTime', 'bombTime', 'deadCam', 'botSkill'];
+const REMEMBERED = ['roundTime', 'freezeTime', 'bombTime', 'deadCam', 'botSkill', 'mode', 'killsToWin', 'matchTime'];
 
 export function createHost(game, { file = null, rng = Math.random } = {}) {
   const settings = { rotation: 'off', playlist: Object.keys(MAPS), rounds: {}, autoStart: 0, botFill: 0 };
@@ -91,7 +92,7 @@ export function createHost(game, { file = null, rng = Math.random } = {}) {
         last = game.phase; wait = null;
       }
       if (game.phase === 'lobby') countDown(dt);
-      if ((game.phase === 'lobby' || game.phase === 'freeze') && !game.paused && (fillIn -= dt) <= 0) { fillIn = FILL_EVERY; fill(); }
+      if ((game.phase === 'lobby' || game.phase === 'freeze' || (arena(game) && game.phase === 'live')) && !game.paused && (fillIn -= dt) <= 0) { fillIn = FILL_EVERY; fill(); }
     },
   };
 }

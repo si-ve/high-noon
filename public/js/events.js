@@ -1,6 +1,8 @@
 // What a server event does on this device: the sounds, the lines of text and the effects. `ctx` is what main.js holds
 // (the pieces of the page, `S` the game state, and `level` / `walls` of the map in play, which change with the map).
 import { SHOUTS } from './calls.js';
+import { modeStart, stepText } from './modes.js';
+import { LADDER, isArena } from '../../shared/modes.js';
 import { deathRecap, hitAngle, roundText, streakText, subtitleOf, surfaceNormal, voicePitch } from './logic.js';
 import { LINE_ENGLISH, TEXTS } from './sayings.js';
 import { announce, materialAt, nearMiss } from './soundscape.js';
@@ -45,7 +47,7 @@ export function createEventHandler(ctx) {
       case 'reveal': renderer.reveal(e.id, e.seconds); break;
       case 'flash': S.flashUntil = performance.now() + e.seconds * 1000; break;
       case 'phase':
-        if (e.phase === 'freeze') { hud.center(S.team === 'outlaws' ? 'Buy time! Then plant the dynamite' : `Buy time! Then guard ${siteNames(ctx.level)}`, 4); hud.setDeathInfo(''); endScreen.hide(); }
+        if (e.phase === 'freeze') { hud.center(modeStart(S.snap?.mode, S.team === 'outlaws' ? 'Buy time! Then plant the dynamite' : `Buy time! Then guard ${siteNames(ctx.level)}`), 4); hud.setDeathInfo(''); endScreen.hide(); }
         else if (e.phase === 'live') { hud.center('Draw!', 1.5); audio.roundStart(); }
         break;
       case 'roundWon':
@@ -53,7 +55,7 @@ export function createEventHandler(ctx) {
         audio.roundEnd(e.team === S.team); break;
       case 'matchWon':
         S.matchWinner = e.team; hud.center('', 0);
-        endScreen.show(e.team, S.snap.score, S.roster, S.id, e.awards); input.unlock(); updateMusic(); break;
+        endScreen.show(e.team, S.snap.score, S.roster, S.id, e.awards, { mode: S.snap.mode, hero: e.hero, tales: e.tales }); input.unlock(); updateMusic(); break;
       case 'planted': hud.center(`The dynamite is planted${e.name ? ` at the ${e.name}` : ''}!`, 3); audio.planted(); S.fuseTimer = 1; break;
       case 'defused': hud.center('Dynamite defused!', 3); audio.defused(); break;
       case 'bombExplode': renderer.bigExplosion(e.pos); audio.bigExplosion(); break;
@@ -116,12 +118,13 @@ export function createEventHandler(ctx) {
         if (e.victim === S.id) {
           const recap = deathRecap(e, e.killer === null ? null : killer, weaponName(e.weapon));
           if (S.phase === 'lobby') hud.center(`${recap} – back in the fight!`, 3);
-          else { hud.center('You are dead – next round soon', 3); hud.setDeathInfo(recap); }
+          else { hud.center(isArena(S.snap.mode) ? 'You are dead – back in a moment' : 'You are dead – next round soon', isArena(S.snap.mode) ? 2 : 3); hud.setDeathInfo(recap); }
         }
         break;
       }
       case 'showdown':
         hud.center(e.ids.includes(S.id) ? 'SHOWDOWN! Hold your fire…' : `SHOWDOWN: ${nameOf(e.ids[0])} vs ${nameOf(e.ids[1])}`, 3); audio.bell(); break;
+      case 'gunstep': { const text = stepText(e, S.id); if (text) hud.center(text, 1.8); if (e.id !== S.id && e.step === LADDER.length - 1) hud.addKill(`🔪 ${nameOf(e.id)} is down to the knife`); break; }
       case 'draw': hud.center('DRAW!', 1.5); audio.whistle(); break;
       case 'autostart': hud.center(`The match starts in ${e.seconds} s`, 1.3); break;
       case 'sidesSwapped': hud.center('Half-time: the sides are swapped and the money is reset', 5); break;

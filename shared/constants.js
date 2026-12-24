@@ -22,6 +22,8 @@ export const ROUND_TIME = 120;
 export const ROUND_END_TIME = 5;
 export const MATCH_END_TIME = 10;
 export const ROUNDS_TO_WIN = 8;
+export const KILLS_TO_WIN = 40;       // Team Deathmatch
+export const MATCH_TIME = 600;        // Team Deathmatch and Gun Game: one long fight
 
 export const START_MONEY = 800;
 export const MAX_MONEY = 16000;

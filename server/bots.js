@@ -10,6 +10,7 @@ import { botDuelInput, inDuel } from './duel.js';
 import { solidBoxes, trainDue } from './train.js';
 import { smoked } from './hazards.js';
 import { holdFire } from './showdown.js';
+import { arena, mayShop } from './modes.js';
 import { alarm, farNoise, hissing, listen } from './hearing.js';
 
 export const BOT_NAMES = ['Billy', 'Jesse', 'Calamity', 'Doc', 'Wyatt', 'Annie', 'Butch', 'Sundance', 'Belle', 'Hank', 'Clem', 'Rosie', 'Dusty', 'Slim', 'Tex', 'Mae'];
@@ -97,6 +98,17 @@ export function guardPost(game, p) {
   const slot = (mates.indexOf(p.id) + game.rounds.round) % (sites.length > 1 ? sites.length + 1 : 1);
   return sites[slot] ?? { x: 0, z: 6, radius: 4 };
 }
+// Without rounds there is no place to be but where the others are: somewhere round an enemy, and after a while round another.
+const HUNT_FOR = 9, HUNT_ROUND = 10;
+function hunt(game, p, around) {
+  const brain = p.brain, prey = game.players.get(brain.prey);
+  if (!prey?.alive || prey.team === p.team || game.time >= (brain.huntUntil ?? 0)) {
+    const list = [...game.players.values()].filter(q => q.alive && q.team !== p.team);
+    if (!list.length) return around(0, 0, 25);
+    const next = list[Math.floor(game.brainRandom() * list.length)]; brain.prey = next.id; brain.huntUntil = game.time + HUNT_FOR; brain.huntAt = [next.x, next.z];
+  }
+  return around(...brain.huntAt, HUNT_ROUND);
+}
 // Where the bot wants to be, and whether it holds E once there.
 function objective(game, p, nav) {
   const b = game.brainRandom, bomb = game.bomb, brain = p.brain, site = sitesOf(game.map).length ? plannedSite(game) : null;
@@ -108,6 +120,7 @@ function objective(game, p, nav) {
     }
     return [x, z];
   };
+  if (game.phase === 'live' && arena(game)) return { to: hunt(game, p, around) };
   if (game.phase === 'lobby' || !site) return { to: around(0, 0, 30) };
   if (p.team === 'outlaws') {
     if (bomb.state === 'carried' && bomb.carrier === p.id) {
@@ -188,8 +201,8 @@ function horseFor(game, p, nav, to) {
 // round the houses on that side before it turns in towards where it is needed.
 function flank(game, p, nav, to) {
   const brain = p.brain, round = game.rounds.round;
-  if (brain.laneRound !== round) {
-    brain.laneRound = round; brain.vias = [];
+  if (brain.laneRound !== round || brain.laneLife !== (arena(game) ? p.deaths : 0)) {
+    brain.laneRound = round; brain.laneLife = arena(game) ? p.deaths : 0; brain.vias = [];
     const r = game.brainRandom(), side = r < 0.34 ? -1 : r < 0.67 ? 0 : 1, size = game.map.size;
     const lane = side !== 0 && game.map.lanes?.[side < 0 ? 0 : 1];
     if (lane !== undefined && lane !== false) {                            // a map that names its ways round: over that bridge
@@ -274,6 +287,7 @@ function think(game, p, dt) {
     if (smokerOf(p) === 'heavy' && game.rounds.timeLeft > LIGHT_TIME + 1) lightUp(game, p);          // one while shopping, lit before the draw
     brain.path = null; return cmd;
   }
+  if (arena(game) && game.phase === 'live' && brain.boughtLife !== p.deaths && mayShop(game, p)) { brain.boughtLife = p.deaths; shop(game, p); }
   const rails = game.map.train;
   if (rails && trainDue(game) && p.y < rails.height && Math.abs(p.z - rails.z) < rails.halfWidth + 1.2) {     // off the track, to the nearer side
     const side = p.z < rails.z ? -1 : 1;
@@ -292,7 +306,8 @@ function think(game, p, dt) {
   const busy = bomb.carrier === p.id || (bomb.state === 'planted' && p.team === 'lawmen');    // on a mission
   if (enemy?.alive) {
     brain.memory = { x: enemy.x, z: enemy.z, until: game.time + 5 };
-    const d = flat(p, enemy), fight = d <= (busy ? BUSY_RANGE : FIGHT_RANGE[p.current] ?? 0);
+    const d = flat(p, enemy), throwing = arena(game) && p.current === 'knife' && LOBBED.some(id => p.weapons[id]) && game.time >= brain.shotAt - 0.3;      // a Gun Game's dynamite: from a distance
+    const fight = d <= (busy ? BUSY_RANGE : Math.max(FIGHT_RANGE[p.current] ?? 0, throwing ? 17 : 0));
     if (fight) { aim(game, p, cmd, enemy, dt, busy); return cmd; }
     brain.target = null;
   } else {

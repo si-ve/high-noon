@@ -391,7 +391,8 @@ export function createRenderer(canvas) {
         if (p.wanted) { m.userData.star = new THREE.Sprite(new THREE.SpriteMaterial({ map: starMap })); m.userData.star.scale.set(0.45, 0.45, 1); m.userData.star.position.y = 2.75; m.userData.star.userData.shared = true; m.add(m.userData.star); }
         else { m.remove(m.userData.star); m.userData.star.material.dispose(); m.userData.star = null; }
       }
-      m.visible = p.alive && id !== watchedId;   // never draw the player whose eyes we are looking through
+      m.visible = p.alive && id !== watchedId && !(p.safe && clock * 8 % 1 < 0.35);      // flickering: just stood up, cannot be hurt yet
+        // never draw the player whose eyes we are looking through
       m.position.set(p.x, p.y + (p.riding ? HORSE_SEAT : 0), p.z); m.rotation.y = p.yaw;
       if (p.burning && m.visible) ablaze.push({ id, x: p.x, y: m.position.y, z: p.z });
       if (p.smoking || m.userData.cigarette) mouthCigarette(m).visible = !!p.smoking && m.visible;

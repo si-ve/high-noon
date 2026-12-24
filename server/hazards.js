@@ -4,9 +4,10 @@ import { floorUnder, trapSpot } from '../shared/throwing.js';
 import { rayWorld } from '../shared/raycast.js';
 import { WEAPONS } from '../shared/weapons.js';
 import { inDuel } from './duel.js';
+import { arena } from './modes.js';
 import { fireOk, ignite, setAlight } from './blaze.js';
 
-const WARMUP_LIFE = 20;          // seconds a trap stays in the warm-up; in a match until the next round
+const WARMUP_LIFE = 20, ARENA_LIFE = 60;      // seconds a trap stays in the warm-up and in a match without rounds; else until the next round
 
 export function clearHazards(game) { game.clouds.length = 0; game.traps.length = 0; }
 
@@ -32,7 +33,7 @@ function burn(game, cloud) {
 export function placeTrap(game, p, weapon) {
   if (!p.onGround) return false;
   const [x, y, z] = trapSpot(p, p.yaw, game.boxes);
-  game.traps.push({ id: game.nextDynId++, x, y, z, owner: p.id, team: p.team, until: game.phase === 'lobby' ? game.time + WARMUP_LIFE : Infinity });
+  game.traps.push({ id: game.nextDynId++, x, y, z, owner: p.id, team: p.team, until: game.phase === 'lobby' ? game.time + WARMUP_LIFE : arena(game) ? game.time + ARENA_LIFE : Infinity });
   game.events.push({ type: 'trapSet', id: p.id, pos: [x, y, z] });
   return true;
 }

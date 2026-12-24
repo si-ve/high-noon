@@ -30,6 +30,7 @@ import { prompts } from './prompts.js';
 import { locate, lowHealth } from './soundscape.js';
 import { createSoundArcs } from './soundarcs.js';
 import { mapById } from '../../shared/maps.js';
+import { modeGoal, modeObjective } from './modes.js';
 import { EYE_HEIGHT, HORSE_SEAT, LOW_DROP, PHASE_RULES, TICK_DT, WALK_SPEED } from '../../shared/constants.js';
 import { eyeHeight } from '../../shared/physics.js';
 import { LONG_GUNS, moveSpread, WEAPONS } from '../../shared/weapons.js';
@@ -180,14 +181,16 @@ function onSnap(snap) {
     const mine = snap.players.find(p => p.id === S.id); if (mine) input.setLook(mine.yaw, 0);   // face the middle of the map
     hud.setDeathInfo('');
   }
-  buyMenu.update(snap.me.money, snap.phase, [...Object.keys(snap.me.weapons), ...(snap.me.whiskey ? ['whiskey'] : []), ...(snap.me.lasso ? ['lasso'] : [])], snap.me.bought);     // first, so the shop knows the phase before it opens
+  const wasShut = S.shopOpen === false; S.shopOpen = !!snap.me.shop;
+  if (wasShut && S.shopOpen && snap.phase === 'live' && snap.me.alive) hud.center(TOUCH ? 'Back on your feet – 🛒 opens the shop for a moment' : 'Back on your feet – B opens the shop for a moment', 2.5);
+  buyMenu.update(snap.me.money, snap.phase === 'lobby' ? 'lobby' : S.shopOpen ? 'freeze' : 'live', [...Object.keys(snap.me.weapons), ...(snap.me.whiskey ? ['whiskey'] : []), ...(snap.me.lasso ? ['lasso'] : [])], snap.me.bought);     // first, so the shop knows the phase before it opens
   if (prevPhase !== snap.phase) {
     if (snap.phase === 'freeze' || snap.phase === 'lobby') { renderer.clearRound(); S.pings.clear(); }
     renderer.setTimeOfDay(timeOfDay(snap.phase === 'lobby' ? 0 : snap.round));
     hud.setBaseMessage(snap.phase === 'lobby' ? WARMUP_TEXT : '');
     if (snap.phase === 'lobby') { hud.center(WARMUP_TEXT); hud.setDeathInfo(''); }     // drop any leftover round message
     updateTeamButton();
-    if (snap.phase === 'freeze' && snap.me.alive) buyMenu.open();
+    if (snap.phase === 'freeze' && snap.me.shop) buyMenu.open();
     updateMusic();
   }
   if (prevTeam !== S.team) updateTeamButton();     // the host moved or shuffled us
@@ -301,7 +304,7 @@ input.onKey((code, isDown) => {
   if (code === 'KeyF') { if (canFly()) freecam.toggle(S.cam); else if (S.snap?.me.alive && !S.snap.me.riding) input.toggleCrouch(); return true; }
   if (code === 'KeyO') { settings.toggle(); if (settings.isOpen()) input.unlock(); else input.lock(); return true; }
   if (code === 'KeyB') {
-    if ((S.phase === 'freeze' || S.phase === 'lobby') && S.snap?.me.alive) buyMenu.toggle(); else hud.center(BUY_ERRORS['not-buy-time'], 2);
+    if (S.snap?.me.shop) buyMenu.toggle(); else hud.center(S.snap?.mode === 'gungame' ? 'Nothing is sold in a Gun Game – every kill gives the next gun' : BUY_ERRORS['not-buy-time'], 2);
     return true;
   }
   return false;
@@ -457,7 +460,7 @@ function frame(now) {
     } else if (t) { const ey = t.y + eyeHeight(t); S.cam = [t.x, ey, t.z]; S.camYaw = t.yaw; S.view = t; renderer.setCamera(t.x, ey, t.z, t.yaw, t.pitch); spectating = `Spectating ${nameOf(watching)} – click for next${S.snap.deadCam && S.phase !== 'lobby' ? ', F to fly' : ''}`; }
     else {
       const o = level.overview; S.cam = o.pos; S.view = o; renderer.setCamera(o.pos[0], o.pos[1], o.pos[2], o.yaw, o.pitch);
-      if (me && S.phase !== 'lobby') spectating = 'Waiting for the next round';
+      if (me && S.phase !== 'lobby') spectating = me.standIn == null ? 'Waiting for the next round' : 'Back in a moment…';
       else if (me && !me.alive) spectating = 'Back in a moment…';
     }
     if (me?.mark && spectating) spectating += ' · T marks a spot, once';
@@ -477,16 +480,16 @@ function frame(now) {
     hud.update({
       spread: moveSpread(Math.hypot(body.vx, body.vz), body.onGround),
       alive: me.alive, hp: me.hp, team: me.team, current: me.current, weapons: me.weapons, money: me.money, phase: S.phase,
-      timeLeft: S.snap.timeLeft, fuse: bomb.state === 'planted' && S.phase === 'live' ? bomb.timeLeft : null, round: S.snap.round, roundsToWin: S.snap.roundsToWin,
-      score: S.snap.score, reloading: me.reloading, zoomed, progress: me.alive ? bomb.progress : 0, objective: here.objective, prompt: here.prompt,
+      timeLeft: S.snap.timeLeft, fuse: bomb.state === 'planted' && S.phase === 'live' ? bomb.timeLeft : null, goal: modeGoal({ ...S.snap, step: me.step }),
+      score: S.snap.score, reloading: me.reloading, zoomed, progress: me.alive ? bomb.progress : 0, objective: here.objective || modeObjective({ mode: S.snap.mode, phase: S.phase, me }), prompt: here.prompt,
       whiskey: me.whiskey, lasso: me.lasso, drinking: me.drinking,
     });
     hud.fade(dt); hud.heard(me.alive ? soundArcs.view(now, S.camYaw, S.cam) : []);
     controls?.update({
       alive: me.alive, use: here.use, current: me.current, lasso: me.lasso, whiskey: me.whiskey, lobby: S.phase === 'lobby', smoke: smokeLabel(me), bottle: me.bottle > 0,
-      shop: me.alive && (S.phase === 'lobby' || S.phase === 'freeze'), canFly: canFly(), aiming: input.aimKey(), scores: S.tabDown, mark: me.mark, longGun: longGun(me),
+      shop: me.shop, canFly: canFly(), aiming: input.aimKey(), scores: S.tabDown, mark: me.mark, longGun: longGun(me),
     });
-    tips.update(dt, { lasso: me.lasso, phase: S.phase, alive: me.alive, team: me.team, current: me.current, hp: me.hp, whiskey: me.whiskey, carrier: !!bomb.mine, planted: bomb.state === 'planted', deadCam: S.snap.deadCam });
+    tips.update(dt, { shop: me.shop, lasso: me.lasso, phase: S.phase, alive: me.alive, team: me.team, current: me.current, hp: me.hp, whiskey: me.whiskey, carrier: !!bomb.mine, planted: bomb.state === 'planted', deadCam: S.snap.deadCam });
     for (const [id, p] of S.pings) if (performance.now() >= p.until) S.pings.delete(id);
     if (!S.snap.vote) S.myVote = null; endScreen.vote(S.snap.vote, S.myVote);
     hud.setSpectating(endScreen.isOpen() ? '' : spectating);

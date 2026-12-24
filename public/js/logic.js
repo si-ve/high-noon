@@ -58,6 +58,13 @@ export const timeOfDay = round => (round > 0 ? HOURS[(round - 1) % HOURS.length]
 // The election of the next map, as lines to show; `mine` is the number of your own vote.
 export const voteLines = (vote, mine = null) => (vote ? vote.maps.map((id, n) => ({ n, name: mapById(id).name, votes: vote.counts[n], mine: n === mine })) : []);
 export const awardText = a => `${a.title}: ${a.name} — ${a.unit === '%' ? `${a.value}% of shots hit` : `${a.value} ${a.unit}${a.value === 1 ? '' : 's'}`}`;
+// What somebody did in a match, for their own end screen (server/awards.js).
+export function summaryLines(tale) {
+  if (!tale) return [];
+  const n = (count, what) => `${count} ${what}${count === 1 ? '' : 's'}`, gun = WEAPONS[tale.gun];
+  return [`${n(tale.kills, 'kill')}, ${n(tale.deaths, 'death')}`, tale.streak > 1 && `Best streak: ${tale.streak} in one life`,
+    tale.longest > 0 && `Longest shot: ${tale.longest} m${gun ? ` (${gun.short ?? gun.name})` : ''}`, tale.hits !== null && `${tale.hits}% of your shots hit`].filter(Boolean);
+}
 const ROUND_TEXT = {
   elimination: t => `${TEAM_NAMES[t]} win the round!`, timeout: t => `${TEAM_NAMES[t]} win the round! (time ran out)`,
   explosion: () => 'KABOOM! Outlaws win the round', defused: () => 'Dynamite defused – Lawmen win the round',

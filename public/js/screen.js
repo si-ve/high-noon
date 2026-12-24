@@ -54,7 +54,7 @@ function handle(e) {
     case 'planted': banner(`The dynamite is planted${e.name ? ` at the ${e.name}` : ''}!`); break;
     case 'defused': banner('Dynamite defused!'); break;
     case 'roundWon': banner(roundText(e.reason, e.team)); mvp = e.mvp ?? null; drawCards(); break;
-    case 'matchWon': awards = e.awards ?? []; banner(`${TEAM_NAMES[e.team].toUpperCase()} WIN THE MATCH`, 10); refresh(); break;
+    case 'matchWon': awards = e.awards ?? []; banner(e.hero ? `${e.hero.name} FINISHES THE GUN GAME – ${TEAM_NAMES[e.team].toUpperCase()} WIN` : `${TEAM_NAMES[e.team].toUpperCase()} WIN THE MATCH`, 10); refresh(); break;
     case 'showdown': banner(`SHOWDOWN: ${nameOf(e.ids[0])} vs ${nameOf(e.ids[1])}`); break;
     case 'draw': banner('DRAW!', 2); break;
     case 'wanted': banner(`WANTED: ${nameOf(e.id)} – $${e.amount}`); break;

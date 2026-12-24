@@ -1,5 +1,6 @@
 import { TEAM_NAMES } from '../../shared/constants.js';
-import { awardText, voteLines } from './logic.js';
+import { LADDER } from '../../shared/modes.js';
+import { awardText, summaryLines, voteLines } from './logic.js';
 import { assistLevel } from './touch.js';
 
 const el = (tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; };
@@ -7,16 +8,20 @@ const el = (tag, text, cls) => { const e = document.createElement(tag); if (text
 export function createEndScreen(root, { touch = false, onVote = () => {} } = {}) {
   const ballot = el('div', undefined, 'vote'); let shown = '';
   const api = {
-    show(winner, score, roster, myId, awards = []) {
+    show(winner, score, roster, myId, awards = [], { mode = 'dynamite', hero = null, tales = [] } = {}) {
       root.replaceChildren(el('h2', `${TEAM_NAMES[winner].toUpperCase()} WIN THE MATCH`, winner), el('div', `Outlaws ${score.outlaws} – ${score.lawmen} Lawmen`, 'final'));
+      if (hero) root.append(el('div', `🔪 ${hero.id === myId ? 'You' : hero.name} finished the Gun Game`, 'hero'));
+      const mine = summaryLines(tales.find(t => t.id === myId));
+      if (mine.length) root.append(el('div', mine.join(' · '), 'tale'));
       const list = el('div', undefined, 'awards');
       for (const a of awards) list.append(el('div', `★ ${awardText(a)}`, a.id === myId ? 'me' : ''));
       root.append(list);
       const table = el('table');
-      const head = el('tr'); for (const h of ['Name', 'Team', 'Kills', 'Deaths', 'Plants', 'Defuses']) head.append(el('th', h)); table.append(head);
-      for (const p of [...roster].sort((a, b) => b.kills - a.kills || a.deaths - b.deaths)) {
+      const head = el('tr'); const own = mode === 'gungame' ? ['Gun'] : mode === 'deathmatch' ? [] : ['Plants', 'Defuses'];
+      for (const h of ['Name', 'Team', 'Kills', 'Deaths', ...own]) head.append(el('th', h)); table.append(head);
+      for (const p of [...roster].sort((a, b) => (b.step ?? 0) - (a.step ?? 0) || b.kills - a.kills || a.deaths - b.deaths)) {
         const tr = el('tr', undefined, p.id === myId ? 'me' : '');
-        for (const v of [p.name, TEAM_NAMES[p.team], p.kills, p.deaths, p.plants, p.defuses]) tr.append(el('td', v));
+        for (const v of [p.name, TEAM_NAMES[p.team], p.kills, p.deaths, ...(mode === 'gungame' ? [Math.min((p.step ?? 0) + 1, LADDER.length)] : mode === 'deathmatch' ? [] : [p.plants, p.defuses])]) tr.append(el('td', v));
         table.append(tr);
       }
       const close = el('button', touch ? 'Close' : 'Close (Enter)'); close.tabIndex = -1; close.addEventListener('click', () => { root.hidden = true; });

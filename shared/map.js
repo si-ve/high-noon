@@ -2,6 +2,8 @@
 // to west along z = 0, straight through both dynamite sites: the Bank (indoors, west) and the Depot (outdoors, east), with the
 // Crossing between them. The north half is authored once and mirrored across z = 0 (warm timber in the north, cool stone in the
 // south). Every piece has a job: see docs/superpowers/specs/2026-12-15-gulch-rework-design.md and docs/map-design-guidelines.md.
+import { halfBuilder } from './map-parts.js';
+
 const boxes = [];
 const interiors = [];                 // rooms of the enterable buildings (the renderer lights them up)
 const add = (min, max, color, kind) => boxes.push({ min, max, color, kind });
@@ -13,19 +15,7 @@ const THEMES = {
 const KEG = '#8a2a1a';
 
 function half(sign, T) {
-  const Z = (a, b) => (sign < 0 ? [a, b] : [-b, -a]);        // z-range authored for the north, mirrored for the south
-  const box = (x0, x1, y0, y1, z0, z1, color, kind) => { const [a, b] = Z(z0, z1); add([x0, y0, a], [x1, y1, b], color, kind); };
-
-  // A room with 1 m walls. gaps: doors as ranges along each wall: n (the z0 wall) and s (the z1 wall) by x, w and e by z.
-  function room(x0, x1, z0, z1, gaps = {}, H = 3.5) {
-    const run = (list, from, to, put) => { let cur = from; for (const [a, b] of [...(list ?? [])].sort((p, q) => p[0] - q[0])) { if (a > cur) put(cur, a); cur = b; } if (cur < to) put(cur, to); };
-    run(gaps.n, x0, x1, (a, b) => box(a, b, 0, H, z0, z0 + 1, T.wall, 'building'));
-    run(gaps.s, x0, x1, (a, b) => box(a, b, 0, H, z1 - 1, z1, T.wall, 'building'));
-    run(gaps.w, z0 + 1, z1 - 1, (a, b) => box(x0, x0 + 1, 0, H, a, b, T.trim, 'building'));
-    run(gaps.e, z0 + 1, z1 - 1, (a, b) => box(x1 - 1, x1, 0, H, a, b, T.trim, 'building'));
-    box(x0, x1, H, H + 0.5, z0, z1, T.roof, 'roof');
-    const [a, b] = Z(z0 + 1, z1 - 1); interiors.push({ min: [x0 + 1, 0, a], max: [x1 - 1, H, b] });
-  }
+  const { box, room } = halfBuilder({ boxes, interiors }, sign, T);          // authored for the north, mirrored for the south
   // The same lane on the west and (mirrored in x) on the east: sx = -1 or +1. The west one leads to the Bank, the east one to the Depot.
   function lane(sx) {
     const X = (a, b) => (sx < 0 ? [a, b] : [-b, -a]);

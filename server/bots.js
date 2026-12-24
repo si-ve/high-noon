@@ -205,6 +205,7 @@ function horseFor(game, p, nav, to) {
   if (game.time - brain.horseSince > 8) { brain.horse = null; brain.noHorseUntil = game.time + 15; return null; }      // cannot get to it
   return game.horses[best];
 }
+const northSouth = map => { const [a, b] = [map.spawns.outlaws[0], map.spawns.lawmen[0]]; return Math.abs(a[2] - b[2]) > Math.abs(a[0] - b[0]) && sitesOf(map).length > 1; };
 // Not everybody takes the main street: each round a bot picks the north alley, the middle or the south alley, and goes
 // round the houses on that side before it turns in towards where it is needed.
 function flank(game, p, nav, to) {
@@ -216,6 +217,12 @@ function flank(game, p, nav, to) {
     if (lane !== undefined && lane !== false) {                            // a map that names its ways round: over that bridge
       const cx = game.map.creek?.bend(lane) ?? 0, own = Math.sign(p.x) || 1, vias = [[cx + own * 22, lane], [cx, lane], [cx - own * 14, lane]];
       if (vias.every(v => nav.walkable(...v)) && nav.path([p.x, p.z], vias[0])) brain.vias = vias;
+    } else if (side !== 0 && northSouth(game.map)) {                       // the teams start north and south: the ways round are the outer lanes, which lead to the sites
+      const { x } = side < 0 ? sitesOf(game.map)[0] : sitesOf(game.map).at(-1);
+      for (const aside of [0, -2, 2, -4, 4, -6, 6]) {
+        const own = [x + aside, p.z * 0.65], mid = [x + aside, p.z * 0.4];
+        if (nav.walkable(...own) && nav.walkable(...mid) && nav.path([p.x, p.z], own) && nav.path(own, mid)) { brain.vias = [own, mid]; break; }
+      }
     } else if (side !== 0 && size) {
       const edge = side < 0 ? size.minZ : size.maxZ;
       for (const inset of [4.5, 3.5, 5.5, 2.5, 7]) {                 // the alley behind the houses, wherever it is clear

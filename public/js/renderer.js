@@ -8,6 +8,7 @@ import { buildGround } from './ground.js';
 import { createAmbience } from './ambience.js';
 import { buildMineDecor } from './decor-mine.js';
 import { buildCreekDecor } from './decor-creek.js';
+import { buildMissionDecor } from './decor-mission.js';
 import { createDecals } from './decals.js';
 import { makeViewModels } from './viewmodel.js';
 import { createViewLayer } from './viewlayer.js';
@@ -138,6 +139,7 @@ const starTexture = () => canvasTexture(64, 64, g => {
   g.closePath(); g.fill(); g.stroke();
 });
 
+const DECOR = { mine: buildMineDecor, creek: buildCreekDecor, mission: buildMissionDecor };     // every other map is dressed as the town
 export function createRenderer(canvas) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -354,7 +356,7 @@ export function createRenderer(canvas) {
     }
     const lines = new THREE.BufferGeometry(); lines.setAttribute('position', new THREE.Float32BufferAttribute(outline, 3));
     world.add(new THREE.LineSegments(lines, new THREE.LineBasicMaterial({ color: '#2a170b', transparent: true, opacity: 0.22 })));
-    const decor = bakeStatic((map.id === 'mine' ? buildMineDecor : map.id === 'creek' ? buildCreekDecor : buildDecor)(map)); world.add(decor);
+    const decor = bakeStatic((DECOR[map.id] ?? buildDecor)(map)); world.add(decor);
     const reach = Math.max(48, (map.size.maxX - map.size.minX) / 2 + 8);              // the sun's shadows cover the whole map
     Object.assign(sun.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach }); sun.shadow.camera.updateProjectionMatrix();
     decor.traverse(o => { if (o.isMesh && o.material.isMeshLambertMaterial) o.castShadow = o.receiveShadow = true; });

@@ -26,7 +26,7 @@ export function textPlane(text, width, height) {
 }
 
 // A painted sign on a wall. `face` is the way the wall looks: +x, -x, +z or -z.
-function wallSign(g, name, width, x, y, z, face) {
+export function wallSign(g, name, width, x, y, z, face) {
   const sign = textPlane(name, width, width * 0.22);
   sign.position.set(x, y, z); sign.rotation.y = { '+z': 0, '-z': Math.PI, '+x': Math.PI / 2, '-x': -Math.PI / 2 }[face]; g.add(sign);
 }
@@ -46,7 +46,7 @@ function railway(g, { z, halfWidth, span: [x0, x1] }) {
   }
 }
 
-function cactus(g, x, z, s = 1) {
+export function cactus(g, x, z, s = 1) {
   const c = '#4f7a3a';
   const stem = (r, length, sx, sy, turn = 0) => {
     const m = new THREE.Mesh(new THREE.CapsuleGeometry(r * s, length * s, 4, 10), mat(c));
@@ -109,6 +109,34 @@ export function sky() {
   mesh.name = 'sky'; return mesh;
 }
 
+// A lantern on a short chain (it glows; no real light, for the cost).
+export function lantern(g, x, y, z) {
+  box(g, 0.05, 0.6, 0.05, '#222222', x, y + 0.45, z);
+  box(g, 0.34, 0.34, 0.34, '#ffd27a', x, y, z, { emissive: '#ffb23c', emissiveIntensity: 1 });
+}
+// Plant sites: painted rings.
+export function rings(g, map) {
+  for (const site of map.sites ?? (map.site ? [map.site] : [])) {
+    const ring = new THREE.Mesh(new THREE.RingGeometry(site.radius - 0.25, site.radius, 64), new THREE.MeshBasicMaterial({ color: '#b3262a', transparent: true, opacity: 0.75 }));
+    ring.rotation.x = -Math.PI / 2; ring.position.set(site.x, 0.02, site.z); g.add(ring);
+  }
+}
+// Wagons (the 2.2 m plank boxes): four wheels, one at each end of each long side. Wheels are only for the eye, a hand's width outside the box.
+export function wagonWheels(g, map) {
+  for (const b of map.boxes) {
+    if (b.kind !== 'prop' || b.color !== '#7a5a3a' || b.max[1] !== 2.2) continue;
+    const w = b.max[0] - b.min[0], d = b.max[2] - b.min[2], alongX = w >= d, len = alongX ? w : d, cx = (b.min[0] + b.max[0]) / 2, cz = (b.min[2] + b.max[2]) / 2, R = 0.62;
+    for (const along of [-0.3, 0.3]) for (const side of [-1, 1]) {
+      const wheel = new THREE.Mesh(new THREE.CylinderGeometry(R, R, 0.14, 14), mat('#2e2118')), hub = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.2, 8), mat('#c9a227'));
+      for (const m of [wheel, hub]) {
+        m.userData.wheel = m === wheel;
+        if (alongX) { m.rotation.x = Math.PI / 2; m.position.set(cx + along * len, R, cz + side * (d / 2 + 0.07)); } else { m.rotation.z = Math.PI / 2; m.position.set(cx + side * (w / 2 + 0.07), R, cz + along * len); }
+        g.add(m);
+      }
+    }
+  }
+}
+
 export function buildDecor(map) {
   const g = new THREE.Group();
   g.add(sky(), sunDisc());
@@ -122,27 +150,10 @@ export function buildDecor(map) {
     wallSign(g, 'BANK', 3.4, -19, 3.0, m * 8.03, m < 0 ? '-z' : '+z');
     box(g, 4.6, 0.3, 0.3, '#4a2b17', 19, 2.75, m * 7.7); wallSign(g, 'DEPOT', 3.4, 19, 3.35, m * 7.7 + (m < 0 ? -0.17 : 0.17), m < 0 ? '-z' : '+z');   // the lintel over the gate
   }
-  // Wagons (the 2.2 m plank boxes): four wheels, one at each end of each long side. Wheels are only for the eye, a hand's width outside the box.
-  for (const b of map.boxes) {
-    if (b.kind !== 'prop' || b.color !== '#7a5a3a' || b.max[1] !== 2.2) continue;
-    const w = b.max[0] - b.min[0], d = b.max[2] - b.min[2], alongX = w >= d, len = alongX ? w : d, cx = (b.min[0] + b.max[0]) / 2, cz = (b.min[2] + b.max[2]) / 2, R = 0.62;
-    for (const along of [-0.3, 0.3]) for (const side of [-1, 1]) {
-      const wheel = new THREE.Mesh(new THREE.CylinderGeometry(R, R, 0.14, 14), mat('#2e2118')), hub = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.2, 8), mat('#c9a227'));
-      for (const m of [wheel, hub]) {
-        m.userData.wheel = m === wheel;
-        if (alongX) { m.rotation.x = Math.PI / 2; m.position.set(cx + along * len, R, cz + side * (d / 2 + 0.07)); } else { m.rotation.z = Math.PI / 2; m.position.set(cx + side * (w / 2 + 0.07), R, cz + along * len); }
-        g.add(m);
-      }
-    }
-  }
+  wagonWheels(g, map);
   for (const at of map.signals ?? []) box(g, 0.9, 0.9, 0.9, '#15171b', at.x, at.y + 0.45, at.z);     // the lamp housings (the lenses are the renderer's, they change colour)
 
-  // Lanterns in every enterable room (they glow; no real light, for the cost)
-  for (const r of map.interiors ?? []) {
-    const x = (r.min[0] + r.max[0]) / 2, z = (r.min[2] + r.max[2]) / 2;
-    box(g, 0.05, 0.6, 0.05, '#222222', x, 3.2, z);
-    box(g, 0.34, 0.34, 0.34, '#ffd27a', x, 2.75, z, { emissive: '#ffb23c', emissiveIntensity: 1 });
-  }
+  for (const r of map.interiors ?? []) lantern(g, (r.min[0] + r.max[0]) / 2, 2.75, (r.min[2] + r.max[2]) / 2);       // in every enterable room
   if (map.train) railway(g, map.train);
 
   // Pebbles (deterministic; the wheel ruts are painted on the ground)
@@ -154,10 +165,6 @@ export function buildDecor(map) {
   box(g, 0.5, 14, 0.5, '#4a2b17', -12, 7, -37);
   for (let k = 0; k < 4; k++) { const blade = box(g, 0.5, 4.2, 0.1, '#d9cfba', -12, 14, -36.6); blade.rotation.z = k * Math.PI / 4; }
 
-  // Plant sites: painted rings
-  for (const site of map.sites ?? (map.site ? [map.site] : [])) {
-    const ring = new THREE.Mesh(new THREE.RingGeometry(site.radius - 0.25, site.radius, 64), new THREE.MeshBasicMaterial({ color: '#b3262a', transparent: true, opacity: 0.75 }));
-    ring.rotation.x = -Math.PI / 2; ring.position.set(site.x, 0.02, site.z); g.add(ring);
-  }
+  rings(g, map);
   return g;
 }

@@ -41,5 +41,5 @@ export const STAGE_ROWS = [
   [/^(server\/horses\.js|public\/js\/horse\.js)$/, ['phone-ride']],
   [/^server\/bomb\.js$/, ['objective', 'match-end', 'explosion']],
   [/^server\/(whiskey|wanted|kegs)\.js$/, ['western']],
-  [/^(server\/(lasso|duel|gatling|train|drops)\.js|public\/js\/(frontier|decor-mine|decor-creek)\.js)$/, ['frontier']],
+  [/^(server\/(lasso|duel|gatling|train|drops)\.js|public\/js\/(frontier|decor-mine|decor-creek|decor-mission)\.js)$/, ['frontier']],
 ];

@@ -2,7 +2,7 @@
 
 A Counter-Strike-1.6-style team shooter in a western town, for team events. One laptop runs the game server; everyone else joins in the browser over the Wi-Fi. Nothing to install for players.
 
-- Two teams: **Outlaws** vs **Lawmen**, 3D first-person, three low-poly maps: the town "Dusty Gulch", the diggings "Devil's Mine" and the large "Nugget Creek".
+- Two teams: **Outlaws** vs **Lawmen**, 3D first-person, four low-poly maps: the town "Dusty Gulch", the diggings "Devil's Mine", the large "Nugget Creek" and the small mission town "San Perdido".
 - Outlaws try to blow up one of the dynamite sites (in town: the Bank or the Depot, both on the railway), Lawmen try to stop them. CS-style money and buy menu, up to 16 players.
 - Western extras: showdowns, duels, wanted posters, whiskey, powder kegs, fanning the hammer, a lasso, horses to ride, a steam train and Gatling guns. Bots fill empty seats, and a big screen shows the match to the room.
 
@@ -142,7 +142,7 @@ Open `http://localhost:3000/admin` **on the host machine**. Other devices get an
 - start, stop, pause and resume the match,
 - pick a match length (**Quick**, **Standard**, **Long**) or set rounds to win, round time, buy time and the dynamite fuse,
 - choose whether dead players may fly around (turn it off if people in one room call out what they see),
-- choose the map (lobby only): **Dusty Gulch**, **Devil's Mine** or **Nugget Creek**,
+- choose the map (lobby only): **Dusty Gulch**, **Devil's Mine**, **Nugget Creek** (large, for many) or **San Perdido** (small, for four to eight),
 - scan the QR code of the join address with a phone,
 - add and remove bots and set how good they are (easy, normal, hard),
 - shuffle the teams or move a single player to the other team (lobby only),
@@ -198,6 +198,7 @@ Open `http://localhost:3000/screen` on the host machine and put it on a projecto
   - **Whiskey and fire:** smoking, the whiskey key makes a **burning bottle**: throw it (fire) within 3 s or it bursts in your hand. Tipsy, lighting up breathes fire: 25 and alight to whoever is in front within 3 m, and one time in three you catch fire too. Lighting up also burns through a lasso and shortens the fuse of the dynamite in your hand.
   - **Bots smoke too:** every other bot is a heavy smoker (lights up whenever it is not fighting and fights with burning bottles), the others are careful (only the free ones, and a Smoke Pot onto fire nearby).
 - **Nugget Creek:** twice as long and twice as wide as the town, two forts with a Gatling each, a creek you can wade (slowly) or cross on three bridges, and the claim to fight for on the island.
+- **San Perdido:** the small map (56 × 60 m): a mission town with the Church (indoors) and the Market (outdoors) as sites, the Plaza with its bell tower between them, and a flat roof in each half that you climb over crates from the middle lane. No train, no Gatling, one horse a side.
 - **Hearing:** shots and steps come from their side, bullets whizz past, wood, sand and stone sound different, an announcer calls the big moments, and when you are badly hurt your heart pounds.
 
 ### Match end

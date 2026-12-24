@@ -10,8 +10,9 @@ import { advance, FAST } from './helpers.js';
 
 const clear = (map, x, z) => { const a = playerAabb(x, 0, z); return !overlapsAny(a.min, a.max, map.boxes); };
 
-test('there are four maps, the town first and its V2 next; the creek is twice as long and twice as wide', () => {
-  assert.deepEqual(Object.keys(MAPS), ['gulch', 'gulch2', 'mine', 'creek']);
+test('there are five maps, the town first and its V2 next; the creek is twice as long and twice as wide, the mission is the small one', () => {
+  assert.deepEqual(Object.keys(MAPS), ['gulch', 'gulch2', 'mine', 'creek', 'mission']);
+  const area = m => (m.size.maxX - m.size.minX) * (m.size.maxZ - m.size.minZ); assert.ok(area(MAPS.mission) < area(MAPS.gulch) * 0.75, 'for four to eight people');
   assert.deepEqual(MAPS.creek.size, { minX: -80, maxX: 80, minZ: -60, maxZ: 60 });
   for (const [id, map] of Object.entries(MAPS)) assert.equal(map.id, id);
   assert.deepEqual(MAPS.mine.size, MAPS.gulch.size);
@@ -147,4 +148,24 @@ test('gulch2: every Gatling gun rests pointing at the middle of the map, a littl
     assert.ok(g.pitch < 0 && g.pitch > -0.5, 'down at the street, not at the ground');
   }
   assert.ok(MAPS.gulch.gatlings.every(g => g.yaw === undefined), 'the first Gulch keeps the old rest');
+});
+test('San Perdido: the flat roof of the terrace is reached over steps nobody has to be a horse to climb, and the way down hurts nobody', () => {
+  const { mission } = MAPS, nav = createNav(mission);
+  for (const side of [-1, 1]) {
+    const top = mission.boxes.filter(b => b.terrace && Math.sign(b.min[2] + b.max[2]) === side); assert.ok(top.length, 'a terrace on this side');
+    const steps = mission.boxes.filter(b => b.step && Math.sign(b.min[2] + b.max[2]) === side).map(b => b.max[1]).sort((a, b) => a - b);
+    let at = 0; for (const h of [...steps, top[0].max[1]]) { assert.ok(h - at <= 1, `a step of ${(h - at).toFixed(2)} m`); at = h; }
+    assert.ok(top[0].max[1] <= 2.5, 'a jump down of at most 2.5 m');
+  }
+  assert.ok(nav.path([0, -20], [0, 20]), 'and the middle goes through');
+});
+for (const id of ['gulch', 'mission', 'mine']) test(`${id}: a computer player that goes round the houses never makes for a spawn, the enemy's or its own`, () => {
+  const map = MAPS[id]; let seed = 11; const rng = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const g = new Game({ config: { ...FAST, roundTime: 30, roundsToWin: 99 }, map, rng }), ways = new Map();
+  for (let i = 0; i < 8; i++) g.addBot(i % 2 ? 'lawmen' : 'outlaws');
+  g.startMatch();
+  for (let t = 0; t < 30 * 120; t++) { g.tick(); for (const p of g.players.values()) for (const v of p.brain.vias ?? []) ways.set(v.join(), v); }
+  assert.ok(ways.size, 'somebody goes round');
+  const middle = list => [list.reduce((s, p) => s + p[0], 0) / list.length, list.reduce((s, p) => s + p[2], 0) / list.length];
+  for (const team of ['outlaws', 'lawmen']) { const [x, z] = middle(map.spawns[team]); for (const v of ways.values()) assert.ok(Math.hypot(v[0] - x, v[1] - z) > 10, `${v} is ${team} spawn`); }
 });

@@ -8,6 +8,8 @@ export const BY_COLOR = {
   '#d9cfba': ['adobe', 3], '#7c8a97': ['painted-boards', 2],
   '#555b61': ['vault-steel', 1.6], '#4a4d55': ['vault-steel', 1.6], '#5a5a5a': ['rust-metal', 1.6],
   '#c8a165': ['adobe', 3], '#d9cdb0': ['canvas', 1.2],
+  '#c98f5f': ['adobe', 3], '#b5784c': ['adobe', 3], '#d6a273': ['adobe', 3], '#ece2cc': ['adobe', 3], '#cfc4ac': ['adobe', 3], '#e3d6b8': ['adobe', 3], '#d9b48a': ['adobe', 4],   // San Perdido: red clay and whitewash
+  '#a8553a': ['roof-clay', 1.4], '#8a4a36': ['roof-clay', 1.4], '#a08a70': ['stone-blocks', 2.2],
   '#6b4423': ['planks', 2], '#7a5a3a': ['planks', 2], '#8a5a33': ['planks', 2],
   '#4a3320': ['shingles', 1.4], '#5a3a20': ['shingles', 1.4], '#3d3a36': ['roof-clay', 1.4],
 };

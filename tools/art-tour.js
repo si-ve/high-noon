@@ -26,6 +26,7 @@ const SPOTS = {
   ],
   mine: [['gate', -34, 0, 0, -1.5708, 0], ['middle', -10, 0, 0, -1.5708, 0], ['far', 20, 0, -8, -1.5708, -0.05], ['back', 34, 0, 4, 1.5708, 0]],
   creek: [['bank', -66, 0, 0, -1.5708, -0.02], ['water', -20, 0, 0, -1.5708, -0.1], ['island', -6, 0, 12, -1.5708, 0], ['east', 62, 0, 4, 1.5708, 0.0], ['hills', 0, 0, -50, 3.1416, 0.05]],
+  mission: [['court', 0, 0, -23.5, 3.1416, 0.05], ['plaza', -4, 0, -6.5, 3.8, 0.12], ['church', -13, 0, 2.5, 1.35, 0.02], ['church-door', -17, 0, -13, 3.1416, 0.05], ['market', 13, 0, 2, -1.3, 0], ['terrace', 7, 2.4, -18.5, 3.5, -0.1], ['house', -21, 0, -13, 1.1, 0], ['south', 3, 0, 21, 0.2, 0.05], ['lane', 14, 0, -25, 3.3, 0]],
 };
 // Gulch V2 is the same town; two more spots show what it changes: the lone horse in the north court and a Gatling at rest, pointing at the middle.
 SPOTS.gulch2 = [...SPOTS.gulch, ['horse', -2, 0, -23.2, 0.55, -0.05], ['gatling', -11, 5.2, -12.6, 0, -0.12]];

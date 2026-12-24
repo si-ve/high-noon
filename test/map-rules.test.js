@@ -7,8 +7,8 @@ import { PLANT_TIME, DEFUSE_TIME, BOMB_TIME, WALK_SPEED } from '../shared/consta
 
 const ruled = Object.values(MAPS).filter(m => m.rules);
 
-test('at least one map follows the guidelines (Dusty Gulch)', () => {
-  assert.ok(ruled.some(m => m.id === 'gulch'), 'Dusty Gulch has rules: true');
+test('Dusty Gulch and San Perdido follow the guidelines', () => {
+  for (const id of ['gulch', 'mission']) assert.ok(ruled.some(m => m.id === id), `${id} has rules: true`);
 });
 
 for (const map of ruled) {
@@ -42,7 +42,7 @@ for (const map of ruled) {
       assert.equal(seesEachOther(map, [s[0], s[2]], mid(other)), false, `${team} spawn ${s}`);
     }
   });
-  test(`${map.id}: the rails keep away from spawns and horses, and no plant spot lies on them (rule 12)`, () => {
+  if (map.train) test(`${map.id}: the rails keep away from spawns and horses, and no plant spot lies on them (rule 12)`, () => {
     const { z, halfWidth } = map.train, clear = zz => Math.abs(zz - z) > halfWidth + 2;
     for (const s of [...map.spawns.outlaws, ...map.spawns.lawmen]) assert.ok(clear(s[2]), `spawn ${s}`);
     for (const h of map.horses) assert.ok(clear(h.z), `horse ${h.x},${h.z}`);

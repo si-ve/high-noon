@@ -25,6 +25,8 @@
     "art": "node tools/ingest-art.js",
     "art:docs": "node tools/art-prompts.js",
     "art:tour": "node tools/art-tour.js",
+    "closeups": "node tools/closeups.js",
+    "looks": "node tools/looks.js",
     "shots": "node tools/shots.js",
     "vectors": "node tools/vectors.js"
   },

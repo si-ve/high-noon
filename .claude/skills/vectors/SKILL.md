@@ -32,7 +32,7 @@ If the user names areas ("only E and F"), review those. Otherwise all nine.
 | D | `server/bots.js`, `persona.js`: watch some rounds on the big screen; why do attackers lose? |
 | E | the pictures `test-output/phone*.png` after `node tools/browser-check.js --only phone-iphone,phone-screens`, `public/js/touch.js` |
 | F | `data/connections.log` (who was silent, which code), `npm run soak -- 5 16` with nothing else running, `npm run perf` |
-| G | `npm run shots -- --compare <last review>`, the pictures of `npm run art:tour`, `public/sounds/CREDITS.md` |
+| G | `npm run looks` and the open findings in `docs/graphics-review.md`, `npm run shots -- --compare <last review>`, the pictures of `npm run art:tour`, `public/sounds/CREDITS.md` |
 | H | the way from the start script to the first match, `public/admin.html`, `public/js/screen.js`, `docs/host-checklist.md` |
 | I | the longest files, anything written twice, tests that failed once and passed on the second try |
 

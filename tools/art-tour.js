@@ -1,10 +1,13 @@
 // A fixed tour of Dusty Gulch for judging the art: one pass through the town in first person, a screenshot per spot.
 // node tools/art-tour.js [--tag before] [--quality high|low] [--map gulch] [--out folder] [--root folder of another version] [--still]  → test-output/tour/<tag>-<spot>.png
+// Close-ups of single spots from up to three sides instead: --look "x,y,z;x,y,z" [--away 2.6] [--zoom 2.5]  → <tag>-look<number><a|b|c>.png
 import fs from 'node:fs';
 import { chromium } from 'playwright';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { renderArgs } from './browser-options.js';
+import { viewpoints } from './coherence.js';
+import { mapById } from '../shared/maps.js';
 
 const arg = (name, fallback) => { const i = process.argv.indexOf('--' + name); return i > 0 ? process.argv[i + 1] : fallback; };
 const TAG = arg('tag', 'tour'), QUALITY = arg('quality', 'high'), MAP = arg('map', 'gulch');
@@ -32,12 +35,14 @@ const SPOTS = {
 // Gulch V2 is the same town; two more spots show what it changes: the lone horse in the north court and a Gatling at rest, pointing at the middle.
 SPOTS.gulch2 = [...SPOTS.gulch, ['horse', -2, 0, -23.2, 0.55, -0.05], ['gatling', -11, 5.2, -12.6, 0, -0.12]];
 
+const LOOK = arg('look', ''), ZOOM = Number(arg('zoom', LOOK ? '2.5' : '1')), WIDE = 1280, HIGH = 720;
+if (LOOK) SPOTS[MAP] = LOOK.split(';').flatMap((at, n) => viewpoints(at.split(',').map(Number), mapById(MAP).boxes, { away: Number(arg('away', '2.6')) }).map((v, i) => [`look${n + 1}${'abc'[i]}`, v.x, 0, v.z, v.yaw, v.pitch]));
 const seeded = () => { let n = 7; Math.random = () => (n = (n * 16807) % 2147483647) / 2147483647; }; seeded();          // the same picture every time, as far as possible (wind, clouds)
 const { startServer } = await import(pathToFileURL(path.resolve(arg('root', '.'), 'server', 'index.js')).href);
 const srv = await startServer({ port: 0, host: '127.0.0.1', log: () => {}, config: { freezeTime: 1, roundTime: 600, roundsToWin: 9 } });
 const url = `http://127.0.0.1:${srv.port}`;
 const browser = await chromium.launch({ headless: true, args: [...renderArgs(process.platform, process.argv.includes('--software')), '--mute-audio'] });
-const page = await (await browser.newContext({ viewport: { width: 1280, height: 720 } })).newPage();
+const page = await (await browser.newContext({ viewport: { width: WIDE, height: HIGH }, deviceScaleFactor: LOOK ? 2 : 1 })).newPage();
 await page.addInitScript(seeded);
 const problems = [];
 page.on('console', m => { if (m.type() === 'error') problems.push(m.text()); });
@@ -59,7 +64,7 @@ try {
     Object.assign(me(), { x, y, z, vx: 0, vy: 0, vz: 0, onGround: y === 0 });
     await page.evaluate(([yaw, pitch]) => window.__shoot.input({ yaw, pitch }), [yaw, pitch]);
     await sleep(900);
-    await page.screenshot({ path: `${OUT}/${TAG}-${name}.png` });
+    await page.screenshot({ path: `${OUT}/${TAG}-${name}.png`, clip: { x: WIDE / 2 * (1 - 1 / ZOOM), y: HIGH / 2 * (1 - 1 / ZOOM), width: WIDE / ZOOM, height: HIGH / ZOOM } });
   }
   const s = await state();
   console.log(`tour done: ${SPOTS[MAP].length} pictures in ${OUT}/, draw calls ${s.render?.drawCalls}, errors ${problems.length}`);

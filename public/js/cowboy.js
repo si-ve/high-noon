@@ -57,7 +57,7 @@ function bodyParts(team, look, scarf) {
   return parts;
 }
 // Shoulder, elbow, hand for each arm. 'two': both hands on a long gun; 'one': gun hand out, the other loose.
-const POSES = {
+export const POSES = {
   one: { right: [[0.27, 1.37, 0], [0.37, 1.14, -0.02], [0.35, 1.14, -0.34]], left: [[-0.27, 1.37, 0], [-0.37, 1.1, 0.02], [-0.36, 0.82, -0.04]] },
   two: { right: [[0.27, 1.37, 0], [0.4, 1.13, 0.08], [0.17, 1.16, -0.14]], left: [[-0.27, 1.37, 0], [-0.3, 1.13, -0.3], [0, 1.19, -0.5]] },
   twin: { right: [[0.27, 1.37, 0], [0.37, 1.14, -0.02], [0.35, 1.14, -0.34]], left: [[-0.27, 1.37, 0], [-0.37, 1.14, -0.02], [-0.35, 1.14, -0.34]] },

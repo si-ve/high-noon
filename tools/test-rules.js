@@ -30,6 +30,7 @@ export const IGNORED = [/\.md$/, /^docs\//];
 // Files only some browser stages exercise (the names are in tools/browser-stages.js and tools/phone-stages.js).
 const PHONE = ['phone-join', 'phone-play', 'phone-autofire', 'phone-ride', 'phone-iphone', 'phone-combo', 'phone-vote', 'phone-screens'];
 export const STAGE_ROWS = [
+  [/^public\/js\/studio\.js$/, []],                          // the photo studio (npm run closeups): nothing in the game loads it
   [/^public\/(admin\.html|js\/admin\.js)$/, ['admin-page', 'modes']],
   [/^public\/js\/hostmenu\.js$/, ['admin-page']],
   [/^public\/js\/ballot\.js$|^server\/vote\.js$/, ['map-vote', 'phone-vote']],

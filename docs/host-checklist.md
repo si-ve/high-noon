@@ -18,7 +18,7 @@
 ## 15 minutes before
 
 - [ ] Start the server. Open `http://localhost:3000/admin` (only works on the host laptop).
-- [ ] Guests scan the QR code on the big screen or on the admin page, or type the address the server printed.
+- [ ] Guests scan the QR code on the big screen or on the admin page, or type the address the server printed. `http://highnoon.local:3000` is easier to say out loud and works on most devices; the numbers work on all.
 - [ ] Unsure about a device? Open the address with `/check` behind it: it says whether it is ready.
 - [ ] Phones are held sideways. iPhone: Share → Add to Home Screen gives full screen. That icon keeps the laptop's address, so add it on the Wi-Fi you play on.
 - [ ] Every phone, once (most drops come from these): screen timeout **10 minutes or more**, battery saver **off**, and when Android says the Wi-Fi has no internet, tap **stay connected** (and "don't ask again").

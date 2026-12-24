@@ -5,6 +5,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { DEFAULT_PORT, TICK_DT } from '../shared/constants.js';
 import { Game } from './game.js';
+import { answerShortName, shortUrl } from './shortname.js';
 import { createHttpHandler } from './http.js';
 import { certProblems, loadTls, redirectPlain, sharePort } from './https.js';
 import { attachNet } from './net.js';
@@ -75,6 +76,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       for (const p of certProblems(tls.cert, own)) console.warn(`WARNING: ${p}. Phones will show a warning page. Run: npm run cert`);
     }
     for (const u of urls.length ? urls : [`http://localhost:${s.port}`]) console.log('  ' + u);
+    if (urls.length) { const hush = answerShortName(); process.on('exit', hush); console.log(`  or, on most devices: ${shortUrl(s.port, s.secure)}`); }
     console.log(`Admin: http://localhost:${s.port}/admin`);
     console.log(`Big screen: http://localhost:${s.port}/screen`);
   }).catch(err => {

@@ -15,7 +15,7 @@ For the day itself there is a one-page [host checklist](docs/host-checklist.md).
    - **Windows:** double-click `start-server.bat`.
    - **Mac:** double-click `start-server.command`.
    - **Linux:** run `./start-server.sh` in a terminal.
-3. The console prints the join addresses, for example:
+3. The console prints the join addresses. Most devices also find the game at the short address `http://highnoon.local:3000` (the numbers always work; some guest networks and older Androids do not know such names). For example:
 
    ```
    High Noon server running. Players join at:

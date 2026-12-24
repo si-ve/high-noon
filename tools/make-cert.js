@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { lanUrls } from '../server/index.js';
+import { SHORT_NAME } from '../server/shortname.js';
 
 const NAME = 'High Noon self-signed';
 const DAYS = 397;                     // Apple refuses server certificates that last longer
@@ -25,7 +26,7 @@ export function makeCert(dir, addresses) {
   const cert = path.join(dir, 'cert.pem'), key = path.join(dir, 'key.pem'), config = path.join(dir, 'openssl.cnf');
   if (fs.existsSync(cert) && !isOurs(cert)) throw new Error(`${cert} was not made by this tool; move it away first.`);
   fs.mkdirSync(dir, { recursive: true });
-  const names = ['DNS:localhost', ...[...new Set(['127.0.0.1', ...addresses])].map(a => `IP:${a}`)];
+  const names = ['DNS:localhost', `DNS:${SHORT_NAME}`, ...[...new Set(['127.0.0.1', ...addresses])].map(a => `IP:${a}`)];
   fs.writeFileSync(config, ['[req]', 'distinguished_name = dn', 'prompt = no', 'x509_extensions = ext', '[dn]', `CN = ${NAME}`,
     '[ext]', 'basicConstraints = critical,CA:FALSE', 'extendedKeyUsage = serverAuth', `subjectAltName = ${names.join(',')}`, ''].join('\n'));
   try {

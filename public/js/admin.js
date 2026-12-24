@@ -42,7 +42,7 @@ async function refresh() {
   try {
     const s = await (await fetch('/api/admin/state')).json();
     $('status').textContent = `Phase: ${s.phase} · Round ${s.round} · Outlaws ${s.score.outlaws} – ${s.score.lawmen} Lawmen`;
-    $('urls').textContent = 'Players join at: ' + (s.urls.length ? s.urls.join('  or  ') : 'http://localhost:' + location.port);
+    $('urls').textContent = 'Players join at: ' + (s.urls.length ? s.urls.join('  or  ') : 'http://localhost:' + location.port) + (s.urls.length ? `  or, on most devices:  ${s.short}` : '');
     showCode(s.urls[0] ?? '');                          // a code for localhost would lead nowhere
     if (!editing) for (const f of FIELDS) $(f).value = s.config[f];
     $('deadCam').checked = s.config.deadCam;

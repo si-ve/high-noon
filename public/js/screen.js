@@ -79,7 +79,7 @@ function joinCode(url) {
 function drawCards() {
   const lobby = phase === 'lobby', end = phase === 'matchEnd';
   panel('sc-join', lobby, () => [el('h2', 'Join the game'), ...(info.urls.length ? [joinCode(info.urls[0])] : []),        // a code for localhost would lead nowhere
-    ...(info.urls.length ? info.urls : [location.origin]).map(u => el('div', u, 'url')), el('div', 'Play on a computer, or on a phone held sideways', 'hint'), el('div', `${roster.length} in town`)]);
+    ...(info.urls.length ? info.urls : [location.origin]).map(u => el('div', u, 'url')), ...(info.urls.length ? [el('div', `or, on most devices: ${info.short}`, 'hint')] : []), el('div', 'Play on a computer, or on a phone held sideways', 'hint'), el('div', `${roster.length} in town`)]);
   panel('sc-mvp', phase === 'roundEnd' && !!mvp, () => [el('h2', '★ Hand of the round'), el('div', mvp.name, 'name'), el('div', mvp.why)]);
   panel('sc-awards', end && awards.length > 0, () => [el('h2', 'Awards'), ...awards.map(a => el('div', awardText(a)))]);
   panel('sc-vote', end && !!snap?.vote, () => [el('h2', 'Which map next?'), ...voteLines(snap.vote).map(l => el('div', `${l.name} — ${l.votes}`))]);
@@ -101,7 +101,7 @@ function drawTeams() {
 async function refresh() {
   try {
     const get = async path => (await fetch('/api/admin/' + path)).json();
-    info = { urls: (await get('state')).urls, board: await get('leaderboard') };
+    const { urls, short } = await get('state'); info = { urls, short, board: await get('leaderboard') };
     drawCards();
   } catch { /* the server is away; the socket handler reports it */ }
 }

@@ -1,4 +1,6 @@
 // A phone in the match: an emulated 844×390 touch screen, driven by real (multi-)touch events.
+import { TOUCH_TIPS } from '../public/js/tips.js';
+
 export function stages(ctx) {
   const { until, st, sleep, check, OUT, admin } = ctx;
   // A tap puts the game back into full screen (see main.js), and a full-screen window cannot be resized: leave it first.
@@ -32,6 +34,10 @@ export function stages(ctx) {
     if (more.includes('#combo') && !shown.some(e => e.name === 'combo')) bad.push('no pop-up was on screen');
     return bad;
   }, [notch, more]);
+  // A thumb needs room: how big a button has to be at least, on a usual screen and on a very low one. Scores, guide and settings only show behind the ☰.
+  const small = least => P.evaluate(least => [...document.querySelectorAll('#touch [data-act], #weapons div')].filter(e => e.getClientRects().length).map(e => ({ name: e.dataset.act ?? 'slot', r: e.getBoundingClientRect() }))
+    .filter(({ r }) => Math.min(r.width, r.height) < least - 0.5).map(({ name, r }) => `${name} only ${Math.round(r.width)}×${Math.round(r.height)}`), least);
+  const buttonsShown = () => P.evaluate(() => [...document.querySelectorAll('#touch [data-act]')].filter(e => e.getClientRects().length).map(e => e.dataset.act));
   // [what it is, width, height, notch at each side, home indicator]
   const PHONES = [
     ['iPhone in Safari', 852, 283, 59, 21], ['small iPhone in Safari', 812, 275, 50, 21], ['iPhone SE in Safari', 667, 325, 0, 0],
@@ -93,13 +99,37 @@ export function stages(ctx) {
       await until(async () => (await st(P)).render.fov < fov - 5, 3000, 'sights');
       await tap(button('aim'));
       await P.screenshot({ path: `${OUT}/phone.png` });
-      await tap(button('settings'));
+      // Scores, guide and settings are behind one button, with their names on them; the same button closes what they opened.
+      const menu = ['scores', 'help', 'settings'], entries = async () => (await buttonsShown()).filter(a => menu.includes(a)).length;
+      check(await entries() === 0, 'the menu starts closed'); check((await buttonsShown()).length <= 10, 'too many buttons at once: ' + (await buttonsShown()).join(', '));
+      check(!(await small(44)).length, 'too small for a thumb: ' + (await small(44)).join(', '));
+      await tap(button('menu')); await until(async () => await entries() === 3, 2000, 'three entries behind the menu button'); await P.screenshot({ path: `${OUT}/phone-menu.png` });
+      check(await P.evaluate(() => ['Scores', 'Guide', 'Settings'].every(w => document.getElementById('touch').innerText.includes(w))), 'the entries say what they are');
+      await tap(button('scores')); await until(() => box('#scoreboard'), 2000, 'the scoreboard'); check(await entries() === 0, 'choosing closes the menu');
+      await tap(button('menu')); await until(async () => !(await box('#scoreboard')), 2000, 'the menu button puts the scoreboard away');
+      await tap(button('menu')); await tap(button('help')); await until(async () => (await st(P)).guideOpen, 2000, 'the guide'); await tap(button('menu')); await until(async () => !(await st(P)).guideOpen, 2000, 'the guide put away');
+      await tap(button('menu')); await until(async () => await entries() === 3, 2000, 'open again'); await down(4, 560, 130); await up(4); await until(async () => await entries() === 0, 2000, 'a tap anywhere else closes the menu');
+      await tap(button('menu')); await tap(button('settings'));
       await until(async () => (await st(P)).settingsOpen, 3000, 'settings by tapping');
       check(!!(await box('#set-touchSens')) && !(await box('#set-sensitivity')) && !(await box('#settings .keys')), 'the phone has its own settings, no mouse and no keys');
       await P.screenshot({ path: `${OUT}/phone-settings.png` });
-      await tap(button('settings'));
+      await tap(button('menu'));
       await until(async () => !(await st(P)).settingsOpen, 3000, 'settings closed');
     }, { needs: ['phone-join'] }],
+    ['phone-autofire', async () => {
+      // The thumbs do nothing here: the gun fires while the crosshair is on an enemy, and only then.
+      const game = ctx.game, p = game.players.get((await st(P)).id), foe = [...game.players.values()].find(q => q.team !== p.team && q.alive) ?? game.addPlayer('Target').player;
+      if (game.phase !== 'live') { game.startMatch(); game.rounds.timeLeft = 0.01; } await until(async () => game.phase === 'live' && (await st(P)).phase === 'live', 15000, 'live');
+      Object.assign(game.train, { x: null, phase: game.phase, warned: false, next: game.time + 3600 }); check(p.team !== foe.team && p.alive && foe.alive, 'somebody to shoot at');
+      const place = () => { Object.assign(p, { x: -20, y: 0, z: 0, vx: 0, vz: 0, hp: 100 }); Object.assign(foe, { x: -13, y: 0, z: 0, vx: 0, vz: 0, hp: 100 }); p.weapons.revolver.mag = 6; }, mag = () => p.weapons.revolver.mag;
+      const look = yaw => P.evaluate(y => window.__shoot.input({ yaw: y, pitch: -0.05 }), yaw), setting = on => P.evaluate(v => { const e = document.getElementById('set-autoFire'); e.checked = v; e.dispatchEvent(new Event('change', { bubbles: true })); }, on);
+      await tap('#weapons div[data-slot="2"]'); await until(async () => (await me()).current === 'revolver', 3000, 'the revolver');
+      await look(0); place(); await sleep(900); check(mag() === 6, 'it fired at nothing');
+      await look(-1.5708); await until(() => mag() < 6, 3000, 'a shot without a thumb'); check(foe.hp < 100 || !foe.alive, 'and it hit'); await P.screenshot({ path: `${OUT}/phone-autofire.png` });
+      await look(0); await sleep(400); place(); game.clouds.push({ id: 9901, kind: 'smoke', x: -16.5, y: 0, z: 0, r: 2.5, until: game.time + 30, nextBurnAt: 0, owner: p.id, team: p.team });
+      await sleep(300); await look(-1.5708); await sleep(900); check(mag() === 6, 'it fired through smoke'); game.clouds.length = 0; await until(() => mag() < 6, 3000, 'a shot once the smoke is gone');
+      await setting(false); await sleep(200); place(); await sleep(900); check(mag() === 6, 'it fired although switched off'); await setting(true); await P.evaluate(() => window.__shoot.input(null));
+    }, { needs: ['phone-play'] }],
     ['phone-ride', async () => {
       const id = (await st(P)).id, p = ctx.game.players.get(id), horse = ctx.game.horses.find(h => h.by === null);
       Object.assign(p, { x: horse.x, y: horse.y, z: horse.z, vx: 0, vz: 0 });
@@ -150,16 +180,16 @@ export function stages(ctx) {
       await until(async () => (await me()).riding && (await P.textContent(button('use'))).includes('Get off'), 3000, 'riding');
       await tap('#weapons div[data-slot="2"]');
       await until(async () => !!(await box(button('fan'))) && !!(await box(button('lasso'))) && !!(await box(button('whiskey'))), 3000, 'every tool');
-      await P.evaluate(() => {
+      await P.evaluate(longest => {
         const say = { timer: '1:45', round: 'Round 12 · first to 8', objective: '🧨 You carry the dynamite – plant it in the red ring' };
         for (const [id, text] of Object.entries(say)) document.getElementById(id).textContent = text;
         const fourth = document.querySelector('#weapons div').cloneNode(); fourth.textContent = '4  Dynamite'; fourth.className = '';
         fourth.dataset.slot = '4'; document.getElementById('weapons').append(fourth);
         // A first-time hint, on a copy so that the game cannot take it away again in the middle of the measuring.
         const tip = document.getElementById('tip'), hint = tip.cloneNode();
-        hint.textContent = 'Left thumb walks, swipe to look, 🔥 shoots. 🛒 opens the free shop, ⚔ challenges someone to a duel, ? explains the rest.';
+        hint.textContent = longest;
         hint.hidden = false; tip.replaceWith(hint);
-      });
+      }, Object.values(TOUCH_TIPS).sort((a, b) => b.length - a.length)[0]);
       const bad = [];
       // The game may put another line in the middle at any time: the longest one goes in right before each measuring.
       const measure = async notch => { await P.evaluate(() => { document.getElementById('center').textContent = 'Warm-up – waiting for the host (🛒 free guns)'; }); return layout(notch); };
@@ -174,7 +204,7 @@ export function stages(ctx) {
       for (const [name, width, height, notch, home] of PHONES) {
         await cdpSize(width, height, notch, home);
         const found = await measure(notch);
-        if (found.length) bad.push(`${name}: ${found.join(', ')}`);
+        found.push(...await small(height > 340 ? 44 : 38)); if (found.length) bad.push(`${name}: ${found.join(', ')}`);
         await P.screenshot({ path: `${OUT}/phone-${width}x${height}.png` });
       }
       check(!bad.length, 'layout: ' + bad.join(' / '));
@@ -219,6 +249,22 @@ export function stages(ctx) {
       const crowded = await layout(0, ', #subtitle, #crosshair, #prompt'); await P.screenshot({ path: `${OUT}/phone-gift.png` });
       check(crowded.length === 0, 'gift and subtitle layout: ' + crowded.join(', '));
       await tap(button('give')); await until(async () => !me.weapons.rifle, 3000, 'the tap gives the rifle away');
+    }, { needs: ['phone-join'] }],
+    ['phone-vote', async () => {
+      // The vote on a phone: every card in sight and big enough for a thumb, on every size of screen.
+      if ((await st(P)).phase !== 'lobby') { await admin('stop', {}); await until(async () => (await st(P)).phase === 'lobby', 5000, 'the warm-up'); }
+      await P.evaluate(() => document.fullscreenElement && document.exitFullscreen()); await sleep(400);
+      check((await admin('host', { rotation: 'vote', voteMode: true, voteTime: 60 })).ok && (await admin('vote', {})).ok, 'a vote');
+      await until(() => box('.ballot .card'), 3000, 'the ballot on the phone'); const bad = [];
+      for (const [name, width, height, notch, home] of PHONES) {
+        await resize(P, { width, height }); await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 0, left: notch, right: notch, bottom: home } }); await sleep(400);
+        const wrong = await P.evaluate(() => [...document.querySelectorAll('.ballot .card')].flatMap(c => { const r = c.getBoundingClientRect(); return [r.top < 0 || r.bottom > innerHeight ? 'out of sight' : '', r.height < 44 ? 'low' : '', c.scrollWidth > c.clientWidth + 1 ? 'sticks out' : ''].filter(Boolean).map(w => `${c.querySelector('.name').textContent} ${w}`); }));
+        if (wrong.length) bad.push(`${name}: ${wrong.join(', ')}`); await P.screenshot({ path: `${OUT}/phone-vote-${width}x${height}.png` });
+      }
+      check(!bad.length, 'the ballot on a phone: ' + bad.join(' / '));
+      await resize(P, { width: 844, height: 390 }); await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 0, left: 0, right: 0, bottom: 0 } }); await sleep(400);
+      await tap('.ballot .card'); await until(() => ctx.game.vote.questions[0].by.size === 1, 3000, 'a vote by tapping');
+      check((await admin('host', { rotation: 'off', voteMode: false, voteTime: 15 })).ok, 'the vote settings back'); ctx.game.vote = null; await sleep(300);
     }, { needs: ['phone-join'] }],
     ['phone-screens', async () => {
       await P.evaluate(() => document.fullscreenElement && document.exitFullscreen()); await sleep(400);     // joining went full screen

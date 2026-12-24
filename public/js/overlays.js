@@ -41,7 +41,7 @@ export function createEndScreen(root, { touch = false, onVote = (_question, _n) 
   return api;
 }
 
-const DEFAULTS = { sensitivity: 1, sfx: 0.8, music: 0.5, quality: 'auto', fpsCap: 0, post: false, announcer: true, subtitles: true, fps: true, hud: 'western', keys: {}, touchSens: 1, touchSize: 1, assist: 'mid', arcs: null, killcam: true, colors: 'usual', textSize: 1, fov: 75, calm: typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches };
+const DEFAULTS = { sensitivity: 1, sfx: 0.8, music: 0.5, quality: 'auto', fpsCap: 0, post: false, announcer: true, subtitles: true, fps: true, hud: 'western', keys: {}, touchSens: 1, touchSize: 1, assist: 'mid', autoFire: true, arcs: null, killcam: true, colors: 'usual', textSize: 1, fov: 75, calm: typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches };
 // What can be put on another key: [action, label, the key it has by default].
 export const ACTIONS = [
   ['forward', 'Forward', 'KeyW'], ['back', 'Back', 'KeyS'], ['left', 'Left', 'KeyA'], ['right', 'Right', 'KeyD'], ['jump', 'Jump', 'Space'], ['sneak', 'Sneak', 'ShiftLeft'], ['crouch', 'Crouch / fly', 'KeyF'],
@@ -71,7 +71,7 @@ export function createSettings(root, { onChange, onResume, touch = false }) {
   const controls = {};
   values.assist = assistLevel(values.assist);          // an old file has true or false
   values.arcs ??= touch;                                 // a phone has one speaker
-  for (const [key, label] of [['post', 'Glow and film colours (slower, High only)'], ['calm', 'Calm view (no screen shake or sway)'], ['announcer', 'Announcer voice'], ['arcs', 'Show where shots and footsteps come from'], ['killcam', 'Show how you died (kill cam)'], ['subtitles', 'Subtitles for what smokers say (with English)'], ['fps', touch ? 'Show frame rate' : 'Show frame rate (F9)']]) {
+  for (const [key, label] of [...(touch ? [['autoFire', 'Fire by itself at an enemy in the crosshair']] : []), ['post', 'Glow and film colours (slower, High only)'], ['calm', 'Calm view (no screen shake or sway)'], ['announcer', 'Announcer voice'], ['arcs', 'Show where shots and footsteps come from'], ['killcam', 'Show how you died (kill cam)'], ['subtitles', 'Subtitles for what smokers say (with English)'], ['fps', touch ? 'Show frame rate' : 'Show frame rate (F9)']]) {
     const row = el('label', label, 'check'), input = el('input');
     input.type = 'checkbox'; input.checked = values[key]; input.id = 'set-' + key; input.tabIndex = -1;
     input.addEventListener('change', () => { values[key] = input.checked; save(); onChange(values); input.blur(); });

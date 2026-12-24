@@ -32,13 +32,13 @@ const TOUCH_TEXT = {
   '➰ Lasso': `$${ITEMS.lasso.price} in the shop. ➰ throws it (${LASSO_RANGE} m): your enemy is dragged over and cannot shoot.`,
   '⚔ Duel': 'Warm-up only. Look at someone and tap ⚔; they tap it back. Wait for DRAW!',
   '🔫 Gatling': 'On the two north roofs, up the crate steps. MAN takes it; 40 rounds, then it cools.',
-  '🎯 Aiming': '🎯 brings up the sights, again to lower them. Guns kick: pull down.',
+  '🎯 Aiming': 'The gun fires by itself at an enemy in the crosshair (☰ Settings), not in a duel. 🎯 brings up the sights, again to lower them.',
   '🚬 Cigarette': `🚬 lights one: “${SMOKE_LINE}”. After 3 s one dead-on shot. Two are free, then the button shows the price in health. 🚬 again flicks it.`,
   '🔥 Fire': '🥃 while smoking lights a burning bottle: throw it in 3 s. Fire spreads on wood with the wind (the arrow on the map); water and a Smoke Pot put it out.',
   '✋ Loose guns': 'A dead player’s long gun stays. Walk over it, or tap TAKE to swap. 🤝 gives yours to the comrade you look at, or throws it down.',
 };
-const TOUCH_KEYS = [['Left thumb', 'walk, as fast as you push (lightly: silent); far up keeps running'], ['Swipe', 'look around'], ['🔥', 'shoot; drag it to follow a target'], ['🎯', 'sights'], ['⤒ / ⤓', 'jump / crouch'], ['↻', 'reload'],
-  ['Bottom bar', 'weapons'], ['🛒', 'shop'], ['☰', 'scores'], ['⚙', 'settings'], ['🕊', 'fly around when dead']];
+const TOUCH_KEYS = [['Left thumb', 'walk, as fast as you push (lightly: silent); far up keeps running'], ['Swipe', 'look around'], ['🔥', 'shoot and throw; drag it to follow a target'], ['🎯', 'sights'], ['⤒ / ⤓', 'jump / crouch'], ['↻', 'reload'],
+  ['Bottom bar', 'weapons'], ['🛒', 'shop'], ['☰', 'scores, this guide, settings'], ['🕊', 'fly around when dead']];
 export const guideContent = touch => (touch
   ? { title: 'Trail guide (tap to close)', features: FEATURES.map(([name, text]) => [name, TOUCH_TEXT[name] ?? text]), keys: TOUCH_KEYS }
   : { title: 'Trail guide (H closes)', features: FEATURES, keys: KEYS });

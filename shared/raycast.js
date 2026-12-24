@@ -32,3 +32,12 @@ export function rayPlayer(o, d, p) {
   if (head === Infinity && body === Infinity) return null;
   return head <= body ? { t: head, headshot: true } : { t: body, headshot: false };
 }
+// Does a line from `a` to `b` go through smoke? Nobody sees through it, so neither bots nor a phone that fires by itself may.
+export function throughSmoke(clouds, a, b) {
+  const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], len2 = d[0] * d[0] + d[1] * d[1] + d[2] * d[2];
+  return clouds.some(c => {
+    if (c.kind !== 'smoke') return false;
+    const m = [c.x, c.y + 1.2, c.z], t = len2 ? Math.max(0, Math.min(1, ((m[0] - a[0]) * d[0] + (m[1] - a[1]) * d[1] + (m[2] - a[2]) * d[2]) / len2)) : 0;
+    return Math.hypot(a[0] + d[0] * t - m[0], a[1] + d[1] * t - m[1], a[2] + d[2] * t - m[2]) < c.r * 0.85;
+  });
+}

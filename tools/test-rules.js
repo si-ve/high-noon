@@ -28,15 +28,15 @@ export const ALL_STAGES_PATHS = [/^(public|server|shared)\//, /^tools\/(browser-
 export const IGNORED = [/\.md$/, /^docs\//];
 
 // Files only some browser stages exercise (the names are in tools/browser-stages.js and tools/phone-stages.js).
-const PHONE = ['phone-join', 'phone-play', 'phone-ride', 'phone-screens'];
+const PHONE = ['phone-join', 'phone-play', 'phone-autofire', 'phone-ride', 'phone-iphone', 'phone-combo', 'phone-vote', 'phone-screens'];
 export const STAGE_ROWS = [
   [/^public\/(admin\.html|js\/admin\.js)$/, ['admin-page', 'modes']],
   [/^public\/js\/hostmenu\.js$/, ['admin-page']],
-  [/^public\/js\/ballot\.js$|^server\/vote\.js$/, ['map-vote', 'phone-screens']],
+  [/^public\/js\/ballot\.js$|^server\/vote\.js$/, ['map-vote', 'phone-vote']],
   [/^public\/(screen\.html|js\/screen\.js|css\/screen\.css)$|^server\/leaderboard\.js$/, ['big-screen', 'map-vote']],
   [/^public\/(mapview\.html|js\/mapview\.js|js\/topdown\.js)$|^server\/deathlog\.js$/, ['map-viewer']],
   [/^public\/(check\.html|css\/check\.css|js\/check\.js|js\/check-logic\.js)$/, ['check-page']],
-  [/^public\/(js\/touch-controls\.js|css\/touch\.css)$/, PHONE],
+  [/^public\/(js\/(touch-controls|autofire)\.js|css\/touch\.css)$/, PHONE],
   [/^public\/js\/touch\.js$/, [...PHONE, 'check-page']],       // the device check page imports it
   [/^public\/js\/calls\.js$/, ['calls']],
   [/^public\/js\/buymenu\.js$/, ['buy', 'hosting', 'phone-join']],

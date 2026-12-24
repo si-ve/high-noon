@@ -1,4 +1,4 @@
-import { standingBoxes } from '../../shared/standing.js';
+import { standingBoxes, trainBox } from '../../shared/standing.js';
 import { connect } from './net.js';
 import { installDebug } from './debug.js';
 import { createEventHandler } from './events.js';
@@ -29,6 +29,7 @@ import { timeOfDay } from '../../shared/hours.js';
 import { createRecoil } from './recoil.js';
 import { aimFriction, assistLevel, isTouchMode, needsHomeScreen, touchText } from './touch.js';
 import { createTouchControls } from './touch-controls.js';
+import { autoFireAllowed, createAutoFire, onTarget, reachOf } from './autofire.js';
 import { prompts } from './prompts.js';
 import { lowHealth } from './soundscape.js';
 import { createSoundArcs } from './soundarcs.js';
@@ -36,7 +37,7 @@ import { mapById } from '../../shared/maps.js';
 import { exactInput, packInput } from '../../shared/input.js';
 import { createKillcam } from './killcam.js';
 import { modeGoal, modeObjective } from './modes.js';
-import { EYE_HEIGHT, HORSE_SEAT, LOW_DROP, PHASE_RULES, TICK_DT, WALK_SPEED } from '../../shared/constants.js';
+import { EYE_HEIGHT, HORSE_SEAT, LOW_DROP, PHASE_RULES, RIDE_SPREAD, TICK_DT, WALK_SPEED } from '../../shared/constants.js';
 import { eyeHeight } from '../../shared/physics.js';
 import { LONG_GUNS, moveSpread, WEAPONS } from '../../shared/weapons.js';
 import { createHearing } from './hearing.js';
@@ -285,12 +286,24 @@ function friction() {
   frictionAt = { frame: frames, value: frictionNow() };
   return frictionAt.value;
 }
+function enemiesNow() {
+  const teams = new Map(S.snap.players.map(p => [p.id, p.team]));
+  return [...interp.sample(performance.now())].filter(([id]) => id !== S.id && teams.get(id) !== S.team).map(([, p]) => p);
+}
+const inTheWay = () => (S.snap.train && level.train ? [...walls, trainBox(level.train, S.snap.train.x)] : walls);      // of a look or a bullet
 function frictionNow() {
-  const level = assistLevel(settings.values().assist);
-  if (level === 'off' || !S.snap?.me.alive) return 1;
-  const teams = new Map(S.snap.players.map(p => [p.id, p.team])), look = input.look();
-  const enemies = [...interp.sample(performance.now())].filter(([id]) => id !== S.id && teams.get(id) !== S.team).map(([, p]) => p);
-  return aimFriction(S.cam, look.yaw, look.pitch, enemies, walls, level);
+  const assist = assistLevel(settings.values().assist);
+  if (assist === 'off' || !S.snap?.me.alive) return 1;
+  const look = input.look();
+  return aimFriction(S.cam, look.yaw, look.pitch, enemiesNow(), inTheWay(), assist);
+}
+// On a phone the gun fires by itself while the crosshair is on an enemy (a setting).
+const autoFire = createAutoFire();
+function firesByItself() {
+  const me = S.snap.me, duel = S.snap.showdown, body = predictor.body;
+  if (!TOUCH || !settings.values().autoFire || !autoFireAllowed({ me, phase: S.phase, dueling: dueling(), holding: duel?.hold > 0 })) return autoFire(false, 0);
+  const reach = reachOf(WEAPONS[me.current], { aiming: aiming(), loose: moveSpread(Math.hypot(body.vx, body.vz), body.onGround) + (me.riding && !WEAPONS[me.current].saddle ? 2.5 * RIDE_SPREAD : 0) });
+  return autoFire(onTarget({ eye: S.cam, ...input.look(), targets: enemiesNow(), boxes: inTheWay(), clouds: S.snap.clouds, reach }), performance.now());
 }
 const controls = TOUCH ? createTouchControls($('touch'), { input, slots: $('weapons'), onTap: spectateNext, friction }) : null;
 if (TOUCH) {
@@ -310,7 +323,8 @@ let last = performance.now(), seq = 0;
 function step() {
   const b = predictor.body; S.prevPos = { x: b.x, y: b.y, z: b.z };
   if (!S.snap.me.alive || S.snap.me.riding) input.stand();
-  const cmd = exactInput({ seq: ++seq, ...input.sample(), aim: aiming(), at: interp.renderTime(performance.now()) });
+  const hands = input.sample(); if (firesByItself()) hands.fire = true;
+  const cmd = exactInput({ seq: ++seq, ...hands, aim: aiming(), at: interp.renderTime(performance.now()) });
   S.conn.send(packInput(cmd));
   if (S.snap.me.alive) predictor.apply(cmd, { boxes: walls, canMove: canMove() });
 }
@@ -423,7 +437,7 @@ function frame(now) {
     hud.fade(dt); hud.heard(me.alive ? soundArcs.view(now, S.camYaw, S.cam) : []);
     controls?.update({
       alive: me.alive, use: here.use, current: me.current, lasso: me.lasso, whiskey: me.whiskey, lobby: S.phase === 'lobby', smoke: smokeLabel(me), bottle: me.bottle > 0,
-      shop: me.shop, canFly: canFly(), aiming: input.aimKey(), scores: S.tabDown, longGun: longGun(me),
+      shop: me.shop, canFly: canFly(), aiming: input.aimKey(), scores: S.tabDown, guide: calls.guideOpen(), settings: settings.isOpen(), longGun: longGun(me),
     });
     tips.update(dt, { shop: me.shop, lasso: me.lasso, phase: S.phase, alive: me.alive, team: me.team, current: me.current, hp: me.hp, whiskey: me.whiskey, carrier: !!bomb.mine, planted: bomb.state === 'planted', deadCam: S.snap.deadCam });
     hostMenu.draw(); endScreen.vote(S.snap.vote, { myId: S.id, nameOf });

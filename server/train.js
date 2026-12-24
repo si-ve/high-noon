@@ -4,6 +4,7 @@
 // The line sets `length` and `speed` (m, m/s): a point on the rails is shut for length / speed seconds. With a `span` the pass runs rock to rock: it begins when the
 // head leaves the rock at one end and is over when the tail is back inside the other. The first train of a round runs east on odd rounds and west on even ones.
 import { overlapsAny, playerAabb } from '../shared/physics.js';
+import { trainBox } from '../shared/standing.js';
 
 export const TRAIN_FIRST = 20, TRAIN_EVERY = 45, TRAIN_WARN = 3, TRAIN_SPEED = 14;
 
@@ -16,8 +17,6 @@ export function trainSignal(game) {
   const red = t.x !== null || (inPlay(game) && t.next - game.time <= plan.lamp);
   return { lamp: red ? 'red' : 'green', dir: t.dir };
 }
-
-const trainBox = (line, x) => ({ min: [x - line.length / 2, 0, line.z - line.halfWidth], max: [x + line.length / 2, line.height, line.z + line.halfWidth], kind: 'train' });
 
 export const solidBoxes = game => (game.train.x === null ? game.boxes : [...game.boxes, trainBox(game.map.train, game.train.x)]);
 export const trainDue = game => game.train.warned || game.train.x !== null;

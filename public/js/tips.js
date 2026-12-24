@@ -16,7 +16,7 @@ export const TIPS = {
 };
 // The same tips with a phone's buttons.
 export const TOUCH_TIPS = {
-  welcome: 'Left thumb walks, swipe to look, 🔥 shoots. 🛒 opens the free shop, ⚔ challenges someone to a duel, ? explains the rest.',
+  welcome: 'Left thumb walks, swipe to look. The gun fires by itself at an enemy in the crosshair. 🛒 free shop, ☰ guide.',
   shop: 'Buy time: tap what you want in the shop. Whiskey heals you, smoke hides you.',
   carry: 'You carry the dynamite: stand in the red ring and hold PLANT.',
   defuse: 'The dynamite is planted: stand next to it and hold DEFUSE.',

@@ -67,7 +67,8 @@ as well. Then **my three** with one reason each, and ask which numbers to fix.
 
 ## Fixing
 
-1. Write the test first, with the same tools: `looseParts`, `surfaceGap` and `piecesOf` from `tools/coherence.js` (see `test/coherence.test.js`).
+1. Write the test first, with the same tools: `looseParts`, `surfaceGap` and `piecesOf` from `tools/coherence.js` (`test/looks.test.js` has one or
+   more for every finding so far).
    Watch it fail with the number from the finding.
 2. Fix it, run `npm run looks` and take the same sheet again. Look at all six views: a hat pushed down now cuts into the ears.
 3. People far away are drawn from a simpler shape (`setFar`): check that one too. A figure has to stay inside its hit boxes, or shots miss what

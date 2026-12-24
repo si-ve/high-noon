@@ -92,6 +92,7 @@ export function bundle() {
   const g = new THREE.Group();
   for (const [x, y] of [[-0.09, 0.07], [0.09, 0.07], [0, 0.2]]) { const s = box(0.15, 0.15, 0.5, '#c0262a'); s.position.set(x, y, 0); g.add(s); }
   const band = box(0.38, 0.3, 0.08, '#2a1a0e'); band.position.set(0, 0.13, 0); g.add(band);
+  const fuse = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[0, 0.2, 0.24], [0, 0.23, 0.31], [0, 0.32, 0.27], [0, 0.37, 0.12], [0, 0.4, 0]].map(p => new THREE.Vector3(...p))), 12, 0.011, 5), new THREE.MeshLambertMaterial({ color: '#d8cfbc' })); g.add(fuse);      // out of the top stick, to the spark
   const spark = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 6), new THREE.MeshBasicMaterial({ color: '#ffe36b' })); spark.position.set(0, 0.4, 0); g.add(spark);
   g.userData.spark = spark;
   g.rotation.y = 0.75;            // show the sticks side-on from the street and from both spawns

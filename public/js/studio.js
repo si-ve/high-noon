@@ -51,6 +51,7 @@ export function createStudio(size = 520) {
   const settle = (model, state) => { for (let i = 0; i < 60; i++) walk(model, !!state.moving, 10 + i / 30, state); };
   function cowboy({ team = 'outlaws', hat = 0, weapon = 'revolver', state = /** @type {any} */ ({}) }) { const c = makeCowboy(team, hat, 1, weapon); if (state.smoke) mouthCigarette(c).visible = true; settle(c, state); return c; }
 
+  const gunner = () => { const all = new THREE.Group(), gun = buildGatling(); gun.position.set(0, 0.95, -1.05); all.add(cowboy({ weapon: 'gatling' }), gun); return all; };      // as frontierview.js puts them
   const GUNS = Object.keys(WEAPONS), COATS = HORSE_COATS.map((_, i) => String(i));
   const firstPerson = id => {
     const layer = createViewLayer(makeViewModels('#c0392b'), flashTexture()), light = new THREE.HemisphereLight('#fff0d8', '#8a6a48', 1.9), idle = { reloading: false, rounds: 6, moving: 0, yawRate: 0, pitchRate: 0, aiming: false };
@@ -69,13 +70,13 @@ export function createStudio(size = 520) {
     poses: [Object.keys(POSES), n => photograph(n, cowboy({ team: 'lawmen', hat: 0, weapon: 'rifle', state: POSES[n] }), VIEWS.poses)],
     first: [GUNS, firstPerson],
     horse: [[...COATS, 'rider', 'gallop'], n => {
-      const horse = makeHorse(HORSE_COATS[Number(n) || 0]), all = new THREE.Group(); all.add(horse); const speed = n === 'gallop' ? 8 : 0;
-      for (let i = 0; i < 60; i++) animateHorse(horse, { speed }, 1 / 30, 10 + i / 30);
-      if (!COATS.includes(n)) { const c = cowboy({ weapon: 'carbine', state: { riding: true, moving: speed > 0 } }); c.position.y = HORSE_SEAT; all.add(c); }
+      const horse = makeHorse(HORSE_COATS[Number(n) || 0]), all = new THREE.Group(); all.add(horse); const speed = n === 'gallop' ? 8 : 0, ridden = !COATS.includes(n);
+      for (let i = 0; i < 60; i++) animateHorse(horse, { speed, ridden }, 1 / 30, 10 + i / 30);
+      if (ridden) { const c = cowboy({ weapon: 'carbine', state: { riding: true, moving: speed > 0 } }); c.position.y = HORSE_SEAT + horse.userData.rig.position.y; all.add(c); }
       return photograph(`horse ${n}`, all, VIEWS.horse);
     }],
-    props: [['keg', 'bundle', 'gatling', 'train'], n => {
-      const made = n === 'keg' ? new THREE.Mesh(kegGeometry(false), new THREE.MeshLambertMaterial({ vertexColors: true })) : n === 'bundle' ? bundle() : n === 'gatling' ? buildGatling() : buildTrain({ halfWidth: 1.4, height: 3.2, length: 44 });
+    props: [['keg', 'bundle', 'gatling', 'gunner', 'train'], n => {
+      const made = n === 'keg' ? new THREE.Mesh(kegGeometry(false), new THREE.MeshLambertMaterial({ vertexColors: true })) : n === 'bundle' ? bundle() : n === 'gatling' ? buildGatling() : n === 'gunner' ? gunner() : buildTrain({ halfWidth: 1.4, height: 3.2, length: 44 });
       const model = /** @type {any} */ (made).isObject3D ? made : /** @type {any} */ (made).group ?? Object.values(made).find(v => v?.isObject3D);
       model.position.y -= new THREE.Box3().setFromObject(model).min.y;          // on the floor
       const b = new THREE.Box3().setFromObject(model), mid = b.getCenter(new THREE.Vector3()).toArray(), wide = Math.max(...b.getSize(new THREE.Vector3()).toArray()) * 1.15;

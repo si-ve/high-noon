@@ -20,6 +20,8 @@ with every file of the game.
 - **Bots with a character** (rusher, careful, flanker, sneak, gunhand), who throw, set traps and go round by the outer lanes.
 - **Recorded gunshots** instead of computed ones, and splashes in the creek.
 - **Arcs** on the side a shot or a step comes from, for phones without headphones.
+- **Cowboys hang together:** hats sit on the head, hands have fingers and close round the gun, rifles no longer go through the chest, boots
+  stand on the ground when crouching and in the stirrups when riding, and the bow is drawn. Lanterns in San Perdido hang from something.
 - Four ways to fall, real shadows under cowboys near by, three more hats and three more scarves.
 - "Balance teams" on the host page evens out the sides by how well people play.
 - For the host: `/maps` shows every map from above, what can be seen from a point, and where people died.

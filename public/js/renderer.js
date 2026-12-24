@@ -170,7 +170,7 @@ export function createRenderer(canvas) {
         // never draw the player whose eyes we are looking through
       const away = Math.hypot(p.x - camera.position.x, p.z - camera.position.z) * camera.fov / 75;         // through a scope they are nearer
       setFar(m, away > (m.userData.far ? FAR_FROM - 3 : FAR_FROM));
-      m.position.set(p.x, p.y + (p.riding ? HORSE_SEAT : 0), p.z); m.rotation.y = p.yaw;
+      m.position.set(p.x, p.y + (p.riding ? HORSE_SEAT + frontier.liftOf(id) : 0), p.z); m.rotation.y = p.yaw;
       if (p.burning && m.visible) ablaze.push({ id, x: p.x, y: m.position.y, z: p.z });
       if (p.smoking || m.userData.cigarette) mouthCigarette(m).visible = !!p.smoking && m.visible;
       if (m.userData.cigarette?.visible && clock >= (m.userData.nextPuff ?? 0)) {                  // it smokes by itself while it burns

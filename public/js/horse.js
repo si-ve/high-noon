@@ -23,6 +23,7 @@ function band(rx, ry, length, color, y, z, arc = Math.PI * 2) {
 }
 const mirrored = build => [-1, 1].flatMap(build);
 
+export const STIRRUP = [0.3805, 1.134, -0.27];              // where a rider's boot stands (walk() in cowboy.js, HORSE_SEAT up), on either side
 const REIN_Y = 1.55;                                         // where the two halves of the reins meet, on the neck
 
 function headParts(c, blaze) {
@@ -43,7 +44,9 @@ function headParts(c, blaze) {
     (() => { const brow = part(new THREE.TorusGeometry(0.135, 0.012, 6, 14), STRAP, 0, 2.08, -1.12); brow.rotation.x = 1.0; brow.scale.x = 0.9; return brow; })(),
   ];
 }
-function bodyParts(c) {
+// ridden: the stirrups are where the rider's boots are; by themselves they hang straight down.
+function bodyParts(c, ridden = false) {
+  const [ringX, ringY, ringZ] = ridden ? STIRRUP : [0.355, 0.97, -0.03];
   return [
     ell(0.3, 0.33, 0.62, c, 0, 1.2, 0.02), ell(0.28, 0.36, 0.34, c, 0, 1.24, -0.52), ell(0.31, 0.35, 0.36, c, 0, 1.26, 0.56),   // barrel, chest, rump
     ell(0.15, 0.13, 0.26, c, 0, 1.5, -0.42), ell(0.2, 0.2, 0.2, c, 0, 1.3, -0.74),                                              // withers, breast
@@ -53,8 +56,8 @@ function bodyParts(c) {
     band(0.308, 0.338, 0.08, STRAP, 1.2, 0.0),                                                                                 // girth
     ell(0.2, 0.065, 0.27, LEATHER, 0, 1.56, 0.06), ell(0.19, 0.11, 0.055, LEATHER, 0, 1.63, 0.31, -0.3), ell(0.11, 0.09, 0.06, LEATHER, 0, 1.61, -0.2, 0.3),         // seat, cantle, pommel
     limb([0, 1.64, -0.22], [0, 1.76, -0.25], 0.03, 0.024, STRAP), ball(0.038, STRAP, 0, 1.77, -0.25),                           // horn
-    ...mirrored(s => [ell(0.03, 0.2, 0.17, LEATHER, s * 0.315, 1.3, 0.05), limb([s * 0.33, 1.24, 0.02], [s * 0.34, 0.92, 0.02], 0.016, 0.016, STRAP),
-      part(new THREE.TorusGeometry(0.06, 0.013, 6, 12), '#9a9a9a', s * 0.34, 0.86, 0.02)]),                                     // flaps, stirrups
+    ...mirrored(s => [ell(0.03, 0.2, 0.17, LEATHER, s * 0.315, 1.3, 0), limb([s * 0.322, 1.4, -0.03], [s * ringX, ringY + 0.07, ringZ], 0.016, 0.016, STRAP),
+      part(new THREE.TorusGeometry(0.075, 0.012, 6, 14), '#9a9a9a', s * ringX, ringY, ringZ)]),                                     // flaps, stirrups
   ];
 }
 const NECK = new THREE.Vector3(0, 1.34, -0.6);              // where the neck turns on the shoulders
@@ -99,8 +102,10 @@ export function makeHorse(coat = HORSE_COATS[0]) {
   const legParts = i => (i < 2 ? foreLeg : hindLeg)(coat, sock && i >= 2);
   // While it stands, body and legs are one mesh (one draw call). Once it moves, the body is drawn by itself and each
   // leg has an upper and a lower part with a knee between them.
-  const stand = baked(`stand-${coat}`, () => [...bodyParts(coat), ...HIPS.flatMap(([x, z], i) => legParts(i).map(m => { m.position.x += x; m.position.y += HIP; m.position.z += z; return m; }))]);
-  const body = baked(`body-${coat}`, () => bodyParts(coat)); body.visible = false;
+  const legged = ridden => () => [...bodyParts(coat, ridden), ...HIPS.flatMap(([x, z], i) => legParts(i).map(m => { m.position.x += x; m.position.y += HIP; m.position.z += z; return m; }))];
+  // Both ways the stirrups can hang are made now, so that nobody waits for them when he mounts.
+  const looks = [false, true].map(ridden => ({ stand: baked(`stand-${coat}-${ridden}`, legged(ridden)), body: baked(`body-${coat}-${ridden}`, () => bodyParts(coat, ridden)) }));
+  const { stand, body } = looks[0]; body.visible = false;
   const legs = HIPS.map(([x, z], i) => {
     const kind = i < 2 ? 'fore' : 'hind', joint = KNEE[kind], split = i < 2 ? 2 : 3, socked = sock && i >= 2 ? '-sock' : '';
     const leg = new THREE.Group(), upper = baked(`${kind}-upper-${coat}${socked}`, () => legParts(i).slice(0, split));
@@ -109,23 +114,29 @@ export function makeHorse(coat = HORSE_COATS[0]) {
     leg.add(upper, lower); leg.userData = { upper, lower };
     leg.position.set(x, HIP, z); return leg;
   });
-  const tail = baked('tail', tailParts); tail.position.set(0, 1.44, 0.88); tail.rotation.x = 0.25;
+  const tail = baked('tail', tailParts); tail.position.set(0, 1.44, 0.88); tail.rotation.x = 0.12;
   const cigarette = baked('cigarette', () => [limb([0.03, 1.705, -1.57], [0.075, 1.69, -1.74], 0.012, 0.012, '#f2efe6'), limb([0.03, 1.705, -1.57], [0.04, 1.702, -1.61], 0.0125, 0.0125, '#c98a3c'), ball(0.014, '#ff5a1e', 0.076, 1.69, -1.742)]);
   cigarette.visible = false;                                   // in the corner of the mouth, only while it smokes
   const neck = new THREE.Group(), head = baked(`head-${coat}`, () => headParts(coat, blaze));
   neck.position.copy(NECK); head.position.copy(NECK).negate(); cigarette.position.copy(NECK).negate(); neck.add(head, cigarette);
   rig.add(stand, body, neck, ...legs, tail);
   group.add(rig);
-  group.userData = { rig, stand, body, legs, tail, cigarette, neck, phase: 0, gait: 0, air: 0 };
+  group.userData = { looks: looks.map(l => ({ stand: { ...l.stand.userData }, body: { ...l.body.userData } })), ridden: false, rig, stand, body, legs, tail, cigarette, neck, phase: 0, gait: 0, air: 0 };
   return group;
 }
 
 const ease = (from, to, k) => from + (to - from) * Math.min(1, k);
+// Somebody gets on or off: the stirrups go where his boots are, or hang down.
+function setRidden(d, ridden) {
+  if (d.ridden === ridden) return;
+  d.ridden = ridden;
+  for (const name of ['stand', 'body']) { const m = d[name]; m.userData = { ...d.looks[Number(ridden)][name] }; m.geometry = geometry(m.userData.key, m.userData.build, !!d.low); }
+}
 // speed in m/s over the ground, climb in m/s upwards, airborne while off the ground.
 export const CIGARETTE_TIP = [0.078, 1.7, -1.76];           // in the horse's own space, where the smoke rises from
 // duck (0..1): the rider wants to see past the head, so it goes down. graze: left to itself, it eats now and then.
-export function animateHorse(horse, { speed = 0, climb = 0, airborne = false, duck = 0, graze = false }, dt, time) {
-  const d = horse.userData, [fl, fr, hl, hr] = d.legs;
+export function animateHorse(horse, { speed = 0, climb = 0, airborne = false, duck = 0, graze = false, ridden = false }, dt, time) {
+  const d = horse.userData, [fl, fr, hl, hr] = d.legs; setRidden(d, ridden);
   d.gait = ease(d.gait, airborne ? 0 : Math.min(1, speed / 9), dt * 8);
   d.air = ease(d.air, airborne ? 1 : 0, dt * 10);
   d.phase += dt * (3 + speed * 1.5) * (speed > 0.3 ? 1 : 0);
@@ -149,6 +160,6 @@ export function animateHorse(horse, { speed = 0, climb = 0, airborne = false, du
   const idle = Math.sin(time * 0.55 + d.tail.id) * 0.05 * (1 - g);                  // looks about a little while it waits
   const eat = graze && speed < 0.3 ? Math.max(0, Math.sin((time + horse.position.z * 0.37 + horse.position.x * 0.11) * 0.35)) ** 4 : 0;
   d.neck.rotation.x = ease(d.neck.rotation.x, Math.sin(p * 2 + 1.2) * 0.07 * g + idle + a * 0.12 - duck * 0.6 - eat * 0.95, dt * 9);
-  d.tail.rotation.x = 0.25 + g * 0.7 + a * 0.5;
+  d.tail.rotation.x = 0.12 - g * 0.85 - a * 0.6;                // it hangs down at rest and streams out behind on the move
   d.tail.rotation.z = Math.sin(time * 1.3 + d.tail.id) * 0.22 * (1 - g) + Math.sin(p) * 0.1 * g;
 }

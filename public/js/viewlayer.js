@@ -70,7 +70,7 @@ export function createViewLayer(models, flashMap) {
       id = next; side = 1; kicks = [0, 0];     // the first shot flips it to the right gun
       for (const [k, g] of Object.entries(models.models)) g.visible = k === id;
       const model = models.models[id];
-      parts = model ? Object.fromEntries(['cylinder', 'cylinder-second', 'hammer', 'lever', 'barrels', 'shells', 'spark', 'arrow', 'hand-left'].map(n => [n, model.getObjectByName(n)])) : {};
+      parts = model ? Object.fromEntries(['cylinder', 'cylinder-second', 'hammer', 'lever', 'barrels', 'shells', 'spark', 'arrow', 'string', 'string-rest', 'hand-left'].map(n => [n, model.getObjectByName(n)])) : {};
     },
     setState(next) { state = next; },
     setSleeve: color => models.setSleeve(color),
@@ -128,6 +128,7 @@ export function createViewLayer(models, flashMap) {
       models.root.position.set(...pose.pos); models.root.rotation.set(...pose.rot);
       if (parts.cylinder) parts.cylinder.rotation.z = pose.cylinder;
       if (parts['cylinder-second']) parts['cylinder-second'].rotation.z = -pose.cylinder;
+      if (parts.string) { parts.string.visible = !state.reloading; parts['string-rest'].visible = !!state.reloading; }
       if (parts.arrow) parts.arrow.visible = !state.reloading;            // loosed: the next one is still being nocked
       if (parts.hammer) parts.hammer.rotation.x = -pose.hammer;
       if (parts.lever) parts.lever.rotation.x = pose.lever;

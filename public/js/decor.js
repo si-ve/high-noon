@@ -114,6 +114,19 @@ export function lantern(g, x, y, z) {
   box(g, 0.05, 0.6, 0.05, '#222222', x, y + 0.45, z);
   box(g, 0.34, 0.34, 0.34, '#ffd27a', x, y, z, { emissive: '#ffb23c', emissiveIntensity: 1 });
 }
+// A lantern that hangs on what is there: on a longer chain from a ceiling or awning above it, else on a bracket from the nearest wall, else on a post beside it.
+const CHAIN = 0.75, REACH = 1.2;
+export function hangLantern(g, map, x, y, z) {
+  const over = map.boxes.filter(b => x > b.min[0] && x < b.max[0] && z > b.min[2] && z < b.max[2] && b.min[1] > y + 0.2).map(b => b.min[1]), ceiling = Math.min(...over);
+  if (ceiling < y + 2.2) { lantern(g, x, y, z); if (ceiling > y + CHAIN) box(g, 0.05, ceiling - y - CHAIN + 0.02, 0.05, '#222222', x, (ceiling + y + CHAIN) / 2, z); return; }
+  const top = y + CHAIN, walls = map.boxes.filter(b => b.min[1] < top - 0.05 && b.max[1] > y + 0.3).flatMap(b => [
+    ...(z > b.min[2] && z < b.max[2] ? [{ dx: b.min[0] - x, dz: 0, b }, { dx: b.max[0] - x, dz: 0, b }] : []), ...(x > b.min[0] && x < b.max[0] ? [{ dx: 0, dz: b.min[2] - z, b }, { dx: 0, dz: b.max[2] - z, b }] : [])]);
+  const near = walls.map(w => ({ ...w, far: Math.abs(w.dx + w.dz) })).filter(w => w.far <= REACH).sort((a, b) => a.far - b.far)[0];
+  if (!near) { lantern(g, x, y, z); box(g, 0.12, top + 0.1, 0.12, '#4a2b17', x + 0.32, (top + 0.1) / 2, z); box(g, 0.4, 0.06, 0.06, '#4a2b17', x + 0.16, top, z); return; }
+  const hook = Math.min(top, near.b.max[1] - 0.12), long = near.far + 0.1, turned = near.dx ? 1 : 0, into = Math.sign(near.dx + near.dz);
+  box(g, 0.05, hook - y, 0.05, '#222222', x, (hook + y) / 2, z); box(g, 0.34, 0.34, 0.34, '#ffd27a', x, y, z, { emissive: '#ffb23c', emissiveIntensity: 1 });
+  const arm = into * (long / 2 - 0.05); box(g, turned ? long : 0.06, 0.06, turned ? 0.06 : long, '#4a2b17', x + (turned ? arm : 0), hook, z + (turned ? 0 : arm));
+}
 // Plant sites: painted rings.
 export function rings(g, map) {
   for (const site of map.sites ?? (map.site ? [map.site] : [])) {
@@ -148,7 +161,8 @@ export function buildDecor(map) {
     wallSign(g, m < 0 ? 'SALOON' : 'THEATRE', 4.4, -26.94, 2.7, m * 16, '+x'); wallSign(g, m < 0 ? 'HOTEL' : 'UNDERTAKER', 4.4, 26.94, 2.7, m * 16, '-x');
     wallSign(g, m < 0 ? 'GENERAL STORE' : 'STABLES', 4.4, -14.06, 3.2, m * 15, '-x'); wallSign(g, m < 0 ? 'SHERIFF' : 'BLACKSMITH', 4.4, 14.06, 3.2, m * 15, '+x');
     wallSign(g, 'BANK', 3.4, -19, 3.0, m * 8.03, m < 0 ? '-z' : '+z');
-    box(g, 4.6, 0.3, 0.3, '#4a2b17', 19, 2.75, m * 7.7); wallSign(g, 'DEPOT', 3.4, 19, 3.35, m * 7.7 + (m < 0 ? -0.17 : 0.17), m < 0 ? '-z' : '+z');   // the lintel over the gate
+    box(g, 4.9, 0.3, 0.3, '#4a2b17', 19, 2.75, m * 7.7); for (const x of [16.75, 21.25]) box(g, 0.28, 0.46, 0.28, '#4a2b17', x, 2.4, m * 7.7);        // the lintel over the gate, on two posts
+    box(g, 3.5, 0.85, 0.06, '#5a3a20', 19, 3.28, m * 7.8); wallSign(g, 'DEPOT', 3.4, 19, 3.3, m * 7.85, m < 0 ? '-z' : '+z');                          // its sign on a board
   }
   wagonWheels(g, map);
   for (const at of map.signals ?? []) box(g, 0.9, 0.9, 0.9, '#15171b', at.x, at.y + 0.45, at.z);     // the lamp housings (the lenses are the renderer's, they change colour)

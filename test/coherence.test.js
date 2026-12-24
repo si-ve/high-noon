@@ -50,3 +50,8 @@ test('a figure is measured in the pose it is in, not in the one it was built in'
   for (let i = 0; i < 60; i++) walk(c, false, 1 + i / 30, { low: true });
   assert.ok(top() < stood - 0.2, `${top()} against ${stood}`);
 });
+
+test('a part of a figure is measured where the figure stands, also its bending legs', () => {
+  const c = makeCowboy('lawmen'); c.position.y = 0.85;
+  for (const name of ['legs', 'body']) assert.ok(Math.min(...piecesOf(c.getObjectByName(name)).map(p => p.box.min.y)) > 0.8, name);
+});

@@ -13,7 +13,7 @@ function union(size) {
 
 // Every connected bit of surface below `object`: { box, tris: [THREE.Triangle], name }. Corners at the same place belong together.
 export function piecesOf(object) {
-  object.updateMatrixWorld(true); const out = [];
+  object.updateWorldMatrix(true, false); object.updateMatrixWorld(true); const out = [];
   object.traverse(o => {
     if (!o.isMesh || !o.geometry.attributes.position) return;
     const whole = o.geometry.clone(), at = new THREE.Vector3();
@@ -43,6 +43,9 @@ export function distance(a, b) {
 // The smallest distance between the surfaces of two things, no matter whether one is inside the other (a hat round a head).
 export const surfaceGap = (these, those) => Math.min(...these.flatMap(a => those.map(b => (boxGap(a.box, b.box) > 1 ? Infinity : Math.min(nearest(a, b), nearest(b, a), cuts(a, b) || cuts(b, a) ? 0 : Infinity)))));
 
+// A single point as a piece, to ask how far something is from it (or whether it is inside).
+export function pointPiece([x, y, z]) { const at = new THREE.Vector3(x, y, z); return { box: new THREE.Box3(at.clone(), at.clone()), tris: [new THREE.Triangle(at, at, at)], name: 'point' }; }
+
 // The groups of pieces that hang together among themselves but on nothing else. Without a floor the biggest group is the model and the rest is loose;
 // with `floor` (a height) and `solids` (pieces that stand by themselves, like walls) whatever reaches neither is loose.
 export function looseParts(pieces, { floor = null, solids = [] } = {}) {
@@ -59,6 +62,16 @@ export function looseParts(pieces, { floor = null, solids = [] } = {}) {
     for (const o of others) { if (boxGap(o.box, box) >= gap) break; for (const p of list) gap = Math.min(gap, distance(p, o)); }
     return { at: box.getCenter(new THREE.Vector3()).toArray(), size: box.getSize(new THREE.Vector3()).toArray(), pieces: list.length, gap, name: list[0].name };
   }).sort((a, b) => b.gap - a.gap);
+}
+
+// What hangs or stands loose on a map with its set dressing `decor`: { inside: within the outermost walls, beyond: scenery farther out }.
+export function looseOnMap(map, decor) {
+  const walls = new THREE.Group(); decor.updateMatrixWorld(true);
+  for (const o of [...decor.children]) if (Math.max(...new THREE.Box3().setFromObject(o).getSize(new THREE.Vector3()).toArray()) > 200 || o.name === 'sun') decor.remove(o);       // sky and horizon
+  for (const b of map.boxes) { const size = b.max.map((v, i) => v - b.min[i]), m = new THREE.Mesh(new THREE.BoxGeometry(size[0], size[1], size[2])); m.position.set(b.min[0] + size[0] / 2, b.min[1] + size[1] / 2, b.min[2] + size[2] / 2); walls.add(m); }
+  const xs = map.boxes.flatMap(b => [b.min[0], b.max[0]]), zs = map.boxes.flatMap(b => [b.min[2], b.max[2]]), within = p => p.at[0] > Math.min(...xs) && p.at[0] < Math.max(...xs) && p.at[2] > Math.min(...zs) && p.at[2] < Math.max(...zs);
+  const loose = looseParts(piecesOf(decor), { floor: 0, solids: piecesOf(walls) });
+  return { inside: loose.filter(within), beyond: loose.filter(p => !within(p)) };
 }
 
 // Where to stand to look at a spot closely: up to `most` free places on the ground around it, as far apart as possible, with a clear view. { x, z, yaw, pitch }

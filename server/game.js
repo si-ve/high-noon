@@ -56,6 +56,7 @@ export class Game {
     resetCombos(this); resetBlaze(this);
     this.departed = new Map(); this.kicked = new Set(); this.paused = false;
     this.events = []; this.rosterDirty = false; this.sharedSnapshot = null;
+    this.skillByToken = null; this.kegsBackAt = 0;   // (token) => how good somebody was in earlier matches (server/index.js); when blown kegs are back in the warm-up
     this.onMatchEnd = null;                       // (everyone who played, winning team)
     this.emptyFor = null;                         // seconds the match has been waiting for people to come back
     this.nextPlayerId = 1; this.nextDynId = 1;
@@ -344,7 +345,7 @@ export class Game {
     for (const h of r.hits) this.applyDamage(p, this.players.get(h.targetId), h.damage, h.headshot, GATLING.id);
     shootKegs(this, p, r.ends);
   }
-  tryFire(p, { extraSpread = 0, interval } = {}) {
+  tryFire(p, { extraSpread = 0, interval = undefined } = {}) {
     let w = WEAPONS[p.current];
     if (p.lightUntil > 0 || holdFire(this)) return;                                       // lighting up: the gun is lowered
     if (this.time >= p.nextFireAt && throwPressed(this, p)) return;                      // a burning bottle in hand: away with it

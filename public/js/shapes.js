@@ -37,9 +37,9 @@ export function loft(path, { size, toward, across = null, rings = 8, sides = 8, 
   const position = [], color = [], index = [], hint = new THREE.Vector3(), aim = new THREE.Vector3(...toward(path[0]));
   let n = null;
   const frame = (p, t) => {
-    hint.set(...toward([p.x, p.y, p.z])).sub(p);
+    hint.fromArray(toward([p.x, p.y, p.z])).sub(p);
     const b = new THREE.Vector3();
-    if (across) { b.set(...across).addScaledVector(t, -t.dot(b)); }
+    if (across) { b.fromArray(across).addScaledVector(t, -t.dot(b)); }
     if (across && b.lengthSq() > 1e-8) { b.normalize(); const m = new THREE.Vector3().crossVectors(b, t); if (m.dot(hint) < 0) m.negate(); n = m; }
     else {
       const m = hint.clone().addScaledVector(t, -t.dot(hint));
@@ -47,7 +47,7 @@ export function loft(path, { size, toward, across = null, rings = 8, sides = 8, 
     }
     return [n.clone(), new THREE.Vector3().crossVectors(t, n).normalize()];
   };
-  const ring = (p, [nn, bb], [rn, rb], u) => {
+  const ring = (p, /** @type {any[]} */ [nn, bb], /** @type {any[]} */ [rn, rb], u) => {
     for (let k = 0; k < sides; k++) {
       const a = k / sides * Math.PI * 2, c = Math.cos(a), s = Math.sin(a);
       const q = p.clone().addScaledVector(nn, c * rn * (c > 0 ? pad : 1)).addScaledVector(bb, Math.sign(s) * Math.abs(s) ** square * rb);

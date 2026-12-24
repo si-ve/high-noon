@@ -133,7 +133,7 @@ export function createHazardView(scene) {
     smoke.end(); flames.end(); glow.end();
   }
   // How much of the screen the smoke takes from an eye standing at `pos` (0 none … 1 all of it).
-  function smokeAt([x, y, z]) {
+  function smokeAt(/** @type {number[]} */ [x, y, z]) {
     let thick = 0;
     for (const c of clouds.values()) {
       if (c.kind !== 'smoke') continue;
@@ -156,7 +156,7 @@ export function createHazardView(scene) {
     dots.count = n; dots.instanceMatrix.needsUpdate = true;
     ring.visible = !!preview;
     if (!preview) return;
-    ring.position.set(...(preview.spot ?? preview.end)); ring.position.y += 0.05; ring.scale.setScalar(preview.radius);
+    ring.position.fromArray(preview.spot ?? preview.end); ring.position.y += 0.05; ring.scale.setScalar(preview.radius);
     ringMaterial.color.set(preview.airburst ? AIRBURST : LANDING);
   }
   function clear() { burning = []; syncThrown([]); syncTraps([]); for (const [id, c] of clouds) remove(id, c); for (const cloud of [smoke, flames, glow]) { cloud.begin(); cloud.end(); } }

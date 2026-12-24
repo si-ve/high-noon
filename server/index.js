@@ -29,7 +29,7 @@ export function lanUrls(port, interfaces = os.networkInterfaces(), secure = fals
   return found.sort((a, b) => a.rank - b.rank).map(f => f.url);
 }
 
-export async function startServer({ port = DEFAULT_PORT, host = '0.0.0.0', config, heartbeatMs, pingMs, leaderboardFile = null, connectionLog = null, settingsFile = null, tls = null, bundled = true, log = console.log } = {}) {
+export async function startServer({ port = DEFAULT_PORT, host = '0.0.0.0', config = undefined, heartbeatMs = undefined, pingMs = undefined, leaderboardFile = null, connectionLog = null, settingsFile = null, tls = null, bundled = true, log = console.log } = {}) {
   const game = new Game({ config });
   const board = createLeaderboard(leaderboardFile);      // tests keep it in memory
   const hosting = createHost(game, { file: settingsFile });
@@ -40,6 +40,7 @@ export async function startServer({ port = DEFAULT_PORT, host = '0.0.0.0', confi
   const handler = createHttpHandler({ game, board, host: hosting, net: { kick: id => net.kick(id), pingOf: id => net.pingOf(id) }, record, version, bundle, rootDir: ROOT, getPort: () => boundPort, secure: !!tls });
   // With a certificate there are two web servers behind the one port that is listened on.
   const webs = tls ? [http.createServer(redirectPlain(handler)), https.createServer(tls, handler)] : [http.createServer(handler)];
+  /** @type {any} */
   const server = tls ? sharePort(...webs) : webs[0];
   net = attachNet(webs, game, { heartbeatMs, pingMs, record, version });
   await new Promise((resolve, reject) => { server.once('error', reject); server.listen(port, host, resolve); });
@@ -48,7 +49,7 @@ export async function startServer({ port = DEFAULT_PORT, host = '0.0.0.0', confi
   const stopLoop = startLoop(() => { game.tick(TICK_DT); hosting.tick(TICK_DT); net.broadcastTick(); }, TICK_DT * 1000, { busy: () => net.connected() });
 
   log(`High Noon server listening on port ${boundPort}`);
-  const close = () => new Promise(resolve => { stopLoop(); net.close(); server.close(() => resolve()); server.closeAllConnections?.(); });
+  const close = () => new Promise(resolve => { stopLoop(); net.close(); server.close(() => resolve(undefined)); server.closeAllConnections?.(); });
   return {
     port: boundPort, secure: !!tls, game, net, close,
     // Goodbye first, and a moment for it to arrive. (Scores and settings are saved whenever they change.)

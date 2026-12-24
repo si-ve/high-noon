@@ -11,8 +11,8 @@ export function createDecals(scene) {
   let next = 0;
   return {
     add(point, normal) {
-      dir.set(...normal);
-      dummy.position.set(...point).addScaledVector(dir, 0.012); dummy.quaternion.setFromUnitVectors(forward, dir); dummy.updateMatrix();
+      dir.fromArray(normal);
+      dummy.position.fromArray(point).addScaledVector(dir, 0.012); dummy.quaternion.setFromUnitVectors(forward, dir); dummy.updateMatrix();
       mesh.setMatrixAt(next, dummy.matrix); next = (next + 1) % MAX;
       mesh.count = Math.min(MAX, mesh.count + 1); mesh.instanceMatrix.needsUpdate = true;
     },

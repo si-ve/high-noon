@@ -291,9 +291,9 @@ function revolver(sleeve, look = BLUED_LOOK) {
   }
   // Built at one size and scaled to the painted one.
   const c = look.cylinder, cylinder = built('cylinder', [tube(0.044, 0.044, 0.076, c.color, 0, 0, 0, 36), rod(0.006, 0.092, GUNMETAL, 0, 0, -0.006, 12), ...chambers]);
-  cylinder.position.set(0, ...c.at); cylinder.scale.set(c.radius / 0.044, c.radius / 0.044, c.length / 0.076);
+  cylinder.position.set(0, c.at[0], c.at[1]); cylinder.scale.set(c.radius / 0.044, c.radius / 0.044, c.length / 0.076);
   const hammer = built('hammer', [plate([[-0.007, -0.006], [0.008, -0.006], [0.014, 0.028], [0.034, 0.046], [0.03, 0.056], [0.006, 0.05], [-0.007, 0.03]], 0.012, GUNMETAL, 0.002),
-    box(0.014, 0.004, 0.012, DARK, 0, 0.052, 0.026, -0.3)]); hammer.position.set(0, ...look.hammer);
+    box(0.014, 0.004, 0.012, DARK, 0, 0.052, 0.026, -0.3)]); hammer.position.set(0, look.hammer[0], look.hammer[1]);
   return [frame, cylinder, hammer, grasp('hand-right', revolverHold(look), [0.16, -0.3, 0.46], sleeve), loader([-0.06, -0.01, 0.06], [-0.3, -0.34, 0.4], sleeve, BRASS)];
 }
 // The hand round a revolver's grip and frame: three fingers under the guard, the first one through it round the
@@ -353,7 +353,7 @@ function rifle(sleeve, look = WINCHESTER, short = 1) {
     plate(stock, 0.05, WALNUT, 0.014),
   ]);
   const loop = rounded(0, -0.062, 0.176, -0.002, 0.022), lever = built('lever', [plate(loop, 0.014, BLUED, 0.004, rounded(0.012, -0.05, 0.164, -0.014, 0.014)), box(0.012, 0.012, 0.05, BLUED, 0, -0.004, -0.02)]);
-  lever.position.set(0, ...look.lever);
+  lever.position.set(0, look.lever[0], look.lever[1]);
   const hands = rifleHands(sleeve, {
     stock: { outline: stock, width: 0.05 }, receiver: { outline: receiver, width: 0.056 }, lever: { outline: loop, at: look.lever, width: 0.014 },
     foreEnd: { y: 0.007, r: 0.0295, z: look.foreEnd }, under: [{ y: 0.04, r: 0.0182, z: [-0.69, front] }, ...(look.magazine ? [{ y: 0.008, r: 0.0138, z: [-0.635, -0.135] }] : [])], short, elbows: [[0.17, -0.3, 0.52], [-0.27, -0.3, 0.16]],
@@ -426,7 +426,9 @@ function dynamite(sleeve) {
   spark.add(new THREE.Mesh(new THREE.OctahedronGeometry(0.018), new THREE.MeshBasicMaterial({ color: '#ffe36b' })), new THREE.Mesh(new THREE.OctahedronGeometry(0.012), new THREE.MeshBasicMaterial({ color: '#ff7a1a' })));
   spark.children[1].rotation.set(0.8, 0.8, 0);
   // Held round the middle, between the two ties: the three sticks as one round bundle.
-  const bundle = () => 0.058, avoid = [[-0.026, 0], [0.026, 0], [0, -0.042]].map(([x, z]) => ({ post: { x, z, r: 0.028, y: [-0.085, 0.165] } }));
+  /** @type {any[]} */
+  const avoid = [[-0.026, 0], [0.026, 0], [0, -0.042]].map(([x, z]) => ({ post: { x, z, r: 0.028, y: [-0.085, 0.165] } }));
+  const bundle = () => 0.058;
   avoid.push({ outline: rounded(-0.063, 0.07, 0.035, 0.1, 0.001), width: 0.116 }, { outline: rounded(-0.063, -0.061, 0.035, -0.039, 0.001), width: 0.116 });
   const hold = { levels: rings(-0.014, [0.05, 0.026, 0.002, -0.022], bundle), thumb: rings(-0.014, [0.052], bundle)[0], avoid };
   return [sticks, fuse, spark, grasp('hand-right', hold, [0.18, -0.3, 0.38], sleeve)];

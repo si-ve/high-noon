@@ -18,7 +18,7 @@ export function ratings(w) {
 }
 
 // The store: every shelf on show at once. Number keys pick a shelf and then a thing on it; a click or tap buys as well.
-export function createBuyMenu(root, { onBuy, onUndo = () => {}, onOpenChange = () => {}, clock = () => performance.now() }) {
+export function createBuyMenu(root, { onBuy, onUndo = _id => {}, onOpenChange = _open => {}, clock = () => performance.now() }) {
   let open = false, money = 0, owned = [], shelf = null, warmup = false;
   const fresh = new Map();                             // bought in this buy time -> since when we know
   const el = (cls, text = '') => { const e = document.createElement('div'); e.className = cls; e.textContent = text; return e; };

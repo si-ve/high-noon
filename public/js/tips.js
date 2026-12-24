@@ -29,6 +29,7 @@ export const TOUCH_TIPS = {
   dead: "You're down. Tap the view to watch another teammate, 🕊 to fly around.",
 };
 // The first tip that fits the situation and has not been shown.
+/** @type {[string, (c: any) => any][]} */
 const WHEN = [
   ['dead', c => c.phase === 'live' && !c.alive && c.deadCam],
   ['welcome', c => c.phase === 'lobby'],

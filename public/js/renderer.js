@@ -375,7 +375,7 @@ export function createRenderer(canvas) {
     if (keg.geometry !== next) { keg.geometry = next; repaintShadows(); }
   });
   // nameOf(id) is used to label teammates; enemies never get a tag. The big screen labels everyone.
-  function syncPlayers(list, localId, watchedId = null, { myTeam = null, allTags = false, nameOf = () => '' } = {}) {
+  function syncPlayers(list, localId, watchedId = null, { myTeam = null, allTags = false, nameOf = _id => '' } = {}) {
     const seen = new Set(), ablaze = [];
     for (const [id, p] of list) {
       if (id === localId) continue;
@@ -451,7 +451,7 @@ export function createRenderer(canvas) {
     for (const c of corpses) {
       c.age += dt;
       const floor = c.y + 0.13, pose = fallPose(c.way, c.age);
-      c.body.quaternion.copy(TIPPED.setFromAxisAngle(AXIS.set(...pose.axis), pose.tip)).multiply(c.facing);
+      c.body.quaternion.copy(TIPPED.setFromAxisAngle(AXIS.fromArray(pose.axis), pose.tip)).multiply(c.facing);
       c.body.position.set(c.stood.x + pose.slide[0], c.y + 0.18 * Math.sin(pose.tip) - pose.sink, c.stood.z + pose.slide[1]);
       const [, thighL, shinL, thighR, shinR] = c.body.userData.bones;             // on his knees: the shins lie back, the thighs stay upright
       shinL.rotation.x = shinR.rotation.x = -1.5 * pose.knees; thighL.rotation.x = 0.1 * pose.knees; thighR.rotation.x = -0.1 * pose.knees;
@@ -578,7 +578,7 @@ export function createRenderer(canvas) {
   }
   // A rope from one player to another (or to where the throw ran out). The local player is where the camera is.
   function lasso(fromId, toId, end, localId) {
-    const rope = new THREE.Group(); rope.material = new THREE.MeshBasicMaterial({ color: '#c9a45a' });   // drop() disposes obj.material
+    const rope = Object.assign(new THREE.Group(), { material: new THREE.MeshBasicMaterial({ color: '#c9a45a' }) });   // drop() disposes obj.material
     const line = new THREE.Mesh(UNIT_BOX, rope.material), loop = new THREE.Mesh(LOOP, rope.material);
     loop.rotation.x = Math.PI / 2; rope.add(line, loop);
     const hand = () => (fromId === localId ? new THREE.Vector3(0.25, -0.3, -0.5).applyMatrix4(camera.matrixWorld) : players.get(fromId)?.position.clone().add(new THREE.Vector3(0, 1.2, 0)));
@@ -601,7 +601,7 @@ export function createRenderer(canvas) {
   function flashAt(pos, big = 1) {            // muzzle flash of another player's gun; `big` swells its powder smoke
     if (hour === 'night' && !document.hidden) flares.push({ at: pos, born: clock });
     const s = new THREE.Sprite(flashLook);
-    s.position.set(...pos); s.scale.set(0.9, 0.9, 1); addEffect(s, 0.07, undefined, true);
+    s.position.fromArray(pos); s.scale.set(0.9, 0.9, 1); addEffect(s, 0.07, undefined, true);
     for (let i = 0; i < 3; i++) {                                 // black powder hangs in the air
       const dx = (Math.random() - 0.5) * 0.5, dz = (Math.random() - 0.5) * 0.5, rise = 0.3 + Math.random() * 0.5, smoke = sphere(pos, i ? '#cfc6b4' : '#e6dfd0', 0.5);
       smoke.scale.setScalar(0.1);
@@ -614,7 +614,7 @@ export function createRenderer(canvas) {
   }
   function bigExplosion(pos) {
     setLight('#ff7a20', 900, 80, 1.2); light.position.set(pos[0], pos[1] + 3, pos[2]); booming = true;
-    for (const [color, size, life] of [['#fff3b0', 7, 0.5], ['#ff8a1c', 13, 1.1], ['#c8361a', 17, 1.5]]) {
+    for (const [color, size, life] of /** @type {[string, number, number][]} */ ([['#fff3b0', 7, 0.5], ['#ff8a1c', 13, 1.1], ['#c8361a', 17, 1.5]])) {
       addEffect(sphere(pos, color, 0.9), life, (o, f) => { o.scale.setScalar(1 + size * Math.sqrt(f)); o.material.opacity = 0.9 * (1 - f); });
     }
     for (let i = 0; i < 14; i++) {                                               // rising smoke
@@ -682,7 +682,7 @@ export function createRenderer(canvas) {
     renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); view.resize(w / h);
   }
   resize();
-  const countPointLights = () => { let n = 0; scene.traverse(o => { if (o.isPointLight) n++; }); return n; };
+  const countPointLights = () => { let n = 0; scene.traverse(o => { if ('isPointLight' in o) n++; }); return n; };
   const stats = () => ({
     hazards: hazards.stats(),
     pixelRatio: renderer.getPixelRatio(), shadows: sun.castShadow, casting: [...players.values()].filter(m => m.userData.casts).length,

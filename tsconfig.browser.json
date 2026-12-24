@@ -1,0 +1,6 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "module": "ESNext", "moduleResolution": "Bundler", "lib": ["ES2024", "DOM", "DOM.Iterable"], "types": [] },
+  "include": ["public/js", "types/browser.d.ts"],
+  "exclude": ["public/js/vendor"]
+}

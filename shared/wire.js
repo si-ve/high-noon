@@ -15,7 +15,7 @@ function round(v, places) {
   return v;
 }
 
-const row = p => [p.id, TEAMS.indexOf(p.team) | p.alive << 1 | !!p.wanted << 2 | !!p.riding << 3 | !!p.moving << 4 | !!p.smoking << 5 | !!p.burning << 6 | !!p.low << 7 | !!p.safe << 8,
+const row = p => [p.id, TEAMS.indexOf(p.team) | p.alive << 1 | +!!p.wanted << 2 | +!!p.riding << 3 | +!!p.moving << 4 | +!!p.smoking << 5 | +!!p.burning << 6 | +!!p.low << 7 | +!!p.safe << 8,
   Math.round(p.x * CM), Math.round(p.y * CM), Math.round(p.z * CM), Math.round(p.yaw * MRAD), Math.round(p.pitch * MRAD),
   HELD.indexOf(p.weapon), p.hat, p.scarf];
 
@@ -65,6 +65,7 @@ export function createDecoder() {
     if (message?.t !== 'snap') return message;
     const { t, P, me, ev = [], ...changed } = message;
     Object.assign(top, changed); Object.assign(mine, me);
+    /** @type {any} */
     const snap = { t, ...top, players: P.map(player), ev };
     if (Object.keys(mine).length) snap.me = { ...mine };
     return snap;

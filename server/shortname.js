@@ -37,7 +37,7 @@ export function answer(data, address) {
 }
 // One ear on every network this machine is in, each answering with the address it has there. Returns a function that stops it.
 // A network where it cannot listen is left out; the game does not depend on it.
-export function answerShortName(addresses = lanAddresses(), onError = () => {}) {
+export function answerShortName(addresses = lanAddresses(), onError = _err => {}) {
   const ears = addresses.map(address => {
     const ear = dgram.createSocket({ type: 'udp4', reuseAddr: true });
     ear.on('error', err => { onError(err); try { ear.close(); } catch {} });

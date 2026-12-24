@@ -2,6 +2,7 @@
 import { WEAPONS } from '../shared/weapons.js';
 
 const MIN_SHOTS = 15;                             // fewer prove nothing about an aim
+/** @type {[string, string, (p: any) => number][]} */
 const AWARDS = [
   ['Sharpshooter', '%', p => (p.shots >= MIN_SHOTS ? Math.round(p.shotsHit / p.shots * 100) : 0)],
   ['Deadeye', 'headshot', p => p.headshots],

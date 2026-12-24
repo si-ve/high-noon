@@ -17,7 +17,7 @@ export function createBits(capacity = 160) {
       for (let i = flying.length - 1; i >= 0; i--) if (now - flying[i].born >= flying[i].life) flying.splice(i, 1);
       flying.forEach((b, i) => {
         const t = now - b.born; place.set(b.at[0] + b.v[0] * t, b.at[1] + b.v[1] * t - GRAVITY / 2 * t * t, b.at[2] + b.v[2] * t);
-        mesh.setMatrixAt(i, matrix.compose(place, turn.setFromEuler(euler.set(t * 20, t * 14, 0)), size.set(...b.size))); mesh.setColorAt(i, colorOf(b.color));
+        mesh.setMatrixAt(i, matrix.compose(place, turn.setFromEuler(euler.set(t * 20, t * 14, 0)), size.fromArray(b.size))); mesh.setColorAt(i, colorOf(b.color));
       });
       mesh.count = flying.length;
       if (flying.length) { mesh.instanceMatrix.needsUpdate = true; mesh.instanceColor.needsUpdate = true; }

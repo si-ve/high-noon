@@ -41,7 +41,7 @@ export function createSigns({ scene, players, now }) {
     ping(id, pos) {
       removeMark(id);
       const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: markMap, depthTest: false, sizeAttenuation: false, toneMapped: false }));
-      sprite.scale.set(0.05, 0.05, 1); sprite.center.set(0.5, 0); sprite.position.set(...pos); sprite.renderOrder = 10;
+      sprite.scale.set(0.05, 0.05, 1); sprite.center.set(0.5, 0); sprite.position.fromArray(pos); sprite.renderOrder = 10;
       scene.add(sprite); marks.set(id, { sprite, until: now() + 5 });
     },
     say(id, text) {

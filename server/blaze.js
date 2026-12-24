@@ -26,8 +26,8 @@ const cell = (x, z) => `${Math.floor(x / CELL)},${Math.floor(z / CELL)}`;
 const flatTo = (b, x, z) => Math.hypot(Math.max(b.min[0] - x, 0, x - b.max[0]), Math.max(b.min[2] - z, 0, z - b.max[2]));
 
 // Does something that burns touch this spot: a wooden floor under it, or wood within `reach`?
-export const woodNear = (game, [x, y, z], reach = 1) => wood(game.map).some(b => y >= b.min[1] - 0.5 && y <= b.max[1] + 0.5 && flatTo(b, x, z) <= reach);
-const wet = (game, [x, y, z]) => y < 0.3 && inWater(game.boxes.water, x, z);
+export const woodNear = (game, /** @type {number[]} */ [x, y, z], reach = 1) => wood(game.map).some(b => y >= b.min[1] - 0.5 && y <= b.max[1] + 0.5 && flatTo(b, x, z) <= reach);
+const wet = (game, /** @type {number[]} */ [x, y, z]) => y < 0.3 && inWater(game.boxes.water, x, z);
 const insideCloud = (c, [x, y, z], pad = 0) => Math.hypot(x - c.x, z - c.z) <= c.r + pad && y > c.y - 2 && y < c.y + 6;
 // Is a flame at this spot smothered by a Smoke Pot's cloud?
 export const smothered = (game, pos) => game.clouds.some(c => c.kind === 'smoke' && insideCloud(c, pos));
@@ -48,7 +48,7 @@ export const windFactor = (game, angle) => Math.max(0, 1 + Math.cos(angle - blaz
 
 // Fire at `pos` (any height: it settles on the floor). A spot on wood that has not burnt yet gets a patch that grows and
 // spreads; elsewhere only a bottle burns (as before: its own radius and time). Returns the patch, or null.
-export function ignite(game, pos, by, radius = SMALL, bottle = null) {
+export function ignite(game, /** @type {number[]} */ pos, by, radius = SMALL, bottle = null) {
   if (!fireOk(game) || fires(game).length >= CAP) return null;
   const at = [pos[0], floorUnder(pos[0], pos[1] + 0.3, pos[2], game.boxes), pos[2]];
   if (wet(game, at) || smothered(game, at)) return null;
@@ -68,7 +68,7 @@ export function spotFor(game, from, angle, dist) {
   if (Math.abs(y - from[1]) > CLIMB || !woodNear(game, [x, y, z])) return null;
   return [x, y, z];
 }
-const fireNear = (game, [x, , z], reach) => fires(game).some(c => Math.hypot(c.x - x, c.z - z) < reach);
+const fireNear = (game, /** @type {number[]} */ [x, , z], reach) => fires(game).some(c => Math.hypot(c.x - x, c.z - z) < reach);
 export const fireAt = (game, [x, y, z], pad = 0) => fires(game).find(c => Math.hypot(x - c.x, z - c.z) <= c.r + pad && Math.abs(y - c.y) < 2) ?? null;
 
 // A keg near a flame hisses for 3 s, then blows (server/combos.js keeps the fuses).

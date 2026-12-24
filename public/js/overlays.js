@@ -5,7 +5,7 @@ import { assistLevel } from './touch.js';
 
 const el = (tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; };
 
-export function createEndScreen(root, { touch = false, onVote = () => {} } = {}) {
+export function createEndScreen(root, { touch = false, onVote = _n => {} } = {}) {
   const ballot = el('div', undefined, 'vote'); let shown = '';
   const api = {
     show(winner, score, roster, myId, awards = [], { mode = 'dynamite', hero = null, tales = [] } = {}) {
@@ -64,7 +64,7 @@ export function createSettings(root, { onChange, onResume, touch = false }) {
   const save = () => { try { localStorage.setItem('highnoon-settings', JSON.stringify(values)); } catch {} };
   root.append(el('h3', 'Settings'));
   const speed = touch ? [['touchSens', 'Look speed', 0.3, 3], ['touchSize', 'Button size', 0.8, 1.25]] : [['sensitivity', 'Mouse sensitivity', 0.2, 3]];
-  for (const [key, label, min, max] of [...speed, ['fov', 'Field of view', 60, 100], ['sfx', 'Sound effects', 0, 1], ['music', 'Music', 0, 1]]) {
+  for (const [key, label, min, max] of /** @type {[string, string, number, number][]} */ ([...speed, ['fov', 'Field of view', 60, 100], ['sfx', 'Sound effects', 0, 1], ['music', 'Music', 0, 1]])) {
     const row = el('label', label), input = el('input');
     input.type = 'range'; input.min = min; input.max = max; input.step = max - min > 10 ? 1 : 0.05; input.value = values[key]; input.id = 'set-' + key;
     input.addEventListener('input', () => { values[key] = Number(input.value); save(); onChange(values); });
@@ -79,14 +79,14 @@ export function createSettings(root, { onChange, onResume, touch = false }) {
     input.addEventListener('change', () => { values[key] = input.checked; save(); onChange(values); input.blur(); });
     row.append(input); root.append(row); controls[key] = v => { input.checked = v; };
   }
-  for (const [key, label, options] of [
+  for (const [key, label, options] of /** @type {[string, string, [any, string][]][]} */ ([
     ...(touch ? [['assist', 'Aim assist', [['off', 'Off'], ['mid', 'Mid (slows the view on an enemy)'], ['high', 'High (slows it a lot, and catches a wider zone)']]]] : []),
     ['quality', 'Graphics', [['auto', 'Auto (eases off to medium if it stutters)'], ['high', 'High'], ['medium', 'Medium'], ['low', 'Low']]],
     ['fpsCap', 'Frame rate limit', [[0, 'none'], [60, '60'], [30, '30 (saves battery)']]],
     ['colors', 'Team colours', [['usual', 'Red and blue'], ['safe', 'Orange and blue (colour-blind safe)']]],
     ['textSize', 'Text size', touch ? [[1, 'normal'], [1.15, 'large'], [1.3, 'very large']] : [[0.85, 'small'], [1, 'normal'], [1.2, 'large'], [1.4, 'very large']]],
     ['hud', touch ? 'HUD style' : 'HUD style (F8)', [['western', 'western'], ['minimal', 'minimal']]],
-  ]) {
+  ])) {
     const row = el('label', label), select = el('select'); select.id = 'set-' + key; select.tabIndex = -1;
     for (const [value, name] of options) { const o = el('option', name); o.value = value; select.append(o); }
     select.value = values[key];

@@ -15,7 +15,7 @@ export function takesFor(weapon, distance, rng = Math.random) {
   if (!Object.hasOwn(TAKES, weapon)) return null;
   const { gun, rate, gain } = TAKES[weapon], which = rng() < 0.5 ? 0 : 1, speed = rate * (1 + (rng() - 0.5) * WOBBLE);
   const far = Math.max(0, Math.min(1, (distance - NEAR_TAKE) / (FAR_TAKE - NEAR_TAKE))), mix = far * Math.PI / 2;
-  return [['n', far === 1 ? 0 : Math.cos(mix)], ['f', far === 0 ? 0 : Math.sin(mix)]].filter(([, part]) => part > 0).map(([k, part]) => ({ name: `gun-${gun}-${k}${which}`, rate: speed, gain: gain * part, part }));
+  return /** @type {[string, number][]} */ ([['n', far === 1 ? 0 : Math.cos(mix)], ['f', far === 0 ? 0 : Math.sin(mix)]]).filter(([, part]) => part > 0).map(([k, part]) => ({ name: `gun-${gun}-${k}${which}`, rate: speed, gain: gain * part, part }));
 }
 // Seconds of (near) silence at the start of a recording, less a millisecond: an mp3 begins with some.
 export function onsetOf(data, sampleRate) {

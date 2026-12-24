@@ -31,7 +31,7 @@ const answers = ws => new Promise(resolve => {
   try { ws.ping(); } catch { done(false); }
 });
 
-export function attachNet(webServers, game, { heartbeatMs = 5000, pingMs = 2000, record = () => {}, version = () => '' } = {}) {
+export function attachNet(webServers, game, { heartbeatMs = 5000, pingMs = 2000, record = (..._) => {}, version = () => String() } = {}) {
   // Compressing against what went before makes a snapshot a few hundred bytes; the lowest levels are plenty for that.
   const wss = new WebSocketServer({ noServer: true, maxPayload: 64 * 1024, perMessageDeflate: { threshold: 200, serverMaxWindowBits: 13, zlibDeflateOptions: { level: 3, memLevel: 7 } } });
   for (const server of [webServers].flat())

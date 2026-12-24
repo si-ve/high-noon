@@ -73,6 +73,7 @@ export function steps(p, { software = false } = {}) {
   const eslint = ['node_modules/eslint/bin/eslint.js', '--cache', '--cache-location', 'node_modules/.cache/eslint/'];
   if (p.lint === null) list.push({ label: 'lint', args: [...eslint, '.'] });
   else if (p.lint.length) list.push({ label: 'lint', args: [...eslint, ...p.lint] });
+  if (p.lint === null || p.lint.some(f => /^(shared|server|public\/js)\//.test(f))) for (const [label, project] of [['types', 'tsconfig.json'], ['types-browser', 'tsconfig.browser.json']]) list.push({ label, args: ['node_modules/typescript/bin/tsc', '-p', project] });
   const [network, fast] = [true, false].map(on => p.fast.filter(t => NETWORK_TESTS.includes(t) === on));
   if (fast.length) list.push({ label: 'unit', args: ['--test', ...fast] });
   if (network.length) list.push({ label: 'unit-network', args: ['--test', '--test-concurrency=3', ...network] });

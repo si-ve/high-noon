@@ -9,6 +9,7 @@
   "scripts": {
     "start": "node server/index.js",
     "lint": "eslint . --cache --cache-location node_modules/.cache/eslint/",
+    "types": "tsc -p tsconfig.json && tsc -p tsconfig.browser.json",
     "test": "node tools/test.js unit",
     "test:changed": "node tools/test.js changed",
     "test:all": "node tools/test.js all",
@@ -31,8 +32,12 @@
     "ws": "^8.23.2"
   },
   "devDependencies": {
+    "@types/node": "^20.19.43",
+    "@types/three": "^0.187.0",
+    "@types/ws": "^8.18.2",
     "eslint": "^10.17.0",
     "globals": "^17.15.0",
-    "playwright": "^1.66.0"
+    "playwright": "^1.66.0",
+    "typescript": "^7.1.2"
   }
 }

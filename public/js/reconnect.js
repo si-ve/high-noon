@@ -28,7 +28,7 @@ export const FRESH_TRY_MS = 800;
 // `reason: 'aborted'`). onLost() when the tries begin, onTry(n) before each, onBack(connection) when one worked, onGiveUp(text) when none will be made
 // any more. retry() starts again after giving up, unless it was a kick. nudge(): "the network may be back, try now": it
 // cuts the pause short and stops a try that hangs, so waking the phone does not wait for a timer.
-export function createReconnect({ connect, onLost, onTry = () => {}, onBack, onGiveUp, finalText, maxTries = RECONNECT_TRIES, wait = later, now = () => Date.now() }) {
+export function createReconnect({ connect, onLost, onTry = _n => {}, onBack, onGiveUp, finalText, maxTries = RECONNECT_TRIES, wait = later, now = () => Date.now() }) {
   let tries = null;                                   // null: connected, a number: trying, Infinity: given up
   let final = false;                                  // sent away by the host: no retry
   let wake = null;                                    // ends the pause that is running

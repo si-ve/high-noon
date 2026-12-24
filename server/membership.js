@@ -15,7 +15,7 @@ import { endDuelFor } from './duel.js';
 import { createPlayer, resetLoadout } from './player.js';
 import { stopMatch as roundsStop } from './rounds.js';
 
-export function teamCounts(game, only = () => true) {
+export function teamCounts(game, only = _p => true) {
     const c = { outlaws: 0, lawmen: 0 };
     for (const p of game.players.values()) if (only(p)) c[p.team]++;
     return c;

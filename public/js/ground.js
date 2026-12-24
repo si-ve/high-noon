@@ -22,7 +22,7 @@ export function paintGround(map) {
   for (let i = 0; i < 420; i++) blot(rnd() * c.width, rnd() * c.height, 20 + rnd() * 90, rnd() < 0.5 ? 'rgba(150,105,55,0.16)' : 'rgba(240,215,160,0.18)');   // patches
   for (let i = 0; i < 26000; i++) { const v = 110 + rnd() * 120; g.fillStyle = `rgba(${v},${v - 35},${v - 80},0.3)`; g.fillRect(rnd() * c.width, rnd() * c.height, 1 + rnd() * 3, 1 + rnd() * 3); }   // grit
   for (const line of map.ruts ?? []) {                                                 // wheel ruts, from the map's own data
-    for (const [width, color] of [[0.34, 'rgba(120,82,42,0.22)'], [0.18, 'rgba(105,70,36,0.28)']]) {
+    for (const [width, color] of /** @type {[number, string][]} */ ([[0.34, 'rgba(120,82,42,0.22)'], [0.18, 'rgba(105,70,36,0.28)']])) {
       g.strokeStyle = color; g.lineWidth = width * sz; g.beginPath();
       let first = true;
       for (let k = 0; k < line.length - 1; k++) {

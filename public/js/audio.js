@@ -33,7 +33,7 @@ export function createBag(names, rng = Math.random) {
   }
   return {
     peek(n) { deal(); return bag.slice(0, n); },
-    next(usable = () => true) {
+    next(usable = _name => true) {
       deal();
       const i = bag.findIndex(usable); if (i < 0) return null;
       last = bag.splice(i, 1)[0];
@@ -121,7 +121,7 @@ export function createAudio() {
     const dull = ctx.createBiquadFilter(); dull.type = 'lowpass'; dull.frequency.value = 6000 - 4200 * place.behind; dull.connect(pan);
     return dull;
   }
-  function tone({ freq, freq2, dur, gain, wave = 'sine', delay = 0, lp, out = master }) {
+  function tone({ freq, freq2 = 0, dur, gain, wave = 'sine', delay = 0, lp = 0, out = master }) {
     const t = ctx.currentTime + delay, o = ctx.createOscillator(); o.type = wave;
     o.frequency.setValueAtTime(freq, t); if (freq2) o.frequency.exponentialRampToValueAtTime(freq2, t + dur);
     const g = ctx.createGain(); g.gain.setValueAtTime(Math.max(0.001, gain), t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
@@ -230,7 +230,7 @@ export function createAudio() {
     // It is lit: the smoker's line, a deep drag, and the long satisfied breath out. `horse`: the horse has this one; `low`: the
     // smoker is nearly dead, and says something about that; `pitch`: his own voice (voicePitch), the line and the saying alike.
     // onSay(name, at, seconds) is told what is spoken and when, for the subtitles.
-    smoke(text, { horse = false, low = false, distance = 0, place, pitch = 1, onSay = () => {} } = {}) {
+    smoke(text, { horse = false, low = false, distance = 0, place = undefined, pitch = 1, onSay = (..._) => {} } = {}) {
       said = text;
       if (ready()) try {
         const v = attenuate(distance), out = from(place);

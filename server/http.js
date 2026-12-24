@@ -41,7 +41,7 @@ const packingFor = (req, file) => {
 };
 const MAX_ERRORS_A_MINUTE = 30;
 
-export function createHttpHandler({ game, net, board, host = null, rootDir, getPort = () => 0, secure = false, record = () => {}, version = () => '', bundle = null }) {
+export function createHttpHandler({ game, net, board, host = null, rootDir, getPort = () => 0, secure = false, record = (..._) => {}, version = () => String(), bundle = null }) {
   const packed = new Map();                       // file + packing -> { tag, data: Promise<Buffer> }: each file is packed once, until it changes
   // A page gets the version into its addresses, and a list of the modules its script needs. `current`: the version last handed
   // out; only files asked for under that one are true to their address, and may be kept.

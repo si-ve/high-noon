@@ -16,6 +16,7 @@ const share = v => Math.max(-1, Math.min(1, v));
 const stick = k => (Number.isFinite(k.x) && Number.isFinite(k.y) ? { x: share(k.x), y: share(k.y) } : null);
 const wrapYaw = y => { if (Math.abs(y) <= Math.PI) return y; const t = 2 * Math.PI; let r = ((y % t) + t) % t; if (r > Math.PI) r -= t; return r; };
 
+/** @returns {any} */
 export function parseClientMessage(raw) {
   try {
     const size = typeof raw === 'string' ? Buffer.byteLength(raw) : raw.length;

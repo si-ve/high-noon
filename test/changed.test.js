@@ -136,17 +136,18 @@ test('git output separated by NUL is split without losing names with spaces', ()
 });
 
 const labels = list => list.map(s => s.label);
-test('everything is six steps in order: lint, unit, network, slow unit, smoke, browser', () => {
+test('everything is eight steps in order: lint, the types of server and browser code, unit, network, slow unit, smoke, browser', () => {
   const list = steps(everythingPlan(tests), {});
-  assert.deepEqual(labels(list), ['lint', 'unit', 'unit-network', 'unit-slow', 'smoke', 'browser']);
-  const [lint, unit, network, slow, , browser] = list;
+  assert.deepEqual(labels(list), ['lint', 'types', 'types-browser', 'unit', 'unit-network', 'unit-slow', 'smoke', 'browser']);
+  const [lint, types, typesBrowser, unit, network, slow, , browser] = list;
+  assert.ok(types.args.includes('tsconfig.json') && typesBrowser.args.includes('tsconfig.browser.json'));
   assert.ok(network.args.includes('test/server.test.js') && !unit.args.includes('test/server.test.js'));
   assert.ok(lint.args.includes('--cache') && lint.args.at(-1) === '.');
   assert.ok(slow.args.includes('--test-concurrency=1'));
   assert.ok(!browser.args.includes('--only'));
 });
 test('the unit plan has no smoke match and no browser', () => {
-  assert.deepEqual(labels(steps(unitPlan(tests), {})), ['lint', 'unit', 'unit-network', 'unit-slow']);
+  assert.deepEqual(labels(steps(unitPlan(tests), {})), ['lint', 'types', 'types-browser', 'unit', 'unit-network', 'unit-slow']);
 });
 test('every test that opens real connections is on the list of those that must not fight over the processor', () => {
   const dir = new URL('.', import.meta.url), opens = fs.readdirSync(dir).filter(f => f.endsWith('.test.js') && f !== 'changed.test.js' && /startServer\(|new WebSocket\(/.test(fs.readFileSync(new URL(f, dir), 'utf8')));

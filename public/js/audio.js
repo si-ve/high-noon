@@ -1,7 +1,8 @@
-// Sound effects are synthesized with WebAudio – no effect files, except the smoker's voice (sounds/smoke-*.mp3): a browser's own
+// Sound effects are synthesized with WebAudio, except the gunshots (sounds/gun-*.mp3, see gunsounds.js) and the smoker's voice (sounds/smoke-*.mp3): a browser's own
 // voice is not allowed to speak on a phone unless a tap started it, so the line is recorded. Every method is a safe no-op if audio is unavailable.
-// A gunshot is layered: crack (sharp attack) + driven noise body + low thump + canyon echoes.
+// Until its recording is here a gunshot is synthesized, layered: crack (sharp attack) + driven noise body + low thump + canyon echoes.
 import { asset } from './asset.js';
+import { onsetOf, takeNames, takesFor } from './gunsounds.js';
 export const SHOTS = {
   revolver: { gain: 0.9, crack: 4200, body: { dur: 0.2, f0: 2600, f1: 380 }, thump: { f0: 190, f1: 48, dur: 0.2 }, echo: 0.22 },
   rifle: { gain: 1.0, crack: 5200, body: { dur: 0.32, f0: 3600, f1: 260 }, thump: { f0: 150, f1: 38, dur: 0.3 }, echo: 0.35 },
@@ -48,21 +49,21 @@ const RAG = [[131, 659], [330, 392, 523], [98, 587], [294, 392, 494], [131, 523]
 export function createAudio() {
   let ambient = { piano: null, horses: [] }, town = false, ctx = null, master = null, noise = null, drive = null, volume = 0.8, wind = null, beat = 0, beatIn = 0, gustIn = 0, neighIn = 10;
   let muffle = null, comp = null, heartIn = 0, announcer = true, said = '';
-  const clips = {};                                       // name -> AudioBuffer, once loaded
+  const clips = {}, onsets = {};                          // name -> AudioBuffer, once loaded; where a gunshot begins in it
   const sayings = createBag(SIGHS), dying = createBag(DYING);
   // Only the lines that come next: all 65 sayings would be a megabyte to fetch and some 40 MB of memory once decoded.
-  function loadClips() {
-    for (const name of ['smoke-line', 'smoke-horse', ...sayings.peek(3), ...dying.peek(2)]) {
+  function loadClips(more = []) {
+    for (const name of [...more, 'smoke-line', 'smoke-horse', ...sayings.peek(3), ...dying.peek(2)]) {
       if (clips[name] !== undefined) continue;
       clips[name] = null;
-      fetch(asset(`sounds/${name}.mp3`)).then(r => r.arrayBuffer()).then(b => ctx.decodeAudioData(b)).then(buf => { clips[name] = buf; }).catch(() => { clips[name] = undefined; });
+      fetch(asset(`sounds/${name}.mp3`)).then(r => r.arrayBuffer()).then(b => ctx.decodeAudioData(b)).then(buf => { if (name.startsWith('gun-')) onsets[name] = onsetOf(buf.getChannelData(0), buf.sampleRate); clips[name] = buf; }).catch(() => { clips[name] = undefined; });
     }
   }
   // A recorded clip, `delay` seconds from now; how long it lasts, or 0 when it is not loaded (yet).
   function clip(name, { delay = 0, gain = 1, out = master, rate = 1 } = {}) {
     const buf = clips[name]; if (!buf) return 0;
     const src = ctx.createBufferSource(); src.buffer = buf; src.playbackRate.value = rate;     // rate: a voice a little higher or lower
-    const g = ctx.createGain(); g.gain.value = gain; src.connect(g); g.connect(out); src.start(ctx.currentTime + delay);
+    const g = ctx.createGain(); g.gain.value = gain; src.connect(g); g.connect(out); src.start(ctx.currentTime + delay, onsets[name] ?? 0);
     return buf.duration / rate;
   }
   // A breath: noise that swells and fades through a sweeping filter. In through the cigarette is brighter, out is duller.
@@ -99,7 +100,7 @@ export function createAudio() {
         const curve = new Float32Array(1024); for (let i = 0; i < 1024; i++) { const x = i / 512 - 1; curve[i] = Math.tanh(x * 3.2); }
         drive.curve = curve; drive.connect(master);
       }
-      loadClips();
+      loadClips(takeNames());
       if (ctx.state !== 'running') ctx.resume();     // an iPhone also says 'interrupted'
     } catch { ctx = null; }
   }
@@ -148,6 +149,12 @@ export function createAudio() {
         return;
       }
       if (!s) { burst({ dur: 0.14, type: 'bandpass', f0: 3500, f1: 1200, q: 1.2, gain: 0.25 * attenuate(distance), out }); return; }  // knife / throw whoosh
+      const takes = takesFor(weaponId, distance);
+      if (takes?.every(t => clips[t.name])) {
+        for (const t of takes) clip(t.name, { gain: attenuate(distance) * t.gain, rate: t.rate, out });
+        burst({ dur: 0.45, f0: 700, f1: 120, gain: s.echo * 0.5 * attenuate(distance) * s.gain, delay: 0.29 });       // the canyon answers from all round
+        return;
+      }
       const v = attenuate(distance) * s.gain, dim = 1 / (1 + distance / 30), body = from(place);
       burst({ dur: 0.018, type: 'highpass', f0: s.crack, gain: 1.1 * v * dim, out });
       // The driven part loses its side in the shaper, so far shots skip it.

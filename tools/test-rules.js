@@ -7,7 +7,7 @@ export const SLOW_TESTS = ['test/stop-old-server.test.js', 'test/startup.test.js
 
 // Unit tests that talk over real sockets and wait for real time to pass (heartbeats, drops). Beside fifty other test files on a busy
 // processor they miss their moments, so they have a pass of their own, a few at a time.
-export const NETWORK_TESTS = ['away', 'bots', 'check', 'connection', 'devices', 'evening', 'event', 'host', 'hosting', 'https', 'loading', 'review', 'server', 'teamwork'].map(n => `test/${n}.test.js`);
+export const NETWORK_TESTS = ['away', 'bots', 'bundle', 'check', 'connection', 'devices', 'evening', 'event', 'host', 'hosting', 'https', 'loading', 'review', 'server', 'teamwork'].map(n => `test/${n}.test.js`);
 
 // Files that change how every test runs.
 export const RUN_ALL = ['package.json', 'package-lock.json', 'eslint.config.js', 'shared/constants.js', 'tools/test.js', 'tools/changed.js', 'tools/test-rules.js'];

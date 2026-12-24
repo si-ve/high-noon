@@ -33,12 +33,12 @@ test('a tap wakes sound that the phone had interrupted, and the music can use th
   assert.equal(resumed, 1);
 });
 test('the smoker\'s clips are loaded a few at a time, the next ones when some were played, and played ones are let go', async () => {
-  const asked = []; class Ctx extends FakeContext { constructor() { super(); this.state = 'running'; } decodeAudioData() { return Promise.resolve({ duration: 1 }); } }
-  const real = globalThis.fetch; globalThis.window = { AudioContext: Ctx }; globalThis.fetch = async url => { asked.push(url); return { arrayBuffer: async () => new ArrayBuffer(1) }; };
+  const asked = []; class Ctx extends FakeContext { constructor() { super(); this.state = 'running'; } decodeAudioData() { return Promise.resolve({ duration: 1, sampleRate: 100, getChannelData: () => new Float32Array(1) }); } }
+  let guns = 0; const real = globalThis.fetch; globalThis.window = { AudioContext: Ctx }; globalThis.fetch = async url => { if (url.includes('/gun-')) guns++; else asked.push(url); return { arrayBuffer: async () => new ArrayBuffer(1) }; };
   try {
     const settle = () => new Promise(r => setTimeout(r, 5)), audio = createAudio(); audio.unlock(); await settle();
     assert.ok(asked.length <= 8, `${asked.length} clips on the first tap`); assert.ok(asked.includes('sounds/smoke-line.mp3')); assert.ok(asked.some(u => u.includes('smoke-dying')));
     const before = asked.length; audio.smoke('x'); await settle(); assert.equal(asked.length, before + 1, 'one played, one more loaded');
-    for (let i = 0; i < 60; i++) { audio.smoke('x'); await settle(); } assert.equal(new Set(asked.filter(u => u.includes('smoke-ahh'))).size, 55, 'every saying had its turn'); assert.ok(audio.clipsHeld() <= 9, `held: ${audio.clipsHeld()}`);
+    for (let i = 0; i < 60; i++) { audio.smoke('x'); await settle(); } assert.equal(new Set(asked.filter(u => u.includes('smoke-ahh'))).size, 55, 'every saying had its turn'); assert.ok(audio.clipsHeld() - guns <= 9, `held: ${audio.clipsHeld()}`); assert.equal(guns, 32, 'the guns once, and they stay');
   } finally { globalThis.fetch = real; }
 });

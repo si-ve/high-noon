@@ -1,7 +1,7 @@
 import { TEAM_MARKS, TEAM_NAMES } from '../../shared/constants.js';
 import { LADDER } from '../../shared/modes.js';
 import { WEAPONS } from '../../shared/weapons.js';
-import { ammoStyle } from './logic.js';
+import { ammoStyle, scoreName } from './logic.js';
 
 const $ = id => document.getElementById(id);
 const fmtTime = s => `${Math.floor(Math.ceil(s) / 60)}:${String(Math.ceil(s) % 60).padStart(2, '0')}`;
@@ -147,7 +147,7 @@ export function createHud({ say = text => text } = {}) {
     // team's money is not shown: the shop plans of the enemy are theirs.
     showScoreboard(visible, roster, score, myTeam) {
       const el = $('scoreboard'); el.hidden = !visible; if (!visible) { shownBoard = ''; return; }
-      const rows = roster.map(p => [p.team, p.alive, p.away, p.touch, p.name, p.kills, p.deaths, p.ping, p.team === myTeam ? p.money : null, p.step]);
+      const rows = roster.map(p => [p.team, p.alive, p.away, p.asleep, p.touch, p.name, p.kills, p.deaths, p.ping, p.team === myTeam ? p.money : null, p.step]);
       const signature = JSON.stringify([score, rows]);
       if (signature === shownBoard) return;
       shownBoard = signature; el.replaceChildren();
@@ -159,7 +159,7 @@ export function createHud({ say = text => text } = {}) {
         t.innerHTML = `<tr><th>Name</th><th>Kills</th><th>Deaths</th><th>Ping</th><th>${ladder ? 'Gun' : 'Money'}</th></tr>`;
         for (const p of roster.filter(r => r.team === team).sort((a, b) => (b.step ?? 0) - (a.step ?? 0) || b.kills - a.kills)) {
           const tr = document.createElement('tr'); if (!p.alive) tr.className = 'dead';
-          for (const v of [(p.alive ? '' : '☠ ') + (p.touch ? '📱 ' : '') + p.name + (p.away ? ' (reconnecting…)' : ''), p.kills, p.deaths, p.ping ?? '–', ladder ? Math.min(p.step + 1, LADDER.length) : p.team === myTeam ? '$' + p.money : '–']) { const td = document.createElement('td'); td.textContent = v; tr.append(td); }
+          for (const v of [scoreName(p), p.kills, p.deaths, p.ping ?? '–', ladder ? Math.min(p.step + 1, LADDER.length) : p.team === myTeam ? '$' + p.money : '–']) { const td = document.createElement('td'); td.textContent = v; tr.append(td); }
           t.append(tr);
         }
         sec.append(t); el.append(sec);

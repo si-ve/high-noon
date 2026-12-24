@@ -132,6 +132,10 @@ export function reconnectText(tries, { stopping = false } = {}) {
   if (stopping) return `The server is restarting – back in a moment${tries ? ` (try ${tries})` : ''}`;
   return tries ? `Reconnecting… (try ${tries})` : 'Connection lost – trying to get back…';
 }
+// A name on the scoreboard and in the admin page, with what the others should know about it.
+export const scoreName = p => `${p.asleep ? '💤 ' : p.alive ? '' : '☠ '}${p.touch ? '📱 ' : ''}${p.name}${p.away ? ' (reconnecting…)' : p.asleep ? ' (asleep)' : ''}`;
+// For somebody whose page had gone quiet and is back; `comesBack`: a fight in which the dead stand up again.
+export const wakeText = ({ playing, comesBack = false }) => `Welcome back!${playing ? '' : comesBack ? ' You stand up in a moment' : ' You play again in the next round'}`;
 export const awayText = seconds => (seconds < 2 ? '' : `You were away ${seconds < 100 ? `${Math.round(seconds)} s` : `${Math.round(seconds / 60)} min`}`);
 // What the bar in the middle of the screen says about the connection, or null when all is well.
 export const SLOW_PING_MS = 250, LOST_AFTER_MS = 4000;

@@ -3,6 +3,7 @@ import { parseClientMessage } from '../shared/protocol.js';
 import { createEncoder } from '../shared/wire.js';
 import { isLocal } from './http.js';
 import { rewindLimit } from './lagcomp.js';
+import { QUIET_LIMIT } from '../shared/constants.js';
 
 const JOIN_TIMEOUT_MS = 10000;
 const MAX_BUFFERED = 256 * 1024;
@@ -31,7 +32,7 @@ const answers = ws => new Promise(resolve => {
   try { ws.ping(); } catch { done(false); }
 });
 
-export function attachNet(webServers, game, { heartbeatMs = 5000, pingMs = 2000, record = (..._) => {}, version = () => String() } = {}) {
+export function attachNet(webServers, game, { heartbeatMs = 5000, pingMs = 2000, quietMs = QUIET_LIMIT * 1000, record = (..._) => {}, version = () => String() } = {}) {
   // Compressing against what went before makes a snapshot a few hundred bytes; the lowest levels are plenty for that.
   const wss = new WebSocketServer({ noServer: true, maxPayload: 64 * 1024, perMessageDeflate: { threshold: 200, serverMaxWindowBits: 13, zlibDeflateOptions: { level: 3, memLevel: 7 } } });
   for (const server of [webServers].flat())
@@ -61,6 +62,18 @@ export function attachNet(webServers, game, { heartbeatMs = 5000, pingMs = 2000,
     if (Object.keys(ms).length) for (const [ws, s] of sessions) if (s.id !== null) sendJson(ws, { t: 'pings', ms });
   }, pingMs);
 
+  // A locked phone or a tab in the background answers pings but sends nothing, while a page somebody looks at always does. When this
+  // check itself comes late, the server was the one that slept, and that is nobody's silence.
+  const checkMs = Math.min(1000, quietMs / 4); let checkedAt = performance.now();
+  const quiet = setInterval(() => {
+    const now = performance.now(), late = now - checkedAt - checkMs; checkedAt = now;
+    for (const s of sessions.values()) {
+      if (s.id === null) continue;
+      if (late > 1000) s.heardAt += late;
+      if (now - s.heardAt >= quietMs && game.fallAsleep(s.id)) record('asleep', { id: s.id, name: s.name, device: s.device, phase: game.phase });
+    }
+  }, checkMs);
+
   wss.on('connection', (ws, req) => {
     ws.missed = 0;
     ws.on('pong', data => {
@@ -77,8 +90,8 @@ export function attachNet(webServers, game, { heartbeatMs = 5000, pingMs = 2000,
       const r = game.addPlayer(m.name, m.token, m.look, { touch: m.touch });
       if (!r.ok) { record('reject', { name: m.name, reason: r.reason }); sendJson(ws, { t: 'reject', reason: r.reason }); ws.close(); return; }
       s.id = r.player.id; s.token = m.token ?? null; byId.set(s.id, ws); clearTimeout(s.timer);
-      s.name = r.player.name; s.since = s.heardAt = performance.now();
-      record(r.back ? 'rejoin' : 'join', { id: s.id, name: s.name, device: m.touch ? 'phone' : 'computer' });
+      s.name = r.player.name; s.device = m.touch ? 'phone' : 'computer'; s.since = s.heardAt = performance.now();
+      record(r.back ? 'rejoin' : 'join', { id: s.id, name: s.name, device: s.device });
       sendJson(ws, { t: 'welcome', id: s.id, team: r.player.team, name: r.player.name, roundsToWin: game.cfg.roundsToWin, version: version() });
     };
     // The same browser is already playing: either a second window, or a connection that died without telling us.
@@ -91,7 +104,7 @@ export function attachNet(webServers, game, { heartbeatMs = 5000, pingMs = 2000,
       admit(m);
     };
     ws.on('message', data => {
-      ws.missed = 0; s.heardAt = performance.now();
+      const silent = performance.now() - s.heardAt; ws.missed = 0; s.heardAt = performance.now();
       try {
         const m = parseClientMessage(data);
         if (!m) return;
@@ -106,6 +119,7 @@ export function attachNet(webServers, game, { heartbeatMs = 5000, pingMs = 2000,
           else admit(m);
           return;
         }
+        if (game.wakeUp(s.id)) record('awake', { id: s.id, name: s.name, silent: `${Math.round(silent / 1000)}s`, phase: game.phase });
         if (m.t === 'input') game.queueInput(s.id, m);
         else if (m.t === 'buy') sendJson(ws, { t: 'buyResult', item: m.item, ...game.buy(s.id, m.item) });
         else if (m.t === 'unbuy') sendJson(ws, { t: 'buyResult', item: m.item, ...game.undoBuy(s.id, m.item) });
@@ -161,6 +175,6 @@ export function attachNet(webServers, game, { heartbeatMs = 5000, pingMs = 2000,
     mute(id) { const ws = byId.get(id); if (ws) ws.send = () => {}; return !!ws; },
     // The server is about to stop: tell everybody, so that they wait for it instead of wondering.
     farewell() { for (const ws of sessions.keys()) { sendJson(ws, { t: 'bye' }); try { ws.close(1012, 'restart'); } catch {} } },
-    close() { clearInterval(heartbeat); clearInterval(measure); for (const ws of wss.clients) ws.terminate(); wss.close(); },
+    close() { clearInterval(heartbeat); clearInterval(measure); clearInterval(quiet); for (const ws of wss.clients) ws.terminate(); wss.close(); },
   };
 }

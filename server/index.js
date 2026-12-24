@@ -30,7 +30,7 @@ export function lanUrls(port, interfaces = os.networkInterfaces(), secure = fals
   return found.sort((a, b) => a.rank - b.rank).map(f => f.url);
 }
 
-export async function startServer({ port = DEFAULT_PORT, host = '0.0.0.0', config = undefined, heartbeatMs = undefined, pingMs = undefined, leaderboardFile = null, connectionLog = null, deathsFile = null, settingsFile = null, tls = null, bundled = true, log = console.log } = {}) {
+export async function startServer({ port = DEFAULT_PORT, host = '0.0.0.0', config = undefined, heartbeatMs = undefined, pingMs = undefined, quietMs = undefined, leaderboardFile = null, connectionLog = null, deathsFile = null, settingsFile = null, tls = null, bundled = true, log = console.log } = {}) {
   const game = new Game({ config });
   const board = createLeaderboard(leaderboardFile);      // tests keep it in memory
   const deaths = createDeathLog(deathsFile); game.onDeath = deaths.note;
@@ -44,7 +44,7 @@ export async function startServer({ port = DEFAULT_PORT, host = '0.0.0.0', confi
   const webs = tls ? [http.createServer(redirectPlain(handler)), https.createServer(tls, handler)] : [http.createServer(handler)];
   /** @type {any} */
   const server = tls ? sharePort(...webs) : webs[0];
-  net = attachNet(webs, game, { heartbeatMs, pingMs, record, version });
+  net = attachNet(webs, game, { heartbeatMs, pingMs, quietMs, record, version });
   await new Promise((resolve, reject) => { server.once('error', reject); server.listen(port, host, resolve); });
   boundPort = server.address().port;
 

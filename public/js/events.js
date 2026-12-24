@@ -3,7 +3,7 @@
 import { SHOUTS } from './calls.js';
 import { modeStart, stepText } from './modes.js';
 import { LADDER, isArena } from '../../shared/modes.js';
-import { deathRecap, hitAngle, roundText, streakText, subtitleOf, surfaceNormal, voicePitch } from './logic.js';
+import { deathRecap, hitAngle, roundText, streakText, subtitleOf, surfaceNormal, voicePitch, wakeText } from './logic.js';
 import { LINE_ENGLISH, TEXTS } from './sayings.js';
 import { announce, materialAt, nearMiss } from './soundscape.js';
 import { siteNames } from '../../shared/sites.js';
@@ -25,6 +25,7 @@ export function createEventHandler(ctx) {
     const line = announce(e, announcerView()); if (line) audio.say(line);
     switch (e.type) {
       case 'matchStart': endScreen.hide(); break;
+      case 'awake': hud.center(wakeText({ playing: e.playing, comesBack: isArena(S.snap?.mode) }), 3); break;
       case 'ping': S.pings.set(e.id, { pos: e.pos, until: performance.now() + 5000 }); renderer.ping(e.id, e.pos); audio.ping(); if (e.dead) calls.line(e.id === S.id ? 'You' : nameOf(e.id), '☠ marks a spot from the grave'); break;
       case 'shout': {
         const text = SHOUTS[e.n - 1];

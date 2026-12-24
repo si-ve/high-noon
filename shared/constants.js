@@ -96,6 +96,7 @@ export const HATS = 6;
 export const SCARF_COLORS = ['#c0392b', '#2e86c1', '#27ae60', '#f1c40f', '#8e44ad', '#f4efe2', '#1d1d22', '#e67e22'];
 
 export const AWAY_GRACE = 15;          // seconds a cowboy stays standing in the round after his connection dropped
+export const QUIET_LIMIT = 30;          // seconds a connected page may say nothing (a locked phone, another tab in front) before its cowboy falls asleep
 export const ABANDON_GRACE = 90;       // seconds a match waits when every person has dropped out
 
 // team calls

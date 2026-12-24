@@ -34,7 +34,7 @@ import { MODES } from '../shared/modes.js';
 import { arena, armArena, giveUpSafety, gunGame, mayShop, safe, scoreKill, tickArena } from './modes.js';
 import { consumeAmmo, finishReload, refillAmmo, resetLoadout, startReload, switchToSlot } from './player.js';
 import { standingBoxes } from '../shared/standing.js';
-import { addBot, addPlayer, dropPlayer, balanceTeams, evenOutBots, kickPlayer, moveToTeam, removeBot, removePlayer, shuffleTeams, spawn, spawnAll, switchTeam, teamCounts, tickAway } from './membership.js';
+import { addBot, addPlayer, dropPlayer, balanceTeams, evenOutBots, fallAsleep, kickPlayer, moveToTeam, nobodyHere, removeBot, removePlayer, shuffleTeams, spawn, spawnAll, switchTeam, teamCounts, tickAway, wakeUp } from './membership.js';
 
 import { publicSnapshot, rosterOf, snapshotFor, spectatorSnapshot, worldSnapshot } from './views.js';
 
@@ -81,6 +81,9 @@ export class Game {
   removePlayer(id) { return removePlayer(this, id); }
   // The connection is gone, but the player may be back in a moment.
   dropPlayer(id) { return dropPlayer(this, id); }
+  // The page is connected but has gone quiet, or speaks again (server/net.js).
+  fallAsleep(id) { return fallAsleep(this, id); }
+  wakeUp(id) { return wakeUp(this, id); }
   spawn(p, spot) { return spawn(this, p, spot); }
   queueInput(id, cmd) {
     const p = this.players.get(id);
@@ -95,6 +98,7 @@ export class Game {
     if (this.players.size === 0) return { ok: false, reason: 'no-players' };
     for (const p of splitPhones([...this.players.values()])) { this.events.push({ type: 'moved', id: p.id }); this.rosterDirty = true; }
     this.applyRoundEvents(roundsStart(this.rounds));
+    if (nobodyHere(this) && [...this.players.values()].some(p => p.asleep)) this.emptyFor = 0;      // the host started it from another tab: it waits for him to look
     return { ok: true };
   }
   stopMatch() {
@@ -199,7 +203,7 @@ export class Game {
         if (this.rounds.hero) e.hero = this.rounds.hero;
         try { this.onMatchEnd?.([...this.players.values()].filter(p => !p.bot).concat(gone), e.team, arena(this) ? 0 : this.rounds.round); } catch (err) { console.error('match report failed', err); }
       } else if (e.type === 'roundWon') {
-        for (const p of this.players.values()) if (p.away === null) p.rounds++;       // the hall of fame counts a win by the rounds played
+        for (const p of this.players.values()) if (p.away === null && !p.asleep) p.rounds++;       // the hall of fame counts a win by the rounds played
         e.mvp = roundMvp([...this.players.values()], e.team, e.reason);
         rewardShowdown(this, e.team);
         payBounties(this);
@@ -216,7 +220,7 @@ export class Game {
         evenOutBots(this);
         for (const p of this.players.values()) {
           if (!p.alive && !p.keepLoadout) resetLoadout(p);
-          p.keepLoadout = false; p.bought = []; p.roundKills = 0; p.roundDamage = 0; p.roundJob = null;
+          p.keepLoadout = p.asleep && p.keepLoadout; p.bought = []; p.roundKills = 0; p.roundDamage = 0; p.roundJob = null;
           refillAmmo(p);
         }
         spawnAll(this);
@@ -231,7 +235,7 @@ export class Game {
 
   // ---- simulation ----
   tickWarmup() {
-    for (const p of this.players.values()) if (!p.alive) { resetLoadout(p); this.spawn(p, randomSpot(this, p)); this.rosterDirty = true; }
+    for (const p of this.players.values()) if (!p.alive && !p.asleep) { resetLoadout(p); this.spawn(p, randomSpot(this, p)); this.rosterDirty = true; }
     if (this.blownKegs.size && this.time >= this.kegsBackAt) this.blownKegs.clear();
   }
   tick(dt = TICK_DT) {

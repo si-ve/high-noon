@@ -64,7 +64,7 @@ export function tickArena(game) {
   if (gunGame(game) && ['freeze', 'live'].includes(game.phase)) for (const p of game.players.values()) if (p.alive) fitGun(p);
   if (!fighting(game)) return;
   if (game.blownKegs.size && game.time >= game.kegsBackAt && clearOfKegs(game)) game.blownKegs.clear();
-  for (const p of game.players.values()) if (!p.alive && game.time >= (p.respawnAt ?? 0)) standUp(game, p);
+  for (const p of game.players.values()) if (!p.alive && !p.asleep && game.time >= (p.respawnAt ?? 0)) standUp(game, p);
 }
 // A keg must not come back around somebody who stands in its place.
 const clearOfKegs = game => game.map.boxes.filter(b => b.kind === 'keg').every(b => [...game.players.values()].every(p => !p.alive || p.x < b.min[0] - 0.5 || p.x > b.max[0] + 0.5 || p.z < b.min[2] - 0.5 || p.z > b.max[2] + 0.5));

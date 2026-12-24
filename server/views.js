@@ -17,7 +17,7 @@ import { arena, gunGame, mayShop, safe, targetOf, waitToStand } from './modes.js
 
 export const rosterOf = game => [...game.players.values()].map(p => ({
   id: p.id, name: p.name, team: p.team, kills: p.kills, deaths: p.deaths, alive: p.alive, money: p.money, plants: p.plants, defuses: p.defuses,
-  ...(gunGame(game) && { step: p.step ?? 0 }), ...(p.bot && { bot: true }), ...(p.touch && { touch: true }), ...(p.away !== null && { away: true }),
+  ...(gunGame(game) && { step: p.step ?? 0 }), ...(p.bot && { bot: true }), ...(p.touch && { touch: true }), ...(p.away !== null && { away: true }), ...(p.asleep && { asleep: true }),
 }));
 
 // The part that is the same for everybody.

@@ -99,8 +99,27 @@ export function dropPlayer(game, id) {
 export function tickAway(game, dt) {
     for (const p of [...game.players.values()]) if (p.away !== null && (p.away += dt) >= AWAY_GRACE) game.removePlayer(p.id);
 }
-// Bots do not play on alone, and nobody is playing who is away.
-const nobodyHere = game => [...game.players.values()].every(p => p.bot || p.away !== null);
+// The page is still connected but says nothing (server/net.js keeps the time): its cowboy leaves the round, though nobody gets a
+// kill for it, and stays on the scoreboard with his score and guns. Nothing puts him on his feet again until the page speaks.
+export function fallAsleep(game, id) {
+    const p = game.players.get(id);
+    if (!p || p.asleep || p.away !== null) return false;
+    if (p.alive) { dropIfCarrier(game, p); endDuelFor(game, p); p.keepLoadout = true; }
+    Object.assign(p, { asleep: true, alive: false, roped: null, using: false, fanning: false, fireHeld: false, idle: CARRIER_IDLE }); p.inputQueue.length = 0;
+    game.rosterDirty = true;
+    if (game.phase !== 'lobby' && nobodyHere(game)) game.emptyFor ??= 0;
+    return true;
+}
+export function wakeUp(game, id) {
+    const p = game.players.get(id);
+    if (!p?.asleep) return false;
+    Object.assign(p, { asleep: false, idle: 0 }); game.emptyFor = null; game.rosterDirty = true;
+    if (game.phase === 'lobby' || game.phase === 'freeze') { p.keepLoadout = false; game.spawn(p); }
+    game.events.push({ type: 'awake', onlyId: p.id, playing: p.alive });
+    return true;
+}
+// Bots do not play on alone, and nobody is playing who is away or asleep.
+export const nobodyHere = game => [...game.players.values()].every(p => p.bot || p.away !== null || p.asleep);
 
 export function removePlayer(game, id) {
     const leaving = game.players.get(id);
@@ -108,13 +127,13 @@ export function removePlayer(game, id) {
     dropIfCarrier(game, leaving);
     if (leaving.token && game.phase !== 'lobby') {
       const { name, team, money, kills, deaths, plants, defuses, headshots, kegKills, shots, shotsHit, rounds, whiskey, lasso, used, weapons, current, alive, habitN, quitAt, wanted, streak, bountyBonus, step, bestStreak, longest, longestGun } = leaving;
-      game.departed.set(leaving.token, { name, team, money, kills, deaths, plants, defuses, headshots, kegKills, shots, shotsHit, rounds, used, habitN, quitAt, wanted, streak, bountyBonus, step, bestStreak, longest, longestGun, ...(alive && { weapons, current, whiskey, lasso }) });
+      game.departed.set(leaving.token, { name, team, money, kills, deaths, plants, defuses, headshots, kegKills, shots, shotsHit, rounds, used, habitN, quitAt, wanted, streak, bountyBonus, step, bestStreak, longest, longestGun, ...((alive || (leaving.asleep && leaving.keepLoadout)) && { weapons, current, whiskey, lasso }) });
     }
     game.players.delete(id);
     game.rosterDirty = true;
     const nobody = game.players.size === 0 || (!leaving.bot && nobodyHere(game));
     if (nobody && game.phase !== 'lobby') {
-      if (game.departed.size || [...game.players.values()].some(p => p.away !== null)) game.emptyFor ??= 0;      // a Wi-Fi hiccup: keep the score and money for a while
+      if (game.departed.size || [...game.players.values()].some(p => p.away !== null || p.asleep)) game.emptyFor ??= 0;      // a Wi-Fi hiccup: keep the score and money for a while
       else game.applyRoundEvents(roundsStop(game.rounds));
     }
 }
@@ -136,6 +155,7 @@ export function spawnAll(game) {
 }
 
 export function spawn(game, p, spot) {
+    if (p.asleep) return;
     const s = spot ?? spawnPoint(game, p);
     Object.assign(p, { nextPingAt: 0, nextShoutAt: 0, calmUntil: 0, trampledUntil: 0, trappedUntil: 0, aimedSince: null, blocked: 0, riding: false, low: false, x: s[0], y: s[1], z: s[2], vx: 0, vy: 0, vz: 0, onGround: true, alive: true, hp: MAX_HP, pitch: 0, nextFireAt: 0, reloadUntil: 0, using: false, sneaking: false, fanning: false, roped: null, history: [] });
     cork(p); resetDrink(p); resetRound(p); resetCigarette(p);           // (the habit stays: server/habit.js)
@@ -215,7 +235,7 @@ export function switchTeam(game, id, team) {
 // Before a round: as long as one side has two more, one of its bots goes over. People stay where they are, and so do bots the host has put on a side.
 export function evenOutBots(game) {
     for (;;) {
-      const c = game.teamCounts(), from = c.outlaws > c.lawmen ? 'outlaws' : 'lawmen', to = from === 'outlaws' ? 'lawmen' : 'outlaws';
+      const c = game.teamCounts(p => !p.asleep), from = c.outlaws > c.lawmen ? 'outlaws' : 'lawmen', to = from === 'outlaws' ? 'lawmen' : 'outlaws';
       const bot = canEven(c, from, to) && [...game.players.values()].findLast(p => p.bot && !p.placed && p.team === from);
       if (!bot) return;
       bot.team = to; game.rosterDirty = true;

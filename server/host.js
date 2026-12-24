@@ -68,7 +68,7 @@ export function createHost(game, { file = null, rng = Math.random } = {}) {
     const id = chosen ?? (settings.rotation === 'order' ? list[(list.indexOf(here) + 1) % list.length] : others.length ? others[Math.floor(rng() * others.length)] : here);
     game.setConfig({ map: id, roundsToWin: roundsOn(id) });
   }
-  const people = () => [...game.players.values()].filter(p => !p.bot && p.away === null).length;
+  const people = () => [...game.players.values()].filter(p => !p.bot && p.away === null && !p.asleep).length;
   function countDown(dt) {
     if (!settings.autoStart || people() < settings.autoStart) { wait = null; return; }
     const before = wait === null ? Infinity : Math.ceil(wait);
@@ -78,7 +78,7 @@ export function createHost(game, { file = null, rng = Math.random } = {}) {
   }
   function fill() {
     if (!settings.botFill || people() === 0) return;
-    const all = game.teamCounts(), own = game.teamCounts(p => !p.bot), seats = Math.min(MAX_PLAYERS / 2, Math.max(settings.botFill, own.outlaws, own.lawmen));
+    const all = game.teamCounts(p => !p.asleep), own = game.teamCounts(p => !p.bot && !p.asleep), seats = Math.min(MAX_PLAYERS / 2, Math.max(settings.botFill, own.outlaws, own.lawmen));
     const full = TEAMS.find(t => all[t] > seats), short = TEAMS.find(t => all[t] < seats);
     if (full) { const bot = [...game.players.values()].findLast(p => p.bot && p.team === full); if (bot) return void game.removeBot(bot.id); }
     if (short) { const r = game.addBot(short); if (r.ok) r.player.placed = false; }

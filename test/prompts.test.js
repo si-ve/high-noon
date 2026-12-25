@@ -14,6 +14,9 @@ const at = (x, y, z) => ({ x, y, z });
 test('nothing to do: no prompt and no button', () => {
   const r = prompts(view({ body: at(30, 0, 20) })); assert.equal(r.prompt, ''); assert.equal(r.use, '');
 });
+test('without dynamite in the game nobody is told about planting', () => {
+  for (const team of ['outlaws', 'lawmen']) assert.equal(prompts(view({ bomb: { state: 'none', carrier: null, progress: 0 }, body: at(30, 0, 20) }, { team })).objective, '', team);
+});
 test('the carrier in the ring may plant', () => {
   const r = prompts(view({ bomb: { state: 'carried', mine: true, progress: 0 }, body: at(sitesOf(MAP)[0].x, 0, sitesOf(MAP)[0].z - 3) }));
   assert.equal(r.prompt, 'Hold E to plant (stand still)'); assert.equal(r.use, 'Plant'); assert.match(r.objective, /carry the dynamite/);

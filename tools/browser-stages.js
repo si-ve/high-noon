@@ -328,6 +328,28 @@ export function stages(ctx) {
       await H.close(); await admin('stop', {}); check((await admin('config', { mode: 'dynamite' })).ok, 'and back to rounds'); Object.assign(game.cfg, before);
       for (const page of [A, B]) await page.evaluate(() => window.__shoot.key('Enter'));
     }],
+    ['pinata', async () => {
+      // The Almighty Piñata: Alice breaks it with real strokes, is MEGA, jumps high, and takes Bob with her.
+      const { hangPinata } = await import('../server/pinata.js'), game = ctx.game;
+      await admin('stop', {}); check((await admin('config', { mode: 'deathmatch', pinata: true })).ok, 'Team Deathmatch'); await freshRound();
+      const a = game.players.get((await st(A)).id), b = game.players.get((await st(B)).id), put = (p, x, z) => Object.assign(p, { x, y: 0, z, vx: 0, vy: 0, vz: 0 });
+      const view = o => page => page.evaluate(i => window.__shoot.input(i), o), clear = () => Promise.all([A, B].map(page => page.evaluate(() => window.__shoot.input(null))));
+      put(a, 2, 19.5); put(b, 2, 13.6); a.safeUntil = b.safeUntil = game.time + 60; hangPinata(game, { x: 2, z: 17, hits: 3 });
+      await until(async () => (await st(A)).render.pinata && (await st(B)).render.pinata, 3000, 'both see it hang'); check(/Piñata/.test((await st(B)).hud.center), 'it is announced: ' + (await st(B)).hud.center);
+      await view({ yaw: 0, pitch: 0.05 })(A); await view({ yaw: Math.PI, pitch: 0.05 })(B); await sleep(500); check(/knife/i.test((await st(A)).hud.prompt), 'what to do: ' + (await st(A)).hud.prompt); await A.screenshot({ path: `${OUT}/pinata-up.png` });
+      put(a, 2, 18.2); await view({ yaw: 0, pitch: 0, slot: 3 })(A); await until(async () => (await st(A)).me.current === 'knife', 2000, 'the knife');
+      await view({ yaw: 0, pitch: 0, fire: true })(A); await until(async () => (await st(A)).me.armor === 200, 5000, 'MEGA after three strokes'); await sleep(150); await A.screenshot({ path: `${OUT}/pinata-pop.png` });
+      await view({ yaw: 0, pitch: 0 })(A); await sleep(400); check(!(await st(A)).render.pinata, 'it is gone'); check(/MEGA.*blow up in \d+ s/.test((await st(A)).hud.objective), 'the countdown: ' + (await st(A)).hud.objective); check((await st(B)).render.megas === 1, 'Bob sees who wears it');
+      await sleep(1200); await B.screenshot({ path: `${OUT}/pinata-mega-B.png` }); await A.screenshot({ path: `${OUT}/pinata-mega-A.png` });
+      check((await st(B)).render.pointLights <= 1, 'no light of its own');
+      await A.evaluate(() => window.__shoot.input({ yaw: 0, pitch: 0, keys: { j: true } })); let high = 0, real = 0; for (let i = 0; i < 40; i++) { const s = await st(A); high = Math.max(high, s.predicted.y); real = Math.max(real, s.me.y); await sleep(50); } await clear();
+      check(high > 3, `light feet: ${high} m high`); check(Math.abs(high - real) < 0.3, `the browser foresees the jump: ${high} m, on the server ${real} m`);       // (the tops: at any one moment the server's word is a little late)
+      put(a, 2, 18.2); put(b, 2, 15.5); b.safeUntil = 0; a.safeUntil = 0; game.pinata.holder.until = game.time + 0.4;
+      await until(async () => !(await st(A)).me.alive && !(await st(B)).me.alive, 3000, 'both down'); await sleep(120); await A.screenshot({ path: `${OUT}/pinata-boom.png` });
+      const feed = (await st(B)).killFeed.join(' | '); check(/went off like a piñata/.test(feed) && /Alice \[Piñata/.test(feed), 'the feed: ' + feed); check(game.rounds.score[a.team] === 1 && game.rounds.score[b.team] === 0, 'one point for Bob, none lost');
+      for (const page of [A, B]) await page.evaluate(() => window.__shoot.input(null));
+      await admin('stop', {}); check((await admin('config', { mode: 'dynamite' })).ok, 'and back to rounds');
+    }],
     ['hidden-tab', async () => {
       // Shots and explosions keep arriving while the tab is in the background and nothing is drawn.
       await sleep(1000);

@@ -28,7 +28,7 @@ export const ALL_STAGES_PATHS = [/^(public|server|shared)\//, /^tools\/(browser-
 export const IGNORED = [/\.md$/, /^docs\//];
 
 // Files only some browser stages exercise (the names are in tools/browser-stages.js and tools/phone-stages.js).
-const PHONE = ['phone-join', 'phone-play', 'phone-autofire', 'phone-follow', 'phone-ride', 'phone-iphone', 'phone-combo', 'phone-vote', 'phone-screens'];
+const PHONE = ['phone-join', 'phone-play', 'phone-autofire', 'phone-follow', 'phone-pinata', 'phone-ride', 'phone-iphone', 'phone-combo', 'phone-vote', 'phone-screens'];
 export const STAGE_ROWS = [
   [/^public\/js\/studio\.js$/, []],                          // the photo studio (npm run closeups): nothing in the game loads it
   [/^public\/(admin\.html|js\/admin\.js)$/, ['admin-page', 'modes']],
@@ -42,6 +42,7 @@ export const STAGE_ROWS = [
   [/^public\/js\/calls\.js$/, ['calls']],
   [/^public\/js\/buymenu\.js$/, ['buy', 'hosting', 'phone-join']],
   [/^server\/combos\.js$/, ['combos']],
+  [/^server\/pinata\.js$|^public\/js\/pinata(words)?\.js$/, ['pinata', 'phone-pinata']],
   [/^(server\/horses\.js|public\/js\/horse\.js)$/, ['phone-ride']],
   [/^server\/bomb\.js$/, ['objective', 'match-end', 'explosion']],
   [/^server\/(whiskey|wanted|kegs)\.js$/, ['western']],

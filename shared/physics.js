@@ -6,7 +6,7 @@ export function yawToward(fromX, fromZ, toX, toZ) {
   return Math.atan2(-(toX - fromX), -(toZ - fromZ));
 }
 
-import { EYE_HEIGHT, GRAVITY, LOW_DROP, QUIET_PUSH, WADE_FACTOR, HOOKED_SPEED, HORSE_JUMP, HORSE_SEAT, HORSE_SPEED, JUMP_VELOCITY, PLAYER_HALF_WIDTH, PLAYER_HEIGHT, SNEAK_FACTOR, WALK_SPEED } from './constants.js';
+import { EYE_HEIGHT, GRAVITY, LIGHT_FEET, LOW_DROP, QUIET_PUSH, WADE_FACTOR, HOOKED_SPEED, HORSE_JUMP, HORSE_SEAT, HORSE_SPEED, JUMP_VELOCITY, PLAYER_HALF_WIDTH, PLAYER_HEIGHT, SNEAK_FACTOR, WALK_SPEED } from './constants.js';
 
 const EPS = 1e-4;
 
@@ -50,7 +50,8 @@ export function movePlayer(body, keys, yaw, dt, boxes) {
   if (len > 0) { wx = wx / len * speed; wz = wz / len * speed; }
   body.vx = wx; body.vz = wz;
   if (keys.j && body.onGround) body.vy = (body.riding ? HORSE_JUMP : JUMP_VELOCITY) * (wet < 1 ? 0.7 : 1);
-  body.vy -= GRAVITY * dt;
+  const light = body.floaty && !body.riding;
+  body.vy -= GRAVITY * (light ? LIGHT_FEET : 1) * dt;
 
   for (const axis of [0, 2]) {
     const k = axis === 0 ? 'x' : 'z', vk = axis === 0 ? 'vx' : 'vz';
@@ -63,6 +64,9 @@ export function movePlayer(body, keys, yaw, dt, boxes) {
       const a2 = playerAabb(body.x, body.y, body.z, tall); a.min = a2.min; a.max = a2.max;
     }
   }
+
+  // From a roof light feet would clear the walls round the map (`boxes.size`: its edge).
+  if (light && boxes.size) { const s = boxes.size, r = PLAYER_HALF_WIDTH + EPS; body.x = Math.max(s.minX + r, Math.min(s.maxX - r, body.x)); body.z = Math.max(s.minZ + r, Math.min(s.maxZ - r, body.z)); }
 
   body.y += body.vy * dt;
   body.onGround = false;

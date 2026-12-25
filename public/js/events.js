@@ -10,6 +10,7 @@ import { COMBO_LINES, COUGH_LINE } from '../../shared/combos.js';
 import { yawToward } from '../../shared/physics.js';
 import { HORSE_SMOKE_LINE, SMOKE_LINE } from '../../shared/constants.js';
 import { WEAPONS } from '../../shared/weapons.js';
+import { pinataWords } from './pinatawords.js';
 
 export function createEventHandler(ctx) {
   const { renderer, input, predictor, hud, audio, endScreen, recoil, calls, killcam, S, nameOf, weaponName, dist, heard, soundAt, hearFrom, announcerView, updateMusic, aiming } = ctx;
@@ -163,6 +164,15 @@ export function createEventHandler(ctx) {
         if (e.reason === 'early') { hud.addKill(`⚔ ${nameOf(e.loser)} fired too early`); if (e.loser === S.id) hud.center('Too early! You lose the duel', 3); }
         else if (e.winner !== null && e.loser !== null) { hud.addKill(`⚔ ${nameOf(e.winner)} wins the duel against ${nameOf(e.loser)}`); if (e.winner === S.id) { hud.center('You win the duel!', 3); audio.fanfare(); } }
         break;
+      case 'pinata': {
+        const say = pinataWords(e, { myId: S.id, myTeam: S.team, nameOf, teamOf: id => S.snap?.players.find(p => p.id === id)?.team });
+        if (say.center) hud.center(say.center, 4); if (say.feed) hud.addKill(say.feed);
+        if (e.what === 'up') audio.pinata('up');
+        if (e.what === 'hit') { renderer.pinataHit(); if (e.id === S.id) hud.hitMarker(); }
+        if (e.what === 'hit' || e.what === 'pop') { audio.pinata(e.what, dist(e.pos), heard(e.pos)); renderer.confetti(e.pos, e.what === 'hit' ? 24 : 140, e.what === 'hit' ? 3 : 7); }
+        if (e.what === 'boom') { renderer.explosion(e.pos); renderer.confetti(e.pos, 160, 11); audio.explosion(dist(e.pos), heard(e.pos)); audio.pinata('boom', dist(e.pos), heard(e.pos)); renderer.shake(Math.max(0, 1 - dist(e.pos) / 25)); }
+        break;
+      }
       case 'keg': renderer.explosion(e.pos); audio.explosion(dist(e.pos), heard(e.pos)); renderer.shake(Math.max(0, 0.7 - dist(e.pos) / 20)); break;
       default: break;
     }

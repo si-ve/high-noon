@@ -15,14 +15,14 @@ function round(v, places) {
   return v;
 }
 
-const row = p => [p.id, TEAMS.indexOf(p.team) | p.alive << 1 | +!!p.wanted << 2 | +!!p.riding << 3 | +!!p.moving << 4 | +!!p.smoking << 5 | +!!p.burning << 6 | +!!p.low << 7 | +!!p.safe << 8,
+const row = p => [p.id, TEAMS.indexOf(p.team) | p.alive << 1 | +!!p.wanted << 2 | +!!p.riding << 3 | +!!p.moving << 4 | +!!p.smoking << 5 | +!!p.burning << 6 | +!!p.low << 7 | +!!p.safe << 8 | +!!p.mega << 9,
   Math.round(p.x * CM), Math.round(p.y * CM), Math.round(p.z * CM), Math.round(p.yaw * MRAD), Math.round(p.pitch * MRAD),
   HELD.indexOf(p.weapon), p.hat, p.scarf];
 
 const player = ([id, bits, x, y, z, yaw, pitch, weapon, hat, scarf]) => ({
   id, team: TEAMS[bits & 1], alive: !!(bits & 2), x: x / CM, y: y / CM, z: z / CM, yaw: yaw / MRAD, pitch: pitch / MRAD,
   weapon: HELD[weapon], wanted: !!(bits & 4), hat, scarf, riding: !!(bits & 8), moving: !!(bits & 16),
-  ...(bits & 32 && { smoking: true }), ...(bits & 64 && { burning: true }), ...(bits & 128 && { low: true }), ...(bits & 256 && { safe: true }),      // a cigarette in the mouth, flames (Burning Habit)
+  ...(bits & 32 && { smoking: true }), ...(bits & 64 && { burning: true }), ...(bits & 128 && { low: true }), ...(bits & 256 && { safe: true }), ...(bits & 512 && { mega: true }),      // a cigarette in the mouth, flames (Burning Habit)
 });
 
 // Copies into `out` the entries of `from` that differ from what was last sent. Gone counts as null.

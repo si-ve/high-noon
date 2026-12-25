@@ -42,6 +42,7 @@ Status: open, chosen, done or dropped (with the reason).
 
 | | Proposal | Status | Since |
 |---|---|---|---|
+| **B1** | The Almighty Piñata, after the idea of the Godot fork: break it with the knife, be MEGA for 30 s, blow up | done | 2026-12-25 |
 | **E1** | Fires by itself: a setting for phones that shoots while the crosshair is on an enemy in sight | done | 2026-12-24 |
 | **E2** | Fewer, bigger buttons: scores, guide and settings behind one button; smoke keeps its own; mark and shout are gone, nobody used them | done | 2026-12-24 |
 | **E3** | Phones and computers counted apart in the hall of fame file, so that a change can be seen to help | open | 2026-12-24 |

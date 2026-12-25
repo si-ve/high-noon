@@ -12,6 +12,7 @@ export function createScreenSound(audio, { ear, view, mouth }) {
       switch (e.type) {
         case 'shot': if (e.weapon !== 'knife' && !WEAPONS[e.weapon]?.silent) audio.shot(e.weapon, ...place(e.from)); break;
         case 'explode': case 'keg': audio.explosion(...place(e.pos)); break;
+        case 'pinata': if (e.what === 'up') audio.pinata('up'); else if (e.pos) audio.pinata(e.what, ...place(e.pos)); if (e.what === 'boom') audio.explosion(...place(e.pos)); break;
         case 'bombExplode': audio.bigExplosion(); break;
         case 'cloud': audio.cloud(e.kind, ...place(e.pos)); break;
         case 'trainWhistle': audio.steam(...place(mouth(e.dir))); break;            // where it comes out of the rock

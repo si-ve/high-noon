@@ -13,6 +13,7 @@ export const HEAD_HALF_WIDTH = 0.2;
 export const WALK_SPEED = 5.5;
 export const JUMP_VELOCITY = 7.0;
 export const GRAVITY = 20;
+export const LIGHT_FEET = 0.25;                 // of the gravity, for whoever broke the piñata (server/pinata.js)
 export const PITCH_LIMIT = 1.5;
 export const MAX_HP = 100;
 export const HEADSHOT_MULTIPLIER = 2;

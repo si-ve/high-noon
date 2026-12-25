@@ -303,6 +303,14 @@ export function createAudio() {
         if (horse < 35) for (let i = 0; i < 6; i++) tone({ freq: 950 - i * 90 + (i % 2) * 160, freq2: 700 - i * 80, dur: 0.14, gain: 0.12 * (1 - horse / 40), wave: 'sawtooth', lp: 2200, delay: i * 0.11 });
       }
     }),
+    // The piñata: a small tune when it is hung up, cardboard and rattling sweets when it is hit, and all of them at once when it breaks.
+    pinata: safe((what, distance = 0, place) => {
+      const v = attenuate(distance), out = from(place);
+      if (what === 'up') { [523, 659, 784, 1047, 784, 1047].forEach((freq, i) => tone({ freq, dur: 0.2, gain: 0.22, wave: 'sawtooth', lp: 2600, delay: i * 0.11 })); return; }
+      burst({ dur: 0.12, f0: 700, f1: 140, gain: 1.1 * v, out }); tone({ freq: 150, freq2: 70, dur: 0.12, gain: 0.6 * v, wave: 'triangle', out });
+      for (let i = 0; i < (what === 'hit' ? 5 : 24); i++) tone({ freq: 1800 + Math.random() * 2600, dur: 0.05, gain: 0.1 * v, wave: 'triangle', delay: 0.05 + Math.random() * (what === 'hit' ? 0.2 : 0.8), out });
+      if (what === 'pop') [523, 659, 784, 1047, 1319].forEach((freq, i) => tone({ freq, dur: 0.3, gain: 0.25 * (0.4 + 0.6 * v), wave: 'square', lp: 2600, delay: 0.1 + i * 0.07 }));
+    }),
     explosion: safe((distance = 0, place) => {
       const v = attenuate(distance), out = from(place);
       burst({ dur: 0.05, type: 'highpass', f0: 2500, gain: 0.8 * v, out });

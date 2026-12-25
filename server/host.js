@@ -22,7 +22,7 @@ const VALID = {
   autoStart: v => whole(v, 0, MAX_PLAYERS),            // this many people; 0: the host starts
   botFill: v => whole(v, 0, MAX_PLAYERS / 2),          // players a side, filled up with bots; 0: off
 };
-const REMEMBERED = ['roundTime', 'freezeTime', 'bombTime', 'deadCam', 'nightRounds', 'botSkill', 'mode', 'killsToWin', 'matchTime'];
+const REMEMBERED = ['roundTime', 'freezeTime', 'bombTime', 'deadCam', 'nightRounds', 'pinata', 'botSkill', 'mode', 'killsToWin', 'matchTime'];
 
 export function createHost(game, { file = null, rng = Math.random, record = (..._) => {} } = {}) {
   const settings = { rotation: 'off', voteMode: false, voteTime: 15, evenTeams: false, playlist: Object.keys(MAPS), rounds: {}, autoStart: 0, botFill: 0 };

@@ -79,6 +79,7 @@ body.touch #hud #fps { right: auto; left: calc(env(safe-area-inset-left) + 8px);
 
 /* bottom middle: health and ammo over the weapon slots */
 body.touch #hud #hp { left: auto; right: calc(50% + 3px); bottom: 56px; width: 104px; min-width: 0; font-size: 19px; line-height: 1.2; padding: 1px 8px 8px; transform: none; text-align: center; }
+body.touch #hud #hp.armored#hp { font-size: 14px; line-height: 23px; white-space: nowrap; }      /* health and armor on one line */
 body.touch #hud #hp::after { left: 8px; right: 8px; bottom: 3px; height: 3px; }
 body.touch #hud #ammo { left: calc(50% + 3px); right: auto; bottom: 56px; width: 104px; min-width: 0; font-size: 19px; line-height: 1.35; padding: 1px 8px 2px; transform: none; text-align: center; }
 body.touch #hud #weapons { left: 50%; right: auto; bottom: 6px; transform: translateX(-50%); display: flex; gap: 4px; font-size: 10px; }

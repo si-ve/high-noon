@@ -11,6 +11,7 @@ import { solidBoxes, trainDue } from './train.js';
 import { smoked } from './hazards.js';
 import { holdFire } from './showdown.js';
 import { arena, mayShop } from './modes.js';
+import { pinataFor } from './pinata.js';
 import { personaOf } from './persona.js';
 import { alarm, farNoise, hissing, listen } from './hearing.js';
 import { isDark, NIGHT_SIGHT } from '../shared/hours.js';
@@ -329,6 +330,11 @@ function think(game, p, dt) {
     brain.target = null;
     const there = busy ? null : alarm(game, p);             // a noise close by: go and see
     if (there) brain.memory = { ...there, until: game.time + 5 };
+  }
+  const party = enemy?.alive ? null : pinataFor(game, p);
+  if (party) {                                             // a piñata near by
+    if (party.yaw === undefined) { walk(game, p, cmd, nav, party.to); return cmd; }
+    Object.assign(cmd, { yaw: party.yaw, pitch: 0, slot: WEAPONS.knife.slot, fire: party.strike }); return cmd;
   }
   // Not fighting: get on with it. Those without a mission go where they last saw an enemy.
   const chase = !busy && brain.memory && game.time < brain.memory.until && game.phase !== 'lobby';

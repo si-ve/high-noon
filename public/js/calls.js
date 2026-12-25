@@ -8,6 +8,7 @@ const FEATURES = [
   ['🥃 Whiskey', `$${ITEMS.whiskey.price} in the shop. Q drinks: +${WHISKEY_HEAL} health, then your view sways for ${TIPSY_TIME} seconds.`],
   ['🛢 Powder kegs', 'Red barrels. One hit blows them up, friend and foe alike.'],
   ['🔫 Fanning', 'Right-click with the revolver: the whole cylinder, fast and wild.'],
+  ['🪅 Piñata', 'Team Deathmatch and Gun Game: it hangs between the two camps (pink dot on the map). Only the knife breaks it. The last stroke makes you MEGA: 200 armor, 5× damage, light feet. After 30 s, or when you fall, you blow up.'],
   ['🧨 Dynamite', 'Outlaws plant it in the red ring (hold E). Lawmen defuse it (hold E).'],
   ['🎯 Throwing', 'With dynamite, smoke or fire in hand a dotted line shows where it lands.'],
   ['🌫 Smoke and fire', 'Nobody sees through smoke, computer players neither. Fire burns friend and foe.'],

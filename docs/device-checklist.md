@@ -34,6 +34,7 @@ Write down: phone, system version, browser, date, version of the game (bottom of
 - [ ] Walk, look and shoot at the same time (three fingers). Drag the fire button to follow a target.
 - [ ] Put the crosshair on an enemy without touching 🔥: it fires after a short moment, and stops when the crosshair leaves. Does it feel like help, or like somebody else is playing?
 - [ ] Swipe along with somebody who walks to the side: the view helps you to stay on them, and stands still when the thumb does. Does it tug at the wrong one when two cross? Try Off, Mid and High in Settings: which one would you keep?
+- [ ] Team Deathmatch, the piñata: tap the knife, hold 🔥 until it breaks. Can you steer with light feet? Does the picture stay smooth in the confetti?
 - [ ] ☰ opens Scores, Guide and Settings; each is easy to hit, and ☰ closes it again.
 - [ ] The vote after a match: every card is easy to hit.
 - [ ] A light push of the stick is silent, a full one runs.

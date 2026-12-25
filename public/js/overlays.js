@@ -1,8 +1,8 @@
 import { TEAM_NAMES } from '../../shared/constants.js';
 import { LADDER } from '../../shared/modes.js';
 import { createBallot } from './ballot.js';
+import { assistLevel } from './aimassist.js';
 import { awardText, summaryLines } from './logic.js';
-import { assistLevel } from './touch.js';
 
 const el = (tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; };
 
@@ -78,7 +78,7 @@ export function createSettings(root, { onChange, onResume, touch = false }) {
     row.append(input); root.append(row); controls[key] = v => { input.checked = v; };
   }
   for (const [key, label, options] of /** @type {[string, string, [any, string][]][]} */ ([
-    ...(touch ? [['assist', 'Aim assist', [['off', 'Off'], ['mid', 'Mid (slows the view on an enemy)'], ['high', 'High (slows it a lot, and catches a wider zone)']]]] : []),
+    ...(touch ? [['assist', 'Aim assist', [['off', 'Off'], ['mid', 'Mid (the view goes along with an enemy)'], ['high', 'High (goes along a little further)']]]] : []),
     ['quality', 'Graphics', [['auto', 'Auto (eases off to medium if it stutters)'], ['high', 'High'], ['medium', 'Medium'], ['low', 'Low']]],
     ['fpsCap', 'Frame rate limit', [[0, 'none'], [60, '60'], [30, '30 (saves battery)']]],
     ['colors', 'Team colours', [['usual', 'Red and blue'], ['safe', 'Orange and blue (colour-blind safe)']]],

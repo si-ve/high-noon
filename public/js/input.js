@@ -18,13 +18,11 @@ export function createInput(canvas, { touch = false } = {}) {
   // What the thumbs hold. `tapped` keeps a press that was over before the next input step.
   const finger = { move: {}, held: new Set(), tapped: new Set() };
   let crouching = false;                              // on until the next press, a jump or a death
-  let touchSens = 1;
+  let touchSens = 1, swiped = [0, 0], fingers = true;      // how far a finger has turned the view since aim assist last asked; false: it was a mouse, on the touch page of a computer
   const on = name => finger.held.has(name) || finger.tapped.has(name);
   const letGo = () => { finger.move = {}; finger.held.clear(); finger.tapped.clear(); };
-  const turn = (dx, dy, k) => {
-    yaw -= dx * k;
-    const before = pitch; pitch = Math.max(-PITCH_LIMIT, Math.min(PITCH_LIMIT, pitch - dy * k)); moved += pitch - before;
-  };
+  const nudge = (dy, dp) => { yaw += dy; pitch = Math.max(-PITCH_LIMIT, Math.min(PITCH_LIMIT, pitch + dp)); };
+  const turn = (dx, dy, k) => { const before = pitch; nudge(-dx * k, -dy * k); moved += pitch - before; };
   const fingerKeys = keys => {
     if ('x' in finger.move) Object.assign(keys, finger.move); else for (const [k, down] of Object.entries(finger.move)) if (down) keys[k] = true;
     if (on('jump')) keys.j = true;
@@ -70,7 +68,7 @@ export function createInput(canvas, { touch = false } = {}) {
   return {
     look: () => ({ yaw: override?.yaw ?? yaw, pitch: override?.pitch ?? pitch }),
     setLook(y, p) { yaw = y; pitch = p; },
-    addPitch(d) { pitch = Math.max(-PITCH_LIMIT, Math.min(PITCH_LIMIT, pitch + d)); },       // recoil
+    nudge, addPitch: d => nudge(0, d),                  // the game itself turns the view: aim assist and recoil
     takeMousePitch() { const m = moved; moved = 0; return m; },
     aimKey: () => down.has('KeyC') || aimLatch || !!override?.aim,
     locked, lock, unlock: () => document.exitPointerLock?.(),
@@ -80,7 +78,12 @@ export function createInput(canvas, { touch = false } = {}) {
     touch: {
       move: keys => { finger.move = keys; },
       button(name, held) { if (held) { finger.held.add(name); finger.tapped.add(name); } else finger.held.delete(name); },
-      turn: (dx, dy, slow = 1) => turn(dx, dy, TOUCH_LOOK * touchSens * zoomFactor * slow),
+      turn(dx, dy) {
+        const [y, p] = [yaw, pitch]; turn(dx, dy, TOUCH_LOOK * touchSens * zoomFactor);
+        if (fingers) swiped = [swiped[0] + yaw - y, swiped[1] + pitch - p];
+      },
+      swiped() { const s = swiped; swiped = [0, 0]; return s; },
+      pointer: type => { fingers = type !== 'mouse'; }, byFinger: () => fingers,
       toggleAim() { aimLatch = !aimLatch; return aimLatch; },
       reload: () => { reloadEdge = true; }, drink: () => { drinkEdge = true; },
       release: () => { letGo(); aimLatch = false; },

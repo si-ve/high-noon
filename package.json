@@ -19,6 +19,7 @@
     "perf": "node tools/perf.js",
     "cert": "node tools/make-cert.js",
     "balance": "node tools/balance.js",
+    "fairness": "node tools/fairness.js",
     "map:report": "node tools/map-report.js",
     "map:balance": "node tools/map-balance.js",
     "map:sites": "node tools/site-report.js",

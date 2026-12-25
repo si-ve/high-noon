@@ -435,6 +435,7 @@ export function stages(ctx) {
       await screen.context().close();
     }, { needs: ['match-end'] }],
     ['admin-page', async () => {
+      await admin('stop', {});                            // it starts from the warm-up, whichever stage came before
       const H = await A.context().newPage(); await H.goto(`${ctx.url}/admin`);
       await until(async () => (await H.locator('#join-qr canvas').count()) === 1, 5000, 'a QR code to join on the admin page');
       check(/to join: http:\/\/\S+:\d+$/.test(await H.textContent('#join-qr figcaption')), 'the address behind the code is written under it');

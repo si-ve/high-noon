@@ -4,13 +4,15 @@ import { PHASE_RULES } from '../../shared/constants.js';
 import { rayPlayer, rayWorld, throughSmoke } from '../../shared/raycast.js';
 import { WEAPONS } from '../../shared/weapons.js';
 
-const FARTHEST = 60, SHOULDERS = 0.7;      // metres; and how far a shot may stray, in metres, before it is wasted
-const REACTION = 150;                      // ms on an enemy before the first shot: sweeping across somebody is not aiming at them
+export const FARTHEST = 60;                // metres: farther off a phone does not help at all
+const SHOULDERS = 0.7;                     // metres a shot may stray before it is wasted
+const REACTION = 150;                      // ms on an enemy before the first shot: sweeping across somebody is not aiming at them. With 60 a phone hits nearly everybody who runs past a corner (npm run fairness)
+const GAP = 100;                           // ms off the enemy that do not start the wait again: hands shake, and a post may be in between
 
-// How far away this gun is worth firing, the way it is held right now. loose: the spread from running, jumping or riding.
-export function reachOf(weapon, { aiming, loose }) {
-  if (weapon.falloff) return Math.min(FARTHEST, weapon.falloff[1] * 0.7);
-  return Math.min(FARTHEST, weapon.range, SHOULDERS / (weapon.spread * (aiming ? weapon.aimSpread ?? 0.5 : 1) + loose || 1e-9));
+// How far away this gun is worth firing, the way it is held right now. loose: the spread from running, jumping or riding; sight: how far one sees.
+export function reachOf(weapon, { aiming, loose, sight = FARTHEST }) {
+  if (weapon.falloff) return Math.min(sight, weapon.falloff[1] * 0.7);
+  return Math.min(sight, weapon.range, SHOULDERS / (weapon.spread * (aiming ? weapon.aimSpread ?? 0.5 : 1) + loose || 1e-9));
 }
 // Is the crosshair on an enemy whom the player can see and the gun can reach?
 export function onTarget({ eye, yaw, pitch, targets, boxes, clouds, reach }) {
@@ -20,11 +22,16 @@ export function onTarget({ eye, yaw, pitch, targets, boxes, clouds, reach }) {
     return t <= reach && rayWorld(eye, look, boxes, t) >= t && !throughSmoke(clouds, eye, eye.map((v, i) => v + look[i] * t));
   });
 }
-// What a player has to do with their own thumb: throw, cut, and shoot in a duel or a showdown, where waiting is the point.
-export const autoFireAllowed = ({ me, phase, dueling, holding }) => !!me?.alive && PHASE_RULES[phase].fire && !dueling && !holding && !(me.bottle > 0) && !me.gatling && WEAPONS[me.current]?.kind === 'hitscan';
+// What a player has to do with their own thumb: throw, cut, and shoot in a duel or a showdown, where waiting is the point. And the first shot after
+// standing up again: for a moment nobody can hurt them, and a shot ends that (server/modes.js).
+export const autoFireAllowed = ({ me, phase, dueling, holding, safe = false }) => !!me?.alive && PHASE_RULES[phase].fire && !dueling && !holding && !safe && !(me.bottle > 0) && !me.gatling && WEAPONS[me.current]?.kind === 'hitscan';
 
-// Called at every step with "is the crosshair on somebody": is the trigger down?
-export function createAutoFire() {
-  let since = null;
-  return (on, now) => { since = on ? since ?? now : null; return on && now - since >= REACTION; };
+// Called at every step with "is the crosshair on somebody": is the trigger down? reset(): while something forbids it to fire, the wait does not run.
+export function createAutoFire(wait = REACTION) {
+  let since = null, seen = 0;
+  const fires = (on, now) => {
+    if (on) { if (since === null || now - seen > GAP) since = now; seen = now; }
+    return on && now - since >= wait;
+  };
+  return Object.assign(fires, { reset() { since = null; } });
 }

@@ -148,6 +148,7 @@ Open `http://localhost:3000/admin` **on the host machine**. Other devices get an
 - choose whether dead players may fly around (turn it off if people in one room call out what they see),
 - choose the game: **Dynamite** (rounds), **Team Deathmatch** (the side with the kills first, you stand up again) or **Gun Game** (every kill gives you the next gun of the ladder),
 - choose whether every fourth round is dark (lanterns and muzzle flashes are what gives people away then),
+- choose whether the piñata comes down in Team Deathmatch and Gun Game,
 - choose the map (lobby only): **Dusty Gulch**, **Devil's Mine**, **Nugget Creek** (large, for many) or **San Perdido** (small, for four to eight),
 - scan the QR code of the join address with a phone,
 - add and remove bots and set how good they are (easy, normal, hard),
@@ -207,6 +208,7 @@ Open `http://localhost:3000/screen` on the host machine and put it on a projecto
   - **Bots smoke too:** every other bot is a heavy smoker (lights up whenever it is not fighting and fights with burning bottles), the others are careful (only the free ones, and a Smoke Pot onto fire nearby).
 - **Nugget Creek:** twice as long and twice as wide as the town, two forts with a Gatling each, a creek you can wade (slowly) or cross on three bridges, and the claim to fight for on the island.
 - **San Perdido:** the small map (56 × 60 m): a mission town with the Church (indoors) and the Market (outdoors) as sites, the Plaza with its bell tower between them, and a flat roof in each half that you climb over crates from the middle lane. No train, no Gatling, one horse a side.
+- **The Almighty Piñata (Team Deathmatch and Gun Game):** it comes down on neutral ground after about a minute, with a mark on the minimap. Only the **knife** breaks it, in three to five strokes. Whoever strikes last is **MEGA** for 30 s: 200 armor, five times the damage, light feet and, in Team Deathmatch, the best guns. Then they blow up (enemies within 9 m, no point lost), and so they do if somebody shoots them before. The next one comes 90 to 150 s later.
 - **Hearing:** shots and steps come from their side, bullets whizz past, wood, sand and stone sound different, an announcer calls the big moments, and when you are badly hurt your heart pounds.
 
 ### Match end

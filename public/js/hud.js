@@ -55,8 +55,8 @@ export function createHud({ say = text => text } = {}) {
   return {
     setStyle, nextStyle: () => STYLES[(STYLES.indexOf(style) + 1) % STYLES.length],
     update(v) {
-      set('hp', v.alive ? `♥ ${v.hp}` : '☠ dead');
-      $('hp').style.setProperty('--hp', v.alive ? v.hp : 0); $('hp').classList.toggle('low', v.alive && v.hp <= 30);      // the bar under the number
+      set('hp', v.alive ? `♥ ${v.hp}${v.armor > 0 ? ` 🛡 ${v.armor}` : ''}` : '☠ dead');
+      $('hp').style.setProperty('--hp', v.alive ? v.hp : 0); $('hp').classList.toggle('low', v.alive && v.hp <= 30); $('hp').classList.toggle('armored', v.alive && v.armor > 0);      // the bar under the number
       set('ammo', v.alive ? ammoText(v) : '');
       set('money', `$${v.money}`);
       set('timer', v.phase === 'lobby' ? '' : v.fuse !== null ? `🧨 ${fmtTime(v.fuse)}` : fmtTime(v.timeLeft));

@@ -27,6 +27,7 @@ import { assignBomb, createBomb, dropIfCarrier, resetBomb, tickBomb } from './bo
 import { addMoney, roundPayout, tryBuy, tryUndo } from './economy.js';
 import { explosionDamage, fireHitscan, fireMelee, stepDynamite } from './combat.js';
 import { launch } from '../shared/throwing.js';
+import { burst as burstMega, clearPinata, createPinata, megaDamage, soak, strikePinata, tickPinata } from './pinata.js';
 import { clearHazards, openCloud, placeTrap, tickHazards } from './hazards.js';
 import { splitPhones } from './lobby.js';
 import { MODES } from '../shared/modes.js';
@@ -39,11 +40,12 @@ import { publicSnapshot, rosterOf, snapshotFor, spectatorSnapshot, worldSnapshot
 
 import { createRoundState, startMatch as roundsStart, stopMatch as roundsStop, tickRound } from './rounds.js';
 
+const SWITCHES = ['deadCam', 'nightRounds', 'pinata'];      // settings that are on or off
 const ZERO_KEYS = Object.freeze({ f: false, b: false, l: false, r: false, j: false });
 
 export class Game {
   constructor({ config = {}, map = MAP, rng = Math.random } = {}) {
-    this.cfg = { roundsToWin: ROUNDS_TO_WIN, freezeTime: FREEZE_TIME, roundTime: ROUND_TIME, roundEndTime: ROUND_END_TIME, matchEndTime: MATCH_END_TIME, plantTime: PLANT_TIME, defuseTime: DEFUSE_TIME, bombTime: BOMB_TIME, deadCam: true, nightRounds: true, botSkill: 'normal', mode: 'dynamite', killsToWin: KILLS_TO_WIN, matchTime: MATCH_TIME, ...config };
+    this.cfg = { roundsToWin: ROUNDS_TO_WIN, freezeTime: FREEZE_TIME, roundTime: ROUND_TIME, roundEndTime: ROUND_END_TIME, matchEndTime: MATCH_END_TIME, plantTime: PLANT_TIME, defuseTime: DEFUSE_TIME, bombTime: BOMB_TIME, deadCam: true, nightRounds: true, pinata: true, botSkill: 'normal', mode: 'dynamite', killsToWin: KILLS_TO_WIN, matchTime: MATCH_TIME, ...config };
     this.map = map; this.rng = rng;
     this.vote = null;                                     // the ballot on what comes next (server/vote.js)
     this.brainRandom = rng === Math.random ? Math.random : () => rng();
@@ -52,7 +54,7 @@ export class Game {
     this.players = new Map(); this.dynamites = new Map(); this.bomb = createBomb();
     this.showdown = createShowdown(); this.clouds = []; this.traps = []; this.blownKegs = new Set(); this.drops = new Map(); this.nextDropId = 1; this.duel = null; this.challenges = new Map();
     this.train = createTrain(); this.gatlings = createGatlings(map); this.horses = createHorses(map);
-    resetCombos(this); resetBlaze(this);
+    resetCombos(this); resetBlaze(this); this.pinata = createPinata();
     this.departed = new Map(); this.kicked = new Set(); this.paused = false;
     this.events = []; this.rosterDirty = false; this.sharedSnapshot = null;
     this.skillByToken = null; this.kegsBackAt = 0;   // (token) => how good somebody was in earlier matches (server/index.js); when blown kegs are back in the warm-up
@@ -110,7 +112,7 @@ export class Game {
   // Host-only settings from the admin page. All values are checked before any is applied.
   useMap(map) {
     if (map === this.map) return;
-    this.map = map;
+    this.map = map; clearPinata(this);
     this.dynamites.clear(); this.drops.clear(); clearHazards(this); this.blownKegs.clear(); resetDuel(this); resetBomb(this); resetCombos(this); resetBlaze(this);
     this.train = createTrain(); this.train.next += this.time; this.gatlings = createGatlings(map); this.horses = createHorses(map);
     for (const p of this.players.values()) { if (p.brain) p.brain = newBrain(); p.roped = null; resetLoadout(p); }
@@ -122,7 +124,7 @@ export class Game {
     return { ok: true, paused: this.paused };
   }
   setConfig(changes) {
-    for (const k of ['deadCam', 'nightRounds']) if (changes?.[k] !== undefined && typeof changes[k] !== 'boolean') return { ok: false, reason: 'invalid' };
+    for (const k of SWITCHES) if (changes?.[k] !== undefined && typeof changes[k] !== 'boolean') return { ok: false, reason: 'invalid' };
     if (changes?.botSkill !== undefined && !Object.hasOwn(BOT_SKILLS, changes.botSkill)) return { ok: false, reason: 'invalid' };
     const RANGES = { roundsToWin: [1, 30], roundTime: [30, 600], freezeTime: [3, 60], bombTime: [15, 120], killsToWin: [1, 200], matchTime: [60, 3600] };
     const wanted = Object.entries(RANGES).filter(([k]) => changes?.[k] !== undefined);
@@ -138,7 +140,7 @@ export class Game {
     for (const [k] of wanted) this.cfg[k] = changes[k];
     if (changes?.mode !== undefined) this.cfg.mode = changes.mode;
     if (changes?.map !== undefined) this.useMap(MAPS[changes.map]);
-    for (const k of ['deadCam', 'nightRounds']) if (changes?.[k] !== undefined) this.cfg[k] = changes[k];
+    for (const k of SWITCHES) if (changes?.[k] !== undefined) this.cfg[k] = changes[k];
     if (changes?.botSkill !== undefined) this.cfg.botSkill = changes.botSkill;
     return { ok: true };
   }
@@ -184,7 +186,7 @@ export class Game {
       if (e.type === 'matchStart' || (e.type === 'phase' && e.phase === 'lobby')) { this.departed.clear(); this.kicked.clear(); this.paused = false; this.emptyFor = null; }
       if (e.type === 'matchStart') {
         resetDuel(this);
-        for (const p of this.players.values()) { if (p.brain) p.brain.boughtRound = null; p.money = START_MONEY; p.kills = 0; p.deaths = 0; p.plants = 0; p.defuses = 0; p.headshots = 0; p.kegKills = 0; p.shots = p.shotsHit = p.rounds = 0; p.step = 0; p.bestStreak = p.longest = 0; p.longestGun = null; p.safeUntil = p.shopUntil = 0; p.keepLoadout = false; p.used.clear(); resetLoadout(p); resetWanted(p); resetHabit(p); }
+        for (const p of this.players.values()) { if (p.brain) p.brain.boughtRound = null; p.money = START_MONEY; p.kills = 0; p.deaths = 0; p.plants = 0; p.defuses = 0; p.headshots = 0; p.kegKills = 0; p.pinatas = 0; p.shots = p.shotsHit = p.rounds = 0; p.step = 0; p.bestStreak = p.longest = 0; p.longestGun = null; p.safeUntil = p.shopUntil = 0; p.keepLoadout = false; p.used.clear(); resetLoadout(p); resetWanted(p); resetHabit(p); }
         this.rosterDirty = true;
       } else if (e.type === 'sidesSwapped') {
         resetDuel(this);
@@ -284,6 +286,7 @@ export class Game {
     tickBomb(this, dt);
     tickShowdown(this);
     tickCombos(this);
+    tickPinata(this);
     const alive = { outlaws: 0, lawmen: 0 };
     for (const p of this.players.values()) if (p.alive) alive[p.team]++;
     const objective = ['planted', 'exploded', 'defused'].includes(this.bomb.state) ? this.bomb.state : 'none';
@@ -382,7 +385,7 @@ export class Game {
     if (w.kind === 'hitscan' && !w.silent) { noise(this, p, p, GUNSHOT); p.flashedAt = this.time; }
     if (w.kind === 'hitscan' && this.phase === 'live') { p.shots++; if (r.hits.some(h => this.players.get(h.targetId)?.team !== p.team)) p.shotsHit++; }      // for the Sharpshooter
     for (const h of r.hits) this.applyDamage(p, this.players.get(h.targetId), Math.round(h.damage * k), h.headshot, w.id);
-    if (w.kind === 'hitscan') shootKegs(this, p, r.ends);
+    if (w.kind === 'hitscan') shootKegs(this, p, r.ends); else if (!r.hits.length) strikePinata(this, p);
     if (w.autoReload && p.weapons[w.id]?.mag === 0 && startReload(p, this.time)) this.events.push({ type: 'reload', id: p.id });
   }
   // attacker is null for the big explosion; `from` is where the damage came from (for the hit-direction indicator).
@@ -390,8 +393,9 @@ export class Game {
     if (!target || !target.alive || safe(this, target)) return;
     if (this.duel && inDuel(this, target) !== (!!attacker && inDuel(this, attacker))) return;     // a duel is between two
     if (attacker && atPeace(this, attacker, target)) return;                      // they smoked the peace pipe
-    if (attacker && attacker.team !== target.team) attacker.roundDamage += Math.min(damage, target.hp);
-    target.hp -= damage;
+    damage = megaDamage(this, attacker, weaponId, damage);
+    if (attacker && attacker.team !== target.team) attacker.roundDamage += Math.min(damage, target.hp + (target.armor ?? 0));
+    target.hp -= soak(target, damage);
     if (target.brain && attacker) target.brain.attacker = attacker.id;       // a bot turns on whoever hit it
     if (attacker && attacker !== target) { target.lastHitBy = attacker.id; target.lastHitAt = this.time; }      // (who gets a deadly cigarette's kill)
     this.events.push({ type: 'hit', attacker: attacker?.id ?? null, target: target.id, damage, headshot, from });
@@ -413,6 +417,7 @@ export class Game {
     const recap = attacker?.x !== undefined && { dist: Math.round(Math.hypot(attacker.x - target.x, attacker.z - target.z)), killerHp: Math.max(0, attacker.hp) };
     this.events.push({ type: 'kill', killer: attacker?.id ?? null, victim: target.id, weapon: weaponId, headshot, ...recap });
     if (this.phase !== 'lobby') this.onDeath?.(this.map.id, target, attacker ?? null, weaponId);
+    burstMega(this, target);                                                 // whoever was MEGA goes off where they fall
   }
   // The end of a thrown thing: a blast, or a cloud that stays.
   burst(id, d, w) {

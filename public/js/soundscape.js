@@ -35,6 +35,7 @@ export function announce(e, view) {
     case 'planted': return 'Dynamite planted!';
     case 'defused': return 'Dynamite defused!';
     case 'draw': return 'Draw!';
+    case 'pinata': return e.what === 'up' ? 'The almighty piñata!' : e.what === 'pop' && e.id === view.myId ? 'Mega armor! Mega damage!' : null;
     case 'roundWon': return `${TEAM_NAMES[e.team]} win the round`;
     case 'matchWon': return `The ${TEAM_NAMES[e.team]} take the town!`;
     case 'kill': {

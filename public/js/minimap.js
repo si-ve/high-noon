@@ -33,11 +33,12 @@ export function createMinimap(canvas, map) {
   }
 
   return {
-    draw({ me, myYaw, myId, myTeam, others, bomb, kegs = [], rival = null, train = null, horses = [], enemies = false, wind = null, safeColors = false }) {
+    draw({ me, myYaw, myId, myTeam, others, bomb, kegs = [], rival = null, train = null, horses = [], pinata = null, enemies = false, wind = null, safeColors = false }) {
       g.clearRect(0, 0, canvas.width, canvas.height); g.drawImage(base, 0, 0);
       if (train && map.train) { g.fillStyle = '#111111'; g.fillRect(px(train.x - map.train.length / 2), pz(map.train.z - map.train.halfWidth), map.train.length * scale, map.train.halfWidth * 2 * scale); }
       kegBoxes.forEach((k, i) => { g.fillStyle = kegs.includes(i) ? '#33221a' : '#d2452f'; g.fillRect(px(k.min[0]), pz(k.min[2]), 4, 4); });
       for (const h of horses) { g.fillStyle = '#f0e2c0'; g.fillRect(px(h.x) - 3, pz(h.z) - 2, 6, 4); g.fillStyle = '#7a4a2a'; g.fillRect(px(h.x) - 2, pz(h.z) - 1, 4, 2); }   // free horses
+      if (pinata?.x !== undefined) { g.fillStyle = '#ffffff'; g.beginPath(); g.arc(px(pinata.x), pz(pinata.z), 6, 0, Math.PI * 2); g.fill(); g.fillStyle = '#ff4fa3'; g.beginPath(); g.arc(px(pinata.x), pz(pinata.z), 4.5, 0, Math.PI * 2); g.fill(); }
       const foe = rival !== null ? others.get(rival) : null;                  // in a showdown you know where your rival is
       if (foe?.alive) { g.fillStyle = '#ff3b2f'; g.beginPath(); g.arc(px(foe.x), pz(foe.z), 4, 0, Math.PI * 2); g.fill(); }
       for (const [id, p] of others) {

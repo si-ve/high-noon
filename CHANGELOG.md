@@ -5,6 +5,9 @@ with every file of the game.
 
 ## Version 11 (not released yet)
 - **Two more modes:** Team Deathmatch and Gun Game, chosen on the host page next to the dynamite rounds.
+- **The Almighty Piñata** comes down in Team Deathmatch and Gun Game. Whoever breaks it with the knife is MEGA for 30 seconds: 200 armor,
+  five times the damage, light feet. Then they blow up. The host can switch it off.
+- Lawmen are no longer told to stop a planting in the modes that have no dynamite to plant.
 - **A vote on what to play next**, the game and the map, with cards to tap: after each match, or in the warm-up when the host asks.
 - **Game night:** one button on the host page and the evening runs by itself. Whoever plays on the server's laptop can host from inside
   the game (P).

@@ -9,7 +9,7 @@ const planted = (level, bomb) => { const s = level.sites?.find(x => x.id === bom
 // Texts for the dynamite objective, from what this player is allowed to know.
 function objective({ me, bomb, body, level, phase, nameOf }) {
   const out = { objective: '', prompt: '', use: '' };
-  if (phase !== 'live' && phase !== 'freeze') return out;
+  if ((phase !== 'live' && phase !== 'freeze') || bomb.state === 'none') return out;      // (none: Team Deathmatch and Gun Game)
   const near = (p, r) => Math.hypot(body.x - p.x, body.z - p.z) <= r;
   if (me.team === 'outlaws') {
     if (bomb.state === 'planted') out.objective = `Planted${planted(level, bomb)}! Keep the Lawmen away`;

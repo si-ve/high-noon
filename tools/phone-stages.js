@@ -161,6 +161,16 @@ export function stages(ctx) {
       await setting('autoFire', true); await stand(); await sleep(900); check(mag() === 6, 'it fired for a mouse');
       p.safeUntil = game.time + 60; await sleep(300); await down(3, 600, 130); await up(3); await sleep(900); check(mag() === 6, 'it gave the protection away'); p.safeUntil = 0; await until(() => mag() < 6, 3000, 'a shot once the protection is over');
     }, { needs: ['phone-play'] }],
+    ['phone-pinata', async () => {
+      // The piñata with thumbs: the knife out of the bottom bar, then the fire button.
+      const { hangPinata } = await import('../server/pinata.js'), { game, p, foe } = await opponent(), look = (await st(P)).look; game.cfg.mode = 'deathmatch';
+      Object.assign(p, { x: -20, y: 0, z: 0, vx: 0, vz: 0, hp: 100, safeUntil: game.time + 60 }); Object.assign(foe, { x: 20, y: 0, z: 20 }); hangPinata(game, { x: -20 - Math.sin(look.yaw) * 1.3, z: -Math.cos(look.yaw) * 1.3, hits: 3 });
+      await until(async () => /Tap the knife/.test((await st(P)).hud.prompt), 3000, 'what to do on a phone'); await P.screenshot({ path: `${OUT}/phone-pinata-up.png` });
+      await tap('#weapons [data-slot="3"]'); await until(async () => (await me()).current === 'knife', 3000, 'the knife in hand');
+      const fire = await box(button('fire')); check(fire, 'a fire button'); await down(4, fire.x, fire.y); await until(async () => (await me()).armor === 200, 5000, 'MEGA by holding the fire button'); await up(4);
+      const lines = await P.evaluate(() => { const e = document.getElementById('hp'), r = document.createRange(); r.selectNodeContents(e); return { rows: new Set([...r.getClientRects()].map(b => Math.round(b.top / 12))).size, fits: e.scrollWidth <= e.clientWidth }; }); check(lines.rows === 1 && lines.fits, 'health and armor on one line: ' + JSON.stringify(lines));
+      await sleep(500); await P.screenshot({ path: `${OUT}/phone-pinata-mega.png` }); game.cfg.mode = 'dynamite'; await until(async () => (await me()).armor === 0, 2000, 'and it is over');
+    }, { needs: ['phone-play'] }],
     ['phone-ride', async () => {
       const id = (await st(P)).id, p = ctx.game.players.get(id), horse = ctx.game.horses.find(h => h.by === null);
       Object.assign(p, { x: horse.x, y: horse.y, z: horse.z, vx: 0, vz: 0 });

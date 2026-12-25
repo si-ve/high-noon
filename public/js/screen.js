@@ -13,6 +13,7 @@ import { materialAt } from './soundscape.js';
 import { mapById } from '../../shared/maps.js';
 import { TEAM_MARKS, TEAM_NAMES, TEAMS } from '../../shared/constants.js';
 import { createDecoder } from '../../shared/wire.js';
+import { pinataWords } from './pinatawords.js';
 
 const $ = id => document.getElementById(id);
 const el = (tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; };
@@ -50,6 +51,13 @@ function handle(e) {
     case 'hit': renderer.flinch(e.target, e.from, e.damage); break;
     case 'explode': case 'keg': renderer.explosion(e.pos); break;
     case 'bombExplode': renderer.bigExplosion(e.pos); break;
+    case 'pinata': {
+      const say = pinataWords(e, { myId: null, myTeam: null, nameOf, teamOf: () => '' });
+      if (say.center) banner(say.center); if (say.feed) feed(say.feed);
+      if (e.what === 'hit') renderer.pinataHit(); if (e.what === 'boom') renderer.explosion(e.pos);
+      if (e.pos && e.what !== 'up') renderer.confetti(e.pos, e.what === 'hit' ? 24 : 150, e.what === 'hit' ? 3 : 9);
+      break;
+    }
     case 'kill':
       if (e.headshot) renderer.noteHeadshot(e.victim);
       if (where(e.victim)) director.kill(where(e.victim), e.killer === null ? null : where(e.killer), performance.now() / 1000);
@@ -112,7 +120,7 @@ async function refresh() {
 function onSnap(m) {
   if (m.map !== level.id) { level = mapById(m.map); renderer.buildMap(level); audio.setAmbient(level.ambient); }
   snap = m; interp.push(m.time * 1000, m.players, performance.now());
-  renderer.syncDynamites(m.dyn); renderer.syncClouds(m.clouds, m.time); renderer.syncTraps(m.traps); renderer.setKegs(m.kegs); renderer.setWind(m.wind); renderer.syncDrops(m.drops); renderer.setTrain(m.train); renderer.setSignal(m.signal);
+  renderer.syncDynamites(m.dyn); renderer.syncClouds(m.clouds, m.time); renderer.syncTraps(m.traps); renderer.setKegs(m.kegs); renderer.syncPinata(m.pinata); renderer.setWind(m.wind); renderer.syncDrops(m.drops); renderer.setTrain(m.train); renderer.setSignal(m.signal);
   if (phase !== m.phase) {
     phase = m.phase;
     if (phase === 'freeze' || phase === 'lobby') { renderer.clearRound(); mvp = null; if (phase === 'freeze') awards = []; }

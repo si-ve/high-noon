@@ -32,6 +32,8 @@ const TEXTS = [
   [/ · E: leave it$/, ''],
   [/\(B: free guns\)/, '(🛒 free guns)'],
   [/press G$/, 'tap ⚔'],
+  [/^Take the knife \(3\)/, 'Tap the knife'],
+  [/^Strike the piñata/, '🔥 Strike the piñata'],
   [/click for next/, 'tap for next'],
   [/\bF to (fly|follow)/, '🕊 to $1'],
 ];

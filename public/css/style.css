@@ -196,6 +196,7 @@ canvas#game.showdown { filter: sepia(.55) contrast(1.12); }
 /* bottom left: who you are and how you are */
 #hp { left: var(--gap); bottom: var(--gap); min-width: 150px; font-size: 32px; line-height: 1.15; padding: 4px 16px 13px; color: #ff8a78; }
 #hp::after { content: ''; position: absolute; left: 12px; right: 12px; bottom: 6px; height: 4px; border-radius: 2px; background: linear-gradient(to right, currentColor calc(var(--hp, 100) * 1%), #0009 0); }
+#hp.armored { white-space: nowrap; }
 #hp.low { color: #ff4a36; border-color: #ff4a36; animation: pulse .7s infinite alternate; }
 #team-badge { left: var(--gap); bottom: 86px; font-size: 12px; letter-spacing: 1.5px; text-transform: uppercase; padding: 3px 10px 3px 8px; border-radius: 4px; border-left-width: 4px; }
 #team-badge.outlaws { border-color: var(--edge); border-left-color: #e0523f; color: #ffb3a6; }

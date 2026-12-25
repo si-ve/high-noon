@@ -21,6 +21,7 @@ import { flinchLean } from './logic.js';
 import { createEffects } from './effects.js';
 import { createFrontierView } from './frontierview.js';
 import { createCorpses } from './corpses.js';
+import { createPinataView, pinataHat } from './pinata.js';
 import { bundle, flashTexture, grainTexture, groundMesh, kegGeometry, nameTag, poolTexture, rockTexture, starTexture } from './props.js';
 
 const FAR_FROM = 28;                                     // metres; from here cowboys are drawn simpler (cowboy.js)
@@ -80,6 +81,8 @@ export function createRenderer(canvas) {
   const setWind = angle => { fx.setWind(angle); hazards.setWind(angle ?? 0); };
   const frontier = createFrontierView({ scene, camera, signs, now, fx }), { horses } = frontier;
   const { corpses, fall, noteHeadshot, animateCorpses, clear: clearCorpses } = createCorpses({ scene, now });
+  const pinata = createPinataView({ scene, now });
+  const syncPinata = view => pinata.sync(view, solid);
   const noteReload = id => { const m = players.get(id); if (m) m.userData.reloadAt = clock; };
 
   // May be called again when the host picks another map: everything of the old one goes first.
@@ -171,6 +174,10 @@ export function createRenderer(canvas) {
       const away = Math.hypot(p.x - camera.position.x, p.z - camera.position.z) * camera.fov / 75;         // through a scope they are nearer
       setFar(m, away > (m.userData.far ? FAR_FROM - 3 : FAR_FROM));
       m.position.set(p.x, p.y + (p.riding ? HORSE_SEAT + frontier.liftOf(id) : 0), p.z); m.rotation.y = p.yaw;
+      if (!!p.mega !== !!m.userData.mega) {                       // whoever broke the piñata wears it
+        if (p.mega) m.userData.upper.add(m.userData.mega = pinataHat(m.userData.hatMesh)); else { m.userData.mega.removeFromParent(); m.userData.mega = null; }
+      }
+      if (p.mega && m.visible && clock >= (m.userData.nextPaper ?? 0)) { m.userData.nextPaper = clock + 0.1; fx.confetti([p.x, m.position.y + 2, p.z], 2, 1.5); }
       if (p.burning && m.visible) ablaze.push({ id, x: p.x, y: m.position.y, z: p.z });
       if (p.smoking || m.userData.cigarette) mouthCigarette(m).visible = !!p.smoking && m.visible;
       if (m.userData.cigarette?.visible && clock >= (m.userData.nextPuff ?? 0)) {                  // it smokes by itself while it burns
@@ -265,7 +272,7 @@ export function createRenderer(canvas) {
 
   function render(dt) {
     clock += dt;
-    fx.update(dt); signs.update(); hazards.update(clock);
+    fx.update(dt); pinata.update(); signs.update(); hazards.update(clock);
     const { effects, flares } = fx;
     smokeCloud.begin();
     for (const e of effects) if (e.obj?.isPuff) smokeCloud.push(e.obj.position.x, e.obj.position.y, e.obj.position.z, e.obj.scale.x * 1.3, e.obj.color, e.obj.material.opacity);
@@ -298,12 +305,12 @@ export function createRenderer(canvas) {
   resize();
   const countPointLights = () => { let n = 0; scene.traverse(o => { if ('isPointLight' in o) n++; }); return n; };
   const stats = () => ({
-    hazards: hazards.stats(),
+    hazards: hazards.stats(), pinata: pinata.shown(), megas: [...players.values()].filter(m => m.visible && m.userData.mega).length,
     pixelRatio: renderer.getPixelRatio(), shadows: sun.castShadow, casting: [...players.values()].filter(m => m.userData.casts).length,
     remotePlayers: [...players.values()].filter(m => m.visible).length, ...fx.stats(), ...frontier.stats(),
     nameTags: [...players.values()].filter(m => m.visible && m.userData.tag).length, bombVisible: bomb.visible, fov: camera.fov, stars: [...players.values()].filter(m => m.visible && m.userData.star).length, blownKegs: kegs.filter(k => k.geometry === kegBlown).length,
     map: mapId, drops: drops.size, drawCalls: calls.picture, shadowCalls: calls.shadows, triangles: renderer.info.render.triangles, holding: view.weapon, viewCigarette: view.cigarette, ...signs.counts(), cigarettes: [...players.values()].filter(m => m.visible && m.userData.cigarette?.visible).length, corpses: corpses.length, hour: ambience?.hour, pointLights: countPointLights(),
   });
   const { setTrain, setSignal, setHorses, horseSmoke, setGatlings, gatlingShot } = frontier, { smoke, flame, hiss, splash, bulletHole, tracer, lasso, muzzleFlash, flashAt, explosion, bigExplosion } = fx;
-  return { setLiveShadows, splash, flinch, jumpCut, setTeamColors, setFireDetail: hazards.setDetail, smoke, reveal, cough, flame, hiss, buildMap, setPainted, setTrain, setSignal, setHorses, horseSmoke, noteReload, setPost: film.set, setResolution, horses: () => horses, setGatlings, setWind, gatlingShot, lasso, syncPlayers, syncDynamites: hazards.syncThrown, syncClouds: hazards.syncClouds, syncTraps: hazards.syncTraps, setPreview: hazards.setPreview, smokeAt: hazards.smokeAt, syncDrops, setBomb, setCamera, setViewModel, setViewState, setSleeve, setFancy, setZoom, setSway, setFov, setCalm, setKegs, setTimeOfDay, bulletHole, noteHeadshot, clearRound, say, shake, tracer, muzzleFlash, flashAt, explosion, bigExplosion, render, resize, stats };
+  return { syncPinata, pinataHit: pinata.hit, confetti: fx.confetti, setLiveShadows, splash, flinch, jumpCut, setTeamColors, setFireDetail: hazards.setDetail, smoke, reveal, cough, flame, hiss, buildMap, setPainted, setTrain, setSignal, setHorses, horseSmoke, noteReload, setPost: film.set, setResolution, horses: () => horses, setGatlings, setWind, gatlingShot, lasso, syncPlayers, syncDynamites: hazards.syncThrown, syncClouds: hazards.syncClouds, syncTraps: hazards.syncTraps, setPreview: hazards.setPreview, smokeAt: hazards.smokeAt, syncDrops, setBomb, setCamera, setViewModel, setViewState, setSleeve, setFancy, setZoom, setSway, setFov, setCalm, setKegs, setTimeOfDay, bulletHole, noteHeadshot, clearRound, say, shake, tracer, muzzleFlash, flashAt, explosion, bigExplosion, render, resize, stats };
 }

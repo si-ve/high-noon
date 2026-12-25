@@ -5,6 +5,7 @@ import { puff } from './billboards.js';
 import { createBits } from './bits.js';
 import { createDecals } from './decals.js';
 import { impactLook, puffPath } from './logic.js';
+import { PAPER } from './pinata.js';
 
 const MAX_EFFECTS = 180;
 const UNIT_BOX = new THREE.BoxGeometry(1, 1, 1), LOOP = new THREE.TorusGeometry(0.45, 0.025, 6, 16);
@@ -15,7 +16,7 @@ const DEBRIS_COUNT = 70, DEBRIS_COLORS = ['#2a1a0e', '#7a4a25', '#7a4a25'].map(c
 
 // players: the cowboys by id; view: the hands, which show the shot; now(): the picture's clock; night(): is it dark; shake(amount): the camera.
 export function createEffects({ scene, camera, players, view, flashMap, now, night, shake }) {
-  const effects = [], flares = [], bits = createBits(), decals = createDecals(scene); scene.add(bits.mesh);
+  const effects = [], flares = [], bits = createBits(300), decals = createDecals(scene); scene.add(bits.mesh);
   const light = new THREE.PointLight('#ffb040', 0, 9); scene.add(light);   // the only point light: muzzle flash or big explosion
   let booming = false, flashUntil = 0;
   const flashLook = new THREE.SpriteMaterial({ map: flashMap, blending: THREE.AdditiveBlending, transparent: true });
@@ -171,6 +172,14 @@ export function createEffects({ scene, camera, players, view, flashMap, now, nig
     const ring = new THREE.Mesh(RIPPLE, new THREE.MeshBasicMaterial({ color: '#e6f6f6', transparent: true, depthWrite: false }));
     ring.position.set(x, WATER_TOP, z); addEffect(ring, 0.9, (o, f) => { o.scale.setScalar((0.15 + 0.75 * Math.sqrt(f)) * Math.sqrt(size)); o.material.opacity = 0.5 * (1 - f); });
   }
+  // Paper out of the piñata: `force` metres a second in every direction.
+  function confetti(at, count, force) {
+    if (document.hidden) return;
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * Math.PI * 2, out = Math.random() * force;
+      bits.add({ at, v: [Math.cos(a) * out, Math.random() * force * 0.9 + 1, Math.sin(a) * out], color: PAPER[i % PAPER.length], life: 0.9 + Math.random() * 0.9, size: [0.07, 0.01, 0.05] }, now());
+    }
+  }
   function update(dt) {
     for (let i = effects.length - 1; i >= 0; i--) {
       const e = effects[i], f = Math.min(1, (now() - e.start) / e.life);
@@ -183,5 +192,5 @@ export function createEffects({ scene, camera, players, view, flashMap, now, nig
   }
   const clear = () => { decals.clear(); bits.clear(); };
   const stats = () => ({ effects: effects.length, wind, smokers: smokers.size, decals: decals.count });
-  return { effects, flares, addEffect, sphere, drifting, setWind, clear, update, stats, flame, hiss, smoke, bulletHole, splash, tracer, lasso, muzzleFlash, flashAt, explosion, bigExplosion };
+  return { confetti, effects, flares, addEffect, sphere, drifting, setWind, clear, update, stats, flame, hiss, smoke, bulletHole, splash, tracer, lasso, muzzleFlash, flashAt, explosion, bigExplosion };
 }

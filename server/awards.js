@@ -10,6 +10,7 @@ const AWARDS = [
   ['Gunslinger', 'kill', p => p.kills],
   ['Boot Hill regular', 'death', p => p.deaths],
   ['Powder monkey', 'keg kill', p => p.kegKills],
+  ['Life of the party', 'piñata', p => p.pinatas],
 ];
 
 export function computeAwards(players) {

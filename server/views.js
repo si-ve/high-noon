@@ -11,6 +11,7 @@ import { trainSignal, trainView } from './train.js';
 import { windOf } from './blaze.js';
 import { calmReady } from './habit.js';
 import { voteView } from './vote.js';
+import { isMega, pinataView } from './pinata.js';
 import { isDark } from '../shared/hours.js';
 import { arena, gunGame, mayShop, safe, targetOf, waitToStand } from './modes.js';
 
@@ -30,13 +31,13 @@ export function worldSnapshot(game) {
       id: p.id, team: p.team, alive: p.alive, x: p.x, y: p.y, z: p.z, yaw: p.yaw, pitch: p.pitch, weapon: gatlingOf(game, p) ? 'gatling' : p.current,
       wanted: p.wanted, hat: p.hat, scarf: p.scarf, riding: !!p.riding,
       ...(p.alive && p.burnUntil > game.time && { burning: true }), ...(p.alive && p.smokeUntil > game.time && { smoking: true }),      // (Burning Habit)
-      ...(p.alive && p.low && { low: true }), ...(safe(game, p) && { safe: true }),
+      ...(p.alive && p.low && { low: true }), ...(safe(game, p) && { safe: true }), ...(p.alive && isMega(game, p) && { mega: true }),
       moving: p.alive && !p.sneaking && p.onGround && (p.vx !== 0 || p.vz !== 0),
     })),
     dyn: [...game.dynamites.values()].map(d => ({ id: d.id, x: d.x, y: d.y, z: d.z, ...(d.kind !== 'dynamite' && { kind: d.kind }) })),
     clouds: cloudsView(game),
     drops: dropsView(game), duel: duelView(game), train: trainView(game), signal: trainSignal(game), gatlings: gatlingView(game), horses: horsesView(game),
-    showdown: showdownView(game), vote: voteView(game), kegs: [...game.blownKegs], wind: Math.round(windOf(game) * 100) / 100,
+    showdown: showdownView(game), vote: voteView(game), pinata: pinataView(game), kegs: [...game.blownKegs], wind: Math.round(windOf(game) * 100) / 100,
   };
 }
 
@@ -53,7 +54,7 @@ export function snapshotFor(game, id) {
   return {
     ...publicSnapshot(game, me), ack: me.lastSeq,
     me: {
-      id: me.id, team: me.team, alive: me.alive, hp: me.hp, money: me.money, current: me.current,
+      id: me.id, team: me.team, alive: me.alive, hp: me.hp, armor: me.armor, floaty: me.floaty, money: me.money, current: me.current,
       weapons: game.sharedSnapshot ? me.weapons : structuredClone(me.weapons),          // (on the way out it is only read)
       reloading: me.reloadUntil > 0,
       whiskey: me.whiskey, lasso: me.lasso, roped: !!me.roped, trapped: game.time < me.trappedUntil, riding: !!me.riding, gallop: !!me.gallop, calm: Math.max(0, (me.calmUntil ?? 0) - game.time), gatling: gun && { rounds: gun.rounds, cooling: gun.rounds <= 0 }, drinking: me.drinkUntil > 0, tipsy: Math.max(0, me.tipsyUntil - game.time),

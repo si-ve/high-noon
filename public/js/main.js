@@ -38,6 +38,7 @@ import { mapById } from '../../shared/maps.js';
 import { exactInput, packInput } from '../../shared/input.js';
 import { createKillcam } from './killcam.js';
 import { modeGoal, modeObjective } from './modes.js';
+import { megaLine, pinataPrompt } from './pinatawords.js';
 import { EYE_HEIGHT, HORSE_SEAT, LOW_DROP, PHASE_RULES, RIDE_SPREAD, TICK_DT, WALK_SPEED } from '../../shared/constants.js';
 import { eyeHeight } from '../../shared/physics.js';
 import { LONG_GUNS, moveSpread, WEAPONS } from '../../shared/weapons.js';
@@ -120,7 +121,7 @@ const BUY_ERRORS = {
   'not-buy-time': 'Buying is only possible during buy time and warm-up', 'not-alive': 'You are dead', 'unknown-item': 'Unknown item', 'in-duel': 'Not during a duel', 'not-bought-now': 'Only what you bought just now goes back',
 };
 const nameOf = id => S.roster.find(p => p.id === id)?.name ?? '?';
-const weaponName = id => ({ bomb: 'Dynamite bundle', keg: 'Powder keg', gatling: 'Gatling gun', train: 'Train', horse: 'Horse', cigarette: 'Cigarette 🚬', fire: 'Fire 🔥', flame: 'Fire breath 🔥' }[id] ?? WEAPONS[id]?.name ?? id);
+const weaponName = id => ({ bomb: 'Dynamite bundle', keg: 'Powder keg', gatling: 'Gatling gun', train: 'Train', horse: 'Horse', cigarette: 'Cigarette 🚬', fire: 'Fire 🔥', pinata: 'Piñata 🪅', flame: 'Fire breath 🔥' }[id] ?? WEAPONS[id]?.name ?? id);
 const longGun = me => LONG_GUNS.some(id => me.weapons[id]);
 const { dist, heard, soundAt, hearFrom, chug, playAmbientSounds } = createHearing({ S, audio, renderer, predictor, soundArcs, level: () => level, arcsOn: () => settings.values().arcs });
 function useMap(id) {
@@ -173,7 +174,7 @@ function onSnap(snap) {
   interp.push(snap.time * 1000, snap.players, performance.now());
   useMap(snap.map);
   renderer.syncDynamites(snap.dyn); renderer.syncClouds(snap.clouds, snap.time); renderer.syncTraps(snap.traps); renderer.syncDrops(snap.drops); renderer.setTrain(snap.train); renderer.setSignal(snap.signal);
-  renderer.setKegs(snap.kegs); renderer.setWind(snap.wind); walls = standingBoxes(level.boxes, snap.kegs);
+  renderer.setKegs(snap.kegs); renderer.syncPinata(snap.pinata); renderer.setWind(snap.wind); walls = standingBoxes(level.boxes, snap.kegs);
   $('game').classList.toggle('showdown', !!snap.showdown);
   const corr = predictor.reconcile(snap.me, snap.ack, { boxes: walls, canMove: canMove() });
   // Keep the camera interpolation continuous: shift the previous position by the correction; only snap on teleports (respawn, big error).
@@ -421,9 +422,9 @@ function frame(now) {
     const body = predictor.body;
     hud.update({
       spread: moveSpread(Math.hypot(body.vx, body.vz), body.onGround),
-      alive: me.alive, hp: me.hp, team: me.team, current: me.current, weapons: me.weapons, money: me.money, phase: S.phase,
+      alive: me.alive, hp: me.hp, armor: me.armor, team: me.team, current: me.current, weapons: me.weapons, money: me.money, phase: S.phase,
       timeLeft: S.snap.timeLeft, fuse: bomb.state === 'planted' && S.phase === 'live' ? bomb.timeLeft : null, goal: modeGoal({ ...S.snap, step: me.step }),
-      score: S.snap.score, reloading: me.reloading, zoomed, progress: me.alive ? bomb.progress : 0, objective: here.objective || modeObjective({ mode: S.snap.mode, phase: S.phase, me }), prompt: here.prompt,
+      score: S.snap.score, reloading: me.reloading, zoomed, progress: me.alive ? bomb.progress : 0, objective: megaLine(S.snap.pinata, me.alive ? S.id : null) || here.objective || modeObjective({ mode: S.snap.mode, phase: S.phase, me }), prompt: here.prompt || (me.alive ? pinataPrompt(S.snap.pinata, body, me.current) : ''),
       whiskey: me.whiskey, lasso: me.lasso, drinking: me.drinking,
     });
     hud.fade(dt); hud.heard(me.alive ? soundArcs.view(now, S.camYaw, S.cam) : []);
@@ -437,7 +438,7 @@ function frame(now) {
     $('paused').hidden = !S.snap.paused;
     hud.showScoreboard(S.tabDown && !endScreen.isOpen(), S.roster.map(p => ({ ...p, ping: S.rtt[p.id] })), S.snap.score, S.team);
     const duel = S.snap.showdown?.ids;
-    minimap.draw({ safeColors: settings.values().colors === 'safe', wind: S.snap.wind ?? null, train: S.snap.train, me: { ...predictor.body, alive: me.alive }, myYaw: input.look().yaw, myId: S.id, myTeam: S.team, others, bomb, kegs: S.snap.kegs, horses: (S.snap.horses ?? []).filter(h => h.by === null), enemies: performance.now() < S.flashUntil, rival: duel?.includes(S.id) ? duel.find(id => id !== S.id) : null });
+    minimap.draw({ safeColors: settings.values().colors === 'safe', wind: S.snap.wind ?? null, train: S.snap.train, me: { ...predictor.body, alive: me.alive }, myYaw: input.look().yaw, myId: S.id, myTeam: S.team, others, bomb, kegs: S.snap.kegs, pinata: S.snap.pinata, horses: (S.snap.horses ?? []).filter(h => h.by === null), enemies: performance.now() < S.flashUntil, rival: duel?.includes(S.id) ? duel.find(id => id !== S.id) : null });
   }
   $('smokescreen').style.opacity = renderer.smokeAt(S.cam ?? [0, 0, 0]) * 0.96;
   renderer.render(dt);

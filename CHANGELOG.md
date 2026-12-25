@@ -8,7 +8,8 @@ with every file of the game.
 - **A vote on what to play next**, the game and the map, with cards to tap: after each match, or in the warm-up when the host asks.
 - **Game night:** one button on the host page and the evening runs by itself. Whoever plays on the server's laptop can host from inside
   the game (P).
-- **Phones:** the gun fires by itself while the crosshair is on an enemy (Settings switches it off). Fewer and bigger buttons; scores,
+- **Phones:** the gun fires by itself while the crosshair is on an enemy (Settings switches it off). Aim assist goes along with an enemy
+  while you swipe; it used to slow the view down, which made it harder to stay on somebody who runs. Fewer and bigger buttons; scores,
   guide and settings are behind one ☰.
 - **A phone that has gone quiet falls asleep after half a minute:** no longer a target, a bot takes the seat, and a look at the screen
   brings the player back.

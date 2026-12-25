@@ -25,11 +25,12 @@ import { createHostMenu, hostSaid } from './hostmenu.js';
 import { createTips } from './tips.js';
 import { chooseSpectateTarget, nextTarget } from './spectate.js';
 import { awayText, connectionNote, habitNote, mayChangeSides, musicFor, reconnectText, smokeLabel, swayOf, throwPreview } from './logic.js';
-import { timeOfDay } from '../../shared/hours.js';
+import { NIGHT_SIGHT, timeOfDay } from '../../shared/hours.js';
 import { createRecoil } from './recoil.js';
-import { aimFriction, assistLevel, isTouchMode, needsHomeScreen, touchText } from './touch.js';
+import { isTouchMode, needsHomeScreen, touchText } from './touch.js';
 import { createTouchControls } from './touch-controls.js';
-import { autoFireAllowed, createAutoFire, onTarget, reachOf } from './autofire.js';
+import { createAimAssist } from './aimassist.js';
+import { autoFireAllowed, createAutoFire, FARTHEST, onTarget, reachOf } from './autofire.js';
 import { prompts } from './prompts.js';
 import { lowHealth } from './soundscape.js';
 import { createSoundArcs } from './soundarcs.js';
@@ -279,33 +280,24 @@ document.addEventListener('pointerlockchange', () => {
 });
 const spectateNext = () => { if (killcam.on()) { killcam.stop(); return; } if (S.snap && !S.snap.me.alive && S.phase !== 'lobby') S.spectateId = nextTarget(S.snap.players, S.team, S.id, S.spectateId); };
 $('game').addEventListener('click', spectateNext);
-// Aim assist on a phone: the view slows on an enemy in the crosshair.
-let frames = 0, frictionAt = { frame: -1, value: 1 };      // a swipe can send several moves a frame: one answer per frame is enough
-function friction() {
-  if (frictionAt.frame === frames) return frictionAt.value;
-  frictionAt = { frame: frames, value: frictionNow() };
-  return frictionAt.value;
-}
-function enemiesNow() {
+// Help for a thumb on the glass, and only for that: the view goes along with an enemy (aimassist.js), and the gun fires by itself (autofire.js).
+const aimAssist = createAimAssist(), autoFire = createAutoFire();
+function enemiesIn(shown) {
   const teams = new Map(S.snap.players.map(p => [p.id, p.team]));
-  return [...interp.sample(performance.now())].filter(([id]) => id !== S.id && teams.get(id) !== S.team).map(([, p]) => p);
+  return [...shown].filter(([id]) => id !== S.id && teams.get(id) !== S.team).map(([, p]) => p);
 }
 const inTheWay = () => (S.snap.train && level.train ? [...walls, trainBox(level.train, S.snap.train.x)] : walls);      // of a look or a bullet
-function frictionNow() {
-  const assist = assistLevel(settings.values().assist);
-  if (assist === 'off' || !S.snap?.me.alive) return 1;
-  const look = input.look();
-  return aimFriction(S.cam, look.yaw, look.pitch, enemiesNow(), inTheWay(), assist);
+const sight = () => (S.snap.dark ? NIGHT_SIGHT : FARTHEST);
+function goAlong(dt, swiped, shown) {
+  if (TOUCH) input.nudge(...aimAssist(dt, { level: settings.values().assist, swiped, eye: S.cam, ...input.look(), targets: enemiesIn(shown), boxes: inTheWay(), clouds: S.snap.clouds, sight: sight() }));
 }
-// On a phone the gun fires by itself while the crosshair is on an enemy (a setting).
-const autoFire = createAutoFire();
 function firesByItself() {
-  const me = S.snap.me, duel = S.snap.showdown, body = predictor.body;
-  if (!TOUCH || !settings.values().autoFire || !autoFireAllowed({ me, phase: S.phase, dueling: dueling(), holding: duel?.hold > 0 })) return autoFire(false, 0);
-  const reach = reachOf(WEAPONS[me.current], { aiming: aiming(), loose: moveSpread(Math.hypot(body.vx, body.vz), body.onGround) + (me.riding && !WEAPONS[me.current].saddle ? 2.5 * RIDE_SPREAD : 0) });
-  return autoFire(onTarget({ eye: S.cam, ...input.look(), targets: enemiesNow(), boxes: inTheWay(), clouds: S.snap.clouds, reach }), performance.now());
+  const me = S.snap.me, duel = S.snap.showdown, body = predictor.body, safe = S.snap.players.find(p => p.id === S.id)?.safe;
+  if (!TOUCH || !input.touch.byFinger() || !settings.values().autoFire || !autoFireAllowed({ me, phase: S.phase, dueling: dueling(), holding: duel?.hold > 0, safe })) { autoFire.reset(); return false; }
+  const reach = reachOf(WEAPONS[me.current], { aiming: aiming(), loose: moveSpread(Math.hypot(body.vx, body.vz), body.onGround) + (me.riding && !WEAPONS[me.current].saddle ? 2.5 * RIDE_SPREAD : 0), sight: sight() });
+  return autoFire(onTarget({ eye: S.cam, ...input.look(), targets: enemiesIn(interp.sample(performance.now())), boxes: inTheWay(), clouds: S.snap.clouds, reach }), performance.now());
 }
-const controls = TOUCH ? createTouchControls($('touch'), { input, slots: $('weapons'), onTap: spectateNext, friction }) : null;
+const controls = TOUCH ? createTouchControls($('touch'), { input, slots: $('weapons'), onTap: spectateNext }) : null;
 if (TOUCH) {
   document.addEventListener('visibilitychange', () => { if (document.hidden) controls.release(); });
   // A locked phone drops the connection: a tap tries again (the server knows this browser), a reload if that is all that is left.
@@ -344,7 +336,6 @@ function countFrame(now) {
 
 const pacer = createPacer(), smoothness = createFrameReport();
 function frame(now) {
-  frames++;
   requestAnimationFrame(frame);
   if (!pacer.due(now, fpsCap)) return;
   countFrame(now);
@@ -383,13 +374,14 @@ function frame(now) {
   renderer.setZoom(zoomed ? scope.zoom : sights ? 56 : null); input.setZoomFactor(zoomed ? scope.zoom / 80 : sights ? 0.7 : 1);
   if (!zoomed) S.scopedAt = null; else S.scopedAt ??= now;
   $('hud').classList.toggle('settling', zoomed && now - S.scopedAt < (scope.settle ?? 0) * 1000);    // not true yet
-  if (me?.alive) input.addPitch(recoil.update(dt, input.takeMousePitch())); else input.takeMousePitch();
+  const pulled = input.takeMousePitch(), swiped = input.touch.swiped(); if (me?.alive) input.addPitch(recoil.update(dt, pulled));
   let spectating = '';
   if (me && me.alive) {
-    const b = predictor.body, p = S.prevPos ?? b, f = between, look = input.look();
+    const b = predictor.body, p = S.prevPos ?? b, f = between;
     const seat = me.riding ? HORSE_SEAT : 0; S.seat = (S.seat ?? 0) + (seat - (S.seat ?? 0)) * Math.min(1, dt * 10);        // swing up into the saddle
     const low = input.crouched() && !me.riding && !me.gatling && !dueling() ? LOW_DROP : 0; S.low = (S.low ?? 0) + (low - (S.low ?? 0)) * Math.min(1, dt * 14);      // down on the haunches
     S.cam = [p.x + (b.x - p.x) * f, p.y + (b.y - p.y) * f + EYE_HEIGHT + S.seat - S.low, p.z + (b.z - p.z) * f];
+    goAlong(dt, swiped, others); const look = input.look();
     renderer.setSway(swayOf(me));                                    // whiskey, or a smoker's shaking hands
     renderer.setCamera(S.cam[0], S.cam[1], S.cam[2], look.yaw, look.pitch); S.camYaw = look.yaw; S.view = look;
     renderer.setViewModel(me.gatling ? null : me.drinking ? 'bottle' : me.current);

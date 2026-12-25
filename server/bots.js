@@ -13,10 +13,10 @@ import { holdFire } from './showdown.js';
 import { arena, mayShop } from './modes.js';
 import { personaOf } from './persona.js';
 import { alarm, farNoise, hissing, listen } from './hearing.js';
-import { isDark } from '../shared/hours.js';
+import { isDark, NIGHT_SIGHT } from '../shared/hours.js';
 
 export const BOT_NAMES = ['Billy', 'Jesse', 'Calamity', 'Doc', 'Wyatt', 'Annie', 'Butch', 'Sundance', 'Belle', 'Hank', 'Clem', 'Rosie', 'Dusty', 'Slim', 'Tex', 'Mae'];
-const SIGHT = 50, NIGHT_SIGHT = 24, FLASH_SEEN = 1.2, HALF_VIEW = 1.4, TURN_RATE = 7;
+const SIGHT = 50, FLASH_SEEN = 1.2, HALF_VIEW = 1.4, TURN_RATE = 7;
 // Farther than this they close in first.
 const FIGHT_RANGE = { buffalo: 50, rifle: 45, carbine: 35, evans: 30, shotgun: 12, walker: 30, revolver: 26, bow: 25, colts: 22, sawedoff: 10, knife: 2 };
 const BEST_FIRST = ['buffalo', 'rifle', 'evans', 'carbine', 'shotgun', 'walker', 'colts', 'bow', 'sawedoff', 'revolver'];

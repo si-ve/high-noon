@@ -45,6 +45,7 @@ Status: open, chosen, done or dropped (with the reason).
 | **E1** | Fires by itself: a setting for phones that shoots while the crosshair is on an enemy in sight | done | 2026-12-24 |
 | **E2** | Fewer, bigger buttons: scores, guide and settings behind one button; smoke keeps its own; mark and shout are gone, nobody used them | done | 2026-12-24 |
 | **E3** | Phones and computers counted apart in the hall of fame file, so that a change can be seen to help | open | 2026-12-24 |
+| **E4** | Aim assist that goes along with an enemy instead of slowing the view, and `npm run fairness`, which checks it against a mouse | done | 2026-12-25 |
 | **F1** | A phone that has gone quiet counts as away, like a dropped connection, and comes back by itself | done | 2026-12-24 |
 | **F2** | Every device tells its frame rate, for the admin page and the log (event readiness 14) | done | 2026-12-24 |
 | **F3** | The server goes first on the host's laptop: a higher priority than the other programs | open | 2026-12-24 |

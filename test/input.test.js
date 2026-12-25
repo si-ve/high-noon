@@ -38,16 +38,29 @@ test('crouching stays on until the next press, a jump or a death', () => {
   input.toggleCrouch(); input.touch.button('jump', true); assert.equal(low(), false, 'a jump stands up'); input.touch.button('jump', false); assert.equal(low(), false);
   input.toggleCrouch(); input.stand(); assert.equal(low(), false);
 });
-test('swiping turns the view like the mouse does, slower through the sights and with aim assist', () => {
+test('swiping turns the view like the mouse does, slower through the sights', () => {
   const input = make({ touch: true });
   input.touch.turn(100, -50);
   const a = input.look(); assert.ok(a.yaw < -0.3 && a.yaw > -1, `yaw ${a.yaw}`); assert.ok(a.pitch > 0.15, `pitch ${a.pitch}`);
   assert.ok(input.takeMousePitch() > 0, 'recoil recovery knows the thumb pulled');
-  input.setLook(0, 0); input.setZoomFactor(0.4); input.touch.turn(100, 0, 0.5);
-  assert.ok(Math.abs(input.look().yaw - a.yaw * 0.2) < 1e-9);
+  input.setLook(0, 0); input.setZoomFactor(0.4); input.touch.turn(100, 0);
+  assert.ok(Math.abs(input.look().yaw - a.yaw * 0.4) < 1e-9);
   input.setLook(0, 0); input.setZoomFactor(1); input.setTouchSensitivity(2); input.touch.turn(100, 0);
   assert.ok(Math.abs(input.look().yaw - a.yaw * 2) < 1e-9);
   input.touch.turn(0, -100000); assert.equal(input.look().pitch, 1.5, 'never over the top');
+});
+test('aim assist learns how far a finger has turned the view, and turns it further without that counting as a swipe', () => {
+  const input = make({ touch: true });
+  input.touch.turn(100, -50); input.touch.turn(20, 0); const { yaw, pitch } = input.look(), [dy, dp] = input.touch.swiped();
+  assert.ok(Math.abs(dy - yaw) < 1e-9 && Math.abs(dp - pitch) < 1e-9, `${dy}, ${dp}`); assert.deepEqual(input.touch.swiped(), [0, 0], 'nothing is counted twice');
+  input.takeMousePitch(); input.nudge(0.1, 0.02); assert.ok(Math.abs(input.look().yaw - yaw - 0.1) < 1e-9 && Math.abs(input.look().pitch - pitch - 0.02) < 1e-9);
+  assert.deepEqual(input.touch.swiped(), [0, 0]); assert.equal(input.takeMousePitch(), 0, 'nor does recoil recovery take it for the thumb pulling');
+  input.nudge(0, 99); assert.equal(input.look().pitch, 1.5, 'never over the top'); input.touch.turn(0, -100); assert.deepEqual(input.touch.swiped(), [0, 0], 'and a swipe against the stop turns nothing');
+});
+test('a mouse that drags the view on the touch page (?touch=1 on a computer) gets no help', () => {
+  const input = make({ touch: true }); assert.equal(input.touch.byFinger(), true);
+  input.touch.pointer('mouse'); input.touch.turn(100, 0); assert.ok(input.look().yaw < 0, 'it does turn the view'); assert.deepEqual(input.touch.swiped(), [0, 0]); assert.equal(input.touch.byFinger(), false);
+  input.touch.pointer('touch'); input.touch.turn(100, 0); assert.ok(input.touch.swiped()[0] < 0); assert.equal(input.touch.byFinger(), true);
 });
 test('the sights button toggles, reload and whiskey go out once, weapon slots too', () => {
   const input = make({ touch: true });

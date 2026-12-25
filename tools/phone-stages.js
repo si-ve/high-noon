@@ -44,6 +44,14 @@ export function stages(ctx) {
     ['iPhone from the home screen', 852, 393, 59, 21], ['Pixel in Chrome', 886, 322, 0, 0], ['Pixel full screen', 952, 427, 0, 0],
   ];
   const me = async () => (await st(P)).me;
+  const setting = (id, value) => P.evaluate(([id, value]) => { const e = document.getElementById(`set-${id}`); if (e.type === 'checkbox') e.checked = value; else e.value = value; e.dispatchEvent(new Event('change', { bubbles: true })); }, [id, value]);
+  // Somebody to aim at, in a round that is running, with no train on its way, and the revolver in hand.
+  async function opponent() {
+    const game = ctx.game, p = game.players.get((await st(P)).id), foe = [...game.players.values()].find(q => q.team !== p.team && q.alive) ?? game.addPlayer('Target').player;
+    if (game.phase !== 'live') { game.startMatch(); game.rounds.timeLeft = 0.01; } await until(async () => game.phase === 'live' && (await st(P)).phase === 'live', 15000, 'live');
+    Object.assign(game.train, { x: null, phase: game.phase, warned: false, next: game.time + 3600 }); check(p.team !== foe.team && p.alive && foe.alive, 'somebody to shoot at');
+    await tap('#weapons div[data-slot="2"]'); await until(async () => (await me()).current === 'revolver', 3000, 'the revolver'); return { game, p, foe, mag: () => p.weapons.revolver.mag };
+  }
   return [
     ['phone-join', async () => {
       await admin('stop', {});
@@ -118,17 +126,40 @@ export function stages(ctx) {
     }, { needs: ['phone-join'] }],
     ['phone-autofire', async () => {
       // The thumbs do nothing here: the gun fires while the crosshair is on an enemy, and only then.
-      const game = ctx.game, p = game.players.get((await st(P)).id), foe = [...game.players.values()].find(q => q.team !== p.team && q.alive) ?? game.addPlayer('Target').player;
-      if (game.phase !== 'live') { game.startMatch(); game.rounds.timeLeft = 0.01; } await until(async () => game.phase === 'live' && (await st(P)).phase === 'live', 15000, 'live');
-      Object.assign(game.train, { x: null, phase: game.phase, warned: false, next: game.time + 3600 }); check(p.team !== foe.team && p.alive && foe.alive, 'somebody to shoot at');
-      const place = () => { Object.assign(p, { x: -20, y: 0, z: 0, vx: 0, vz: 0, hp: 100 }); Object.assign(foe, { x: -13, y: 0, z: 0, vx: 0, vz: 0, hp: 100 }); p.weapons.revolver.mag = 6; }, mag = () => p.weapons.revolver.mag;
-      const look = yaw => P.evaluate(y => window.__shoot.input({ yaw: y, pitch: -0.05 }), yaw), setting = on => P.evaluate(v => { const e = document.getElementById('set-autoFire'); e.checked = v; e.dispatchEvent(new Event('change', { bubbles: true })); }, on);
-      await tap('#weapons div[data-slot="2"]'); await until(async () => (await me()).current === 'revolver', 3000, 'the revolver');
+      const { game, p, foe, mag } = await opponent(), look = yaw => P.evaluate(y => window.__shoot.input({ yaw: y, pitch: -0.05 }), yaw);
+      const place = () => { check(foe.alive, 'the enemy died too early'); Object.assign(p, { x: -20, y: 0, z: 0, vx: 0, vz: 0, hp: 100 }); Object.assign(foe, { x: -13, y: 0, z: 0, vx: 0, vz: 0, hp: 100 }); p.weapons.revolver.mag = 6; };
       await look(0); place(); await sleep(900); check(mag() === 6, 'it fired at nothing');
-      await look(-1.5708); await until(() => mag() < 6, 3000, 'a shot without a thumb'); check(foe.hp < 100 || !foe.alive, 'and it hit'); await P.screenshot({ path: `${OUT}/phone-autofire.png` });
-      await look(0); await sleep(400); place(); game.clouds.push({ id: 9901, kind: 'smoke', x: -16.5, y: 0, z: 0, r: 2.5, until: game.time + 30, nextBurnAt: 0, owner: p.id, team: p.team });
+      await look(-1.5708); await until(() => mag() < 6, 3000, 'a shot without a thumb'); check(foe.hp < 100 || !foe.alive, 'and it hit');
+      await setting('autoFire', false); await P.screenshot({ path: `${OUT}/phone-autofire.png` });       // a picture can take longer than the enemy has to live
+      await look(0); await sleep(400); place(); await setting('autoFire', true); game.clouds.push({ id: 9901, kind: 'smoke', x: -16.5, y: 0, z: 0, r: 2.5, until: game.time + 30, nextBurnAt: 0, owner: p.id, team: p.team });
       await sleep(300); await look(-1.5708); await sleep(900); check(mag() === 6, 'it fired through smoke'); game.clouds.length = 0; await until(() => mag() < 6, 3000, 'a shot once the smoke is gone');
-      await setting(false); await sleep(200); place(); await sleep(900); check(mag() === 6, 'it fired although switched off'); await setting(true); await P.evaluate(() => window.__shoot.input(null));
+      await setting('autoFire', false); await sleep(200); place(); await sleep(900); check(mag() === 6, 'it fired although switched off'); await setting('autoFire', true); await P.evaluate(() => window.__shoot.input(null));
+    }, { needs: ['phone-play'] }],
+    ['phone-follow', async () => {
+      // Aim assist: while a finger turns the view, the view goes along with part of an enemy's walk. Never by itself, not through smoke, and not for a mouse.
+      const { game, p, foe, mag } = await opponent(), PIXEL = 0.0052, wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), yaw = async () => (await st(P)).look.yaw;
+      const finger = { press: x => down(3, x, 130), to: x => move(3, x, 130), lift: () => up(3) }, mouse = { press: async x => { await P.mouse.move(x, 130); await P.mouse.down(); }, to: x => P.mouse.move(x, 130), lift: () => P.mouse.up() };
+      // A browser holds back the first few pixels of a swipe, so each one goes far out first and then to where it should be.
+      const swipe = async (hand, px) => { await hand.press(600); await hand.to(660); await hand.to(600 + px); };
+      // Down the street by swiping, then an enemy 10 m ahead: 60 cm to the left of the crosshair, and to the right in twelve steps of 10 cm while the hand goes px to the right.
+      let ahead; const put = side => Object.assign(foe, { x: p.x - Math.sin(ahead) * 10 + Math.cos(ahead) * side, y: 0, z: p.z - Math.cos(ahead) * 10 - Math.sin(ahead) * side, vx: 0, vz: 0, hp: 100 });
+      const walk = async (px, hand = finger) => {
+        Object.assign(p, { x: -20, y: 0, z: 0, vx: 0, vz: 0, hp: 100 }); Object.assign(foe, { x: -20, y: 0, z: 6, vx: 0, vz: 0 }); game.rounds.timeLeft = 60;
+        for (let i = 0, off; i < 20 && Math.abs(off = wrap(await yaw() + Math.PI / 2) / PIXEL) > 2; i++) { await swipe(finger, Math.max(-250, Math.min(220, off))); await up(3); }
+        await swipe(hand, 0); await sleep(300); ahead = await yaw(); put(-0.6); await sleep(500); const before = await yaw();
+        for (let i = 1; i <= 12; i++) { put(-0.6 + i / 10); await hand.to(600 + px * i / 12); await sleep(40); }
+        await sleep(300); const turned = before - await yaw(); await hand.lift(); return turned;
+      };
+      await setting('autoFire', false); const near = (a, b) => Math.abs(a - b) < 0.002, own = 12 * PIXEL;
+      const rests = await walk(0); check(near(rests, 0), `the view turned by itself: ${rests}`);
+      const helped = await walk(12) - own; check(helped > 0.02 && helped < 0.06, `it should go along with about 0.05 of the enemy's 0.12, not ${helped}`); await P.screenshot({ path: `${OUT}/phone-follow.png` });
+      game.clouds.push({ id: 9902, kind: 'smoke', x: -15, y: 0, z: 0, r: 2.5, until: game.time + 60, nextBurnAt: 0, owner: p.id, team: p.team }); const blind = await walk(12) - own; game.clouds.length = 0; check(near(blind, 0), `it followed somebody through smoke: ${blind}`);
+      await setting('assist', 'off'); const off = await walk(12) - own; await setting('assist', 'mid'); check(near(off, 0), `it followed although switched off: ${off}`);
+      const moused = await walk(12, mouse) - own; check(near(moused, 0), `it helped a mouse: ${moused}`);
+      // The gun, too, fires by itself for a finger only, and not while a shot would end the moment in which nobody can hurt you.
+      const stand = async () => { ahead = await yaw(); put(0); p.weapons.revolver.mag = 6; };
+      await setting('autoFire', true); await stand(); await sleep(900); check(mag() === 6, 'it fired for a mouse');
+      p.safeUntil = game.time + 60; await sleep(300); await down(3, 600, 130); await up(3); await sleep(900); check(mag() === 6, 'it gave the protection away'); p.safeUntil = 0; await until(() => mag() < 6, 3000, 'a shot once the protection is over');
     }, { needs: ['phone-play'] }],
     ['phone-ride', async () => {
       const id = (await st(P)).id, p = ctx.game.players.get(id), horse = ctx.game.horses.find(h => h.by === null);

@@ -10,7 +10,6 @@ import { movePlayer } from '../shared/physics.js';
 import { createDecoder, createEncoder } from '../shared/wire.js';
 import { TICK_DT, WALK_SPEED } from '../shared/constants.js';
 import { makeCowboy, walk } from '../public/js/cowboy.js';
-import { aimFriction } from '../public/js/touch.js';
 import { createFreeCam } from '../public/js/freecam.js';
 import { FAST, TEST_MAP, advance, cmd, liveGame, place } from './helpers.js';
 
@@ -56,10 +55,6 @@ test('the figure goes down with the hat at the height of the hit box, its boots 
   assert.ok(Math.abs(tall - top() - 0.55) < 0.03, `${tall} -> ${top()}`);
   const [, , shin] = man.userData.bones, foot = shin.localToWorld(new THREE.Vector3(0, -0.43, 0));
   assert.ok(Math.abs(foot.y) < 0.06, `boot at ${foot.y}`);
-});
-test('aim assist finds somebody who crouches where he is', () => {
-  const low = { x: 0, y: 0, z: -10, alive: true, low: true }, down = Math.atan2(0.7 - 1.6, 10);
-  assert.equal(aimFriction([0, 1.6, 0], 0, down, [low], []), 0.45); assert.equal(aimFriction([0, 1.6, 0], 0, 0.02, [low], []), 1);
 });
 test('a bot now and then crouches to shoot from afar, but not behind something it could not see over', () => {
   let seed = 5; const rng = () => (seed = (seed * 16807) % 2147483647) / 2147483647;

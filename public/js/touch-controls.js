@@ -20,7 +20,7 @@ const MENU = [['scores', 'Scores'], ['help', 'Guide'], ['settings', 'Settings']]
 const HOLD = { fire: 'fire', fire2: 'fire', fan: 'alt', jump: 'jump', use: 'use' };
 const KEY = { shop: 'KeyB', duel: 'KeyG', give: 'KeyG', fly: 'KeyF', crouch: 'KeyF', smoke: 'KeyZ', lasso: 'KeyX', help: 'KeyH', settings: 'KeyO' };
 
-export function createTouchControls(root, { input, slots, onTap, friction }) {
+export function createTouchControls(root, { input, slots, onTap }) {
   const make = (cls, parent = root) => { const e = document.createElement('div'); e.className = cls; parent.append(e); return e; };
   const pad = make('look'), stick = make('stick'), knob = make('knob', stick);
   stick.hidden = true;
@@ -57,7 +57,7 @@ export function createTouchControls(root, { input, slots, onTap, friction }) {
   }
 
   root.addEventListener('pointerdown', e => {
-    e.preventDefault();
+    e.preventDefault(); input.touch.pointer(e.pointerType);
     const act = e.target.dataset?.act, f = { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, at: performance.now() };
     e.target.setPointerCapture?.(e.pointerId);
     if (act) { f.act = act; f.el = e.target; fingers.set(e.pointerId, f); e.target.classList.add('down'); press(act); return; }
@@ -73,7 +73,7 @@ export function createTouchControls(root, { input, slots, onTap, friction }) {
     const f = fingers.get(e.pointerId); if (!f) return;
     if (f.stick) steer(f, e);
     // Swiping looks around; so does dragging a fire button, to follow a target while shooting.
-    else if (!f.act || HOLD[f.act] === 'fire') input.touch.turn(e.clientX - f.x, e.clientY - f.y, friction());
+    else if (!f.act || HOLD[f.act] === 'fire') input.touch.turn(e.clientX - f.x, e.clientY - f.y);
     f.x = e.clientX; f.y = e.clientY;
   });
   function lift(e) {

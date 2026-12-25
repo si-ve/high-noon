@@ -11,16 +11,16 @@ import { WEAPONS } from '../shared/weapons.js';
 
 export const GUNS = Object.keys(WEAPONS).filter(id => WEAPONS[id].kind === 'hitscan');
 export const DISTANCES = [3, 8, 15, 30, 50];
-const WEIGHTS = [0.15, 0.25, 0.3, 0.2, 0.1];                  // how often a fight happens at each distance
+export const WEIGHTS = [0.15, 0.25, 0.3, 0.2, 0.1];                  // how often a fight happens at each distance
 const SKILLS = [['beginner', 0.045], ['average', 0.028], ['good', 0.016]];    // aim error per axis, radians
 const GIVE_UP = 12, PULL_DOWN = 0.65;                          // seconds; share of the kick a player takes back
 const CHEST = 1.15, HEAD = 1.6;
 
-const RANGE = {
+export const RANGE = {
   size: { minX: -200, maxX: 200, minZ: -200, maxZ: 200 }, boxes: [],
   spawns: { outlaws: [[0, 0, 0]], lawmen: [[0, 0, -10]] }, overview: { pos: [0, 40, 30], yaw: 0, pitch: -1 },
 };
-function random(seed) { return () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t ^= t + Math.imul(t ^ (t >>> 7), 61 | t); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+export function random(seed) { return () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t ^= t + Math.imul(t ^ (t >>> 7), 61 | t); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
 // Seconds until the target is dead, or Infinity.
 function trial({ game, a, b, rng }, id, distance, sigma, height, sights) {
